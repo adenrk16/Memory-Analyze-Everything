@@ -5,15 +5,21 @@ pub mod image;
 pub mod linux_banner;
 pub mod linux_bash_history;
 pub mod linux_boottime;
+pub mod linux_check_afinfo;
 pub mod linux_check_creds;
+pub mod linux_check_idt;
+pub mod linux_check_syscall;
 pub mod linux_credentials;
 pub mod linux_dmesg;
 pub mod linux_elfs;
 pub mod linux_file_descriptors;
 pub mod linux_find_file;
+pub mod linux_hidden_modules;
 pub mod linux_iomem;
 pub mod linux_kallsyms;
+pub mod linux_keyboard_notifiers;
 pub mod linux_kthreads;
+pub mod linux_malfind;
 pub mod linux_memory_regions;
 pub mod linux_modules;
 pub mod linux_network;
@@ -82,9 +88,16 @@ pub use linux_bash_history::{
     LinuxBashHashEntry, LinuxBashHashProcess, LinuxBashHashResult, LinuxBashHistoryEntry,
     LinuxBashHistoryProcess, LinuxBashHistoryResult, scan_linux_bash_hash, scan_linux_bash_history,
 };
+pub use linux_check_afinfo::{
+    LinuxAfInfoFinding, LinuxAfInfoOperations, LinuxCheckAfInfoResult, scan_linux_check_afinfo,
+};
 pub use linux_check_creds::{
     LinuxCheckCredentialsResult, LinuxSharedCredentialGroup, LinuxSharedCredentialTask,
     scan_linux_check_credentials,
+};
+pub use linux_check_idt::{LinuxCheckIdtResult, LinuxIdtEntry, scan_linux_check_idt};
+pub use linux_check_syscall::{
+    LinuxCheckSyscallResult, LinuxSyscallHandler, LinuxSyscallTable, scan_linux_check_syscall,
 };
 pub use linux_credentials::LinuxCredentials;
 pub use linux_dmesg::{LinuxDmesgResult, scan_linux_dmesg};
@@ -92,6 +105,13 @@ pub use linux_file_descriptors::{
     LinuxFileDescriptor, LinuxFileDescriptorResult, LinuxProcessFiles, scan_linux_file_descriptors,
 };
 pub use linux_find_file::{LinuxCachedFile, LinuxFindFileResult, scan_linux_find_files};
+pub use linux_hidden_modules::{
+    LinuxHiddenModuleCandidate, LinuxHiddenModulesResult, scan_linux_hidden_modules,
+};
+pub use linux_keyboard_notifiers::{
+    LinuxKeyboardNotifier, LinuxKeyboardNotifiersResult, scan_linux_keyboard_notifiers,
+};
+pub use linux_malfind::{LinuxMalfindFinding, LinuxMalfindResult, scan_linux_malfind};
 pub use linux_memory_regions::{
     LinuxLibraryListResult, LinuxLibraryMap, LinuxLibraryProcessScan, LinuxMemoryRegion,
     LinuxMemoryRegionResult, LinuxProcessRegexScan, LinuxProcessRegionScan, LinuxVmaRegexHit,

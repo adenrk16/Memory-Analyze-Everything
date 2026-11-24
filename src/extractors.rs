@@ -198,10 +198,46 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Requires exact-profile init_pid_ns and XArray IDR layouts plus a verified PID 0 anchor. Legacy pid_hash and radix-tree IDR variants and nested PID namespaces are unsupported; image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
+            id: "linux_check_afinfo",
+            description: "Check initialized Linux network seq_operations handlers against core kernel symbols.",
+            state: ExtractorState::Implemented,
+            limitations: "Currently supports modern >=4.18 x86_64 seq_operations globals. Older afinfo/file_operations layouts, x86, module symbol resolution, and image comparison are not implemented; unresolved pointers do not by themselves prove hooking.",
+        },
+        ExtractorDescriptor {
+            id: "linux_hidden_modules",
+            description: "List validated Linux module structures absent from the active modules list.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses MAE's module structure scan and active-list comparison; Volatility's module-allocation bounds and cache-line alignment filters are not yet reproduced. Stale or freed structures can appear, and image comparison is pending.",
+        },
+        ExtractorDescriptor {
+            id: "linux_keyboard_notifiers",
+            description: "Walk the Linux keyboard notifier chain and resolve callback addresses.",
+            state: ExtractorState::Implemented,
+            limitations: "Currently supports x86_64 atomic notifier layouts and exact core-symbol matches. Module callback lookup, x86 support, and image comparison are pending; unresolved callbacks do not by themselves prove hooking.",
+        },
+        ExtractorDescriptor {
             id: "linux_check_creds",
             description: "Find active Linux tasks that share the same profile-described credential object.",
             state: ExtractorState::Implemented,
             limitations: "Requires an exact profile with task_struct.cred and cred layouts. Shared credentials can be normal for threads or deliberately shared processes; only verified active tasks are considered, and image comparison with Volatility is pending.",
+        },
+        ExtractorDescriptor {
+            id: "linux_check_idt",
+            description: "Read Linux IDT gates and resolve handlers against exact-profile core kernel symbols.",
+            state: ExtractorState::Implemented,
+            limitations: "Currently x86_64 only. It checks IDT vectors 0-19 and 128, resolves exact core symbol matches, and does not resolve module handlers or function interior addresses; unresolved entries do not prove hooking, and image comparison with Volatility is pending.",
+        },
+        ExtractorDescriptor {
+            id: "linux_check_syscall",
+            description: "Read Linux syscall handler tables and resolve handlers against exact-profile core symbols.",
+            state: ExtractorState::Implemented,
+            limitations: "Currently supports x86_64 tables only. It infers table lengths from profile metadata and neighboring symbols, does not resolve syscall names or module handlers, and does not infer hook status from unresolved symbols; image comparison with Volatility is pending.",
+        },
+        ExtractorDescriptor {
+            id: "linux_malfind",
+            description: "Find active Linux process mappings with RWX, anonymous RX, or executable dirty pages.",
+            state: ExtractorState::Implemented,
+            limitations: "Requires exact-profile VMA layouts and supported x86/x86_64 process page tables for dirty-page checks. Reports indicators, not proof of injection; disassembly and region dumping are not implemented, and image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
             id: "linux_dmesg",

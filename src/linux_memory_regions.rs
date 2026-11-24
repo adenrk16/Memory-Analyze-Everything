@@ -14,6 +14,8 @@ use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, LinuxTask, parse_task_layout_from_profile,
     visit_linux_profiles_with,
 };
+use crate::linux_vmcoreinfo::vmcoreinfo_la57_enabled;
+use crate::x86_paging::inspect_linux_page_mapping;
 
 const MAX_VMAS_PER_PROCESS: usize = 100_000;
 const MAPLE_NODE_SIZE: usize = 256;
@@ -22,6 +24,8 @@ const MAX_MOUNT_DEPTH: usize = 32;
 const MAX_DENTRY_DEPTH: usize = 128;
 const MAX_NAME_BYTES: usize = 4096;
 const MAX_REGEX_VMA_BYTES: usize = 64 * 1024 * 1024;
+const MAX_DIRTY_PAGE_WALKS_PER_VMA: usize = 1_000_000;
+const MALFIND_PREVIEW_BYTES: usize = 64;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct LinuxMemoryRegion {
@@ -40,8 +44,21 @@ pub struct LinuxMemoryRegion {
     pub inode_kernel_address: Option<u64>,
     pub file_path: Option<String>,
     pub path_status: &'static str,
+    #[serde(skip_serializing_if = "is_false")]
+    pub is_vdso: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub malfind_preview_hex: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub dirty_pages: Vec<LinuxDirtyPage>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub elf_header_valid: Option<bool>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxDirtyPage {
+    pub virtual_address: u64,
+    pub page_size: u64,
+    pub preview_hex: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -160,6 +177,7 @@ struct RegionLayout {
     mm_start_brk: Option<usize>,
     mm_brk: Option<usize>,
     mm_start_stack: Option<usize>,
+    mm_context_vdso: Option<usize>,
     mm_pgd: Option<usize>,
     vma_size: usize,
     vm_start: usize,
@@ -194,7 +212,34 @@ pub fn scan_linux_memory_regions(
     pid_filter: Option<u32>,
     max_results: usize,
 ) -> Result<LinuxMemoryRegionResult> {
-    scan_linux_memory_regions_inner(image, tasks, pid_filter, max_results, false, false, None)
+    scan_linux_memory_regions_inner(
+        image,
+        tasks,
+        pid_filter,
+        max_results,
+        false,
+        false,
+        None,
+        false,
+    )
+}
+
+pub(crate) fn scan_linux_memory_regions_for_malfind(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    pid_filter: Option<u32>,
+    max_results: usize,
+) -> Result<LinuxMemoryRegionResult> {
+    scan_linux_memory_regions_inner(
+        image,
+        tasks,
+        pid_filter,
+        max_results,
+        false,
+        false,
+        None,
+        true,
+    )
 }
 
 pub(crate) fn scan_linux_memory_regions_for_elfs(
@@ -203,7 +248,16 @@ pub(crate) fn scan_linux_memory_regions_for_elfs(
     pid_filter: Option<u32>,
     max_results: usize,
 ) -> Result<LinuxMemoryRegionResult> {
-    scan_linux_memory_regions_inner(image, tasks, pid_filter, max_results, true, false, None)
+    scan_linux_memory_regions_inner(
+        image,
+        tasks,
+        pid_filter,
+        max_results,
+        true,
+        false,
+        None,
+        false,
+    )
 }
 
 /// Recover dynamic-loader link maps from ELF program headers at Linux VMA
@@ -215,8 +269,9 @@ pub fn scan_linux_library_list(
     max_results: usize,
 ) -> Result<LinuxLibraryListResult> {
     let max_results = max_results.clamp(1, 100_000);
-    let mut regions =
-        scan_linux_memory_regions_inner(image, tasks, pid_filter, 100_000, false, true, None)?;
+    let mut regions = scan_linux_memory_regions_inner(
+        image, tasks, pid_filter, 100_000, false, true, None, false,
+    )?;
     let mut remaining = max_results;
     let mut truncated = false;
     let mut processes = Vec::new();
@@ -333,6 +388,7 @@ pub fn scan_linux_vma_regex(
         false,
         false,
         Some((&regex, context_limit, max_results)),
+        false,
     )?;
     let mut remaining = max_results;
     let mut truncated = false;
@@ -400,6 +456,7 @@ fn scan_linux_memory_regions_inner(
     inspect_elf_headers: bool,
     inspect_library_maps: bool,
     regex_scan: Option<(&Regex, usize, usize)>,
+    inspect_malfind: bool,
 ) -> Result<LinuxMemoryRegionResult> {
     let max_results = max_results.clamp(1, 100_000);
     let Some(release) = tasks.kernel_release.as_deref() else {
@@ -448,7 +505,9 @@ fn scan_linux_memory_regions_inner(
             let mut remaining_regex_hits = regex_scan.map(|(_, _, limit)| limit);
             let process_limit = max_results.min(tasks.tasks.len().max(1));
             for task in tasks.tasks.iter().filter(|task| {
-                task.pid == task.tgid && pid_filter.is_none_or(|pid| task.pid == pid)
+                task.pid == task.tgid
+                    && (!inspect_malfind || task.active_list_member == Some(true))
+                    && pid_filter.is_none_or(|pid| task.pid == pid)
             }) {
                 if !seen_pids.insert(task.tgid) {
                     continue;
@@ -468,6 +527,7 @@ fn scan_linux_memory_regions_inner(
                     inspect_library_maps,
                     regex_scan.map(|(regex, context, _)| (regex, context)),
                     &mut remaining_regex_hits,
+                    inspect_malfind,
                 );
                 total_regions = total_regions.saturating_add(scan.regions.len());
                 if total_regions >= max_results {
@@ -710,6 +770,7 @@ fn scan_process_regions(
     inspect_library_maps: bool,
     regex_scan: Option<(&Regex, usize)>,
     remaining_regex_hits: &mut Option<usize>,
+    inspect_malfind: bool,
 ) -> LinuxProcessRegionScan {
     let empty = |status, expected_region_count, diagnostic| LinuxProcessRegionScan {
         pid: task.pid,
@@ -767,7 +828,7 @@ fn scan_process_regions(
         .and_then(|offset| read_i32(&mm_bytes, offset))
         .and_then(|value| usize::try_from(value).ok())
         .filter(|value| *value <= MAX_VMAS_PER_PROCESS);
-    let user_root = if inspect_elf_headers || inspect_library_maps {
+    let user_root = if inspect_elf_headers || inspect_library_maps || inspect_malfind {
         layout
             .mm_pgd
             .and_then(|offset| read_pointer(&mm_bytes, offset, layout.pointer_width))
@@ -779,6 +840,14 @@ fn scan_process_regions(
                 .and_then(|offset| read_pointer(&mm_bytes, offset, layout.pointer_width))
                 .and_then(|root| root.checked_sub(direct_map_base))
         })
+    };
+    let vdso = layout
+        .mm_context_vdso
+        .and_then(|offset| read_pointer(&mm_bytes, offset, layout.pointer_width));
+    let user_la57 = if inspect_malfind {
+        user_root.and_then(|root| resolve_linux_la57(image, root, layout.pointer_width, task))
+    } else {
+        None
     };
     let (mut vma_addresses, mut diagnostic) =
         if let (Some(mmap_offset), Some(next_offset)) = (layout.mm_mmap, layout.vm_next) {
@@ -904,6 +973,60 @@ fn scan_process_regions(
                 .unwrap_or((None, false))
         };
         let (permissions, shared) = decode_vm_flags(flags);
+        let is_vdso = vdso == Some(start);
+        let malfind_preview_hex = if inspect_malfind
+            && !is_vdso
+            && (permissions == "rwx" || permissions == "r-x" && file_pointer == 0)
+        {
+            user_root
+                .and_then(|root| {
+                    let preview_end = start.checked_add(MALFIND_PREVIEW_BYTES as u64)?.min(end);
+                    read_user_range(
+                        image,
+                        root,
+                        layout.pointer_width,
+                        start,
+                        preview_end,
+                        MALFIND_PREVIEW_BYTES,
+                        task.kernel_virtual_address.zip(task.physical_address),
+                    )
+                })
+                .map(|bytes| encode_hex(&bytes))
+        } else {
+            None
+        };
+        let dirty_pages = if inspect_malfind
+            && !is_vdso
+            && permissions.contains('x')
+            && permissions != "rwx"
+            && !(permissions == "r-x" && file_pointer == 0)
+        {
+            match (user_root, user_la57) {
+                (Some(root), Some(la57)) => {
+                    let scan = scan_dirty_pages(
+                        image,
+                        root,
+                        layout.pointer_width,
+                        la57,
+                        start,
+                        end,
+                        task.kernel_virtual_address.zip(task.physical_address),
+                    );
+                    if let Some(message) = scan.diagnostic {
+                        diagnostic.get_or_insert(message);
+                    }
+                    scan.pages
+                }
+                _ => {
+                    diagnostic.get_or_insert_with(|| {
+                        "runtime process paging mode or mm_struct.pgd is unavailable for executable-page dirty checks".into()
+                    });
+                    Vec::new()
+                }
+            }
+        } else {
+            Vec::new()
+        };
         let elf_header_valid = if inspect_elf_headers {
             user_root.and_then(|root| {
                 let end = start.checked_add(16)?;
@@ -1046,6 +1169,9 @@ fn scan_process_regions(
             } else {
                 "unavailable"
             },
+            is_vdso,
+            malfind_preview_hex,
+            dirty_pages,
             elf_header_valid,
         });
     }
@@ -1074,6 +1200,121 @@ fn scan_process_regions(
         library_maps,
         diagnostic,
     }
+}
+
+struct DirtyPageScan {
+    pages: Vec<LinuxDirtyPage>,
+    diagnostic: Option<String>,
+}
+
+fn resolve_linux_la57(
+    image: &MemoryImage,
+    root: u64,
+    pointer_width: usize,
+    task: &LinuxTask,
+) -> Option<bool> {
+    if pointer_width == 4 {
+        return Some(false);
+    }
+    if let Some(enabled) = vmcoreinfo_la57_enabled(image) {
+        return Some(enabled);
+    }
+    let (Some(kernel_virtual), Some(physical)) =
+        (task.kernel_virtual_address, task.physical_address)
+    else {
+        return None;
+    };
+    let maps_to_known_page = |la57| {
+        inspect_linux_page_mapping(image, root, kernel_virtual, pointer_width, la57)
+            .ok()
+            .flatten()
+            .is_some_and(|mapping| mapping.physical_address == physical)
+    };
+    match (maps_to_known_page(false), maps_to_known_page(true)) {
+        (true, false) => Some(false),
+        (false, true) => Some(true),
+        _ => None,
+    }
+}
+
+fn scan_dirty_pages(
+    image: &MemoryImage,
+    root: u64,
+    pointer_width: usize,
+    la57: bool,
+    start: u64,
+    end: u64,
+    known_kernel_mapping: Option<(u64, u64)>,
+) -> DirtyPageScan {
+    let mut pages = Vec::new();
+    let mut diagnostic = None;
+    let mut address = start;
+    let mut walked = 0usize;
+    while address < end {
+        if walked == MAX_DIRTY_PAGE_WALKS_PER_VMA {
+            diagnostic = Some(format!(
+                "executable VMA 0x{start:x}-0x{end:x} exceeded the dirty-page walk limit"
+            ));
+            break;
+        }
+        walked += 1;
+        let mapping = match inspect_linux_page_mapping(image, root, address, pointer_width, la57) {
+            Ok(mapping) => mapping,
+            Err(error) => {
+                diagnostic.get_or_insert_with(|| {
+                    format!("page-table read failed at virtual address 0x{address:x}: {error}")
+                });
+                None
+            }
+        };
+        if let Some(mapping) = mapping {
+            if mapping.dirty {
+                let page_remaining = mapping
+                    .page_size
+                    .saturating_sub(address % mapping.page_size)
+                    .max(1);
+                let preview_len = MALFIND_PREVIEW_BYTES
+                    .min(usize::try_from(page_remaining).unwrap_or(usize::MAX))
+                    .min(usize::try_from(end.saturating_sub(address)).unwrap_or(usize::MAX));
+                let preview_hex = address
+                    .checked_add(preview_len as u64)
+                    .and_then(|preview_end| {
+                        read_user_range(
+                            image,
+                            root,
+                            pointer_width,
+                            address,
+                            preview_end,
+                            MALFIND_PREVIEW_BYTES,
+                            known_kernel_mapping,
+                        )
+                    })
+                    .map(|bytes| encode_hex(&bytes));
+                pages.push(LinuxDirtyPage {
+                    virtual_address: address,
+                    page_size: mapping.page_size.min(end - address),
+                    preview_hex,
+                });
+                // Volatility's default reports the first dirty executable page.
+                break;
+            }
+            address = address.saturating_add(mapping.page_size.max(0x1000));
+        } else {
+            address = address.saturating_add(0x1000);
+        }
+    }
+    DirtyPageScan { pages, diagnostic }
+}
+
+fn encode_hex(bytes: &[u8]) -> String {
+    bytes.iter().fold(String::new(), |mut output, byte| {
+        let _ = write!(output, "{byte:02x}");
+        output
+    })
+}
+
+fn is_false(value: &bool) -> bool {
+    !value
 }
 
 fn elf_header_validity_at_start(
@@ -1471,6 +1712,9 @@ fn parse_region_layout(profile: &LinuxProfile) -> Option<RegionLayout> {
         mm_start_brk: get("mm_struct", "start_brk"),
         mm_brk: get("mm_struct", "brk"),
         mm_start_stack: get("mm_struct", "start_stack"),
+        mm_context_vdso: get("mm_struct", "context")
+            .zip(get("mm_context_t", "vdso"))
+            .and_then(|(context, vdso)| context.checked_add(vdso)),
         mm_pgd: get("mm_struct", "pgd"),
         vma_size: size("vm_area_struct")?,
         vm_start: get("vm_area_struct", "vm_start")?,

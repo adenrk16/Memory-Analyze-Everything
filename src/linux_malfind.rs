@@ -1,0 +1,164 @@
+use anyhow::Result;
+use serde::Serialize;
+
+use crate::image::MemoryImage;
+use crate::linux_memory_regions::{LinuxMemoryRegionResult, scan_linux_memory_regions_for_malfind};
+use crate::linux_processes::LinuxProcessResult;
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxMalfindFinding {
+    pub pid: u32,
+    pub tgid: u32,
+    pub process: String,
+    pub start: u64,
+    pub end: u64,
+    pub suspicious_address: u64,
+    pub suspicious_size: u64,
+    pub path: Option<String>,
+    pub protection: String,
+    pub evidence: &'static str,
+    pub preview_hex: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxMalfindResult {
+    pub extractor: &'static str,
+    pub status: &'static str,
+    pub kernel_release: Option<String>,
+    pub profile_source: Option<String>,
+    pub active_list_status: &'static str,
+    pub active_list_count: Option<usize>,
+    pub pid_filter: Option<u32>,
+    pub findings: Vec<LinuxMalfindFinding>,
+    pub finding_count: usize,
+    pub processes_checked: usize,
+    pub result_limit: usize,
+    pub truncated: bool,
+    pub completed_checks: Vec<String>,
+    pub limitations: Vec<String>,
+}
+
+/// Locate Linux process mappings flagged by Volatility's Linux malfind rules.
+pub fn scan_linux_malfind(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    pid_filter: Option<u32>,
+    max_results: usize,
+) -> Result<LinuxMalfindResult> {
+    let max_results = max_results.clamp(1, 100_000);
+    let regions = scan_linux_memory_regions_for_malfind(image, tasks, pid_filter, 100_000)?;
+    Ok(build_result(regions, pid_filter, max_results))
+}
+
+fn build_result(
+    regions: LinuxMemoryRegionResult,
+    pid_filter: Option<u32>,
+    result_limit: usize,
+) -> LinuxMalfindResult {
+    let mut findings = Vec::new();
+    let mut truncated = false;
+    let mut processes_checked = 0usize;
+    let mut process_incomplete = false;
+    for process in regions.processes {
+        processes_checked += 1;
+        process_incomplete |= !matches!(process.status, "complete" | "not_applicable");
+        for region in process.regions {
+            if region.is_vdso {
+                continue;
+            }
+            let candidate = if region.permissions == "rwx" {
+                Some((
+                    "rwx_mapping",
+                    region.start,
+                    region.size,
+                    region.malfind_preview_hex.clone(),
+                ))
+            } else if region.permissions == "r-x" && region.file_object.is_none() {
+                Some((
+                    "anonymous_executable_mapping",
+                    region.start,
+                    region.size,
+                    region.malfind_preview_hex.clone(),
+                ))
+            } else {
+                region.dirty_pages.first().map(|page| {
+                    (
+                        "dirty_executable_page",
+                        page.virtual_address,
+                        page.page_size,
+                        page.preview_hex.clone(),
+                    )
+                })
+            };
+            let Some((evidence, suspicious_address, suspicious_size, preview_hex)) = candidate
+            else {
+                continue;
+            };
+            if findings.len() == result_limit {
+                truncated = true;
+                break;
+            }
+            findings.push(LinuxMalfindFinding {
+                pid: process.pid,
+                tgid: process.tgid,
+                process: process.comm.clone(),
+                start: region.start,
+                end: region.end,
+                suspicious_address,
+                suspicious_size,
+                path: region.file_path,
+                protection: region.permissions,
+                evidence,
+                preview_hex,
+            });
+        }
+        if truncated {
+            break;
+        }
+    }
+    let finding_count = findings.len();
+    let status = if truncated {
+        "partial"
+    } else if regions.active_list_status != "complete"
+        || regions.truncated
+        || process_incomplete
+        || processes_checked == 0
+    {
+        "incomplete"
+    } else if finding_count == 0 {
+        "not_found"
+    } else {
+        "found"
+    };
+    let mut limitations = vec![
+        "The detector follows Volatility's RWX, anonymous RX, and executable-dirty-page rules; these are indicators for review, not proof of code injection or malicious behavior.".into(),
+        "Dirty-page detection reads x86/x86_64 leaf dirty bits. Ambiguous paging mode, unavailable page tables, and bounded walks are reported incomplete.".into(),
+        "The hexdump preview is limited to 64 bytes. Volatility-style disassembly and region dumping are not implemented yet.".into(),
+        "Image comparison with Volatility is pending.".into(),
+    ];
+    if regions.active_list_status != "complete" || regions.truncated || process_incomplete {
+        limitations.push("One or more active process VMA walks were incomplete, so the findings do not cover every mapped range.".into());
+    }
+    if truncated {
+        limitations.push(format!("The finding limit {result_limit} was reached."));
+    }
+    LinuxMalfindResult {
+        extractor: "linux_malfind",
+        status,
+        kernel_release: regions.kernel_release,
+        profile_source: regions.profile_source,
+        active_list_status: regions.active_list_status,
+        active_list_count: regions.active_list_count,
+        pid_filter,
+        findings,
+        finding_count,
+        processes_checked,
+        result_limit,
+        truncated,
+        completed_checks: vec![
+            "enumerated mappings from verified active Linux process leaders".into(),
+            "checked executable mappings for RWX permissions, anonymous RX mappings, and dirty page-table leaf entries".into(),
+        ],
+        limitations,
+    }
+}

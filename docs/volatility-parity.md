@@ -137,35 +137,35 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.bash.Bash` | Partial | `linux-bash-history` |
 | `linux.boottime.Boottime` | Partial (x86_64 ISF only; namespace rows when exact task/time_namespace layouts are present; no image comparison) | `linux-boottime` |
 | `linux.capabilities.Capabilities` | Partial | `linux-processes (capability fields)` |
-| `linux.check_afinfo.Check_afinfo` | Missing | `—` |
+| `linux.check_afinfo.Check_afinfo` | Partial (modern x86_64 seq_operations globals; no old afinfo layouts, module lookup, or image comparison) | `linux-check-afinfo` |
 | `linux.check_creds.Check_creds` | Partial (active-task shared credential pointers; no image comparison) | `linux-check-creds` |
-| `linux.check_idt.Check_idt` | Missing | `—` |
+| `linux.check_idt.Check_idt` | Partial (x86_64 IDT handler decoding and exact core-symbol matches; no module lookup or image comparison) | `linux-check-idt` |
 | `linux.check_modules.Check_modules` | Missing | `—` |
-| `linux.check_syscall.Check_syscall` | Missing | `—` |
+| `linux.check_syscall.Check_syscall` | Partial (x86_64 syscall table handlers and exact core-symbol matches; no module lookup or image comparison) | `linux-check-syscall` |
 | `linux.ebpf.EBPF` | Missing | `—` |
 | `linux.elfs.Elfs` | Partial (per-process VMA start ELF ident; no program-header validation, dump, or image comparison) | `linux-elfs` |
 | `linux.envars.Envars` | Partial | `linux-process-memory` |
 | `linux.graphics.fbdev.Fbdev` | Missing | `—` |
-| `linux.hidden_modules.Hidden_modules` | Missing | `—` |
+| `linux.hidden_modules.Hidden_modules` | Partial (validated candidates absent from the active list; Volatility module-allocation bounds/alignment and image comparison are pending) | `linux-hidden-modules` |
 | `linux.iomem.IOMem` | Partial (x86_64 only; i386 layout is unsupported) | `linux-iomem` |
 | `linux.ip.Addr` | Partial (x86_64 ISF path; no image comparison yet) | `linux-network-interfaces` |
 | `linux.ip.Link` | Partial (x86_64 ISF path; no image comparison yet) | `linux-network-interfaces` |
 | `linux.kallsyms.Kallsyms` | Partial (core symbols only; no module/BPF/ftrace symbols or image comparison) | `linux-kallsyms` |
-| `linux.keyboard_notifiers.Keyboard_notifiers` | Missing | `—` |
+| `linux.keyboard_notifiers.Keyboard_notifiers` | Partial (x86_64 atomic notifier chain walk and exact core-symbol matches; no module lookup or image comparison) | `linux-keyboard-notifiers` |
 | `linux.kmsg.Kmsg` | Partial | `linux-dmesg` |
 | `linux.kthreads.Kthreads` | Partial (x86_64; handler addresses only; no module/symbol lookup or image comparison) | `linux-kthreads` |
 | `linux.library_list.LibraryList` | Partial (ELF dynamic-table/link_map traversal; no image comparison) | `linux-library-list` |
 | `linux.lsmod.Lsmod` | Partial | `linux-modules` |
 | `linux.lsof.Lsof` | Partial | `linux-files` |
-| `linux.malfind.Malfind` | Missing | `—` |
-| `linux.malware.check_afinfo.Check_afinfo` | Missing | `—` |
+| `linux.malfind.Malfind` | Partial (RWX, anonymous RX, and first executable dirty page; no disassembly/dump or image comparison) | `linux-malfind` |
+| `linux.malware.check_afinfo.Check_afinfo` | Partial (modern x86_64 seq_operations globals; no old afinfo layouts, module lookup, or image comparison) | `linux-check-afinfo` |
 | `linux.malware.check_creds.Check_creds` | Missing | `—` |
-| `linux.malware.check_idt.Check_idt` | Missing | `—` |
+| `linux.malware.check_idt.Check_idt` | Partial (x86_64 IDT handler decoding and exact core-symbol matches; no module lookup or image comparison) | `linux-check-idt` |
 | `linux.malware.check_modules.Check_modules` | Partial | `linux-modules` (active-list cross-check; not sysfs comparison) |
-| `linux.malware.check_syscall.Check_syscall` | Missing | `—` |
-| `linux.malware.hidden_modules.Hidden_modules` | Partial | `linux-modules` (candidates with active-list membership) |
-| `linux.malware.keyboard_notifiers.Keyboard_notifiers` | Missing | `—` |
-| `linux.malware.malfind.Malfind` | Missing | `—` |
+| `linux.malware.check_syscall.Check_syscall` | Partial (x86_64 syscall table handlers and exact core-symbol matches; no module lookup or image comparison) | `linux-check-syscall` |
+| `linux.malware.hidden_modules.Hidden_modules` | Partial (validated candidates absent from the active list; Volatility module-allocation bounds/alignment and image comparison are pending) | `linux-hidden-modules` |
+| `linux.malware.keyboard_notifiers.Keyboard_notifiers` | Partial (x86_64 atomic notifier chain walk and exact core-symbol matches; no module lookup or image comparison) | `linux-keyboard-notifiers` |
+| `linux.malware.malfind.Malfind` | Partial (RWX, anonymous RX, and first executable dirty page; no disassembly/dump or image comparison) | `linux-malfind` |
 | `linux.malware.modxview.Modxview` | Partial | `linux-modules` (active-list cross-check; not kallsyms cross-view) |
 | `linux.malware.netfilter.Netfilter` | Missing | `—` |
 | `linux.malware.process_spoofing.ProcessSpoofing` | Missing | `—` |
@@ -358,14 +358,14 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/banner.linux_banner` | Partial | `linux-banner` |
 | `linux/bash.linux_bash` | Partial | `linux-bash-history` |
 | `linux/bash_hash.linux_bash_hash` | Partial | `linux-bash-hash` |
-| `linux/check_afinfo.linux_check_afinfo` | Missing | `—` |
+| `linux/check_afinfo.linux_check_afinfo` | Partial (modern x86_64 seq_operations globals; no old afinfo layouts, module lookup, or image comparison) | `linux-check-afinfo` |
 | `linux/check_creds.linux_check_creds` | Partial (active-task shared credential pointers; no image comparison) | `linux-check-creds` |
 | `linux/check_evt_arm.linux_check_evt_arm` | Missing | `—` |
 | `linux/check_fops.linux_check_fop` | Missing | `—` |
-| `linux/check_idt.linux_check_idt` | Missing | `—` |
+| `linux/check_idt.linux_check_idt` | Partial (x86_64 IDT handler decoding and exact core-symbol matches; no module lookup or image comparison) | `linux-check-idt` |
 | `linux/check_inline_kernel.linux_check_inline_kernel` | Missing | `—` |
 | `linux/check_modules.linux_check_modules` | Partial | `linux-modules (not sysfs comparison)` |
-| `linux/check_syscall.linux_check_syscall` | Missing | `—` |
+| `linux/check_syscall.linux_check_syscall` | Partial (x86_64 syscall table handlers and exact core-symbol matches; no module lookup or image comparison) | `linux-check-syscall` |
 | `linux/check_syscall_arm.linux_check_syscall_arm` | Missing | `—` |
 | `linux/cpuinfo.linux_cpuinfo` | Missing | `—` |
 | `linux/dentry_cache.linux_dentry_cache` | Missing | `—` |
@@ -375,12 +375,12 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/enumerate_files.linux_enumerate_files` | Partial | `linux-find-files` |
 | `linux/find_file.linux_find_file` | Partial | `linux-find-files` |
 | `linux/getcwd.linux_getcwd` | Missing | `—` |
-| `linux/hidden_modules.linux_hidden_modules` | Partial | `linux-modules (candidate scan and active-list evidence)` |
+| `linux/hidden_modules.linux_hidden_modules` | Partial (validated candidates absent from the active list; Volatility module-allocation bounds/alignment and image comparison are pending) | `linux-hidden-modules` |
 | `linux/ifconfig.linux_ifconfig` | Partial (x86_64 ISF path; no image comparison yet) | `linux-network-interfaces` |
 | `linux/info_regs.linux_info_regs` | Missing | `—` |
 | `linux/iomem.linux_iomem` | Partial (x86_64 only; i386 layout is unsupported) | `linux-iomem` |
 | `linux/kernel_opened_files.linux_kernel_opened_files` | Missing | `—` |
-| `linux/keyboard_notifiers.linux_keyboard_notifiers` | Missing | `—` |
+| `linux/keyboard_notifiers.linux_keyboard_notifiers` | Partial (x86_64 atomic notifier chain walk and exact core-symbol matches; no module lookup or image comparison) | `linux-keyboard-notifiers` |
 | `linux/ld_env.linux_dynamic_env` | Missing | `—` |
 | `linux/ldrmodules.linux_ldrmodules` | Missing | `—` |
 | `linux/libc_env.linux_bash_env` | Missing | `—` |
@@ -395,7 +395,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/lsmod.linux_lsmod` | Partial | `linux-modules` |
 | `linux/lsmod.linux_moddump` | Missing | `—` |
 | `linux/lsof.linux_lsof` | Partial | `linux-files` |
-| `linux/malfind.linux_malfind` | Missing | `—` |
+| `linux/malfind.linux_malfind` | Partial (RWX, anonymous RX, and first executable dirty page; no disassembly/dump or image comparison) | `linux-malfind` |
 | `linux/mount.linux_mount` | Partial | `linux-find-files (mount-related paths)` |
 | `linux/mount_cache.linux_mount_cache` | Missing | `—` |
 | `linux/netfilter.linux_netfilter` | Missing | `—` |

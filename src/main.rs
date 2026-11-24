@@ -7,14 +7,20 @@ use mae::image::{MemoryImage, inspect_image};
 use mae::linux_banner::extract_linux_banners;
 use mae::linux_bash_history::{scan_linux_bash_hash, scan_linux_bash_history};
 use mae::linux_boottime::scan_linux_boottime;
+use mae::linux_check_afinfo::scan_linux_check_afinfo;
 use mae::linux_check_creds::scan_linux_check_credentials;
+use mae::linux_check_idt::scan_linux_check_idt;
+use mae::linux_check_syscall::scan_linux_check_syscall;
 use mae::linux_dmesg::scan_linux_dmesg;
 use mae::linux_elfs::scan_linux_elfs;
 use mae::linux_file_descriptors::scan_linux_file_descriptors;
 use mae::linux_find_file::scan_linux_find_files;
+use mae::linux_hidden_modules::scan_linux_hidden_modules;
 use mae::linux_iomem::scan_linux_iomem;
 use mae::linux_kallsyms::scan_linux_kallsyms;
+use mae::linux_keyboard_notifiers::scan_linux_keyboard_notifiers;
 use mae::linux_kthreads::scan_linux_kthreads;
+use mae::linux_malfind::scan_linux_malfind;
 use mae::linux_memory_regions::{
     scan_linux_library_list, scan_linux_memory_regions, scan_linux_vma_regex,
 };
@@ -416,6 +422,50 @@ enum Command {
     },
     /// Find active Linux tasks that share the same credential object.
     LinuxCheckCreds {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Find suspicious Linux process mappings using Volatility malfind heuristics.
+    LinuxMalfind {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect the Linux IDT and resolve handler addresses against kernel symbols.
+    LinuxCheckIdt {
+        image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect Linux syscall tables and resolve handler addresses.
+    LinuxCheckSyscall {
+        image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect Linux network protocol operation pointers.
+    LinuxCheckAfinfo {
+        image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List Linux module candidates missing from the active modules list.
+    LinuxHiddenModules {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect the Linux keyboard notifier callback chain.
+    LinuxKeyboardNotifiers {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -2002,6 +2052,191 @@ fn main() -> Result<()> {
                     for task in group.tasks {
                         println!("  PID {} TID {} {}", task.tgid, task.pid, task.comm);
                     }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxMalfind {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            let report = scan_linux_malfind(&image, &tasks, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Findings: {}", report.finding_count);
+                for finding in report.findings {
+                    println!(
+                        "PID {} ({}) 0x{:x}-0x{:x} {} evidence={} suspicious=0x{:x}+0x{:x}",
+                        finding.pid,
+                        finding.process,
+                        finding.start,
+                        finding.end,
+                        finding.protection,
+                        finding.evidence,
+                        finding.suspicious_address,
+                        finding.suspicious_size
+                    );
+                    if let Some(preview) = finding.preview_hex {
+                        println!("  preview: {preview}");
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxCheckIdt { image, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_check_idt(&image)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "IDT type: {}",
+                    report.idt_type.as_deref().unwrap_or("unavailable")
+                );
+                println!("Entries checked: {}", report.entry_count);
+                for entry in report.entries {
+                    println!(
+                        "vector={} handler=0x{:x} resolution={} symbol={}",
+                        entry.index,
+                        entry.handler_address,
+                        entry.resolution,
+                        entry.symbol_name.as_deref().unwrap_or("unknown")
+                    );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxCheckSyscall { image, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_check_syscall(&image)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Syscall handlers: {}", report.syscall_count);
+                for table in report.tables {
+                    println!(
+                        "{} ABI={} address=0x{:x} entries={}",
+                        table.table_name, table.abi, table.runtime_address, table.syscall_count
+                    );
+                    for handler in table.handlers {
+                        println!(
+                            "  [{}] 0x{:x} {}",
+                            handler.index,
+                            handler.handler_address,
+                            handler.handler_symbol.as_deref().unwrap_or("unknown")
+                        );
+                    }
+                    if let Some(diagnostic) = table.diagnostic {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxCheckAfinfo { image, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_check_afinfo(&image)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Operations checked: {}", report.operations_checked);
+                println!("Unresolved handlers: {}", report.unresolved_handler_count);
+                for operation in report.operations {
+                    println!(
+                        "{} at 0x{:x}: {}",
+                        operation.symbol, operation.runtime_address, operation.status
+                    );
+                    if let Some(diagnostic) = operation.diagnostic {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
+                }
+                for finding in report.findings {
+                    println!(
+                        "{} .{} handler=0x{:x} {}",
+                        finding.operations_symbol,
+                        finding.member,
+                        finding.handler_address,
+                        finding.resolution
+                    );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxHiddenModules {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_hidden_modules(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Unlisted module candidates: {}", report.candidate_count);
+                println!(
+                    "Unknown active-list membership: {}",
+                    report.unknown_membership_count
+                );
+                for candidate in report.candidates {
+                    println!(
+                        "{} offset=0x{:x} core={:?}+{:?} validation={} active={:?}",
+                        candidate.name,
+                        candidate.file_offset,
+                        candidate.core_base,
+                        candidate.core_size,
+                        candidate.validation,
+                        candidate.active_list_member
+                    );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxKeyboardNotifiers {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_keyboard_notifiers(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Notifier entries: {}", report.notifier_count);
+                println!("Unresolved callbacks: {}", report.unresolved_callback_count);
+                for notifier in report.notifiers {
+                    println!(
+                        "notifier=0x{:x} callback=0x{:x} {} {}",
+                        notifier.notifier_address,
+                        notifier.callback_address,
+                        notifier.resolution,
+                        notifier.callback_symbol.as_deref().unwrap_or("unknown")
+                    );
+                }
+                if let Some(diagnostic) = report.diagnostic {
+                    println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

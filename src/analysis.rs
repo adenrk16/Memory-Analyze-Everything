@@ -10,13 +10,20 @@ use crate::file_artifacts::scan_file_artifacts;
 use crate::image::{ImageFormat, ImageInfo, MemoryImage};
 use crate::linux_bash_history::scan_linux_bash_history_with_tasks;
 use crate::linux_boottime::scan_linux_boottime_with_tasks;
+use crate::linux_check_afinfo::scan_linux_check_afinfo_with_tasks;
+use crate::linux_check_creds::scan_linux_check_credentials;
+use crate::linux_check_idt::scan_linux_check_idt_with_tasks;
+use crate::linux_check_syscall::scan_linux_check_syscall_with_tasks;
 use crate::linux_dmesg::scan_linux_dmesg_with_tasks;
 use crate::linux_elfs::elfs_from_regions;
 use crate::linux_file_descriptors::scan_linux_file_descriptors;
 use crate::linux_find_file::scan_linux_find_files;
+use crate::linux_hidden_modules::scan_linux_hidden_modules_from_modules;
 use crate::linux_iomem::scan_linux_iomem_with_tasks;
 use crate::linux_kallsyms::scan_linux_kallsyms_with_tasks;
+use crate::linux_keyboard_notifiers::scan_linux_keyboard_notifiers_with_tasks;
 use crate::linux_kthreads::scan_linux_kthreads_with_tasks;
+use crate::linux_malfind::scan_linux_malfind;
 use crate::linux_memory_regions::scan_linux_memory_regions_for_elfs;
 use crate::linux_modules::scan_linux_modules;
 use crate::linux_network::scan_linux_network_with_context;
@@ -755,6 +762,170 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                 limitations: elfs.limitations.clone(),
             });
 
+            let malfind = scan_linux_malfind(&image, &processes, None, 10_000)?;
+            completed_checks.extend(malfind.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: malfind.extractor.to_string(),
+                status: match malfind.status {
+                    "not_found" => "not_found_after_completed_checks".to_string(),
+                    status => status.to_string(),
+                },
+                count: malfind.finding_count,
+                partial_count: usize::from(malfind.status == "incomplete"),
+                truncated: malfind.truncated,
+                profile_source: malfind.profile_source.clone(),
+                examples: malfind
+                    .findings
+                    .iter()
+                    .take(10)
+                    .map(|finding| {
+                        format!(
+                            "pid={} comm={} range=0x{:x}-0x{:x} evidence={} suspicious=0x{:x}",
+                            finding.pid,
+                            finding.process,
+                            finding.start,
+                            finding.end,
+                            finding.evidence,
+                            finding.suspicious_address
+                        )
+                    })
+                    .collect(),
+                limitations: malfind.limitations.clone(),
+            });
+
+            let shared_creds = scan_linux_check_credentials(&image, &processes, 10_000)?;
+            completed_checks.extend(shared_creds.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: shared_creds.extractor.to_string(),
+                status: match shared_creds.status {
+                    "not_found" => "not_found_after_completed_checks".to_string(),
+                    status => status.to_string(),
+                },
+                count: shared_creds.shared_credential_count,
+                partial_count: usize::from(shared_creds.unreadable_task_count > 0),
+                truncated: shared_creds.truncated,
+                profile_source: shared_creds.profile_source.clone(),
+                examples: shared_creds
+                    .shared_credential_groups
+                    .iter()
+                    .take(10)
+                    .map(|group| {
+                        let members = group
+                            .tasks
+                            .iter()
+                            .map(|task| format!("{}:{}:{}", task.tgid, task.pid, task.comm))
+                            .collect::<Vec<_>>()
+                            .join(",");
+                        format!("cred=0x{:x} tasks=[{members}]", group.credential_address)
+                    })
+                    .collect(),
+                limitations: shared_creds.limitations.clone(),
+            });
+
+            let idt = scan_linux_check_idt_with_tasks(&image, &processes)?;
+            completed_checks.extend(idt.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: idt.extractor.to_string(),
+                status: idt.status.to_string(),
+                count: idt.entry_count,
+                partial_count: idt.unresolved_handler_count,
+                truncated: false,
+                profile_source: idt.profile_source.clone(),
+                examples: idt
+                    .entries
+                    .iter()
+                    .filter(|entry| entry.handler_address != 0)
+                    .take(10)
+                    .map(|entry| {
+                        format!(
+                            "vector={} handler=0x{:x} resolution={} symbol={}",
+                            entry.index,
+                            entry.handler_address,
+                            entry.resolution,
+                            entry.symbol_name.as_deref().unwrap_or("unknown")
+                        )
+                    })
+                    .collect(),
+                limitations: idt.limitations.clone(),
+            });
+
+            let syscall_tables = scan_linux_check_syscall_with_tasks(&image, &processes)?;
+            completed_checks.extend(syscall_tables.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: syscall_tables.extractor.to_string(),
+                status: syscall_tables.status.to_string(),
+                count: syscall_tables.syscall_count,
+                partial_count: syscall_tables.unresolved_handler_count,
+                truncated: false,
+                profile_source: syscall_tables.profile_source.clone(),
+                examples: syscall_tables
+                    .tables
+                    .iter()
+                    .flat_map(|table| table.handlers.iter())
+                    .filter(|handler| handler.handler_address != 0)
+                    .take(10)
+                    .map(|handler| {
+                        format!(
+                            "{}[{}]=0x{:x} {}",
+                            handler.table_name,
+                            handler.index,
+                            handler.handler_address,
+                            handler.handler_symbol.as_deref().unwrap_or("unknown")
+                        )
+                    })
+                    .collect(),
+                limitations: syscall_tables.limitations.clone(),
+            });
+
+            let afinfo = scan_linux_check_afinfo_with_tasks(&image, &processes)?;
+            completed_checks.extend(afinfo.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: afinfo.extractor.to_string(),
+                status: afinfo.status.to_string(),
+                count: afinfo.finding_count,
+                partial_count: afinfo.unresolved_handler_count,
+                truncated: false,
+                profile_source: afinfo.profile_source.clone(),
+                examples: afinfo
+                    .findings
+                    .iter()
+                    .take(10)
+                    .map(|finding| {
+                        format!(
+                            "{} .{} handler=0x{:x}",
+                            finding.operations_symbol, finding.member, finding.handler_address
+                        )
+                    })
+                    .collect(),
+                limitations: afinfo.limitations.clone(),
+            });
+
+            let keyboard_notifiers =
+                scan_linux_keyboard_notifiers_with_tasks(&image, &processes, 10_000)?;
+            completed_checks.extend(keyboard_notifiers.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: keyboard_notifiers.extractor.to_string(),
+                status: keyboard_notifiers.status.to_string(),
+                count: keyboard_notifiers.notifier_count,
+                partial_count: keyboard_notifiers.unresolved_callback_count,
+                truncated: keyboard_notifiers.truncated,
+                profile_source: keyboard_notifiers.profile_source.clone(),
+                examples: keyboard_notifiers
+                    .notifiers
+                    .iter()
+                    .take(10)
+                    .map(|notifier| {
+                        format!(
+                            "callback=0x{:x} resolution={} symbol={}",
+                            notifier.callback_address,
+                            notifier.resolution,
+                            notifier.callback_symbol.as_deref().unwrap_or("unknown")
+                        )
+                    })
+                    .collect(),
+                limitations: keyboard_notifiers.limitations.clone(),
+            });
+
             let file_descriptors = scan_linux_file_descriptors(&image, &processes, None, 10_000)?;
             completed_checks.extend(file_descriptors.completed_checks.iter().cloned());
             artifact_summaries.push(ArtifactSummary {
@@ -896,6 +1067,35 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                     })
                     .collect(),
                 limitations: module_limitations,
+            });
+            let hidden_modules = scan_linux_hidden_modules_from_modules(&modules, 10_000);
+            completed_checks.extend(hidden_modules.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: hidden_modules.extractor.to_string(),
+                status: match hidden_modules.status {
+                    "not_found" => "not_found_after_completed_checks".to_string(),
+                    status => status.to_string(),
+                },
+                count: hidden_modules.candidate_count,
+                partial_count: hidden_modules.unknown_membership_count,
+                truncated: hidden_modules.truncated,
+                profile_source: hidden_modules.profile_source.clone(),
+                examples: hidden_modules
+                    .candidates
+                    .iter()
+                    .take(10)
+                    .map(|module| {
+                        format!(
+                            "name={} file_offset=0x{:x} core={:?}+{:?} validation={}",
+                            module.name,
+                            module.file_offset,
+                            module.core_base,
+                            module.core_size,
+                            module.validation
+                        )
+                    })
+                    .collect(),
+                limitations: hidden_modules.limitations.clone(),
             });
 
             let network = scan_linux_network_with_context(

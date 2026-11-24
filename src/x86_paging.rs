@@ -6,6 +6,163 @@ use crate::image::MemoryImage;
 const PAGE_SIZE: u64 = 4096;
 const X64_FRAME_MASK: u64 = 0x000f_ffff_ffff_f000;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct X86PageMapping {
+    pub physical_address: u64,
+    pub page_size: u64,
+    pub dirty: bool,
+}
+
+/// Inspect a Linux x86 user mapping and report its leaf dirty bit and page size.
+/// `la57` selects five-level paging for 64-bit images.
+pub fn inspect_linux_page_mapping(
+    image: &MemoryImage,
+    directory_table_base: u64,
+    virtual_address: u64,
+    pointer_width: usize,
+    la57: bool,
+) -> Result<Option<X86PageMapping>> {
+    match pointer_width {
+        8 => inspect_linux_x64_mapping(image, directory_table_base, virtual_address, la57),
+        4 => inspect_linux_x86_mapping(image, directory_table_base, virtual_address),
+        _ => Ok(None),
+    }
+}
+
+fn inspect_linux_x64_mapping(
+    image: &MemoryImage,
+    root: u64,
+    address: u64,
+    la57: bool,
+) -> Result<Option<X86PageMapping>> {
+    let indices: Vec<u64> = if la57 {
+        vec![
+            (address >> 48) & 0x1ff,
+            (address >> 39) & 0x1ff,
+            (address >> 30) & 0x1ff,
+            (address >> 21) & 0x1ff,
+            (address >> 12) & 0x1ff,
+        ]
+    } else {
+        let upper = address >> 48;
+        let sign = (address >> 47) & 1;
+        if (sign == 0 && upper != 0) || (sign == 1 && upper != 0xffff) {
+            return Ok(None);
+        }
+        vec![
+            (address >> 39) & 0x1ff,
+            (address >> 30) & 0x1ff,
+            (address >> 21) & 0x1ff,
+            (address >> 12) & 0x1ff,
+        ]
+    };
+    let mut table = root & X64_FRAME_MASK;
+    if table == 0 {
+        return Ok(None);
+    }
+    for (level, index) in indices.iter().copied().enumerate() {
+        let entry = read_u64(image, table + index * 8)?;
+        if entry & 1 == 0 {
+            return Ok(None);
+        }
+        let leaf_level = if la57 { 4 } else { 3 };
+        let is_huge_page = if la57 {
+            level == 2 || level == 3
+        } else {
+            level == 1 || level == 2
+        };
+        if level == leaf_level || (is_huge_page && entry & (1 << 7) != 0) {
+            let shift = if level == leaf_level {
+                12
+            } else if level == leaf_level - 1 {
+                21
+            } else {
+                30
+            };
+            let page_size = 1u64 << shift;
+            let frame_mask = X64_FRAME_MASK & !(page_size - 1);
+            return Ok(Some(X86PageMapping {
+                physical_address: (entry & frame_mask) | (address & (page_size - 1)),
+                page_size,
+                dirty: entry & (1 << 6) != 0,
+            }));
+        }
+        table = entry & X64_FRAME_MASK;
+        if table == 0 {
+            return Ok(None);
+        }
+    }
+    Ok(None)
+}
+
+fn inspect_linux_x86_mapping(
+    image: &MemoryImage,
+    root: u64,
+    address: u64,
+) -> Result<Option<X86PageMapping>> {
+    if address > u32::MAX as u64 {
+        return Ok(None);
+    }
+    let address = address as u32;
+    let pae_mapping = (|| -> Result<Option<X86PageMapping>> {
+        let pdpt = root & 0xffff_ffe0;
+        let pdpte = read_u64(image, pdpt + u64::from((address >> 30) & 3) * 8)?;
+        if pdpte & 1 == 0 {
+            return Ok(None);
+        }
+        let directory = pdpte & X64_FRAME_MASK;
+        let pde = read_u64(image, directory + u64::from((address >> 21) & 0x1ff) * 8)?;
+        if pde & 1 == 0 {
+            return Ok(None);
+        }
+        if pde & (1 << 7) != 0 {
+            let size = 1u64 << 21;
+            return Ok(Some(X86PageMapping {
+                physical_address: (pde & 0x000f_ffff_ffe0_0000) | (u64::from(address) & (size - 1)),
+                page_size: size,
+                dirty: pde & (1 << 6) != 0,
+            }));
+        }
+        let pte = read_u64(
+            image,
+            (pde & X64_FRAME_MASK) + u64::from((address >> 12) & 0x1ff) * 8,
+        )?;
+        Ok((pte & 1 != 0).then_some(X86PageMapping {
+            physical_address: (pte & X64_FRAME_MASK) | (u64::from(address) & 0xfff),
+            page_size: 0x1000,
+            dirty: pte & (1 << 6) != 0,
+        }))
+    })();
+    if let Ok(Some(mapping)) = pae_mapping {
+        return Ok(Some(mapping));
+    }
+    let directory = root & 0xffff_f000;
+    let pde = read_u32(image, directory + u64::from((address >> 22) & 0x3ff) * 4)?;
+    if pde & 1 == 0 {
+        return Ok(None);
+    }
+    if pde & (1 << 7) != 0 {
+        let size = 1u64 << 22;
+        return Ok(Some(X86PageMapping {
+            physical_address: u64::from((pde & 0xffc0_0000) | (address & 0x3f_ffff)),
+            page_size: size,
+            dirty: pde & (1 << 6) != 0,
+        }));
+    }
+    let pte = read_u32(
+        image,
+        u64::from(pde & 0xffff_f000) + u64::from((address >> 12) & 0x3ff) * 4,
+    )?;
+    if pte & 1 == 0 {
+        return Ok(None);
+    }
+    Ok(Some(X86PageMapping {
+        physical_address: u64::from((pte & 0xffff_f000) | (address & 0xfff)),
+        page_size: 0x1000,
+        dirty: pte & (1 << 6) != 0,
+    }))
+}
+
 /// Find kernel virtual aliases for selected physical addresses by walking the
 /// upper half of an x86_64 address space. This is useful when a structure scan
 /// has a physical object address but the structure itself contains kernel

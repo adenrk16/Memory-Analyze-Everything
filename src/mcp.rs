@@ -9,14 +9,20 @@ use crate::image::{MemoryImage, inspect_image};
 use crate::linux_banner::extract_linux_banners;
 use crate::linux_bash_history::{scan_linux_bash_hash, scan_linux_bash_history};
 use crate::linux_boottime::scan_linux_boottime;
+use crate::linux_check_afinfo::scan_linux_check_afinfo_with_tasks;
 use crate::linux_check_creds::scan_linux_check_credentials;
+use crate::linux_check_idt::scan_linux_check_idt_with_tasks;
+use crate::linux_check_syscall::scan_linux_check_syscall_with_tasks;
 use crate::linux_dmesg::scan_linux_dmesg;
 use crate::linux_elfs::scan_linux_elfs;
 use crate::linux_file_descriptors::scan_linux_file_descriptors;
 use crate::linux_find_file::scan_linux_find_files;
+use crate::linux_hidden_modules::scan_linux_hidden_modules;
 use crate::linux_iomem::scan_linux_iomem;
 use crate::linux_kallsyms::scan_linux_kallsyms;
+use crate::linux_keyboard_notifiers::scan_linux_keyboard_notifiers;
 use crate::linux_kthreads::scan_linux_kthreads;
+use crate::linux_malfind::scan_linux_malfind;
 use crate::linux_memory_regions::{
     scan_linux_library_list, scan_linux_memory_regions, scan_linux_vma_regex,
 };
@@ -405,6 +411,36 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_linux_check_creds",
             "Group active Linux tasks that share the same credential object using exact-profile task_struct.cred and cred layouts. Shared credentials can be normal for threads or deliberately shared processes; the result is not by itself evidence of compromise.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_malfind",
+            "Find active Linux process mappings flagged by Volatility's RWX, anonymous RX, or executable dirty-page checks. Returns mapping bounds, evidence type, and up to 64 bytes of hex preview. Incomplete page-table or VMA reads remain explicit; disassembly and region dumping are not implemented.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_check_idt",
+            "Read the Linux IDT's first 20 exception gates plus vector 128, decode handler addresses, and resolve exact matches against core kernel symbols. Currently supports x86_64; unresolved handlers are not by themselves proof of hooking.",
+            json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_check_syscall",
+            "Read Linux sys_call_table and optional ia32_sys_call_table, infer bounded table lengths from exact-profile metadata and neighboring symbols, then resolve exact core kernel symbol matches. Currently supports x86_64; unresolved entries do not by themselves prove hooking.",
+            json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_check_afinfo",
+            "Check initialized members of modern Linux network seq_operations globals against exact core kernel symbol addresses. Currently supports x86_64 and newer layouts; unresolved pointers are leads for review, not proof of hooking.",
+            json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_hidden_modules",
+            "List validated Linux module structure candidates that are absent from the active modules list. Returns module names, memory bounds, validation, and membership evidence. Stale structures can remain in a memory image, so candidates are review leads rather than proof of a loaded hidden module.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_keyboard_notifiers",
+            "Walk the x86_64 Linux keyboard_notifier_list and report notifier addresses, callback addresses, and exact core kernel symbol matches. Unresolved callbacks can belong to modules and are not by themselves proof of hooking.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -1214,6 +1250,59 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             let tasks = scan_linux_processes(&image, 100_000)?;
             serde_json::to_value(scan_linux_check_credentials(&image, &tasks, max_results)?)?
+        }
+        "mae_linux_malfind" => {
+            let path = required_str(&args, "path")?;
+            let pid = args
+                .get("pid")
+                .and_then(Value::as_u64)
+                .and_then(|pid| u32::try_from(pid).ok());
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            serde_json::to_value(scan_linux_malfind(&image, &tasks, pid, max_results)?)?
+        }
+        "mae_linux_check_idt" => {
+            let path = required_str(&args, "path")?;
+            let image = MemoryImage::open(path)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            serde_json::to_value(scan_linux_check_idt_with_tasks(&image, &tasks)?)?
+        }
+        "mae_linux_check_syscall" => {
+            let path = required_str(&args, "path")?;
+            let image = MemoryImage::open(path)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            serde_json::to_value(scan_linux_check_syscall_with_tasks(&image, &tasks)?)?
+        }
+        "mae_linux_check_afinfo" => {
+            let path = required_str(&args, "path")?;
+            let image = MemoryImage::open(path)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            serde_json::to_value(scan_linux_check_afinfo_with_tasks(&image, &tasks)?)?
+        }
+        "mae_linux_hidden_modules" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_hidden_modules(&image, max_results)?)?
+        }
+        "mae_linux_keyboard_notifiers" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_keyboard_notifiers(&image, max_results)?)?
         }
         "mae_linux_pstree" => {
             let path = required_str(&args, "path")?;
