@@ -414,6 +414,23 @@ fn kernel_page_table_root(
     process_kernel_page_table_root(image, profile, tasks, direct_map, pgd_virtual)
 }
 
+/// Resolve a profile symbol through the captured Linux kernel page tables.
+/// The returned tuple is `(kernel_page_table_root, relocated_symbol_address)`.
+pub(crate) fn resolve_kernel_symbol_runtime(
+    image: &MemoryImage,
+    profile: &LinuxProfile,
+    tasks: &[LinuxTask],
+    direct_map: Option<u64>,
+    symbol: &str,
+) -> Option<(u64, u64)> {
+    let root = kernel_page_table_root(image, profile, tasks, direct_map)?;
+    let slide = kernel_slide_from_page_tables(image, profile, tasks, root, direct_map)?;
+    let runtime = linux_symbol_address(profile, symbol)?.checked_add(slide)?;
+    let physical = translate_kernel_pointer(image, root, direct_map, runtime)?;
+    image.read_physical_range(physical, 1).ok()?;
+    Some((root, runtime))
+}
+
 fn process_kernel_page_table_root(
     image: &MemoryImage,
     profile: &LinuxProfile,

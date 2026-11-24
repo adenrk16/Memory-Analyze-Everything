@@ -9,20 +9,27 @@ use mae::linux_bash_history::{scan_linux_bash_hash, scan_linux_bash_history};
 use mae::linux_dmesg::scan_linux_dmesg;
 use mae::linux_file_descriptors::scan_linux_file_descriptors;
 use mae::linux_find_file::scan_linux_find_files;
+use mae::linux_iomem::scan_linux_iomem;
 use mae::linux_memory_regions::scan_linux_memory_regions;
 use mae::linux_modules::scan_linux_modules;
 use mae::linux_network::{scan_linux_tcp, scan_linux_udp};
+use mae::linux_network_interfaces::scan_linux_network_interfaces;
 use mae::linux_page_cache::{export_linux_page_cache, scan_linux_page_cache};
 use mae::linux_process_memory::scan_linux_process_memory;
 use mae::linux_processes::scan_linux_processes;
 use mae::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
+use mae::macos_dmesg::scan_macos_dmesg;
 use mae::macos_dyld_maps::scan_macos_dyld_maps;
+use mae::macos_ifconfig::scan_macos_ifconfig;
 use mae::macos_memory_regions::scan_macos_memory_regions;
 use mae::macos_network::scan_macos_network;
 use mae::macos_process_arguments::scan_macos_process_arguments;
 use mae::macos_process_environment::scan_macos_process_environment;
 use mae::macos_processes::scan_macos_processes;
 use mae::process_memory_read::read_process_memory;
+use mae::process_tree::{
+    ProcessTreeResult, scan_linux_process_tree, scan_macos_process_tree, scan_windows_process_tree,
+};
 use mae::search::{SearchEncoding, search_image};
 use mae::strings::{StringEncoding, extract_image_strings};
 use mae::windows_atoms::scan_windows_atoms;
@@ -143,8 +150,40 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Recover the profile-described Linux kernel I/O resource tree.
+    LinuxIoMem {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover Linux network interfaces and their IPv4/IPv6 addresses.
+    LinuxNetworkInterfaces {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Show Linux process candidates in a parent/child tree.
+    LinuxPstree {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
     /// Recover macOS process records from the symbol-validated kernel allproc list.
     MacosProcesses {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Show macOS processes in a parent/child tree.
+    MacosPstree {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -193,6 +232,22 @@ enum Command {
     },
     /// Recover global TCP, UDP, and raw PCB records from a macOS memory image.
     MacosNetwork {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover the XNU kernel message buffer using the matching macOS ISF.
+    MacosDmesg {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover macOS network interfaces and their addresses from XNU kernel structures.
+    MacosIfconfig {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -341,6 +396,14 @@ enum Command {
         #[arg(long, value_name = "PDB")]
         pdb: Option<PathBuf>,
         #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Show Windows process candidates in a parent/child tree.
+    WindowsPstree {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -918,6 +981,87 @@ fn main() -> Result<()> {
                 }
             }
         }
+        Command::LinuxIoMem {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_iomem(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                println!("Resources: {}", report.resource_count);
+                for resource in report.resources {
+                    println!(
+                        "{}{} 0x{:x}-0x{:x} resource_va=0x{:x}",
+                        "  ".repeat(resource.depth),
+                        resource.name.as_deref().unwrap_or("<unreadable>"),
+                        resource.start,
+                        resource.end,
+                        resource.kernel_virtual_address
+                    );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxNetworkInterfaces {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_network_interfaces(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                println!("Interfaces: {}", report.interface_count);
+                for interface in report.interfaces {
+                    println!(
+                        "{} index={} mac={} state={} mtu={} qdisc={} qlen={} flags={} netns={}",
+                        interface.name,
+                        interface.ifindex,
+                        interface.mac_address.as_deref().unwrap_or("unavailable"),
+                        interface.operational_state.as_deref().unwrap_or("unknown"),
+                        interface.mtu,
+                        interface.qdisc.as_deref().unwrap_or("unavailable"),
+                        interface.transmit_queue_length,
+                        interface.flags.join(","),
+                        interface
+                            .network_namespace_id
+                            .map_or_else(|| "unknown".to_string(), |id| id.to_string())
+                    );
+                    for address in interface.addresses {
+                        println!(
+                            "  {}/{} scope={}",
+                            address.address, address.prefix_length, address.scope
+                        );
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxPstree {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_process_tree(&image, max_results)?;
+            emit_process_tree(&report, json)?;
+        }
         Command::MacosProcesses {
             image,
             max_results,
@@ -955,6 +1099,15 @@ fn main() -> Result<()> {
                     println!("Limitation: {limitation}");
                 }
             }
+        }
+        Command::MacosPstree {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_process_tree(&image, max_results)?;
+            emit_process_tree(&report, json)?;
         }
         Command::MacosProcessArguments {
             image,
@@ -1134,6 +1287,67 @@ fn main() -> Result<()> {
                         connection.remote_port,
                         connection.state
                     );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosDmesg {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_dmesg(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                if let Some(source) = report.symbol_source {
+                    println!("Symbols: {source}");
+                }
+                println!("Kernel log lines: {}", report.line_count);
+                for line in report.lines {
+                    println!("{line}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosIfconfig {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_ifconfig(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                if let Some(source) = report.symbol_source {
+                    println!("Symbols: {source}");
+                }
+                println!("Interfaces: {}", report.interface_count);
+                for interface in report.interfaces {
+                    let mac = interface.mac_address.as_deref().unwrap_or("unavailable");
+                    println!(
+                        "{}{} MAC={} promiscuous={}",
+                        interface.name, interface.unit, mac, interface.promiscuous
+                    );
+                    for address in interface.addresses {
+                        if let Some(address) = address.address {
+                            println!("  {address}");
+                        }
+                    }
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
@@ -1788,6 +2002,15 @@ fn main() -> Result<()> {
                     println!("Limitation: {limitation}");
                 }
             }
+        }
+        Command::WindowsPstree {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_process_tree(&image, max_results)?;
+            emit_process_tree(&report, json)?;
         }
         Command::WindowsCommandLines {
             image,
@@ -2826,5 +3049,37 @@ fn parse_file_offset(value: &str) -> Result<u64> {
 
 fn emit<T: Serialize>(value: &T, _json: bool) -> Result<()> {
     println!("{}", serde_json::to_string_pretty(value)?);
+    Ok(())
+}
+
+fn emit_process_tree(report: &ProcessTreeResult, json: bool) -> Result<()> {
+    if json {
+        return emit(report, true);
+    }
+    println!("Status: {}", report.status);
+    println!("OS: {}", report.operating_system);
+    println!("Processes: {}", report.entry_count);
+    for entry in &report.entries {
+        let active = entry
+            .active_list_member
+            .map_or_else(|| "unknown".to_string(), |value| value.to_string());
+        println!(
+            "{}{} pid={} ppid={} active={}{}",
+            "  ".repeat(entry.level),
+            entry.name,
+            entry.pid,
+            entry
+                .parent_pid
+                .map_or_else(|| "unknown".to_string(), |pid| pid.to_string()),
+            active,
+            entry
+                .kernel_virtual_address
+                .map(|address| format!(" kernel_va=0x{address:x}"))
+                .unwrap_or_default()
+        );
+    }
+    for limitation in &report.limitations {
+        println!("Limitation: {limitation}");
+    }
     Ok(())
 }

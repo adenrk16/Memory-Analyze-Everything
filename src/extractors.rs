@@ -54,6 +54,24 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Windows uses fixed Windows 7 SP1 x64 and XP SP3 x86 layouts or AMD64 layouts derived from a matching verified kernel PDB; PDB active-list membership requires a validated kernel base, System page tables, and PsActiveProcessHead evidence, using KDBG when present or the in-memory PE CodeView identity for supported raw images. Linux uses exact-release DWARF or exact-banner ISF profiles. Linux credential IDs are raw kernel IDs without user-namespace translation; capability sets are decoded only when exact profile field widths are available. Candidate scans may include stale records, and hidden-process coverage is not complete.",
         },
         ExtractorDescriptor {
+            id: "windows_pstree",
+            description: "Render recovered Windows EPROCESS candidates as a parent/child tree.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses the supported Windows process scanner. Duplicate PIDs, missing parents, candidate truncation, and uncertain active-list membership remain visible in diagnostics; tree membership does not prove process execution or hide stale EPROCESS candidates.",
+        },
+        ExtractorDescriptor {
+            id: "linux_pstree",
+            description: "Render recovered Linux process leaders as a parent/child tree.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses exact-release process candidates and their recovered real-parent PID. Threads are omitted to match the default Volatility 3 pstree view. Missing parents, duplicate PIDs, cycles, candidate truncation, and uncertain active-task membership remain visible in diagnostics.",
+        },
+        ExtractorDescriptor {
+            id: "macos_pstree",
+            description: "Render recovered macOS allproc records as a parent/child tree.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses the exact-banner ISF-backed allproc result. Missing parents, duplicate PIDs, cycles, incomplete list reads, and result bounds remain visible; the initial profile path is validated on Mavericks 10.9.3 x64.",
+        },
+        ExtractorDescriptor {
             id: "linux_process_memory",
             description: "Read Linux process arguments and environment from mm_struct user-memory ranges.",
             state: ExtractorState::Implemented,
@@ -96,6 +114,18 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Validated on Mavericks 10.9.3 x64 against Volatility 2 mac_network_conns. It follows kernel PCB lists and hash buckets and does not identify the owning process; stale records and damaged buckets remain possible and are reported incomplete.",
         },
         ExtractorDescriptor {
+            id: "macos_dmesg",
+            description: "Recover the XNU circular kernel message buffer through the exact-banner macOS ISF.",
+            state: ExtractorState::Implemented,
+            limitations: "Reads msgbufp, msg_size, msg_bufx, and msg_bufc through captured x86_64 kernel page tables. The buffer is capped at 16 MiB and output lines are bounded. The currently available symbol profile describes this field path for Mavericks 10.9.3 x64; other Darwin layouts are unverified. Buffer contents may have wrapped and older messages may have been overwritten.",
+        },
+        ExtractorDescriptor {
+            id: "macos_ifconfig",
+            description: "Recover macOS network interface names, flags, link addresses, and IPv4/IPv6 addresses.",
+            state: ExtractorState::Implemented,
+            limitations: "Walks the profile-described ifnet and ifaddr queues using the exact-banner kernel ISF. The current profile layouts describe Mavericks 10.9.3 x64; other Darwin versions remain unverified, and malformed or unreadable links produce incomplete results.",
+        },
+        ExtractorDescriptor {
             id: "linux_bash_history",
             description: "Recover timestamped Bash history entries from validated process heap records.",
             state: ExtractorState::Implemented,
@@ -112,6 +142,18 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             description: "Recover Linux kernel messages from the profile-described printk buffer.",
             state: ExtractorState::Implemented,
             limitations: "Uses exact-release DWARF or exact-banner ISF symbols and validated kernel address mappings. Legacy character buffers and Linux 3.x struct log records are supported with a 16 MiB bound. Modern printk descriptor/data rings are decoded when profile layouts and runtime mappings validate; the page-table relocation path was validated on Ubuntu 6.5 x86_64. Only finalized records are returned, and unfinalized, overwritten, or otherwise unavailable records cannot be recovered.",
+        },
+        ExtractorDescriptor {
+            id: "linux_iomem",
+            description: "Walk the Linux kernel iomem_resource tree to report memory and I/O resource ranges.",
+            state: ExtractorState::Implemented,
+            limitations: "Requires an exact-release profile with the iomem_resource symbol and resource layout, plus a supported x86_64 kernel page-table root and KASLR slide. The walk is bounded and detects repeated pointers; other architectures and layout families are not covered yet.",
+        },
+        ExtractorDescriptor {
+            id: "linux_network_interfaces",
+            description: "Recover Linux network interfaces and profile-described IPv4/IPv6 addresses across network namespaces.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses the exact-release net_namespace_list, net, net_device, qdisc, and address-structure layouts. The initial reader supports x86_64 page tables; absent IPv4/IPv6 layouts, unreadable addresses, duplicate links, and bounds remain explicit. Volatility row parity has not yet been image-compared.",
         },
         ExtractorDescriptor {
             id: "process_memory_read",

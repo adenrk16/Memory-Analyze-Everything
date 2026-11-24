@@ -1,0 +1,515 @@
+# Volatility plugin parity tracker
+
+## Baseline
+
+The primary compatibility baseline is **Volatility 3 Framework 2.28.2**, pinned to upstream commit `881e970121c16f0932fb9d16fbd5fb258cbcbf75`. The list below was collected from that release’s CLI plugin inventory and includes modules that Volatility itself could not load on the inventory host because of optional dependencies. Plugin names and implementations are defined by the [official Volatility 3 source](https://github.com/volatilityfoundation/volatility3/tree/v2.28.2/volatility3/framework/plugins).
+
+This is a progress tracker, not a parity claim. **Partial** means MAE has related extraction but does not yet match the plugin’s full fields, checks, supported layouts, and result semantics. **Implemented, parity pending** means a MAE code path exists but has not yet been image-compared with the pinned plugin. Every row must reach image-backed parity evidence before it can count as covered.
+
+The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plugin inventories are separate: matching a Volatility 3 command does not establish Volatility 2 parity.
+
+## Cross-platform and framework plugins (9)
+
+| Volatility 3 plugin | MAE status | MAE path |
+|---|---|---|
+| `banners.Banners` | Partial | `linux-banner; inspect` |
+| `configwriter.ConfigWriter` | Missing | — |
+| `frameworkinfo.FrameworkInfo` | Missing | — |
+| `isfinfo.IsfInfo` | Missing | — |
+| `layerwriter.LayerWriter` | Missing | — |
+| `regexscan.RegExScan` | Missing | — |
+| `timeliner.Timeliner` | Missing | — |
+| `vmscan.Vmscan` | Missing | — |
+| `yarascan` | Missing (optional dependency prevented Volatility from loading it in the inventory host) | — |
+
+## Windows plugins (103)
+
+| Volatility 3 plugin | MAE status | MAE path |
+|---|---|---|
+| `windows.amcache.Amcache` | Missing | `—` |
+| `windows.bigpools.BigPools` | Missing | `—` |
+| `windows.callbacks.Callbacks` | Missing | `—` |
+| `windows.cmdline.CmdLine` | Partial | `windows-command-lines` |
+| `windows.crashinfo.Crashinfo` | Partial | `inspect` (dump metadata only) |
+| `windows.deskscan.DeskScan` | Missing | `—` |
+| `windows.desktops.Desktops` | Missing | `—` |
+| `windows.devicetree.DeviceTree` | Missing | `—` |
+| `windows.dlllist.DllList` | Partial | `windows-modules` |
+| `windows.driverirp.DriverIrp` | Missing | `—` |
+| `windows.drivermodule.DriverModule` | Partial | `windows-kernel-modules` |
+| `windows.driverscan.DriverScan` | Partial | `windows-driver-objects` |
+| `windows.dumpfiles.DumpFiles` | Partial | `windows-files; files; extract-file` |
+| `windows.envars.Envars` | Partial | `windows-envars` |
+| `windows.filescan.FileScan` | Partial | `windows-files` |
+| `windows.getservicesids.GetServiceSIDs` | Missing | `—` |
+| `windows.getsids.GetSIDs` | Partial | `windows-sids` |
+| `windows.handles.Handles` | Partial | `windows-handles` |
+| `windows.hollowprocesses.HollowProcesses` | Missing | `—` |
+| `windows.info.Info` | Partial | `inspect; windows-symbols` |
+| `windows.joblinks.JobLinks` | Missing | `—` |
+| `windows.kpcrs.KPCRs` | Partial | `processes; windows-network` (KPCR evidence is internal, not a standalone report) |
+| `windows.ldrmodules.LdrModules` | Partial | `windows-modules` |
+| `windows.malfind.Malfind` | Partial | `windows-malfind` |
+| `windows.malware.drivermodule.DriverModule` | Partial | `windows-kernel-modules` |
+| `windows.malware.hollowprocesses.HollowProcesses` | Missing | `—` |
+| `windows.malware.ldrmodules.LdrModules` | Partial | `windows-modules` |
+| `windows.malware.malfind.Malfind` | Partial | `windows-malfind` |
+| `windows.malware.pebmasquerade.PebMasquerade` | Missing | `—` |
+| `windows.malware.processghosting.ProcessGhosting` | Missing | `—` |
+| `windows.malware.svcdiff.SvcDiff` | Partial | `windows-services` (no list-versus-scan diff) |
+| `windows.mbrscan.MBRScan` | Missing | `—` |
+| `windows.memmap.Memmap` | Missing | `—` |
+| `windows.modscan.ModScan` | Partial | `windows-kernel-modules` |
+| `windows.modules.Modules` | Partial | `windows-kernel-modules` |
+| `windows.mutantscan.MutantScan` | Partial | `windows-mutants` |
+| `windows.pedump.PEDump` | Missing | `—` |
+| `windows.poolscanner.PoolScanner` | Missing | `—` |
+| `windows.privileges.Privs` | Partial | `windows-privileges` |
+| `windows.processghosting.ProcessGhosting` | Missing | `—` |
+| `windows.pslist.PsList` | Partial | `processes` |
+| `windows.psscan.PsScan` | Partial | `processes` |
+| `windows.pstree.PsTree` | Partial | `windows-pstree` (tree view; Volatility's extra process fields are not all present) |
+| `windows.registry.amcache.Amcache` | Missing | `—` |
+| `windows.registry.certificates.Certificates` | Missing | `—` |
+| `windows.registry.getcellroutine.GetCellRoutine` | Missing | `—` |
+| `windows.registry.hivelist.HiveList` | Partial | `windows-registry-hives` |
+| `windows.registry.hivescan.HiveScan` | Partial | `windows-registry-hives` |
+| `windows.registry.printkey.PrintKey` | Partial | `windows-registry` |
+| `windows.registry.scheduled_tasks.ScheduledTasks` | Missing | `—` |
+| `windows.registry.userassist.UserAssist` | Partial | `windows-user-assist` |
+| `windows.scheduled_tasks.ScheduledTasks` | Missing | `—` |
+| `windows.sessions.Sessions` | Missing | `—` |
+| `windows.shimcachemem.ShimcacheMem` | Partial | `windows-shimcache` |
+| `windows.ssdt.SSDT` | Missing | `—` |
+| `windows.statistics.Statistics` | Missing | `—` |
+| `windows.strings.Strings` | Partial | `strings` (no process mapping) |
+| `windows.svcdiff.SvcDiff` | Missing | `—` |
+| `windows.svclist.SvcList` | Partial | `windows-services` |
+| `windows.svcscan.SvcScan` | Partial | `windows-services` |
+| `windows.symlinkscan.SymlinkScan` | Missing | `—` |
+| `windows.timers.Timers` | Missing | `—` |
+| `windows.truecrypt.Passphrase` | Missing | `—` |
+| `windows.unloadedmodules.UnloadedModules` | Missing | `—` |
+| `windows.vadinfo.VadInfo` | Partial | `windows-memory-regions` |
+| `windows.vadregexscan.VadRegExScan` | Missing | `—` |
+| `windows.vadwalk.VadWalk` | Partial | `windows-memory-regions` |
+| `windows.virtmap.VirtMap` | Missing | `—` |
+| `windows.windows.Windows` | Missing | `—` |
+| `windows.windowstations.WindowStations` | Missing | `—` |
+| `windows.cachedump` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.cmdscan` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.consoles` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.debugregisters` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.direct_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.etwpatch` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.hashdump` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.iat` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.indirect_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.lsadump` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.malware.direct_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.malware.indirect_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.malware.psxview` | Partial (Volatility dependency unavailable in inventory host) | `processes` (candidate and active-list evidence; no cross-view table) |
+| `windows.malware.skeleton_key_check` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.malware.suspicious_threads` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.malware.unhooked_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.mftscan` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.netscan` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.netstat` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.orphan_kernel_threads` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.pe_symbols` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.psxview` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.registry.cachedump` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.registry.hashdump` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.registry.lsadump` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.skeleton_key_check` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.suspended_threads` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.suspicious_threads` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.thrdscan` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.threads` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.unhooked_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.vadyarascan` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.verinfo` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+
+## Linux plugins (60)
+
+| Volatility 3 plugin | MAE status | MAE path |
+|---|---|---|
+| `linux.bash.Bash` | Partial | `linux-bash-history` |
+| `linux.boottime.Boottime` | Missing | `—` |
+| `linux.capabilities.Capabilities` | Partial | `linux-processes (capability fields)` |
+| `linux.check_afinfo.Check_afinfo` | Missing | `—` |
+| `linux.check_creds.Check_creds` | Missing | `—` |
+| `linux.check_idt.Check_idt` | Missing | `—` |
+| `linux.check_modules.Check_modules` | Missing | `—` |
+| `linux.check_syscall.Check_syscall` | Missing | `—` |
+| `linux.ebpf.EBPF` | Missing | `—` |
+| `linux.elfs.Elfs` | Partial | `files (image-level ELF candidates; no per-process mapping)` |
+| `linux.envars.Envars` | Partial | `linux-process-memory` |
+| `linux.graphics.fbdev.Fbdev` | Missing | `—` |
+| `linux.hidden_modules.Hidden_modules` | Missing | `—` |
+| `linux.iomem.IOMem` | Partial (x86_64 only; i386 layout is unsupported) | `linux-iomem` |
+| `linux.ip.Addr` | Partial (x86_64 ISF path; no image comparison yet) | `linux-network-interfaces` |
+| `linux.ip.Link` | Partial (x86_64 ISF path; no image comparison yet) | `linux-network-interfaces` |
+| `linux.kallsyms.Kallsyms` | Missing | `—` |
+| `linux.keyboard_notifiers.Keyboard_notifiers` | Missing | `—` |
+| `linux.kmsg.Kmsg` | Partial | `linux-dmesg` |
+| `linux.kthreads.Kthreads` | Missing | `—` |
+| `linux.library_list.LibraryList` | Missing | `—` |
+| `linux.lsmod.Lsmod` | Partial | `linux-modules` |
+| `linux.lsof.Lsof` | Partial | `linux-files` |
+| `linux.malfind.Malfind` | Missing | `—` |
+| `linux.malware.check_afinfo.Check_afinfo` | Missing | `—` |
+| `linux.malware.check_creds.Check_creds` | Missing | `—` |
+| `linux.malware.check_idt.Check_idt` | Missing | `—` |
+| `linux.malware.check_modules.Check_modules` | Partial | `linux-modules` (active-list cross-check; not sysfs comparison) |
+| `linux.malware.check_syscall.Check_syscall` | Missing | `—` |
+| `linux.malware.hidden_modules.Hidden_modules` | Partial | `linux-modules` (candidates with active-list membership) |
+| `linux.malware.keyboard_notifiers.Keyboard_notifiers` | Missing | `—` |
+| `linux.malware.malfind.Malfind` | Missing | `—` |
+| `linux.malware.modxview.Modxview` | Partial | `linux-modules` (active-list cross-check; not kallsyms cross-view) |
+| `linux.malware.netfilter.Netfilter` | Missing | `—` |
+| `linux.malware.process_spoofing.ProcessSpoofing` | Missing | `—` |
+| `linux.malware.tty_check.Tty_Check` | Missing | `—` |
+| `linux.module_extract.ModuleExtract` | Missing | `—` |
+| `linux.modxview.Modxview` | Partial | `linux-modules` (active-list cross-check; not kallsyms cross-view) |
+| `linux.mountinfo.MountInfo` | Partial | `linux-find-files` |
+| `linux.netfilter.Netfilter` | Partial | `linux-tcp; linux-udp (no netfilter table scan)` |
+| `linux.pagecache.Files` | Partial | `linux-page-cache; linux-export-cached-file` |
+| `linux.pagecache.InodePages` | Partial | `linux-page-cache` |
+| `linux.pagecache.RecoverFs` | Missing | `—` |
+| `linux.pidhashtable.PIDHashTable` | Missing | `—` |
+| `linux.proc.Maps` | Partial | `linux-memory-regions` |
+| `linux.psaux.PsAux` | Partial | `linux-process-memory` |
+| `linux.pscallstack.PsCallStack` | Missing | `—` |
+| `linux.pslist.PsList` | Partial | `linux-processes` |
+| `linux.psscan.PsScan` | Partial | `linux-processes` |
+| `linux.pstree.PsTree` | Partial | `linux-pstree` (process leaders; optional thread rows are not implemented) |
+| `linux.ptrace.Ptrace` | Missing | `—` |
+| `linux.sockscan.Sockscan` | Partial | `linux-tcp; linux-udp; linux-unix-sockets` |
+| `linux.sockstat.Sockstat` | Partial | `linux-tcp; linux-udp; linux-unix-sockets` |
+| `linux.tracing.ftrace.CheckFtrace` | Missing | `—` |
+| `linux.tracing.perf_events.PerfEvents` | Missing | `—` |
+| `linux.tracing.tracepoints.CheckTracepoints` | Missing | `—` |
+| `linux.tty_check.tty_check` | Missing | `—` |
+| `linux.vmaregexscan.VmaRegExScan` | Missing | `—` |
+| `linux.vmcoreinfo.VMCoreInfo` | Partial | `VMCOREINFO is used internally; no standalone report` |
+| `linux.vmayarascan` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+
+## Mac plugins (23)
+
+| Volatility 3 plugin | MAE status | MAE path |
+|---|---|---|
+| `mac.bash.Bash` | Missing | `—` |
+| `mac.check_syscall.Check_syscall` | Missing | `—` |
+| `mac.check_sysctl.Check_sysctl` | Missing | `—` |
+| `mac.check_trap_table.Check_trap_table` | Missing | `—` |
+| `mac.dmesg.Dmesg` | Partial (x86_64 profile only; no image comparison yet) | `macos-dmesg` |
+| `mac.ifconfig.Ifconfig` | Partial (x86_64 profile only; no image comparison yet) | `macos-ifconfig` |
+| `mac.kauth_listeners.Kauth_listeners` | Missing | `—` |
+| `mac.kauth_scopes.Kauth_scopes` | Missing | `—` |
+| `mac.kevents.Kevents` | Missing | `—` |
+| `mac.list_files.List_Files` | Missing | `—` |
+| `mac.lsmod.Lsmod` | Missing | `—` |
+| `mac.lsof.Lsof` | Missing | `—` |
+| `mac.malfind.Malfind` | Missing | `—` |
+| `mac.mount.Mount` | Missing | `—` |
+| `mac.netstat.Netstat` | Partial | `macos-network` |
+| `mac.proc_maps.Maps` | Partial | `macos-memory-regions` |
+| `mac.psaux.Psaux` | Partial | `macos-process-arguments; macos-process-environment` |
+| `mac.pslist.PsList` | Partial | `macos-processes` |
+| `mac.pstree.PsTree` | Partial | `macos-pstree` (tree view; Volatility's extra UID/GID fields are not all present) |
+| `mac.socket_filters.Socket_filters` | Missing | `—` |
+| `mac.timers.Timers` | Missing | `—` |
+| `mac.trustedbsd.Trustedbsd` | Missing | `—` |
+| `mac.vfsevents.VFSevents` | Missing | `—` |
+
+## Volatility 2.6.1 plugin classes (pinned source inventory)
+
+The legacy baseline is the official [Volatility 2.6.1 release](https://github.com/volatilityfoundation/volatility/tree/2.6.1), pinned to commit `c67017651e3cc774b944203677d15411adb7c6e4`. The inventory below follows plugin classes that inherit from Volatility command classes in that source. The old framework requires Python 2 and could not be run in the current environment, so this is a source inventory rather than a runtime `--info` listing. MAE status still means feature relationship, not image-backed parity.
+
+### Windows/shared (116 command classes)
+
+| Volatility 2 command class | MAE status | MAE path |
+|---|---|---|
+| `bigpagepools.BigPools` | Missing | `—` |
+| `bioskbd.BiosKbd` | Missing | `—` |
+| `cmdline.Cmdline` | Partial | `windows-command-lines` |
+| `connections.Connections` | Partial | `windows-network` |
+| `connscan.ConnScan` | Partial | `windows-network` |
+| `crashinfo.CrashInfo` | Missing | `—` |
+| `dlldump.DLLDump` | Missing | `—` |
+| `drivermodule.drivermodule` | Missing | `—` |
+| `dumpcerts.DumpCerts` | Missing | `—` |
+| `dumpfiles.DumpFiles` | Missing | `—` |
+| `envars.Envars` | Partial | `windows-envars` |
+| `evtlogs.EvtLogs` | Missing | `—` |
+| `filescan.DriverScan` | Partial | `windows-driver-objects` |
+| `filescan.FileScan` | Partial | `windows-files` |
+| `filescan.MutantScan` | Partial | `windows-mutants` |
+| `filescan.PSScan` | Missing | `—` |
+| `filescan.SymLinkScan` | Missing | `—` |
+| `getservicesids.GetServiceSids` | Missing | `—` |
+| `getsids.GetSIDs` | Missing | `—` |
+| `gui/atoms.AtomScan` | Missing | `—` |
+| `gui/atoms.Atoms` | Missing | `—` |
+| `gui/clipboard.Clipboard` | Missing | `—` |
+| `gui/desktops.DeskScan` | Missing | `—` |
+| `gui/editbox.Editbox` | Missing | `—` |
+| `gui/eventhooks.EventHooks` | Missing | `—` |
+| `gui/gahti.Gahti` | Missing | `—` |
+| `gui/gditimers.GDITimers` | Missing | `—` |
+| `gui/messagehooks.MessageHooks` | Missing | `—` |
+| `gui/screenshot.Screenshot` | Missing | `—` |
+| `gui/sessions.Sessions` | Missing | `—` |
+| `gui/userhandles.UserHandles` | Missing | `—` |
+| `gui/windows.WinTree` | Missing | `—` |
+| `gui/windows.Windows` | Missing | `—` |
+| `gui/windowstations.WndScan` | Missing | `—` |
+| `handles.Handles` | Partial | `windows-handles` |
+| `hibinfo.HibInfo` | Missing | `—` |
+| `hpakinfo.HPAKExtract` | Missing | `—` |
+| `hpakinfo.HPAKInfo` | Missing | `—` |
+| `iehistory.IEHistory` | Missing | `—` |
+| `imagecopy.ImageCopy` | Missing | `—` |
+| `imageinfo.ImageInfo` | Missing | `—` |
+| `joblinks.JobLinks` | Missing | `—` |
+| `kdbgscan.KDBGScan` | Missing | `—` |
+| `kpcrscan.KPCRScan` | Missing | `—` |
+| `machoinfo.MachOInfo` | Missing | `—` |
+| `malware/apihooks.ApiHooks` | Missing | `—` |
+| `malware/callbacks.Callbacks` | Missing | `—` |
+| `malware/cmdhistory.CmdScan` | Partial | `windows-cmdscan` |
+| `malware/cmdhistory.Consoles` | Partial | `windows-consoles` |
+| `malware/devicetree.DeviceTree` | Missing | `—` |
+| `malware/devicetree.DriverIrp` | Missing | `—` |
+| `malware/idt.GDT` | Missing | `—` |
+| `malware/idt.IDT` | Missing | `—` |
+| `malware/impscan.ImpScan` | Missing | `—` |
+| `malware/malfind.LdrModules` | Missing | `—` |
+| `malware/malfind.Malfind` | Partial | `windows-malfind` |
+| `malware/malfind.YaraScan` | Missing | `—` |
+| `malware/psxview.PsXview` | Partial | `processes (not cross-view comparison)` |
+| `malware/servicediff.ServiceDiff` | Missing | `—` |
+| `malware/svcscan.SvcScan` | Partial | `windows-services` |
+| `malware/threads.Threads` | Missing | `—` |
+| `malware/timers.Timers` | Missing | `—` |
+| `mbrparser.MBRParser` | Missing | `—` |
+| `mftparser.MFTParser` | Missing | `—` |
+| `moddump.ModDump` | Missing | `—` |
+| `modscan.ModScan` | Partial | `windows-kernel-modules` |
+| `modscan.ThrdScan` | Missing | `—` |
+| `modules.Modules` | Partial | `windows-kernel-modules` |
+| `modules.UnloadedModules` | Missing | `—` |
+| `multiscan.MultiScan` | Missing | `—` |
+| `netscan.Netscan` | Partial | `windows-network` |
+| `notepad.Notepad` | Missing | `—` |
+| `objtypescan.ObjTypeScan` | Missing | `—` |
+| `patcher.Patcher` | Missing | `—` |
+| `pooltracker.PoolPeek` | Missing | `—` |
+| `pooltracker.PoolTracker` | Missing | `—` |
+| `privileges.Privs` | Partial | `windows-privileges` |
+| `procdump.ProcDump` | Missing | `—` |
+| `pstree.PSTree` | Partial | `windows-pstree` (tree view; Volatility's extra process fields are not all present) |
+| `raw2dmp.Raw2dmp` | Missing | `—` |
+| `registry/amcache.AmCache` | Missing | `—` |
+| `registry/auditpol.Auditpol` | Partial | `windows-auditpol` |
+| `registry/dumpregistry.DumpRegistry` | Missing | `—` |
+| `registry/hivelist.HiveList` | Partial | `windows-registry-hives` |
+| `registry/hivescan.HiveScan` | Partial | `windows-registry-hives` |
+| `registry/lsadump.CacheDump` | Missing | `—` |
+| `registry/lsadump.HashDump` | Missing | `—` |
+| `registry/lsadump.LSADump` | Missing | `—` |
+| `registry/printkey.HiveDump` | Partial | `windows-registry` |
+| `registry/printkey.PrintKey` | Partial | `windows-registry` |
+| `registry/shellbags.ShellBags` | Partial | `windows-shellbags` |
+| `registry/shimcache.ShimCache` | Partial | `windows-shimcache` |
+| `registry/shutdown.ShutdownTime` | Partial | `windows-shutdown-time` |
+| `registry/userassist.UserAssist` | Partial | `windows-user-assist` |
+| `sockets.Sockets` | Partial | `windows-network` |
+| `sockscan.SockScan` | Missing | `—` |
+| `ssdt.SSDT` | Missing | `—` |
+| `strings.Strings` | Partial | `strings (no process mapping)` |
+| `taskmods.DllList` | Partial | `windows-modules` |
+| `taskmods.MemDump` | Partial | `read-process-memory (bounded read only)` |
+| `taskmods.MemMap` | Partial | `windows-memory-regions` |
+| `taskmods.PSList` | Partial | `processes` |
+| `tcaudit.TrueCryptMaster` | Missing | `—` |
+| `tcaudit.TrueCryptPassphrase` | Missing | `—` |
+| `tcaudit.TrueCryptSummary` | Missing | `—` |
+| `timeliner.TimeLiner` | Missing | `—` |
+| `vadinfo.VADDump` | Missing | `—` |
+| `vadinfo.VADInfo` | Missing | `—` |
+| `vadinfo.VADTree` | Missing | `—` |
+| `vadinfo.VADWalk` | Missing | `—` |
+| `vboxinfo.QemuInfo` | Missing | `—` |
+| `vboxinfo.VBoxInfo` | Missing | `—` |
+| `verinfo.VerInfo` | Missing | `—` |
+| `vmwareinfo.VMwareInfo` | Missing | `—` |
+| `volshell.volshell` | Missing | `—` |
+| `win10cookie.Win10Cookie` | Missing | `—` |
+
+### Linux (72 command classes)
+
+| Volatility 2 command class | MAE status | MAE path |
+|---|---|---|
+| `linux/apihooks.linux_apihooks` | Missing | `—` |
+| `linux/arp.linux_arp` | Missing | `—` |
+| `linux/aslr_shift.linux_aslr_shift` | Missing | `—` |
+| `linux/banner.linux_banner` | Partial | `linux-banner` |
+| `linux/bash.linux_bash` | Partial | `linux-bash-history` |
+| `linux/bash_hash.linux_bash_hash` | Partial | `linux-bash-hash` |
+| `linux/check_afinfo.linux_check_afinfo` | Missing | `—` |
+| `linux/check_creds.linux_check_creds` | Missing | `—` |
+| `linux/check_evt_arm.linux_check_evt_arm` | Missing | `—` |
+| `linux/check_fops.linux_check_fop` | Missing | `—` |
+| `linux/check_idt.linux_check_idt` | Missing | `—` |
+| `linux/check_inline_kernel.linux_check_inline_kernel` | Missing | `—` |
+| `linux/check_modules.linux_check_modules` | Partial | `linux-modules (not sysfs comparison)` |
+| `linux/check_syscall.linux_check_syscall` | Missing | `—` |
+| `linux/check_syscall_arm.linux_check_syscall_arm` | Missing | `—` |
+| `linux/cpuinfo.linux_cpuinfo` | Missing | `—` |
+| `linux/dentry_cache.linux_dentry_cache` | Missing | `—` |
+| `linux/dmesg.linux_dmesg` | Partial | `linux-dmesg` |
+| `linux/dump_map.linux_dump_map` | Missing | `—` |
+| `linux/elfs.linux_elfs` | Partial | `files (not per-process mapped ELF enumeration)` |
+| `linux/enumerate_files.linux_enumerate_files` | Partial | `linux-find-files` |
+| `linux/find_file.linux_find_file` | Partial | `linux-find-files` |
+| `linux/getcwd.linux_getcwd` | Missing | `—` |
+| `linux/hidden_modules.linux_hidden_modules` | Partial | `linux-modules (candidate scan and active-list evidence)` |
+| `linux/ifconfig.linux_ifconfig` | Partial (x86_64 ISF path; no image comparison yet) | `linux-network-interfaces` |
+| `linux/info_regs.linux_info_regs` | Missing | `—` |
+| `linux/iomem.linux_iomem` | Partial (x86_64 only; i386 layout is unsupported) | `linux-iomem` |
+| `linux/kernel_opened_files.linux_kernel_opened_files` | Missing | `—` |
+| `linux/keyboard_notifiers.linux_keyboard_notifiers` | Missing | `—` |
+| `linux/ld_env.linux_dynamic_env` | Missing | `—` |
+| `linux/ldrmodules.linux_ldrmodules` | Missing | `—` |
+| `linux/libc_env.linux_bash_env` | Missing | `—` |
+| `linux/library_list.linux_library_list` | Missing | `—` |
+| `linux/librarydump.linux_librarydump` | Missing | `—` |
+| `linux/lime.LiMEInfo` | Missing | `—` |
+| `linux/linux_strings.linux_strings` | Missing | `—` |
+| `linux/linux_truecrypt.linux_truecrypt_passphrase` | Missing | `—` |
+| `linux/linux_volshell.linux_volshell` | Missing | `—` |
+| `linux/linux_yarascan.linux_yarascan` | Missing | `—` |
+| `linux/list_raw.linux_list_raw` | Missing | `—` |
+| `linux/lsmod.linux_lsmod` | Partial | `linux-modules` |
+| `linux/lsmod.linux_moddump` | Missing | `—` |
+| `linux/lsof.linux_lsof` | Partial | `linux-files` |
+| `linux/malfind.linux_malfind` | Missing | `—` |
+| `linux/mount.linux_mount` | Partial | `linux-find-files (mount-related paths)` |
+| `linux/mount_cache.linux_mount_cache` | Missing | `—` |
+| `linux/netfilter.linux_netfilter` | Missing | `—` |
+| `linux/netscan.linux_netscan` | Partial | `linux-tcp; linux-udp` |
+| `linux/netstat.linux_netstat` | Partial | `linux-tcp; linux-udp; linux-unix-sockets` |
+| `linux/pidhashtable.linux_pidhashtable` | Missing | `—` |
+| `linux/pkt_queues.linux_pkt_queues` | Missing | `—` |
+| `linux/plthook.linux_plthook` | Missing | `—` |
+| `linux/proc_maps.linux_proc_maps` | Partial | `linux-memory-regions` |
+| `linux/proc_maps_rb.linux_proc_maps_rb` | Missing | `—` |
+| `linux/procdump.linux_procdump` | Missing | `—` |
+| `linux/process_hollow.linux_process_hollow` | Missing | `—` |
+| `linux/psaux.linux_psaux` | Partial | `linux-process-memory` |
+| `linux/psenv.linux_psenv` | Partial | `linux-process-memory` |
+| `linux/pslist.linux_memmap` | Missing | `—` |
+| `linux/pslist.linux_pslist` | Partial | `linux-processes` |
+| `linux/pslist_cache.linux_pslist_cache` | Missing | `—` |
+| `linux/psscan.linux_psscan` | Partial | `linux-processes` |
+| `linux/pstree.linux_pstree` | Partial | `linux-pstree` (process leaders; Volatility 2 credential columns and full task tree semantics are not all present) |
+| `linux/psxview.linux_psxview` | Missing | `—` |
+| `linux/recover_filesystem.linux_recover_filesystem` | Missing | `—` |
+| `linux/route_cache.linux_route_cache` | Missing | `—` |
+| `linux/sk_buff_cache.linux_sk_buff_cache` | Missing | `—` |
+| `linux/slab_info.linux_slabinfo` | Missing | `—` |
+| `linux/threads.linux_threads` | Missing | `—` |
+| `linux/tmpfs.linux_tmpfs` | Missing | `—` |
+| `linux/tty_check.linux_check_tty` | Missing | `—` |
+| `linux/vma_cache.linux_vma_cache` | Missing | `—` |
+
+### Mac (77 command classes)
+
+| Volatility 2 command class | MAE status | MAE path |
+|---|---|---|
+| `mac/adiummsgs.mac_adium` | Missing | `—` |
+| `mac/apihooks.mac_apihooks` | Missing | `—` |
+| `mac/apihooks_kernel.mac_apihooks_kernel` | Missing | `—` |
+| `mac/arp.mac_arp` | Missing | `—` |
+| `mac/bash.mac_bash` | Missing | `—` |
+| `mac/bash_env.mac_bash_env` | Missing | `—` |
+| `mac/bash_hash.mac_bash_hash` | Missing | `—` |
+| `mac/calendar.mac_calendar` | Missing | `—` |
+| `mac/check_fop.mac_check_fop` | Missing | `—` |
+| `mac/check_mig_table.mac_check_mig_table` | Missing | `—` |
+| `mac/check_syscall_shadow.mac_check_syscall_shadow` | Missing | `—` |
+| `mac/check_syscall_table.mac_check_syscalls` | Missing | `—` |
+| `mac/check_sysctl.mac_check_sysctl` | Missing | `—` |
+| `mac/check_trap_table.mac_check_trap_table` | Missing | `—` |
+| `mac/classes.mac_kernel_classes` | Missing | `—` |
+| `mac/compressed_swap.mac_compressed_swap` | Missing | `—` |
+| `mac/contacts.mac_contacts` | Missing | `—` |
+| `mac/dead_procs.mac_dead_procs` | Missing | `—` |
+| `mac/dead_sockets.mac_dead_sockets` | Missing | `—` |
+| `mac/dead_vnodes.mac_dead_vnodes` | Missing | `—` |
+| `mac/devfs.mac_devfs` | Missing | `—` |
+| `mac/dlyd_maps.mac_dyld_maps` | Missing | `—` |
+| `mac/dmesg.mac_dmesg` | Implemented, parity pending | `macos-dmesg` |
+| `mac/dump_files.mac_dump_file` | Missing | `—` |
+| `mac/dump_map.mac_dump_maps` | Missing | `—` |
+| `mac/find_aslr_shift.mac_find_aslr_shift` | Missing | `—` |
+| `mac/get_profile.mac_get_profile` | Missing | `—` |
+| `mac/gkextmap.mac_lsmod_kext_map` | Missing | `—` |
+| `mac/ifconfig.mac_ifconfig` | Partial (x86_64 profile only; no image comparison yet) | `macos-ifconfig` |
+| `mac/interest_handlers.mac_interest_handlers` | Missing | `—` |
+| `mac/ip_filters.mac_ip_filters` | Missing | `—` |
+| `mac/kevents.mac_kevents` | Missing | `—` |
+| `mac/keychaindump.mac_keychaindump` | Missing | `—` |
+| `mac/ldrmodules.mac_ldrmodules` | Missing | `—` |
+| `mac/librarydump.mac_librarydump` | Missing | `—` |
+| `mac/list_files.mac_list_files` | Missing | `—` |
+| `mac/list_kauth_listeners.mac_list_kauth_listeners` | Missing | `—` |
+| `mac/list_kauth_scopes.mac_list_kauth_scopes` | Missing | `—` |
+| `mac/list_raw.mac_list_raw` | Missing | `—` |
+| `mac/list_zones.mac_list_zones` | Missing | `—` |
+| `mac/lsmod.mac_lsmod` | Missing | `—` |
+| `mac/lsmod_iokit.mac_lsmod_iokit` | Missing | `—` |
+| `mac/lsof.mac_lsof` | Missing | `—` |
+| `mac/mac_strings.mac_strings` | Missing | `—` |
+| `mac/mac_volshell.mac_volshell` | Missing | `—` |
+| `mac/mac_yarascan.mac_yarascan` | Missing | `—` |
+| `mac/machine_info.mac_machine_info` | Missing | `—` |
+| `mac/malfind.mac_malfind` | Missing | `—` |
+| `mac/memdump.mac_memdump` | Missing | `—` |
+| `mac/moddump.mac_moddump` | Missing | `—` |
+| `mac/mount.mac_mount` | Missing | `—` |
+| `mac/netconns.mac_network_conns` | Partial | `macos-network` |
+| `mac/netstat.mac_netstat` | Partial | `macos-network` |
+| `mac/notesapp.mac_notesapp` | Missing | `—` |
+| `mac/notifiers.mac_notifiers` | Missing | `—` |
+| `mac/orphan_threads.mac_orphan_threads` | Missing | `—` |
+| `mac/pgrp_hash_table.mac_pgrp_hash_table` | Missing | `—` |
+| `mac/pid_hash_table.mac_pid_hash_table` | Missing | `—` |
+| `mac/print_boot_cmdline.mac_print_boot_cmdline` | Missing | `—` |
+| `mac/proc_maps.mac_proc_maps` | Partial | `macos-memory-regions` |
+| `mac/procdump.mac_procdump` | Missing | `—` |
+| `mac/psaux.mac_psaux` | Partial | `macos-process-arguments` |
+| `mac/psenv.mac_psenv` | Partial | `macos-process-environment (initial stack only)` |
+| `mac/pslist.mac_pslist` | Partial | `macos-processes` |
+| `mac/pstasks.mac_tasks` | Missing | `—` |
+| `mac/pstree.mac_pstree` | Partial | `macos-pstree` (tree view; Volatility's UID/GID columns are not all present) |
+| `mac/psxview.mac_psxview` | Missing | `—` |
+| `mac/recover_filesystem.mac_recover_filesystem` | Missing | `—` |
+| `mac/route.mac_route` | Missing | `—` |
+| `mac/session_hash_table.mac_list_sessions` | Missing | `—` |
+| `mac/socket_filters.mac_socket_filters` | Missing | `—` |
+| `mac/threads.mac_threads` | Missing | `—` |
+| `mac/threads_simple.mac_threads_simple` | Missing | `—` |
+| `mac/timers.mac_timers` | Missing | `—` |
+| `mac/trustedbsd.mac_trustedbsd` | Missing | `—` |
+| `mac/version.mac_version` | Missing | `—` |
+| `mac/vfsevents.mac_vfsevents` | Missing | `—` |
+
+## Immediate gaps
+
+1. Image-compare Linux `iomem` and network-interface extraction on supported x86_64 captures, then compare macOS `dmesg`/`ifconfig` on the Mavericks capture; architecture limits and pending comparisons are recorded per row.
+2. Add and image-compare cross-view hidden-process checks for each supported OS; improve process-tree field and traversal parity.
+3. Fill common absent Windows, Linux, and macOS plugins, then keep this table synchronized with each release baseline.
+4. Continue mapping and implementing Volatility 2.6.1 plugins separately; matching Volatility 3 functionality does not prove legacy parity.

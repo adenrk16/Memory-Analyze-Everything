@@ -1,12 +1,10 @@
 # MAE — Memory Analyze Everything
 
-MAE extracts evidence from memory images using a fast, standalone Rust program. It does not require Volatility. Codex integration is optional: Codex can call MAE's local tools and explain their results, while MAE itself does not use an AI API.
+MAE is a fast Rust tool for extracting information from memory images. It can run on its own or provide local tools to Codex. MAE does not send images to an AI service.
 
-> **Beta:** Linux x86_64 is the validated host platform. Extractor support depends on the image and available symbols. MAE reports partial or unsupported results instead of treating every empty result as a successful scan.
+> **Beta:** Linux x86_64 is the validated platform. Results depend on the image and available symbols; MAE reports when an extraction is partial or unsupported.
 
 ## Install
-
-See [INSTALL.md](INSTALL.md) for prerequisites and complete setup instructions. The short version:
 
 ```sh
 git clone https://github.com/adenrk16/Memory-Analyze-Everything.git mae
@@ -14,33 +12,29 @@ cd mae
 cargo build --release --locked
 ```
 
-Requires Rust 1.88 or later. Memory images are not included in the repository.
+Requires Rust 1.88 or later. See [INSTALL.md](INSTALL.md) for full setup instructions.
 
-## Try MAE
+## Run
 
 ```sh
 target/release/mae --help
-target/release/mae inspect /path/to/capture
-target/release/mae analyze /path/to/capture
+target/release/mae inspect /path/to/memory-image
+target/release/mae analyze /path/to/memory-image
 ```
 
-`inspect` identifies the image and reports what MAE can recognize. `analyze` runs the available general checks. Use `--json` for machine-readable output. Run a focused command, such as `mae processes`, when you want a specific result.
+Use `inspect` to identify a capture, `analyze` for a general report, or a focused command such as `processes` for specific evidence. Add `--json` for JSON output.
 
-## Connect Codex
-
-From the project directory, run:
+## Use with Codex (optional)
 
 ```sh
 ./scripts/setup-codex.sh
 codex -C "$PWD"
 ```
 
-The setup script builds MAE and creates a local project configuration for its MCP server. Trust the project when Codex asks. The server runs on your machine; MAE does not upload memory images.
+This builds MAE and connects its local tools to Codex. See [INSTALL.md](INSTALL.md) for prerequisites and details.
 
-## Learn more
+## More information
 
-- [Installation and beta feedback](INSTALL.md)
-- [Supported features and validation details](docs/technical-reference.md)
-- [Test corpus and reference data](tests/corpus/README.md)
-
-MAE's extractors return evidence and limits. Codex can interpret that evidence and request focused follow-up scans; it cannot make unsupported image layouts readable by itself.
+- [Supported features and limitations](docs/technical-reference.md)
+- [Volatility plugin parity tracker](docs/volatility-parity.md)
+- [Test corpus](tests/corpus/README.md)

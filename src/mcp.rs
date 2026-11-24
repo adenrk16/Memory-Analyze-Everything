@@ -11,19 +11,26 @@ use crate::linux_bash_history::{scan_linux_bash_hash, scan_linux_bash_history};
 use crate::linux_dmesg::scan_linux_dmesg;
 use crate::linux_file_descriptors::scan_linux_file_descriptors;
 use crate::linux_find_file::scan_linux_find_files;
+use crate::linux_iomem::scan_linux_iomem;
 use crate::linux_memory_regions::scan_linux_memory_regions;
 use crate::linux_modules::scan_linux_modules;
 use crate::linux_network::{scan_linux_tcp, scan_linux_udp};
+use crate::linux_network_interfaces::scan_linux_network_interfaces;
 use crate::linux_page_cache::{export_linux_page_cache, scan_linux_page_cache};
 use crate::linux_process_memory::scan_linux_process_memory;
 use crate::linux_processes::scan_linux_processes;
 use crate::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
+use crate::macos_dmesg::scan_macos_dmesg;
 use crate::macos_dyld_maps::scan_macos_dyld_maps;
+use crate::macos_ifconfig::scan_macos_ifconfig;
 use crate::macos_memory_regions::scan_macos_memory_regions;
 use crate::macos_network::scan_macos_network;
 use crate::macos_process_arguments::scan_macos_process_arguments;
 use crate::macos_process_environment::scan_macos_process_environment;
 use crate::macos_processes::scan_macos_processes;
+use crate::process_tree::{
+    scan_linux_process_tree, scan_macos_process_tree, scan_windows_process_tree,
+};
 use crate::search::{SearchEncoding, search_image};
 use crate::strings::extract_image_strings;
 use crate::windows_atoms::scan_windows_atoms;
@@ -325,8 +332,33 @@ fn tool_definitions() -> Vec<Value> {
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}} ,"required":["path"],"additionalProperties":false}),
         ),
         tool(
+            "mae_linux_iomem",
+            "Recover Linux kernel I/O resource ranges similar to /proc/iomem using the exact-release profile and relocated iomem_resource symbol. Returns the resource hierarchy, start/end addresses, profile source, and bounded cycle/read diagnostics. Requires a supported x86_64 kernel page-table path.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_network_interfaces",
+            "Recover Linux namespace-scoped network interfaces, link flags, MAC addresses, qdisc details, and IPv4/IPv6 addresses from exact-release ISF layouts. Reports bounded list/read diagnostics; the current traversal requires x86_64 page-table and KASLR resolution, and profile-dependent fields remain unavailable when absent.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
             "mae_macos_processes",
             "Recover macOS process records by matching an installed or automatically downloaded, hash-verified kernel ISF to the exact in-image Darwin banner, validating the kernel version and captured BootPML4/IdlePML4 roots, then walking the profile-described allproc list. The validated initial path covers Mavericks 10.9.3 x64; unavailable symbols, incomplete list reads, and result bounds are disclosed. Other macOS releases and additional kernel artifacts are not yet corpus-validated.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_pstree",
+            "Render recovered Linux process leaders as a bounded parent/child tree. Reports candidate offsets, active-list membership, duplicate or missing PID relationships, cycles, and source scan status; unknown parents are shown as roots with diagnostics.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_pstree",
+            "Render recovered Windows EPROCESS candidates as a bounded parent/child tree. Reports candidate offsets, active-list membership, duplicate or missing PID relationships, cycles, selected layout, and source scan status; unresolved entries remain visible with diagnostics.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_pstree",
+            "Render macOS allproc records as a bounded parent/child tree. Reports kernel addresses, duplicate or missing PID relationships, cycles, symbol source, and source list status; unresolved entries remain visible with diagnostics.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -353,6 +385,16 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_network",
             "Recover global TCP, UDP, and raw IPv4/IPv6 PCB records from the exact-banner macOS kernel ISF. Returns endpoints, ports, TCP states, and bounded diagnostics. Kernel PCB records do not identify owning processes and may be stale; validated on Mavericks 10.9.3 x64.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_dmesg",
+            "Recover the XNU kernel message ring from msgbufp using the exact-banner macOS ISF. Returns lines in circular-buffer order, the kernel banner, symbol source, ring metadata, and bounded diagnostics. The available profile describes Mavericks 10.9.3 x64; other layouts remain unverified.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_ifconfig",
+            "Recover macOS network interfaces, IPv4/IPv6 addresses, link-layer addresses, and promiscuous flags from the exact-banner XNU ISF. Uses bounded queue walks and reports list and read diagnostics; the available profile describes Mavericks 10.9.3 x64 and other layouts remain unverified.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_process_memory",
@@ -946,6 +988,56 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_linux_processes(&image, max_results)?)?
         }
+        "mae_linux_iomem" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_iomem(&image, max_results)?)?
+        }
+        "mae_linux_network_interfaces" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 10_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_network_interfaces(&image, max_results)?)?
+        }
+        "mae_linux_pstree" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_process_tree(&image, max_results)?)?
+        }
+        "mae_windows_pstree" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_process_tree(&image, max_results)?)?
+        }
+        "mae_macos_pstree" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_process_tree(&image, max_results)?)?
+        }
         "mae_macos_processes" => {
             let path = required_str(&args, "path")?;
             let max_results = args
@@ -1039,6 +1131,26 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_network(&image, max_results, None)?)?
+        }
+        "mae_macos_dmesg" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_dmesg(&image, max_results, None)?)?
+        }
+        "mae_macos_ifconfig" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 10_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_ifconfig(&image, max_results, None)?)?
         }
         "mae_linux_process_memory" => {
             let path = required_str(&args, "path")?;

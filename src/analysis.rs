@@ -12,13 +12,17 @@ use crate::linux_bash_history::scan_linux_bash_history_with_tasks;
 use crate::linux_dmesg::scan_linux_dmesg_with_tasks;
 use crate::linux_file_descriptors::scan_linux_file_descriptors;
 use crate::linux_find_file::scan_linux_find_files;
+use crate::linux_iomem::scan_linux_iomem_with_tasks;
 use crate::linux_memory_regions::scan_linux_memory_regions;
 use crate::linux_modules::scan_linux_modules;
 use crate::linux_network::scan_linux_network_with_context;
+use crate::linux_network_interfaces::scan_linux_network_interfaces_with_tasks;
 use crate::linux_process_memory::scan_linux_process_memory;
 use crate::linux_processes::scan_linux_processes;
 use crate::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
+use crate::macos_dmesg::scan_macos_dmesg;
 use crate::macos_dyld_maps::scan_macos_dyld_maps;
+use crate::macos_ifconfig::scan_macos_ifconfig;
 use crate::macos_memory_regions::scan_macos_memory_regions;
 use crate::macos_network::scan_macos_network;
 use crate::macos_process_arguments::scan_macos_process_arguments;
@@ -297,6 +301,41 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                     .map(str::to_string)
                     .collect(),
                 limitations: dmesg.limitations.iter().map(|item| (*item).to_string()).collect(),
+            });
+            let iomem = scan_linux_iomem_with_tasks(&image, &processes, 10_000)?;
+            completed_checks.extend(iomem.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: iomem.extractor.to_string(),
+                status: iomem.status.to_string(),
+                count: iomem.resource_count,
+                partial_count: usize::from(iomem.status != "complete"),
+                truncated: iomem.truncated,
+                profile_source: iomem.profile_source.clone(),
+                examples: iomem
+                    .resources
+                    .iter()
+                    .take(10)
+                    .map(|resource| format!("{}{} 0x{:x}-0x{:x} resource_va=0x{:x}", "  ".repeat(resource.depth), resource.name.as_deref().unwrap_or("<unreadable>"), resource.start, resource.end, resource.kernel_virtual_address))
+                    .collect(),
+                limitations: iomem.limitations.clone(),
+            });
+            let network_interfaces =
+                scan_linux_network_interfaces_with_tasks(&image, &processes, 10_000)?;
+            completed_checks.extend(network_interfaces.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: network_interfaces.extractor.to_string(),
+                status: network_interfaces.status.to_string(),
+                count: network_interfaces.interface_count,
+                partial_count: usize::from(network_interfaces.status != "complete"),
+                truncated: network_interfaces.truncated,
+                profile_source: network_interfaces.profile_source.clone(),
+                examples: network_interfaces
+                    .interfaces
+                    .iter()
+                    .take(10)
+                    .map(|interface| format!("{} index={} mac={} state={} addresses={}", interface.name, interface.ifindex, interface.mac_address.as_deref().unwrap_or("unavailable"), interface.operational_state.as_deref().unwrap_or("unknown"), interface.addresses.iter().map(|address| format!("{}/{}", address.address, address.prefix_length)).collect::<Vec<_>>().join(",")))
+                    .collect(),
+                limitations: network_interfaces.limitations.clone(),
             });
             let mut process_examples = processes.tasks.iter().collect::<Vec<_>>();
             process_examples.sort_by_key(|task| task.active_list_member != Some(true));
@@ -1804,6 +1843,18 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                     .collect(),
                 limitations: processes.limitations.clone(),
             });
+            let dmesg = scan_macos_dmesg(&image, 10_000, None)?;
+            completed_checks.extend(dmesg.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: dmesg.extractor.to_string(),
+                status: dmesg.status.to_string(),
+                count: dmesg.line_count,
+                partial_count: usize::from(dmesg.status != "complete"),
+                truncated: dmesg.truncated,
+                profile_source: dmesg.symbol_source.clone(),
+                examples: dmesg.lines.iter().take(10).cloned().collect(),
+                limitations: dmesg.limitations.clone(),
+            });
             let arguments = scan_macos_process_arguments(&image, None, 10_000, None)?;
             completed_checks.extend(arguments.completed_checks.iter().cloned());
             artifact_summaries.push(ArtifactSummary {
@@ -1889,8 +1940,20 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                 examples: network.connections.iter().take(10).map(|connection| format!("{} {}:{} -> {}:{} {}", connection.protocol, connection.local_address, connection.local_port, connection.remote_address, connection.remote_port, connection.state)).collect(),
                 limitations: network.limitations.clone(),
             });
+            let interfaces = scan_macos_ifconfig(&image, 10_000, None)?;
+            completed_checks.extend(interfaces.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: interfaces.extractor.to_string(),
+                status: interfaces.status.to_string(),
+                count: interfaces.interface_count,
+                partial_count: usize::from(interfaces.status != "complete"),
+                truncated: interfaces.truncated,
+                profile_source: interfaces.symbol_source.clone(),
+                examples: interfaces.interfaces.iter().take(10).map(|interface| format!("{}{} mac={} addresses={}", interface.name, interface.unit, interface.mac_address.as_deref().unwrap_or("unavailable"), interface.addresses.iter().filter_map(|address| address.address.as_deref()).collect::<Vec<_>>().join(","))).collect(),
+                limitations: interfaces.limitations.clone(),
+            });
             limitations.push(
-                "Native macOS coverage currently validates the exact Mavericks 10.9.3 x64 ISF, walks allproc, vm_map, dyld image metadata, and global TCP/UDP/raw PCB lists, and recovers process arguments and initial-stack environment strings; runtime environment changes, mapped-file paths, PCB process ownership, and other kernel artifacts remain unsupported.".to_string(),
+                "Native macOS coverage currently validates the exact Mavericks 10.9.3 x64 ISF, walks allproc, the XNU kernel message ring, vm_map, dyld image metadata, network interface queues, and global TCP/UDP/raw PCB lists, and recovers process arguments and initial-stack environment strings; runtime environment changes, mapped-file paths, PCB process ownership, and other kernel artifacts remain unsupported.".to_string(),
             );
         }
         None => limitations.push(
@@ -2096,6 +2159,7 @@ mod tests {
                         | "macos_memory_regions"
                         | "macos_dyld_maps"
                         | "macos_network"
+                        | "macos_ifconfig"
                 )
         }));
         assert!(report.limitations.iter().any(|item| {
