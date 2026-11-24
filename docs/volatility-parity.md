@@ -17,7 +17,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `frameworkinfo.FrameworkInfo` | Missing | — |
 | `isfinfo.IsfInfo` | Missing | — |
 | `layerwriter.LayerWriter` | Missing | — |
-| `regexscan.RegExScan` | Missing | — |
+| `regexscan.RegExScan` | Partial (Rust regex syntax; no look-around/backreferences; no image comparison) | `regex-scan` |
 | `timeliner.Timeliner` | Missing | — |
 | `vmscan.Vmscan` | Missing | — |
 | `yarascan` | Missing (optional dependency prevented Volatility from loading it in the inventory host) | — |
@@ -135,26 +135,26 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | Volatility 3 plugin | MAE status | MAE path |
 |---|---|---|
 | `linux.bash.Bash` | Partial | `linux-bash-history` |
-| `linux.boottime.Boottime` | Missing | `—` |
+| `linux.boottime.Boottime` | Partial (x86_64 ISF only; namespace rows when exact task/time_namespace layouts are present; no image comparison) | `linux-boottime` |
 | `linux.capabilities.Capabilities` | Partial | `linux-processes (capability fields)` |
 | `linux.check_afinfo.Check_afinfo` | Missing | `—` |
-| `linux.check_creds.Check_creds` | Missing | `—` |
+| `linux.check_creds.Check_creds` | Partial (active-task shared credential pointers; no image comparison) | `linux-check-creds` |
 | `linux.check_idt.Check_idt` | Missing | `—` |
 | `linux.check_modules.Check_modules` | Missing | `—` |
 | `linux.check_syscall.Check_syscall` | Missing | `—` |
 | `linux.ebpf.EBPF` | Missing | `—` |
-| `linux.elfs.Elfs` | Partial | `files (image-level ELF candidates; no per-process mapping)` |
+| `linux.elfs.Elfs` | Partial (per-process VMA start ELF ident; no program-header validation, dump, or image comparison) | `linux-elfs` |
 | `linux.envars.Envars` | Partial | `linux-process-memory` |
 | `linux.graphics.fbdev.Fbdev` | Missing | `—` |
 | `linux.hidden_modules.Hidden_modules` | Missing | `—` |
 | `linux.iomem.IOMem` | Partial (x86_64 only; i386 layout is unsupported) | `linux-iomem` |
 | `linux.ip.Addr` | Partial (x86_64 ISF path; no image comparison yet) | `linux-network-interfaces` |
 | `linux.ip.Link` | Partial (x86_64 ISF path; no image comparison yet) | `linux-network-interfaces` |
-| `linux.kallsyms.Kallsyms` | Missing | `—` |
+| `linux.kallsyms.Kallsyms` | Partial (core symbols only; no module/BPF/ftrace symbols or image comparison) | `linux-kallsyms` |
 | `linux.keyboard_notifiers.Keyboard_notifiers` | Missing | `—` |
 | `linux.kmsg.Kmsg` | Partial | `linux-dmesg` |
-| `linux.kthreads.Kthreads` | Missing | `—` |
-| `linux.library_list.LibraryList` | Missing | `—` |
+| `linux.kthreads.Kthreads` | Partial (x86_64; handler addresses only; no module/symbol lookup or image comparison) | `linux-kthreads` |
+| `linux.library_list.LibraryList` | Partial (ELF dynamic-table/link_map traversal; no image comparison) | `linux-library-list` |
 | `linux.lsmod.Lsmod` | Partial | `linux-modules` |
 | `linux.lsof.Lsof` | Partial | `linux-files` |
 | `linux.malfind.Malfind` | Missing | `—` |
@@ -177,22 +177,22 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.pagecache.Files` | Partial | `linux-page-cache; linux-export-cached-file` |
 | `linux.pagecache.InodePages` | Partial | `linux-page-cache` |
 | `linux.pagecache.RecoverFs` | Missing | `—` |
-| `linux.pidhashtable.PIDHashTable` | Missing | `—` |
+| `linux.pidhashtable.PIDHashTable` | Partial (XArray-backed init PID namespace IDR; no old pid_hash/radix-tree path or image comparison) | `linux-pid-hash-table` |
 | `linux.proc.Maps` | Partial | `linux-memory-regions` |
 | `linux.psaux.PsAux` | Partial | `linux-process-memory` |
 | `linux.pscallstack.PsCallStack` | Missing | `—` |
 | `linux.pslist.PsList` | Partial | `linux-processes` |
 | `linux.psscan.PsScan` | Partial | `linux-processes` |
 | `linux.pstree.PsTree` | Partial | `linux-pstree` (process leaders; optional thread rows are not implemented) |
-| `linux.ptrace.Ptrace` | Missing | `—` |
+| `linux.ptrace.Ptrace` | Partial (profile-described task relationships; no image comparison) | `linux-ptrace` |
 | `linux.sockscan.Sockscan` | Partial | `linux-tcp; linux-udp; linux-unix-sockets` |
 | `linux.sockstat.Sockstat` | Partial | `linux-tcp; linux-udp; linux-unix-sockets` |
 | `linux.tracing.ftrace.CheckFtrace` | Missing | `—` |
 | `linux.tracing.perf_events.PerfEvents` | Missing | `—` |
 | `linux.tracing.tracepoints.CheckTracepoints` | Missing | `—` |
 | `linux.tty_check.tty_check` | Missing | `—` |
-| `linux.vmaregexscan.VmaRegExScan` | Missing | `—` |
-| `linux.vmcoreinfo.VMCoreInfo` | Partial | `VMCOREINFO is used internally; no standalone report` |
+| `linux.vmaregexscan.VmaRegExScan` | Partial (Rust regex syntax; 64 MiB per-VMA scan cap; no image comparison) | `linux-vma-regex-scan` |
+| `linux.vmcoreinfo.VMCoreInfo` | Partial (validated ELF-note scan; file offsets, no image comparison) | `linux-vmcoreinfo` |
 | `linux.vmayarascan` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 
 ## Mac plugins (23)
@@ -359,7 +359,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/bash.linux_bash` | Partial | `linux-bash-history` |
 | `linux/bash_hash.linux_bash_hash` | Partial | `linux-bash-hash` |
 | `linux/check_afinfo.linux_check_afinfo` | Missing | `—` |
-| `linux/check_creds.linux_check_creds` | Missing | `—` |
+| `linux/check_creds.linux_check_creds` | Partial (active-task shared credential pointers; no image comparison) | `linux-check-creds` |
 | `linux/check_evt_arm.linux_check_evt_arm` | Missing | `—` |
 | `linux/check_fops.linux_check_fop` | Missing | `—` |
 | `linux/check_idt.linux_check_idt` | Missing | `—` |
@@ -401,7 +401,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/netfilter.linux_netfilter` | Missing | `—` |
 | `linux/netscan.linux_netscan` | Partial | `linux-tcp; linux-udp` |
 | `linux/netstat.linux_netstat` | Partial | `linux-tcp; linux-udp; linux-unix-sockets` |
-| `linux/pidhashtable.linux_pidhashtable` | Missing | `—` |
+| `linux/pidhashtable.linux_pidhashtable` | Partial (XArray-backed initial PID namespace enumeration; no legacy pid_hash/radix-tree path or image comparison) | `linux-pid-hash-table` |
 | `linux/pkt_queues.linux_pkt_queues` | Missing | `—` |
 | `linux/plthook.linux_plthook` | Missing | `—` |
 | `linux/proc_maps.linux_proc_maps` | Partial | `linux-memory-regions` |

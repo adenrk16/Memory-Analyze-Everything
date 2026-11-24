@@ -1,12 +1,14 @@
 use anyhow::Result;
+use regex::bytes::Regex;
 use serde::Serialize;
 use std::collections::HashSet;
+use std::fmt::Write as _;
 
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
 use crate::linux_process_memory::{
     dwarf_member_offset, dwarf_structure_size, infer_direct_map_base, isf_member_offset,
-    isf_structure_size, read_pointer,
+    isf_structure_size, read_pointer, read_user_range,
 };
 use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, LinuxTask, parse_task_layout_from_profile,
@@ -19,6 +21,7 @@ const MAPLE_NODE_MASK: u64 = 0xff;
 const MAX_MOUNT_DEPTH: usize = 32;
 const MAX_DENTRY_DEPTH: usize = 128;
 const MAX_NAME_BYTES: usize = 4096;
+const MAX_REGEX_VMA_BYTES: usize = 64 * 1024 * 1024;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct LinuxMemoryRegion {
@@ -37,6 +40,8 @@ pub struct LinuxMemoryRegion {
     pub inode_kernel_address: Option<u64>,
     pub file_path: Option<String>,
     pub path_status: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub elf_header_valid: Option<bool>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -48,6 +53,81 @@ pub struct LinuxProcessRegionScan {
     pub status: &'static str,
     pub expected_region_count: Option<usize>,
     pub regions: Vec<LinuxMemoryRegion>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub regex_hits: Vec<LinuxVmaRegexHit>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub library_maps: Vec<LinuxLibraryMap>,
+    pub diagnostic: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxLibraryMap {
+    pub load_address: u64,
+    pub link_map_address: u64,
+    pub path: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxLibraryProcessScan {
+    pub pid: u32,
+    pub tgid: u32,
+    pub comm: String,
+    pub status: &'static str,
+    pub libraries: Vec<LinuxLibraryMap>,
+    pub diagnostic: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxLibraryListResult {
+    pub extractor: &'static str,
+    pub status: &'static str,
+    pub kernel_release: Option<String>,
+    pub profile_source: Option<String>,
+    pub active_list_status: &'static str,
+    pub active_list_count: Option<usize>,
+    pub pid_filter: Option<u32>,
+    pub processes: Vec<LinuxLibraryProcessScan>,
+    pub library_count: usize,
+    pub result_limit: usize,
+    pub truncated: bool,
+    pub completed_checks: Vec<String>,
+    pub limitations: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxVmaRegexHit {
+    pub virtual_address: u64,
+    pub match_length: usize,
+    pub text: String,
+    pub bytes_hex: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxVmaRegexScanResult {
+    pub extractor: &'static str,
+    pub status: &'static str,
+    pub pattern: String,
+    pub kernel_release: Option<String>,
+    pub profile_source: Option<String>,
+    pub active_list_status: &'static str,
+    pub active_list_count: Option<usize>,
+    pub pid_filter: Option<u32>,
+    pub processes: Vec<LinuxProcessRegexScan>,
+    pub hit_count: usize,
+    pub result_limit: usize,
+    pub context_limit: usize,
+    pub truncated: bool,
+    pub completed_checks: Vec<String>,
+    pub limitations: Vec<&'static str>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxProcessRegexScan {
+    pub pid: u32,
+    pub tgid: u32,
+    pub comm: String,
+    pub status: &'static str,
+    pub hits: Vec<LinuxVmaRegexHit>,
     pub diagnostic: Option<String>,
 }
 
@@ -80,6 +160,7 @@ struct RegionLayout {
     mm_start_brk: Option<usize>,
     mm_brk: Option<usize>,
     mm_start_stack: Option<usize>,
+    mm_pgd: Option<usize>,
     vma_size: usize,
     vm_start: usize,
     vm_end: usize,
@@ -112,6 +193,213 @@ pub fn scan_linux_memory_regions(
     tasks: &LinuxProcessResult,
     pid_filter: Option<u32>,
     max_results: usize,
+) -> Result<LinuxMemoryRegionResult> {
+    scan_linux_memory_regions_inner(image, tasks, pid_filter, max_results, false, false, None)
+}
+
+pub(crate) fn scan_linux_memory_regions_for_elfs(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    pid_filter: Option<u32>,
+    max_results: usize,
+) -> Result<LinuxMemoryRegionResult> {
+    scan_linux_memory_regions_inner(image, tasks, pid_filter, max_results, true, false, None)
+}
+
+/// Recover dynamic-loader link maps from ELF program headers at Linux VMA
+/// starts. This follows the same GOT-to-link_map method as Volatility 3.
+pub fn scan_linux_library_list(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    pid_filter: Option<u32>,
+    max_results: usize,
+) -> Result<LinuxLibraryListResult> {
+    let max_results = max_results.clamp(1, 100_000);
+    let mut regions =
+        scan_linux_memory_regions_inner(image, tasks, pid_filter, 100_000, false, true, None)?;
+    let mut remaining = max_results;
+    let mut truncated = false;
+    let mut processes = Vec::new();
+    for process in regions.processes.drain(..) {
+        let mut libraries = Vec::new();
+        for library in process.library_maps {
+            if remaining == 0 {
+                truncated = true;
+                break;
+            }
+            remaining -= 1;
+            libraries.push(library);
+        }
+        processes.push(LinuxLibraryProcessScan {
+            pid: process.pid,
+            tgid: process.tgid,
+            comm: process.comm,
+            status: process.status,
+            libraries,
+            diagnostic: process.diagnostic,
+        });
+        if remaining == 0 {
+            truncated = true;
+            break;
+        }
+    }
+    let library_count = processes
+        .iter()
+        .map(|process| process.libraries.len())
+        .sum();
+    if truncated {
+        regions.status = "incomplete";
+    }
+    let mut limitations = vec![
+        "Loader link maps report runtime linker state; they do not prove every library page is resident or executable.".into(),
+        "Only ELF images whose headers and dynamic tables are readable at recovered VMA starts can seed the link-map walk.".into(),
+        "The implementation follows Volatility's DT_PLTGOT second-entry method and has not yet been image-compared with Volatility.".into(),
+    ];
+    if regions.status != "found" {
+        limitations.push(format!(
+            "The underlying process memory-map scan returned status {}.",
+            regions.status
+        ));
+    }
+    if truncated {
+        limitations.push(format!(
+            "The library result limit {max_results} was reached."
+        ));
+    }
+    let status = if truncated {
+        "partial"
+    } else if regions.status == "found" && library_count == 0 {
+        "not_found"
+    } else {
+        regions.status
+    };
+    let mut completed_checks = vec![
+        "traversed profile-described Linux process VMAs and user page tables".into(),
+        "validated ELF headers, read PT_DYNAMIC entries, and followed unique loader link maps"
+            .into(),
+    ];
+    if library_count == 0 && status == "not_found" {
+        completed_checks.push(
+            "no nonzero loader link-map entries with readable library names were recovered".into(),
+        );
+    }
+    Ok(LinuxLibraryListResult {
+        extractor: "linux_library_list",
+        status,
+        kernel_release: regions.kernel_release,
+        profile_source: regions.profile_source,
+        active_list_status: regions.active_list_status,
+        active_list_count: regions.active_list_count,
+        pid_filter,
+        processes,
+        library_count,
+        result_limit: max_results,
+        truncated,
+        completed_checks,
+        limitations,
+    })
+}
+
+/// Scan each recovered process VMA for a byte regular expression using the
+/// process page tables. A VMA is read only when its full contents fit the
+/// bounded per-VMA scan size, so omitted ranges are reported incomplete.
+pub fn scan_linux_vma_regex(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    pid_filter: Option<u32>,
+    pattern: &str,
+    context_limit: usize,
+    max_results: usize,
+) -> Result<LinuxVmaRegexScanResult> {
+    use anyhow::{Context, bail};
+    if pattern.is_empty() {
+        bail!("regular expression cannot be empty");
+    }
+    let regex = regex::bytes::RegexBuilder::new(pattern)
+        .size_limit(64 * 1024 * 1024)
+        .dfa_size_limit(64 * 1024 * 1024)
+        .build()
+        .with_context(|| "invalid or excessively complex byte regular expression")?;
+    if regex.is_match(b"") {
+        bail!("regular expression matching an empty input is not supported");
+    }
+    let context_limit = context_limit.clamp(1, 1024 * 1024);
+    let max_results = max_results.clamp(1, 100_000);
+    let mut result = scan_linux_memory_regions_inner(
+        image,
+        tasks,
+        pid_filter,
+        100_000,
+        false,
+        false,
+        Some((&regex, context_limit, max_results)),
+    )?;
+    let mut remaining = max_results;
+    let mut truncated = false;
+    let mut processes = Vec::new();
+    for process in result.processes.drain(..) {
+        let mut hits = process.regex_hits;
+        if hits.len() > remaining {
+            hits.truncate(remaining);
+            truncated = true;
+        }
+        remaining = remaining.saturating_sub(hits.len());
+        let status = process.status;
+        let diagnostic = process.diagnostic;
+        processes.push(LinuxProcessRegexScan {
+            pid: process.pid,
+            tgid: process.tgid,
+            comm: process.comm,
+            status,
+            hits,
+            diagnostic,
+        });
+        if remaining == 0 {
+            truncated = true;
+            break;
+        }
+    }
+    let hit_count = processes.iter().map(|process| process.hits.len()).sum();
+    if truncated {
+        result.status = "incomplete";
+    }
+    Ok(LinuxVmaRegexScanResult {
+        extractor: "linux_vma_regex_scan",
+        status: if truncated { "partial" } else { result.status },
+        pattern: pattern.to_string(),
+        kernel_release: result.kernel_release,
+        profile_source: result.profile_source,
+        active_list_status: result.active_list_status,
+        active_list_count: result.active_list_count,
+        pid_filter,
+        processes,
+        hit_count,
+        result_limit: max_results,
+        context_limit,
+        truncated,
+        completed_checks: vec![
+            "recovered per-process VMAs and translated user pages through the process page tables"
+                .into(),
+            "scanned each fully readable VMA independently with a Rust byte regular expression"
+                .into(),
+        ],
+        limitations: vec![
+            "Rust regex syntax is used; look-around and backreferences are not supported.",
+            "A VMA larger than 64 MiB is not scanned; unreadable or oversized ranges are reported incomplete.",
+            "Matches do not cross VMA boundaries, and context is clipped to the configured byte limit.",
+            "The current implementation supports x86 and x86_64 user page tables; image comparison with Volatility is pending.",
+        ],
+    })
+}
+
+fn scan_linux_memory_regions_inner(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    pid_filter: Option<u32>,
+    max_results: usize,
+    inspect_elf_headers: bool,
+    inspect_library_maps: bool,
+    regex_scan: Option<(&Regex, usize, usize)>,
 ) -> Result<LinuxMemoryRegionResult> {
     let max_results = max_results.clamp(1, 100_000);
     let Some(release) = tasks.kernel_release.as_deref() else {
@@ -157,6 +445,7 @@ pub fn scan_linux_memory_regions(
             let mut seen_pids = HashSet::new();
             let mut truncated = false;
             let mut total_regions = 0usize;
+            let mut remaining_regex_hits = regex_scan.map(|(_, _, limit)| limit);
             let process_limit = max_results.min(tasks.tasks.len().max(1));
             for task in tasks.tasks.iter().filter(|task| {
                 task.pid == task.tgid && pid_filter.is_none_or(|pid| task.pid == pid)
@@ -175,6 +464,10 @@ pub fn scan_linux_memory_regions(
                     &layout,
                     direct_map_base,
                     remaining.min(MAX_VMAS_PER_PROCESS),
+                    inspect_elf_headers,
+                    inspect_library_maps,
+                    regex_scan.map(|(regex, context, _)| (regex, context)),
+                    &mut remaining_regex_hits,
                 );
                 total_regions = total_regions.saturating_add(scan.regions.len());
                 if total_regions >= max_results {
@@ -413,6 +706,10 @@ fn scan_process_regions(
     layout: &RegionLayout,
     direct_map_base: Option<u64>,
     max_regions: usize,
+    inspect_elf_headers: bool,
+    inspect_library_maps: bool,
+    regex_scan: Option<(&Regex, usize)>,
+    remaining_regex_hits: &mut Option<usize>,
 ) -> LinuxProcessRegionScan {
     let empty = |status, expected_region_count, diagnostic| LinuxProcessRegionScan {
         pid: task.pid,
@@ -422,6 +719,8 @@ fn scan_process_regions(
         status,
         expected_region_count,
         regions: Vec::new(),
+        regex_hits: Vec::new(),
+        library_maps: Vec::new(),
         diagnostic,
     };
     let Some(direct_map_base) = direct_map_base else {
@@ -468,6 +767,19 @@ fn scan_process_regions(
         .and_then(|offset| read_i32(&mm_bytes, offset))
         .and_then(|value| usize::try_from(value).ok())
         .filter(|value| *value <= MAX_VMAS_PER_PROCESS);
+    let user_root = if inspect_elf_headers || inspect_library_maps {
+        layout
+            .mm_pgd
+            .and_then(|offset| read_pointer(&mm_bytes, offset, layout.pointer_width))
+            .and_then(|root| root.checked_sub(direct_map_base))
+    } else {
+        regex_scan.and_then(|_| {
+            layout
+                .mm_pgd
+                .and_then(|offset| read_pointer(&mm_bytes, offset, layout.pointer_width))
+                .and_then(|root| root.checked_sub(direct_map_base))
+        })
+    };
     let (mut vma_addresses, mut diagnostic) =
         if let (Some(mmap_offset), Some(next_offset)) = (layout.mm_mmap, layout.vm_next) {
             let Some(head) = read_pointer(&mm_bytes, mmap_offset, layout.pointer_width) else {
@@ -510,9 +822,18 @@ fn scan_process_regions(
             .get_or_insert_with(|| "mm_struct reports VMAs but its tree/list is empty".into());
     }
     let mut regions = Vec::new();
+    let mut regex_hits = Vec::new();
+    let mut library_maps = Vec::new();
+    let mut seen_library_loads = HashSet::new();
     let mut visited = HashSet::new();
     let mut previous_end = 0u64;
     for current in vma_addresses {
+        if regex_scan.is_some() && *remaining_regex_hits == Some(0) {
+            diagnostic.get_or_insert_with(|| {
+                "regex result limit reached while walking process VMAs".into()
+            });
+            break;
+        }
         if regions.len() == max_regions {
             diagnostic = Some("per-process memory-region result limit reached".into());
             break;
@@ -583,6 +904,65 @@ fn scan_process_regions(
                 .unwrap_or((None, false))
         };
         let (permissions, shared) = decode_vm_flags(flags);
+        let elf_header_valid = if inspect_elf_headers {
+            user_root.and_then(|root| {
+                let end = start.checked_add(16)?;
+                read_user_range(
+                    image,
+                    root,
+                    layout.pointer_width,
+                    start,
+                    end,
+                    16,
+                    task.kernel_virtual_address.zip(task.physical_address),
+                )
+                .map(|header| {
+                    header.get(..4) == Some(b"\x7fELF")
+                        && header.get(4).is_some_and(|class| matches!(*class, 1 | 2))
+                        && header.get(5).is_some_and(|endian| matches!(*endian, 1 | 2))
+                        && header.get(6) == Some(&1)
+                })
+            })
+        } else {
+            None
+        };
+        if inspect_library_maps && user_root.is_none() {
+            diagnostic.get_or_insert_with(|| {
+                "process page-table root mm_struct.pgd is unavailable".into()
+            });
+        }
+        if inspect_library_maps {
+            match elf_header_validity_at_start(
+                image,
+                user_root,
+                layout.pointer_width,
+                start,
+                task.kernel_virtual_address.zip(task.physical_address),
+            ) {
+                Some(true) => {
+                    if let Some(root) = user_root {
+                        let (maps, library_diagnostic) = recover_elf_link_maps(
+                            image,
+                            root,
+                            layout.pointer_width,
+                            start,
+                            task.kernel_virtual_address.zip(task.physical_address),
+                            &mut seen_library_loads,
+                        );
+                        library_maps.extend(maps);
+                        if let Some(message) = library_diagnostic {
+                            diagnostic.get_or_insert(message);
+                        }
+                    }
+                }
+                Some(false) => {}
+                None => {
+                    diagnostic.get_or_insert_with(|| {
+                        format!("ELF header at VMA start 0x{start:x} is unreadable")
+                    });
+                }
+            }
+        }
         let file_offset = if file_pointer == 0 {
             0
         } else {
@@ -591,6 +971,54 @@ fn scan_process_regions(
         let mut mapping_name = file_path.clone();
         if mapping_name.is_none() && file_pointer == 0 {
             mapping_name = anonymous_mapping_name(&mm_bytes, layout, start, end);
+        }
+        if let (Some((regex, context_limit)), Some(root), Some(remaining)) =
+            (regex_scan, user_root, *remaining_regex_hits)
+            && remaining > 0
+        {
+            let size = usize::try_from(end - start).ok();
+            match size
+                .filter(|size| *size <= MAX_REGEX_VMA_BYTES)
+                .and_then(|size| {
+                    read_user_range(
+                        image,
+                        root,
+                        layout.pointer_width,
+                        start,
+                        end,
+                        size,
+                        task.kernel_virtual_address.zip(task.physical_address),
+                    )
+                }) {
+                Some(bytes) => {
+                    for found in regex.find_iter(&bytes) {
+                        if *remaining_regex_hits == Some(0) {
+                            break;
+                        }
+                        let context_end =
+                            found.start().saturating_add(context_limit).min(bytes.len());
+                        let context = &bytes[found.start()..context_end];
+                        let mut bytes_hex = String::with_capacity(context.len().saturating_mul(2));
+                        for byte in context {
+                            let _ = write!(&mut bytes_hex, "{byte:02x}");
+                        }
+                        regex_hits.push(LinuxVmaRegexHit {
+                            virtual_address: start.saturating_add(found.start() as u64),
+                            match_length: found.len(),
+                            text: String::from_utf8_lossy(context).into_owned(),
+                            bytes_hex,
+                        });
+                        if let Some(left) = remaining_regex_hits.as_mut() {
+                            *left = left.saturating_sub(1);
+                        }
+                    }
+                }
+                None => {
+                    diagnostic.get_or_insert_with(|| {
+                        format!("VMA 0x{start:x}-0x{end:x} is unreadable or exceeds the 64 MiB regex scan bound")
+                    });
+                }
+            }
         }
         regions.push(LinuxMemoryRegion {
             object_file_offset: image.page_frame_to_file_offset(vma_offset),
@@ -618,6 +1046,7 @@ fn scan_process_regions(
             } else {
                 "unavailable"
             },
+            elf_header_valid,
         });
     }
     if diagnostic.is_none()
@@ -641,8 +1070,362 @@ fn scan_process_regions(
         },
         expected_region_count: expected_count,
         regions,
+        regex_hits,
+        library_maps,
         diagnostic,
     }
+}
+
+fn elf_header_validity_at_start(
+    image: &MemoryImage,
+    root: Option<u64>,
+    pointer_width: usize,
+    start: u64,
+    known_kernel_mapping: Option<(u64, u64)>,
+) -> Option<bool> {
+    let header = read_user_range(
+        image,
+        root?,
+        pointer_width,
+        start,
+        start.checked_add(16)?,
+        16,
+        known_kernel_mapping,
+    )?;
+    Some(
+        header.get(..4) == Some(b"\x7fELF")
+            && header.get(4).is_some_and(|class| matches!(*class, 1 | 2))
+            && header.get(5).is_some_and(|endian| matches!(*endian, 1 | 2))
+            && header.get(6) == Some(&1),
+    )
+}
+
+fn recover_elf_link_maps(
+    image: &MemoryImage,
+    root: u64,
+    pointer_width: usize,
+    elf_address: u64,
+    known_kernel_mapping: Option<(u64, u64)>,
+    seen_load_addresses: &mut HashSet<u64>,
+) -> (Vec<LinuxLibraryMap>, Option<String>) {
+    if !matches!(pointer_width, 4 | 8) {
+        return (
+            Vec::new(),
+            Some("unsupported page-table pointer width for ELF link maps".into()),
+        );
+    }
+    let Some(ident_end) = elf_address.checked_add(16) else {
+        return (
+            Vec::new(),
+            Some("ELF identification address overflowed".into()),
+        );
+    };
+    let Some(ident) = read_user_range(
+        image,
+        root,
+        pointer_width,
+        elf_address,
+        ident_end,
+        16,
+        known_kernel_mapping,
+    ) else {
+        return (
+            Vec::new(),
+            Some(format!("ELF header at 0x{elf_address:x} is unreadable")),
+        );
+    };
+    let elf_width = match ident.get(4) {
+        Some(1) => 4,
+        Some(2) => 8,
+        _ => return (Vec::new(), Some("ELF class is unsupported".into())),
+    };
+    if ident.get(5) != Some(&1) {
+        return (
+            Vec::new(),
+            Some("big-endian ELF link maps are not supported by this x86/x86_64 reader".into()),
+        );
+    }
+    let is_64 = elf_width == 8;
+    let header_size = if is_64 { 64usize } else { 52usize };
+    let Some(header_end) = elf_address.checked_add(header_size as u64) else {
+        return (Vec::new(), Some("ELF header address overflowed".into()));
+    };
+    let Some(header) = read_user_range(
+        image,
+        root,
+        pointer_width,
+        elf_address,
+        header_end,
+        header_size,
+        known_kernel_mapping,
+    ) else {
+        return (
+            Vec::new(),
+            Some(format!("ELF header at 0x{elf_address:x} is unreadable")),
+        );
+    };
+    let Some(elf_type) = read_u16(&header, 16) else {
+        return (Vec::new(), Some("ELF type is unreadable".into()));
+    };
+    if !matches!(elf_type, 2 | 3) {
+        return (
+            Vec::new(),
+            Some(format!(
+                "ELF type {elf_type} is not a loaded executable or shared object"
+            )),
+        );
+    }
+    let (phoff, phentsize, phnum) = if is_64 {
+        (
+            read_u64(&header, 32),
+            read_u16(&header, 54).map(usize::from),
+            read_u16(&header, 56).map(usize::from),
+        )
+    } else {
+        (
+            read_u32(&header, 28).map(u64::from),
+            read_u16(&header, 42).map(usize::from),
+            read_u16(&header, 44).map(usize::from),
+        )
+    };
+    let (Some(phoff), Some(phentsize), Some(phnum)) = (phoff, phentsize, phnum) else {
+        return (
+            Vec::new(),
+            Some("ELF program-header metadata is unreadable".into()),
+        );
+    };
+    let expected_phdr_size = if is_64 { 56 } else { 32 };
+    if phentsize < expected_phdr_size || phnum == 0 || phnum > 4096 {
+        return (
+            Vec::new(),
+            Some("ELF program-header count or size is outside supported bounds".into()),
+        );
+    }
+    let Some(table_address) = elf_address.checked_add(phoff) else {
+        return (
+            Vec::new(),
+            Some("ELF program-header address overflowed".into()),
+        );
+    };
+    let Some(table_length) = phentsize.checked_mul(phnum) else {
+        return (
+            Vec::new(),
+            Some("ELF program-header table length overflowed".into()),
+        );
+    };
+    let Some(table_end) = table_address.checked_add(table_length as u64) else {
+        return (
+            Vec::new(),
+            Some("ELF program-header table end overflowed".into()),
+        );
+    };
+    let Some(program_headers) = read_user_range(
+        image,
+        root,
+        pointer_width,
+        table_address,
+        table_end,
+        1024 * 1024,
+        known_kernel_mapping,
+    ) else {
+        return (
+            Vec::new(),
+            Some("ELF program-header table is unreadable".into()),
+        );
+    };
+    let mut result = Vec::new();
+    let mut seen_link_maps = HashSet::new();
+    for index in 0..phnum {
+        let offset = index * phentsize;
+        if read_u32(&program_headers, offset) != Some(2) {
+            continue;
+        }
+        let (virtual_address, memory_size) = if is_64 {
+            (
+                read_u64(&program_headers, offset + 16),
+                read_u64(&program_headers, offset + 40),
+            )
+        } else {
+            (
+                read_u32(&program_headers, offset + 8).map(u64::from),
+                read_u32(&program_headers, offset + 20).map(u64::from),
+            )
+        };
+        let (Some(mut dynamic_address), Some(memory_size)) = (virtual_address, memory_size) else {
+            continue;
+        };
+        if elf_type == 3 {
+            let Some(relocated) = elf_address.checked_add(dynamic_address) else {
+                continue;
+            };
+            dynamic_address = relocated;
+        }
+        let max_dynamic_size = (if is_64 { 16usize } else { 8usize }) * 4096;
+        let dynamic_length = usize::try_from(memory_size)
+            .ok()
+            .filter(|length| *length > 0)
+            .map(|length| length.min(max_dynamic_size))
+            .unwrap_or(0);
+        if dynamic_length < if is_64 { 16 } else { 8 } {
+            continue;
+        }
+        let Some(dynamic_end) = dynamic_address.checked_add(dynamic_length as u64) else {
+            continue;
+        };
+        let Some(dynamic) = read_user_range(
+            image,
+            root,
+            pointer_width,
+            dynamic_address,
+            dynamic_end,
+            max_dynamic_size,
+            known_kernel_mapping,
+        ) else {
+            continue;
+        };
+        let entry_size = if is_64 { 16 } else { 8 };
+        for entry in dynamic.chunks_exact(entry_size) {
+            let Some(tag) = read_integer(entry, 0, elf_width) else {
+                break;
+            };
+            if tag == 0 {
+                break;
+            }
+            if tag != 3 {
+                continue;
+            }
+            let Some(got_address) = read_integer(entry, elf_width, elf_width) else {
+                continue;
+            };
+            let Some(link_pointer_address) = got_address.checked_add(elf_width as u64) else {
+                continue;
+            };
+            let Some(link_map_address) = read_user_pointer(
+                image,
+                root,
+                pointer_width,
+                elf_width,
+                link_pointer_address,
+                known_kernel_mapping,
+            ) else {
+                continue;
+            };
+            let link_map_size = elf_width * 5;
+            let mut current = link_map_address;
+            for _ in 0..4096 {
+                if current == 0 || !seen_link_maps.insert(current) {
+                    break;
+                }
+                let Some(link_map) = read_user_range(
+                    image,
+                    root,
+                    pointer_width,
+                    current,
+                    current.saturating_add(link_map_size as u64),
+                    link_map_size,
+                    known_kernel_mapping,
+                ) else {
+                    break;
+                };
+                let Some(load_address) = read_integer(&link_map, 0, elf_width) else {
+                    break;
+                };
+                let Some(name_pointer) = read_integer(&link_map, elf_width, elf_width) else {
+                    break;
+                };
+                let Some(next) = read_integer(&link_map, elf_width * 3, elf_width) else {
+                    break;
+                };
+                if load_address != 0
+                    && name_pointer != 0
+                    && seen_load_addresses.insert(load_address)
+                {
+                    if let Some(path) = read_user_c_string(
+                        image,
+                        root,
+                        pointer_width,
+                        name_pointer,
+                        known_kernel_mapping,
+                    ) {
+                        if !path.is_empty() {
+                            result.push(LinuxLibraryMap {
+                                load_address,
+                                link_map_address: current,
+                                path,
+                            });
+                        }
+                    }
+                }
+                current = next;
+            }
+        }
+    }
+    (result, None)
+}
+
+fn read_user_pointer(
+    image: &MemoryImage,
+    root: u64,
+    page_table_width: usize,
+    value_width: usize,
+    address: u64,
+    known_kernel_mapping: Option<(u64, u64)>,
+) -> Option<u64> {
+    let end = address.checked_add(value_width as u64)?;
+    let bytes = read_user_range(
+        image,
+        root,
+        page_table_width,
+        address,
+        end,
+        value_width,
+        known_kernel_mapping,
+    )?;
+    read_integer(&bytes, 0, value_width)
+}
+
+fn read_user_c_string(
+    image: &MemoryImage,
+    root: u64,
+    pointer_width: usize,
+    address: u64,
+    known_kernel_mapping: Option<(u64, u64)>,
+) -> Option<String> {
+    let end = address.checked_add(256)?;
+    let bytes = read_user_range(
+        image,
+        root,
+        pointer_width,
+        address,
+        end,
+        256,
+        known_kernel_mapping,
+    )?;
+    let length = bytes
+        .iter()
+        .position(|byte| *byte == 0)
+        .unwrap_or(bytes.len());
+    Some(String::from_utf8_lossy(&bytes[..length]).into_owned())
+}
+
+fn read_integer(bytes: &[u8], offset: usize, width: usize) -> Option<u64> {
+    match width {
+        4 => read_u32(bytes, offset).map(u64::from),
+        8 => read_u64(bytes, offset),
+        _ => None,
+    }
+}
+
+fn read_u16(bytes: &[u8], offset: usize) -> Option<u16> {
+    Some(u16::from_le_bytes(
+        bytes.get(offset..offset.checked_add(2)?)?.try_into().ok()?,
+    ))
+}
+
+fn read_u64(bytes: &[u8], offset: usize) -> Option<u64> {
+    Some(u64::from_le_bytes(
+        bytes.get(offset..offset.checked_add(8)?)?.try_into().ok()?,
+    ))
 }
 
 fn parse_region_layout(profile: &LinuxProfile) -> Option<RegionLayout> {
@@ -688,6 +1471,7 @@ fn parse_region_layout(profile: &LinuxProfile) -> Option<RegionLayout> {
         mm_start_brk: get("mm_struct", "start_brk"),
         mm_brk: get("mm_struct", "brk"),
         mm_start_stack: get("mm_struct", "start_stack"),
+        mm_pgd: get("mm_struct", "pgd"),
         vma_size: size("vm_area_struct")?,
         vm_start: get("vm_area_struct", "vm_start")?,
         vm_end: get("vm_area_struct", "vm_end")?,
@@ -1127,6 +1911,7 @@ mod tests {
             mm_start_brk: None,
             mm_brk: None,
             mm_start_stack: None,
+            mm_pgd: None,
             vma_size: 0,
             vm_start: 0,
             vm_end: 8,

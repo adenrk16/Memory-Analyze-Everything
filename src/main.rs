@@ -6,18 +6,28 @@ use mae::file_artifacts::{export_file_artifact, scan_file_artifacts};
 use mae::image::{MemoryImage, inspect_image};
 use mae::linux_banner::extract_linux_banners;
 use mae::linux_bash_history::{scan_linux_bash_hash, scan_linux_bash_history};
+use mae::linux_boottime::scan_linux_boottime;
+use mae::linux_check_creds::scan_linux_check_credentials;
 use mae::linux_dmesg::scan_linux_dmesg;
+use mae::linux_elfs::scan_linux_elfs;
 use mae::linux_file_descriptors::scan_linux_file_descriptors;
 use mae::linux_find_file::scan_linux_find_files;
 use mae::linux_iomem::scan_linux_iomem;
-use mae::linux_memory_regions::scan_linux_memory_regions;
+use mae::linux_kallsyms::scan_linux_kallsyms;
+use mae::linux_kthreads::scan_linux_kthreads;
+use mae::linux_memory_regions::{
+    scan_linux_library_list, scan_linux_memory_regions, scan_linux_vma_regex,
+};
 use mae::linux_modules::scan_linux_modules;
 use mae::linux_network::{scan_linux_tcp, scan_linux_udp};
 use mae::linux_network_interfaces::scan_linux_network_interfaces;
 use mae::linux_page_cache::{export_linux_page_cache, scan_linux_page_cache};
+use mae::linux_pidhashtable::scan_linux_pidhashtable;
 use mae::linux_process_memory::scan_linux_process_memory;
 use mae::linux_processes::scan_linux_processes;
+use mae::linux_ptrace::scan_linux_ptrace;
 use mae::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
+use mae::linux_vmcoreinfo::scan_linux_vmcoreinfo;
 use mae::macos_dmesg::scan_macos_dmesg;
 use mae::macos_dyld_maps::scan_macos_dyld_maps;
 use mae::macos_ifconfig::scan_macos_ifconfig;
@@ -30,6 +40,7 @@ use mae::process_memory_read::read_process_memory;
 use mae::process_tree::{
     ProcessTreeResult, scan_linux_process_tree, scan_macos_process_tree, scan_windows_process_tree,
 };
+use mae::regex_scan::regex_scan_image;
 use mae::search::{SearchEncoding, search_image};
 use mae::strings::{StringEncoding, extract_image_strings};
 use mae::windows_atoms::scan_windows_atoms;
@@ -161,6 +172,57 @@ enum Command {
     /// Recover Linux network interfaces and their IPv4/IPv6 addresses.
     LinuxNetworkInterfaces {
         image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover the Linux boot timestamp from the exact-release timekeeper.
+    LinuxBoottime {
+        image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover Linux kernel-thread candidates and kthread handler addresses.
+    LinuxKthreads {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Enumerate bounded core Linux kallsyms symbols.
+    LinuxKallsyms {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Find and parse Linux VMCOREINFO ELF notes in the image bytes.
+    LinuxVmcoreinfo {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_entries: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List mapped ELF images found in Linux process address spaces.
+    LinuxElfs {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan mapped memory bytes using a Rust byte regular expression.
+    RegexScan {
+        image: PathBuf,
+        pattern: String,
+        #[arg(long, default_value_t = 128)]
+        max_size: usize,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -308,6 +370,53 @@ enum Command {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan Linux process VMAs with a Rust byte regular expression.
+    LinuxVmaRegexScan {
+        image: PathBuf,
+        pattern: String,
+        #[arg(long)]
+        pid: Option<u32>,
+        #[arg(long, default_value_t = 128)]
+        max_size: usize,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover loader-reported Linux libraries from ELF link maps.
+    LinuxLibraryList {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect active Linux tasks for ptrace tracer and tracee relationships.
+    LinuxPtrace {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Enumerate tasks through the initial PID namespace's XArray IDR.
+    LinuxPidHashTable {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Find active Linux tasks that share the same credential object.
+    LinuxCheckCreds {
+        image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -1053,6 +1162,184 @@ fn main() -> Result<()> {
                 }
             }
         }
+        Command::LinuxBoottime { image, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_boottime(&image)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(boot_time) = report.boot_time_utc {
+                    println!("Boot time (UTC): {boot_time}");
+                }
+                println!("Time-namespace status: {}", report.time_namespace_status);
+                for entry in report.boot_times {
+                    println!(
+                        "Time namespace {:?} (representative PID {:?}): {}",
+                        entry.time_namespace_id, entry.representative_pid, entry.boot_time_utc
+                    );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxKthreads {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_kthreads(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                println!("Active-list status: {}", report.active_list_status);
+                println!("Kernel-thread candidates: {}", report.total_thread_count);
+                for thread in report.threads {
+                    println!(
+                        "tid={} name={} active={:?} handler={} physical={:?} diagnostic={}",
+                        thread.tid,
+                        thread.name,
+                        thread.active_list_member,
+                        thread.handler_address.map_or_else(
+                            || "unavailable".to_string(),
+                            |address| format!("0x{address:016x}")
+                        ),
+                        thread.task_physical_address,
+                        thread.diagnostic.as_deref().unwrap_or("none")
+                    );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxKallsyms {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_kallsyms(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                println!("Symbols recovered: {}", report.symbols.len());
+                println!("Total core symbols: {}", report.symbol_count);
+                for symbol in report.symbols {
+                    println!(
+                        "0x{:016x} {} size={} exported={:?} {}",
+                        symbol.address,
+                        symbol.symbol_type.unwrap_or('?'),
+                        symbol
+                            .size
+                            .map_or_else(|| "unknown".to_string(), |size| size.to_string()),
+                        symbol.exported,
+                        symbol.name
+                    );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxVmcoreinfo {
+            image,
+            max_entries,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_vmcoreinfo(&image, max_entries);
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("VMCOREINFO notes: {}", report.note_count);
+                println!("Entries: {}", report.entry_count);
+                for entry in report.entries {
+                    println!("0x{:x} {}={}", entry.note_offset, entry.key, entry.value);
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxElfs {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_elfs(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Active-list status: {}", report.active_list_status);
+                println!("ELF mappings: {}", report.mapping_count);
+                for mapping in report.mappings {
+                    println!(
+                        "pid={} process={} 0x{:x}-0x{:x} path={}",
+                        mapping.pid,
+                        mapping.process,
+                        mapping.start,
+                        mapping.end,
+                        mapping.path.as_deref().unwrap_or("unavailable")
+                    );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::RegexScan {
+            image,
+            pattern,
+            max_size,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = regex_scan_image(&image, &pattern, max_size, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Matches: {}", report.hit_count);
+                for hit in report.hits {
+                    println!(
+                        "file=0x{:x} physical={} length={} text={:?} hex={}",
+                        hit.file_offset,
+                        hit.physical_address.map_or_else(
+                            || "unknown".to_string(),
+                            |address| format!("0x{address:x}")
+                        ),
+                        hit.match_length,
+                        hit.text,
+                        hit.bytes_hex
+                    );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
         Command::LinuxPstree {
             image,
             max_results,
@@ -1557,6 +1844,163 @@ fn main() -> Result<()> {
                     }
                     if let Some(diagnostic) = process.diagnostic {
                         println!("PID {}: {diagnostic}", process.pid);
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxVmaRegexScan {
+            image,
+            pattern,
+            pid,
+            max_size,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            let report =
+                scan_linux_vma_regex(&image, &tasks, pid, &pattern, max_size, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Matches: {}", report.hit_count);
+                for process in report.processes {
+                    for hit in process.hits {
+                        println!(
+                            "PID {} ({}) 0x{:x}: {}",
+                            process.pid, process.comm, hit.virtual_address, hit.text
+                        );
+                    }
+                    if let Some(diagnostic) = process.diagnostic {
+                        println!("PID {}: {diagnostic}", process.pid);
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxLibraryList {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            let report = scan_linux_library_list(&image, &tasks, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Libraries recovered: {}", report.library_count);
+                for process in report.processes {
+                    for library in process.libraries {
+                        println!(
+                            "PID {} ({}) load=0x{:x} link_map=0x{:x} {}",
+                            process.pid,
+                            process.comm,
+                            library.load_address,
+                            library.link_map_address,
+                            library.path
+                        );
+                    }
+                    if let Some(diagnostic) = process.diagnostic {
+                        println!("PID {}: {diagnostic}", process.pid);
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxPtrace {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            let report = scan_linux_ptrace(&image, &tasks, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Ptrace relationships: {}", report.records.len());
+                for record in report.records {
+                    println!(
+                        "process={} tgid={} tid={} tracer={:?} tracee={:?} flags={} raw={:?}",
+                        record.process,
+                        record.tgid,
+                        record.tid,
+                        record.tracer_tid,
+                        record.tracee_tid,
+                        record.flags.as_deref().unwrap_or("not_applicable"),
+                        record.flags_raw
+                    );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxPidHashTable {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            let report = scan_linux_pidhashtable(&image, &tasks, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Implementation: {}", report.implementation);
+                println!("PID table tasks: {}", report.candidate_count);
+                for task in report.tasks {
+                    println!(
+                        "offset=0x{:x} PID={} TID={} PPID={:?} COMM={} active={:?}",
+                        task.task_address,
+                        task.pid,
+                        task.tid,
+                        task.parent_pid,
+                        task.comm,
+                        task.active_list_member
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxCheckCreds {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            let report = scan_linux_check_credentials(&image, &tasks, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Shared credential groups: {}",
+                    report.shared_credential_count
+                );
+                for group in report.shared_credential_groups {
+                    println!("cred=0x{:x}", group.credential_address);
+                    for task in group.tasks {
+                        println!("  PID {} TID {} {}", task.tgid, task.pid, task.comm);
                     }
                 }
                 for limitation in report.limitations {

@@ -535,7 +535,7 @@ fn translate_kernel_pointer(
     }
 }
 
-fn read_kernel_virtual_range(
+pub(crate) fn read_kernel_virtual_range(
     image: &MemoryImage,
     root: u64,
     direct_map: Option<u64>,

@@ -1,4 +1,6 @@
 use anyhow::Result;
+use memchr::memmem;
+use serde::Serialize;
 
 use crate::image::{ImageFormat, MemoryImage};
 use crate::x86_paging::{
@@ -8,6 +10,222 @@ use crate::x86_paging::{
 
 const ELF64_PROGRAM_HEADER_SIZE: usize = 56;
 const MAX_NOTE_SEGMENT_SIZE: usize = 16 * 1024 * 1024;
+const VMCOREINFO_NAME: &[u8] = b"VMCOREINFO\0";
+const VMCOREINFO_NAME_ALIGNED: &[u8] = b"VMCOREINFO\0\0";
+const MAX_VMCOREINFO_NOTES: usize = 128;
+const MAX_VMCOREINFO_CANDIDATES: usize = 10_000;
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxVmcoreinfoEntry {
+    pub note_offset: u64,
+    pub key: String,
+    pub value: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxVmcoreinfoResult {
+    pub extractor: &'static str,
+    pub status: &'static str,
+    pub note_count: usize,
+    pub entry_count: usize,
+    pub entries: Vec<LinuxVmcoreinfoEntry>,
+    pub candidate_count: usize,
+    pub result_limit: usize,
+    pub truncated: bool,
+    pub diagnostics: Vec<String>,
+    pub completed_checks: Vec<String>,
+    pub limitations: Vec<&'static str>,
+}
+
+/// Find VMCOREINFO ELF notes in the image bytes and return their parsed keys.
+/// Note offsets refer to the image file; Volatility reports offsets in its
+/// translated layer, so the values and note boundaries should be compared
+/// separately for container formats.
+pub fn scan_linux_vmcoreinfo(image: &MemoryImage, max_entries: usize) -> LinuxVmcoreinfoResult {
+    let max_entries = max_entries.clamp(1, 1_000_000);
+    let bytes = image.bytes();
+    let mut entries = Vec::new();
+    let mut note_offsets = std::collections::HashSet::new();
+    let mut candidate_count = 0usize;
+    let mut truncated = false;
+    let mut diagnostics = Vec::new();
+    for name_offset in memmem::find_iter(bytes, VMCOREINFO_NAME_ALIGNED) {
+        if candidate_count == MAX_VMCOREINFO_CANDIDATES {
+            truncated = true;
+            break;
+        }
+        candidate_count = candidate_count.saturating_add(1);
+        if note_offsets.len() == MAX_VMCOREINFO_NOTES {
+            truncated = true;
+            break;
+        }
+        let Some(header_offset) = name_offset.checked_sub(12) else {
+            diagnostics.push(format!("candidate VMCOREINFO name at file offset 0x{name_offset:x} has no preceding note header"));
+            continue;
+        };
+        let Some(namesz) = read_u32_at(bytes, header_offset) else {
+            diagnostics.push(format!(
+                "candidate note header at file offset 0x{header_offset:x} is truncated"
+            ));
+            continue;
+        };
+        let Some(descsz) = read_u32_at(bytes, header_offset + 4) else {
+            diagnostics.push(format!(
+                "candidate note header at file offset 0x{header_offset:x} is truncated"
+            ));
+            continue;
+        };
+        let Some(note_type) = read_u32_at(bytes, header_offset + 8) else {
+            diagnostics.push(format!(
+                "candidate note header at file offset 0x{header_offset:x} is truncated"
+            ));
+            continue;
+        };
+        if namesz as usize != VMCOREINFO_NAME.len() || note_type != 0 || descsz == 0 {
+            continue;
+        }
+        let descriptor_offset = name_offset.checked_add(12).unwrap_or(usize::MAX);
+        let descriptor_size = (descsz as usize).min(MAX_NOTE_SEGMENT_SIZE);
+        let Some(descriptor_end) = descriptor_offset.checked_add(descriptor_size) else {
+            diagnostics.push(format!(
+                "VMCOREINFO descriptor offset overflows at 0x{name_offset:x}"
+            ));
+            continue;
+        };
+        let Some(descriptor) = bytes.get(descriptor_offset..descriptor_end) else {
+            diagnostics.push(format!(
+                "VMCOREINFO descriptor at file offset 0x{descriptor_offset:x} is truncated"
+            ));
+            continue;
+        };
+        if descsz as usize > MAX_NOTE_SEGMENT_SIZE {
+            diagnostics.push(format!("VMCOREINFO descriptor at file offset 0x{descriptor_offset:x} exceeds the 16 MiB bound"));
+            continue;
+        }
+        if !descriptor.starts_with(b"OSRELEASE=") || !is_vmcoreinfo_printable(descriptor) {
+            continue;
+        }
+        if !note_offsets.insert(name_offset as u64) {
+            continue;
+        }
+        let parsed = parse_vmcoreinfo_entries(name_offset as u64, descriptor);
+        if parsed.is_empty() {
+            diagnostics.push(format!("VMCOREINFO descriptor at file offset 0x{descriptor_offset:x} had no parseable key/value entries"));
+            continue;
+        }
+        for entry in parsed {
+            if entries.len() == max_entries {
+                truncated = true;
+                break;
+            }
+            entries.push(entry);
+        }
+        if truncated {
+            break;
+        }
+    }
+    let note_count = note_offsets.len();
+    let status = if truncated {
+        "partial"
+    } else if note_count > 0 {
+        "complete"
+    } else {
+        "not_found"
+    };
+    let mut limitations = vec![
+        "Offsets are image-file offsets; Volatility reports offsets in the active translation layer.",
+        "The scan currently covers bytes present in the image file and does not reconstruct omitted or nonresident physical pages.",
+    ];
+    if status == "not_found" {
+        limitations.push("No validated VMCOREINFO ELF note was recovered; this does not prove the kernel had no VMCOREINFO data.");
+    }
+    LinuxVmcoreinfoResult {
+        extractor: "linux_vmcoreinfo",
+        status,
+        note_count,
+        entry_count: entries.len(),
+        entries,
+        candidate_count,
+        result_limit: max_entries,
+        truncated,
+        diagnostics,
+        completed_checks: if note_count > 0 {
+            vec![
+                "ELF note name, note type, descriptor bounds, and OSRELEASE first tag were validated".into(),
+                "VMCOREINFO key/value fields were parsed from printable descriptor bytes".into(),
+            ]
+        } else {
+            Vec::new()
+        },
+        limitations,
+    }
+}
+
+fn parse_vmcoreinfo_entries(note_offset: u64, descriptor: &[u8]) -> Vec<LinuxVmcoreinfoEntry> {
+    let descriptor = descriptor.strip_suffix(&[0]).unwrap_or(descriptor);
+    let mut entries = Vec::new();
+    for line in descriptor.split(|byte| *byte == b'\n') {
+        let line = line.strip_suffix(b"\r").unwrap_or(line);
+        if line.is_empty() {
+            break;
+        }
+        let Some(equals) = line.iter().position(|byte| *byte == b'=') else {
+            continue;
+        };
+        let key = String::from_utf8_lossy(&line[..equals]).into_owned();
+        let raw_value = String::from_utf8_lossy(&line[equals + 1..]).into_owned();
+        let value = if key.starts_with("SYMBOL(") || key == "KERNELOFFSET" {
+            parse_vmcoreinfo_integer(&raw_value, 16)
+                .map(|number| format!("0x{number:x}"))
+                .unwrap_or(raw_value)
+        } else if key.starts_with("NUMBER(")
+            || key.starts_with("LENGTH(")
+            || key.starts_with("SIZE(")
+            || key.starts_with("OFFSET(")
+            || key == "PAGESIZE"
+        {
+            parse_vmcoreinfo_auto_integer(&raw_value)
+                .map(|number| number.to_string())
+                .unwrap_or(raw_value)
+        } else {
+            raw_value
+        };
+        entries.push(LinuxVmcoreinfoEntry {
+            note_offset,
+            key,
+            value,
+        });
+    }
+    entries
+}
+
+fn parse_vmcoreinfo_integer(value: &str, radix: u32) -> Option<u64> {
+    u64::from_str_radix(value.strip_prefix("0x").unwrap_or(value), radix).ok()
+}
+
+fn parse_vmcoreinfo_auto_integer(value: &str) -> Option<i64> {
+    if let Some(hex) = value.strip_prefix("0x") {
+        i64::from_str_radix(hex, 16).ok()
+    } else if let Some(octal) = value.strip_prefix("0o") {
+        i64::from_str_radix(octal, 8).ok()
+    } else if let Some(binary) = value.strip_prefix("0b") {
+        i64::from_str_radix(binary, 2).ok()
+    } else {
+        value.parse().ok()
+    }
+}
+
+fn is_vmcoreinfo_printable(bytes: &[u8]) -> bool {
+    bytes
+        .iter()
+        .all(|byte| (0x20..=0x7e).contains(byte) || matches!(*byte, b'\t' | b'\n' | b'\r' | 0))
+}
+
+fn read_u32_at(bytes: &[u8], offset: usize) -> Option<u32> {
+    Some(u32::from_le_bytes(
+        bytes.get(offset..offset.checked_add(4)?)?.try_into().ok()?,
+    ))
+}
 
 /// Return the runtime x86-64 five-level paging state when it is recorded in
 /// an ELF core's VMCOREINFO note. Build configuration alone is not sufficient:

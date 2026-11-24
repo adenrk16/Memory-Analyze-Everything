@@ -9,17 +9,22 @@ use std::path::Path;
 use crate::file_artifacts::scan_file_artifacts;
 use crate::image::{ImageFormat, ImageInfo, MemoryImage};
 use crate::linux_bash_history::scan_linux_bash_history_with_tasks;
+use crate::linux_boottime::scan_linux_boottime_with_tasks;
 use crate::linux_dmesg::scan_linux_dmesg_with_tasks;
+use crate::linux_elfs::elfs_from_regions;
 use crate::linux_file_descriptors::scan_linux_file_descriptors;
 use crate::linux_find_file::scan_linux_find_files;
 use crate::linux_iomem::scan_linux_iomem_with_tasks;
-use crate::linux_memory_regions::scan_linux_memory_regions;
+use crate::linux_kallsyms::scan_linux_kallsyms_with_tasks;
+use crate::linux_kthreads::scan_linux_kthreads_with_tasks;
+use crate::linux_memory_regions::scan_linux_memory_regions_for_elfs;
 use crate::linux_modules::scan_linux_modules;
 use crate::linux_network::scan_linux_network_with_context;
 use crate::linux_network_interfaces::scan_linux_network_interfaces_with_tasks;
 use crate::linux_process_memory::scan_linux_process_memory;
 use crate::linux_processes::scan_linux_processes;
 use crate::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
+use crate::linux_vmcoreinfo::scan_linux_vmcoreinfo;
 use crate::macos_dmesg::scan_macos_dmesg;
 use crate::macos_dyld_maps::scan_macos_dyld_maps;
 use crate::macos_ifconfig::scan_macos_ifconfig;
@@ -302,6 +307,98 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                     .collect(),
                 limitations: dmesg.limitations.iter().map(|item| (*item).to_string()).collect(),
             });
+            let boottime = scan_linux_boottime_with_tasks(&image, &processes)?;
+            completed_checks.extend(boottime.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: boottime.extractor.to_string(),
+                status: boottime.status.to_string(),
+                count: boottime.boot_times.len(),
+                partial_count: usize::from(boottime.status != "complete"),
+                truncated: false,
+                profile_source: boottime.profile_source.clone(),
+                examples: boottime
+                    .boot_times
+                    .iter()
+                    .map(|entry| {
+                        format!(
+                            "time_ns={:?} pid={:?} boot={}",
+                            entry.time_namespace_id,
+                            entry.representative_pid,
+                            entry.boot_time_utc
+                        )
+                    })
+                    .take(10)
+                    .collect(),
+                limitations: boottime.limitations.iter().map(|item| (*item).to_string()).collect(),
+            });
+            let kthreads = scan_linux_kthreads_with_tasks(&image, &processes, 10_000)?;
+            completed_checks.extend(kthreads.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: kthreads.extractor.to_string(),
+                status: kthreads.status.to_string(),
+                count: kthreads.total_thread_count,
+                partial_count: usize::from(kthreads.status != "complete"),
+                truncated: kthreads.truncated,
+                profile_source: kthreads.profile_source.clone(),
+                examples: kthreads
+                    .threads
+                    .iter()
+                    .take(10)
+                    .map(|thread| {
+                        format!(
+                            "tid={} name={} handler={}",
+                            thread.tid,
+                            thread.name,
+                            thread.handler_address.map_or_else(
+                                || "unavailable".to_string(),
+                                |address| format!("0x{address:x}")
+                            )
+                        )
+                    })
+                    .collect(),
+                limitations: kthreads.limitations.clone(),
+            });
+            let kallsyms = scan_linux_kallsyms_with_tasks(&image, &processes, 10_000)?;
+            completed_checks.extend(kallsyms.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: kallsyms.extractor.to_string(),
+                status: kallsyms.status.to_string(),
+                count: kallsyms.symbol_count,
+                partial_count: usize::from(kallsyms.status != "complete"),
+                truncated: kallsyms.truncated,
+                profile_source: kallsyms.profile_source.clone(),
+                examples: kallsyms
+                    .symbols
+                    .iter()
+                    .take(10)
+                    .map(|symbol| {
+                        format!(
+                            "0x{:x} {} {}",
+                            symbol.address,
+                            symbol.symbol_type.unwrap_or('?'),
+                            symbol.name
+                        )
+                    })
+                    .collect(),
+                limitations: kallsyms.limitations.clone(),
+            });
+            let vmcoreinfo = scan_linux_vmcoreinfo(&image, 10_000);
+            completed_checks.extend(vmcoreinfo.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: vmcoreinfo.extractor.to_string(),
+                status: vmcoreinfo.status.to_string(),
+                count: vmcoreinfo.entry_count,
+                partial_count: usize::from(vmcoreinfo.status != "complete"),
+                truncated: vmcoreinfo.truncated,
+                profile_source: None,
+                examples: vmcoreinfo
+                    .entries
+                    .iter()
+                    .take(10)
+                    .map(|entry| format!("{}={}", entry.key, entry.value))
+                    .collect(),
+                limitations: vmcoreinfo.limitations.iter().map(|item| (*item).to_string()).collect(),
+            });
             let iomem = scan_linux_iomem_with_tasks(&image, &processes, 10_000)?;
             completed_checks.extend(iomem.completed_checks.iter().cloned());
             artifact_summaries.push(ArtifactSummary {
@@ -580,7 +677,8 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
             // Large hosts can legitimately contain tens of thousands of VMAs.
             // The extractor enforces a 100,000-row bound; keep general analysis
             // aligned with that bound instead of silently truncating at 10,000.
-            let memory_regions = scan_linux_memory_regions(&image, &processes, None, 100_000)?;
+            let memory_regions =
+                scan_linux_memory_regions_for_elfs(&image, &processes, None, 100_000)?;
             completed_checks.extend(memory_regions.completed_checks.iter().cloned());
             artifact_summaries.push(ArtifactSummary {
                 extractor: memory_regions.extractor.to_string(),
@@ -628,6 +726,33 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                         })
                     }))
                     .collect(),
+            });
+
+            let elfs = elfs_from_regions(&memory_regions, 10_000);
+            completed_checks.extend(elfs.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: elfs.extractor.to_string(),
+                status: elfs.status.to_string(),
+                count: elfs.mapping_count,
+                partial_count: usize::from(elfs.status != "complete"),
+                truncated: elfs.truncated,
+                profile_source: elfs.profile_source.clone(),
+                examples: elfs
+                    .mappings
+                    .iter()
+                    .take(10)
+                    .map(|mapping| {
+                        format!(
+                            "pid={} {} 0x{:x}-0x{:x} {}",
+                            mapping.pid,
+                            mapping.process,
+                            mapping.start,
+                            mapping.end,
+                            mapping.path.as_deref().unwrap_or("<path unavailable>")
+                        )
+                    })
+                    .collect(),
+                limitations: elfs.limitations.clone(),
             });
 
             let file_descriptors = scan_linux_file_descriptors(&image, &processes, None, 10_000)?;

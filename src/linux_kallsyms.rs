@@ -1,0 +1,650 @@
+use anyhow::Result;
+use serde::Serialize;
+
+use crate::image::MemoryImage;
+use crate::linux_banner::extract_linux_banners;
+use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_process_memory::infer_direct_map_base;
+use crate::linux_processes::{
+    LinuxProcessResult, LinuxProfile, isf_pointer_width, linux_symbol_address,
+    scan_linux_processes, visit_linux_profiles_with,
+};
+
+const MAX_SYMBOLS: usize = 2_000_000;
+const MAX_SYMBOL_TABLE_BYTES: usize = 64 * 1024 * 1024;
+const TOKEN_INDEX_ENTRIES: usize = 256;
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxKernelSymbol {
+    pub address: u64,
+    pub symbol_type: Option<char>,
+    pub size: Option<u64>,
+    pub exported: Option<bool>,
+    pub subsystem: &'static str,
+    pub module_name: &'static str,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxKallsymsResult {
+    pub extractor: &'static str,
+    pub status: &'static str,
+    pub kernel_release: Option<String>,
+    pub profile_source: Option<String>,
+    pub symbol_count: usize,
+    pub symbols: Vec<LinuxKernelSymbol>,
+    pub result_limit: usize,
+    pub truncated: bool,
+    pub completed_checks: Vec<String>,
+    pub limitations: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct KallsymsLayout {
+    pointer_width: usize,
+    num_syms_width: usize,
+    address_width: usize,
+    token_index_width: usize,
+    offsets_width: usize,
+    relative_base_width: usize,
+    has_offsets: bool,
+}
+
+/// Enumerate core Linux kernel symbols from the exact profile's compressed
+/// kallsyms tables. Module, BPF, and ftrace symbol sets are not included yet.
+pub fn scan_linux_kallsyms(image: &MemoryImage, max_results: usize) -> Result<LinuxKallsymsResult> {
+    let tasks = scan_linux_processes(image, 100_000)?;
+    scan_linux_kallsyms_with_tasks(image, &tasks, max_results)
+}
+
+pub(crate) fn scan_linux_kallsyms_with_tasks(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    max_results: usize,
+) -> Result<LinuxKallsymsResult> {
+    let max_results = max_results.clamp(1, MAX_SYMBOLS);
+    let Some(release) = tasks.kernel_release.clone() else {
+        return Ok(blocked(
+            None,
+            tasks.profile_source.clone(),
+            max_results,
+            "Linux kernel release is unavailable",
+        ));
+    };
+    let Some(banner) = extract_linux_banners(image, 100)?
+        .banners
+        .into_iter()
+        .find(|banner| banner.banner.split_whitespace().nth(2) == Some(release.as_str()))
+    else {
+        return Ok(blocked(
+            Some(release),
+            tasks.profile_source.clone(),
+            max_results,
+            "Linux kernel banner is unavailable for exact-profile matching",
+        ));
+    };
+    let direct_map = infer_direct_map_base(&tasks.tasks);
+    let mut result = None;
+    visit_linux_profiles_with(&release, &banner.banner, parse_layout, |profile, layout| {
+        result = Some(scan_with_profile(
+            image,
+            tasks,
+            &profile,
+            &layout,
+            &release,
+            direct_map,
+            max_results,
+        ));
+        Ok(false)
+    })?;
+    Ok(result.unwrap_or_else(|| {
+        blocked(
+            Some(release),
+            tasks.profile_source.clone(),
+            max_results,
+            "no exact-release ISF exposed a supported x86_64 core kallsyms layout",
+        )
+    }))
+}
+
+fn parse_layout(profile: &LinuxProfile) -> Option<KallsymsLayout> {
+    let isf = profile.isf.as_ref()?;
+    let pointer_width = isf_pointer_width(isf)?;
+    if pointer_width != 8 {
+        return None;
+    }
+    let num_syms_width = symbol_type_width(isf, "kallsyms_num_syms", pointer_width)?;
+    let token_index_width = array_element_width(isf, "kallsyms_token_index", pointer_width)?;
+    if token_index_width != 2 {
+        return None;
+    }
+    let has_offsets = linux_symbol_address(profile, "kallsyms_offsets").is_some();
+    let address_width = if has_offsets {
+        0
+    } else {
+        array_element_width(isf, "kallsyms_addresses", pointer_width)?
+    };
+    let offsets_width = if has_offsets {
+        array_element_width(isf, "kallsyms_offsets", pointer_width)?
+    } else {
+        0
+    };
+    let relative_base_width = if has_offsets {
+        symbol_type_width(isf, "kallsyms_relative_base", pointer_width)?
+    } else {
+        0
+    };
+    if has_offsets && (offsets_width != 4 || relative_base_width != pointer_width) {
+        return None;
+    }
+    Some(KallsymsLayout {
+        pointer_width,
+        num_syms_width,
+        address_width,
+        token_index_width,
+        offsets_width,
+        relative_base_width,
+        has_offsets,
+    })
+}
+
+fn symbol_type_width(isf: &serde_json::Value, symbol: &str, pointer_width: usize) -> Option<usize> {
+    let ty = isf.pointer(&format!("/symbols/{symbol}/type"))?;
+    base_type_width(ty.get("name")?.as_str()?, pointer_width)
+}
+
+fn array_element_width(
+    isf: &serde_json::Value,
+    symbol: &str,
+    pointer_width: usize,
+) -> Option<usize> {
+    let ty = isf.pointer(&format!("/symbols/{symbol}/type"))?;
+    let subtype = ty.get("subtype")?;
+    base_type_width(subtype.get("name")?.as_str()?, pointer_width)
+}
+
+fn base_type_width(name: &str, pointer_width: usize) -> Option<usize> {
+    match name {
+        "char" | "signed char" | "unsigned char" | "_Bool" => Some(1),
+        "short int" | "unsigned short int" | "short unsigned int" => Some(2),
+        "int" | "unsigned int" | "signed int" | "s32" | "u32" => Some(4),
+        "long int"
+        | "long unsigned int"
+        | "unsigned long int"
+        | "long long int"
+        | "long long unsigned int"
+        | "unsigned long long int"
+        | "s64"
+        | "u64" => Some(pointer_width),
+        _ => None,
+    }
+}
+
+fn scan_with_profile(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    profile: &LinuxProfile,
+    layout: &KallsymsLayout,
+    release: &str,
+    direct_map: Option<u64>,
+    max_results: usize,
+) -> LinuxKallsymsResult {
+    let Some(num_syms_symbol) = linux_symbol_address(profile, "kallsyms_num_syms") else {
+        return unsupported(release, profile, max_results, "kallsyms_num_syms is absent");
+    };
+    let Some((root, num_syms_runtime)) = resolve_kernel_symbol_runtime(
+        image,
+        profile,
+        &tasks.tasks,
+        direct_map,
+        "kallsyms_num_syms",
+    ) else {
+        return blocked(
+            Some(release.into()),
+            Some(profile.source.clone()),
+            max_results,
+            "kernel relocation and page-table mapping could not be validated",
+        );
+    };
+    let Some(slide) = num_syms_runtime.checked_sub(num_syms_symbol) else {
+        return blocked(
+            Some(release.into()),
+            Some(profile.source.clone()),
+            max_results,
+            "resolved symbol relocation is inconsistent with the exact profile",
+        );
+    };
+    let runtime_symbol =
+        |name: &str| -> Option<u64> { linux_symbol_address(profile, name)?.checked_add(slide) };
+    let read_symbol = |name: &str, size: usize| -> Option<Vec<u8>> {
+        let address = runtime_symbol(name)?;
+        read_kernel_virtual_range(image, root, direct_map, address, size)
+    };
+
+    let Some(num_syms_bytes) = read_symbol("kallsyms_num_syms", layout.num_syms_width) else {
+        return incomplete(
+            release,
+            profile,
+            max_results,
+            "kallsyms_num_syms is unreadable",
+        );
+    };
+    let Some(num_syms) = read_uint(&num_syms_bytes, 0, layout.num_syms_width)
+        .and_then(|value| usize::try_from(value).ok())
+        .filter(|count| *count > 0 && *count <= MAX_SYMBOLS)
+    else {
+        return incomplete(
+            release,
+            profile,
+            max_results,
+            "kallsyms_num_syms is zero, implausible, or exceeds the safety bound",
+        );
+    };
+    let Some(names_address) = runtime_symbol("kallsyms_names") else {
+        return unsupported(release, profile, max_results, "kallsyms_names is absent");
+    };
+    let Some(token_table_address) = runtime_symbol("kallsyms_token_table") else {
+        return unsupported(
+            release,
+            profile,
+            max_results,
+            "kallsyms_token_table is absent",
+        );
+    };
+    if runtime_symbol("kallsyms_token_index").is_none() {
+        return unsupported(
+            release,
+            profile,
+            max_results,
+            "kallsyms_token_index is absent",
+        );
+    }
+    let Some(names_length) = token_table_address
+        .checked_sub(names_address)
+        .and_then(|length| usize::try_from(length).ok())
+        .filter(|length| *length > 0 && *length <= MAX_SYMBOL_TABLE_BYTES)
+    else {
+        return incomplete(
+            release,
+            profile,
+            max_results,
+            "kallsyms_names and token table do not define a bounded positive range",
+        );
+    };
+    let Some(token_table_length) = runtime_symbol("kallsyms_token_index")
+        .and_then(|token_index| token_index.checked_sub(token_table_address))
+        .and_then(|length| usize::try_from(length).ok())
+        .filter(|length| *length > 0 && *length <= MAX_SYMBOL_TABLE_BYTES)
+    else {
+        return incomplete(
+            release,
+            profile,
+            max_results,
+            "kallsyms_token_table and token index do not define a bounded positive range",
+        );
+    };
+    let Some(names) =
+        read_kernel_virtual_range(image, root, direct_map, names_address, names_length)
+    else {
+        return incomplete(
+            release,
+            profile,
+            max_results,
+            "compressed kallsyms names are unreadable",
+        );
+    };
+    let Some(token_table) = read_kernel_virtual_range(
+        image,
+        root,
+        direct_map,
+        token_table_address,
+        token_table_length,
+    ) else {
+        return incomplete(
+            release,
+            profile,
+            max_results,
+            "kallsyms token table is unreadable",
+        );
+    };
+    let token_index_length = TOKEN_INDEX_ENTRIES
+        .checked_mul(layout.token_index_width)
+        .unwrap_or(0);
+    let Some(token_index_bytes) = read_symbol("kallsyms_token_index", token_index_length) else {
+        return incomplete(
+            release,
+            profile,
+            max_results,
+            "kallsyms token index is unreadable",
+        );
+    };
+    let token_index = (0..TOKEN_INDEX_ENTRIES)
+        .map(|index| {
+            read_uint(
+                &token_index_bytes,
+                index * layout.token_index_width,
+                layout.token_index_width,
+            )
+        })
+        .collect::<Option<Vec<_>>>();
+    let Some(token_index) = token_index else {
+        return incomplete(
+            release,
+            profile,
+            max_results,
+            "kallsyms token index is truncated",
+        );
+    };
+    let addresses = if layout.has_offsets {
+        let Some(offset_address) = runtime_symbol("kallsyms_offsets") else {
+            return unsupported(release, profile, max_results, "kallsyms_offsets is absent");
+        };
+        let Some(relative_base_address) = runtime_symbol("kallsyms_relative_base") else {
+            return unsupported(
+                release,
+                profile,
+                max_results,
+                "kallsyms_relative_base is absent",
+            );
+        };
+        let Some(offset_bytes) = read_kernel_virtual_range(
+            image,
+            root,
+            direct_map,
+            offset_address,
+            num_syms.saturating_mul(layout.offsets_width),
+        ) else {
+            return incomplete(
+                release,
+                profile,
+                max_results,
+                "kallsyms_offsets array is unreadable",
+            );
+        };
+        let Some(relative_bytes) = read_kernel_virtual_range(
+            image,
+            root,
+            direct_map,
+            relative_base_address,
+            layout.relative_base_width,
+        ) else {
+            return incomplete(
+                release,
+                profile,
+                max_results,
+                "kallsyms_relative_base is unreadable",
+            );
+        };
+        let Some(relative_base) = read_uint(&relative_bytes, 0, layout.relative_base_width) else {
+            return incomplete(
+                release,
+                profile,
+                max_results,
+                "kallsyms_relative_base is truncated",
+            );
+        };
+        let Some(addresses) = (0..num_syms)
+            .map(|index| {
+                let offset = index.checked_mul(layout.offsets_width)?;
+                let signed = read_int(&offset_bytes, offset, layout.offsets_width)?;
+                if signed < 0 {
+                    relative_base
+                        .checked_sub(1)?
+                        .checked_add(signed.unsigned_abs())
+                } else {
+                    Some(signed as u64)
+                }
+            })
+            .collect::<Option<Vec<_>>>()
+        else {
+            return incomplete(
+                release,
+                profile,
+                max_results,
+                "one or more kallsyms relative addresses are invalid",
+            );
+        };
+        addresses
+    } else {
+        let Some(address_symbol) = runtime_symbol("kallsyms_addresses") else {
+            return unsupported(
+                release,
+                profile,
+                max_results,
+                "kallsyms_addresses is absent",
+            );
+        };
+        let Some(address_bytes) = read_kernel_virtual_range(
+            image,
+            root,
+            direct_map,
+            address_symbol,
+            num_syms.saturating_mul(layout.address_width),
+        ) else {
+            return incomplete(
+                release,
+                profile,
+                max_results,
+                "kallsyms_addresses array is unreadable",
+            );
+        };
+        let Some(addresses) = (0..num_syms)
+            .map(|index| {
+                let offset = index.checked_mul(layout.address_width)?;
+                read_uint(&address_bytes, offset, layout.address_width)
+            })
+            .collect::<Option<Vec<_>>>()
+        else {
+            return incomplete(
+                release,
+                profile,
+                max_results,
+                "one or more kallsyms addresses are truncated",
+            );
+        };
+        addresses
+    };
+    if addresses.windows(2).any(|pair| pair[0] > pair[1]) {
+        return incomplete(
+            release,
+            profile,
+            max_results,
+            "kallsyms addresses are not monotonically ordered",
+        );
+    }
+    let Some(mut symbols) = decode_symbols(&names, &token_table, &token_index, max_results) else {
+        return incomplete(
+            release,
+            profile,
+            max_results,
+            "compressed kallsyms names could not be decoded within their profile range",
+        );
+    };
+    let end_address = runtime_symbol("_end").or_else(|| runtime_symbol("_etext"));
+    let init_text_start = runtime_symbol("_sinittext");
+    let init_text_end = runtime_symbol("_einittext");
+    if end_address.is_none() {
+        return incomplete(
+            release,
+            profile,
+            max_results,
+            "neither _end nor _etext is defined for the final symbol size",
+        );
+    }
+    let mut sizes = vec![None; addresses.len()];
+    let mut next_distinct = None;
+    for index in (0..addresses.len()).rev() {
+        let address = addresses[index];
+        if let Some(next_address) = addresses.get(index + 1)
+            && *next_address > address
+        {
+            next_distinct = Some(*next_address);
+        }
+        let fallback = if init_text_start.is_some_and(|start| address >= start)
+            && init_text_end.is_some_and(|end| address < end)
+        {
+            init_text_end
+        } else {
+            end_address
+        };
+        sizes[index] = next_distinct
+            .or(fallback)
+            .and_then(|end| end.checked_sub(address));
+    }
+    for (index, symbol) in symbols.iter_mut().enumerate() {
+        let address = addresses[index];
+        symbol.address = address;
+        symbol.size = sizes[index];
+        symbol.exported = symbol
+            .symbol_type
+            .map(|kind| kind.is_ascii_uppercase() || matches!(kind, 'u' | 'v' | 'w'));
+    }
+    let truncated = num_syms > max_results;
+    let status = "partial";
+    LinuxKallsymsResult {
+        extractor: "linux_kallsyms",
+        status,
+        kernel_release: Some(release.into()),
+        profile_source: Some(profile.source.clone()),
+        symbol_count: num_syms,
+        symbols,
+        result_limit: max_results,
+        truncated,
+        completed_checks: vec![
+            "exact-release ISF resolved the core kallsyms table symbols".into(),
+            "kernel relocation and captured page tables were validated before reading tables".into(),
+            "compressed names were expanded through the 256-entry token index and token table".into(),
+            "symbol addresses were verified as monotonically ordered".into(),
+        ],
+        limitations: vec![
+            "Only core kernel symbols are returned; module, BPF, and ftrace symbols are not included.".into(),
+            "Only x86_64 exact-release ISFs are currently supported.".into(),
+            "The result has not yet been image-compared with pinned Volatility output.".into(),
+            if truncated {
+                "The core symbol list was truncated at the configured result bound.".into()
+            } else {
+                "The status remains partial because Volatility's default view also includes module, BPF, and ftrace symbols.".into()
+            },
+        ],
+    }
+}
+
+fn decode_symbols(
+    names: &[u8],
+    token_table: &[u8],
+    token_index: &[u64],
+    max_results: usize,
+) -> Option<Vec<LinuxKernelSymbol>> {
+    let mut symbols = Vec::new();
+    let mut cursor = 0usize;
+    while symbols.len() < max_results {
+        let first = *names.get(cursor)?;
+        cursor = cursor.checked_add(1)?;
+        let compressed_length = if first & 0x80 != 0 {
+            let upper = *names.get(cursor)? as usize;
+            cursor = cursor.checked_add(1)?;
+            (upper << 7) | (first as usize & 0x7f)
+        } else {
+            first as usize
+        };
+        let payload_end = cursor.checked_add(compressed_length)?;
+        let compressed = names.get(cursor..payload_end)?;
+        cursor = payload_end;
+        let mut expanded = Vec::new();
+        for token in compressed {
+            let token_offset = usize::try_from(*token_index.get(*token as usize)?).ok()?;
+            let remaining = token_table.get(token_offset..)?;
+            let token_end = remaining.iter().position(|byte| *byte == 0)?;
+            expanded.extend_from_slice(&remaining[..token_end]);
+        }
+        let symbol_type = expanded.first().copied().map(char::from);
+        let name = String::from_utf8_lossy(expanded.get(1..)?).into_owned();
+        if name.is_empty() {
+            return None;
+        }
+        symbols.push(LinuxKernelSymbol {
+            address: 0,
+            symbol_type,
+            size: None,
+            exported: None,
+            subsystem: "core",
+            module_name: "kernel",
+            name,
+        });
+    }
+    Some(symbols)
+}
+
+fn read_uint(bytes: &[u8], offset: usize, width: usize) -> Option<u64> {
+    let data = bytes.get(offset..offset.checked_add(width)?)?;
+    match width {
+        1 => Some(u64::from(data[0])),
+        2 => Some(u16::from_le_bytes(data.try_into().ok()?) as u64),
+        4 => Some(u32::from_le_bytes(data.try_into().ok()?) as u64),
+        8 => Some(u64::from_le_bytes(data.try_into().ok()?)),
+        _ => None,
+    }
+}
+
+fn read_int(bytes: &[u8], offset: usize, width: usize) -> Option<i64> {
+    let data = bytes.get(offset..offset.checked_add(width)?)?;
+    match width {
+        4 => Some(i32::from_le_bytes(data.try_into().ok()?) as i64),
+        8 => Some(i64::from_le_bytes(data.try_into().ok()?)),
+        _ => None,
+    }
+}
+
+fn unsupported(
+    release: &str,
+    profile: &LinuxProfile,
+    max_results: usize,
+    message: &str,
+) -> LinuxKallsymsResult {
+    blocked(
+        Some(release.to_string()),
+        Some(profile.source.clone()),
+        max_results,
+        message,
+    )
+}
+
+fn incomplete(
+    release: &str,
+    profile: &LinuxProfile,
+    max_results: usize,
+    message: &str,
+) -> LinuxKallsymsResult {
+    LinuxKallsymsResult {
+        extractor: "linux_kallsyms",
+        status: "incomplete",
+        kernel_release: Some(release.to_string()),
+        profile_source: Some(profile.source.clone()),
+        symbol_count: 0,
+        symbols: Vec::new(),
+        result_limit: max_results,
+        truncated: false,
+        completed_checks: Vec::new(),
+        limitations: vec![message.to_string()],
+    }
+}
+
+fn blocked(
+    release: Option<String>,
+    source: Option<String>,
+    max_results: usize,
+    message: &str,
+) -> LinuxKallsymsResult {
+    LinuxKallsymsResult {
+        extractor: "linux_kallsyms",
+        status: "unsupported",
+        kernel_release: release,
+        profile_source: source,
+        symbol_count: 0,
+        symbols: Vec::new(),
+        result_limit: max_results,
+        truncated: false,
+        completed_checks: Vec::new(),
+        limitations: vec![message.to_string()],
+    }
+}

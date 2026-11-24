@@ -4,18 +4,25 @@ pub mod file_artifacts;
 pub mod image;
 pub mod linux_banner;
 pub mod linux_bash_history;
+pub mod linux_boottime;
+pub mod linux_check_creds;
 pub mod linux_credentials;
 pub mod linux_dmesg;
+pub mod linux_elfs;
 pub mod linux_file_descriptors;
 pub mod linux_find_file;
 pub mod linux_iomem;
+pub mod linux_kallsyms;
+pub mod linux_kthreads;
 pub mod linux_memory_regions;
 pub mod linux_modules;
 pub mod linux_network;
 pub mod linux_network_interfaces;
 pub mod linux_page_cache;
+pub mod linux_pidhashtable;
 pub mod linux_process_memory;
 pub mod linux_processes;
+pub mod linux_ptrace;
 pub mod linux_unix_sockets;
 pub mod linux_vmcoreinfo;
 pub mod macos_dmesg;
@@ -29,6 +36,7 @@ pub mod macos_processes;
 pub mod mcp;
 pub mod process_memory_read;
 pub mod process_tree;
+pub mod regex_scan;
 pub mod search;
 pub mod strings;
 pub mod windows_atoms;
@@ -74,6 +82,10 @@ pub use linux_bash_history::{
     LinuxBashHashEntry, LinuxBashHashProcess, LinuxBashHashResult, LinuxBashHistoryEntry,
     LinuxBashHistoryProcess, LinuxBashHistoryResult, scan_linux_bash_hash, scan_linux_bash_history,
 };
+pub use linux_check_creds::{
+    LinuxCheckCredentialsResult, LinuxSharedCredentialGroup, LinuxSharedCredentialTask,
+    scan_linux_check_credentials,
+};
 pub use linux_credentials::LinuxCredentials;
 pub use linux_dmesg::{LinuxDmesgResult, scan_linux_dmesg};
 pub use linux_file_descriptors::{
@@ -81,7 +93,10 @@ pub use linux_file_descriptors::{
 };
 pub use linux_find_file::{LinuxCachedFile, LinuxFindFileResult, scan_linux_find_files};
 pub use linux_memory_regions::{
-    LinuxMemoryRegion, LinuxMemoryRegionResult, LinuxProcessRegionScan, scan_linux_memory_regions,
+    LinuxLibraryListResult, LinuxLibraryMap, LinuxLibraryProcessScan, LinuxMemoryRegion,
+    LinuxMemoryRegionResult, LinuxProcessRegexScan, LinuxProcessRegionScan, LinuxVmaRegexHit,
+    LinuxVmaRegexScanResult, scan_linux_library_list, scan_linux_memory_regions,
+    scan_linux_vma_regex,
 };
 pub use linux_modules::{LinuxModule, LinuxModuleResult, scan_linux_modules};
 pub use linux_network::{

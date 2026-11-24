@@ -8,18 +8,28 @@ use crate::file_artifacts::{export_file_artifact, scan_file_artifacts};
 use crate::image::{MemoryImage, inspect_image};
 use crate::linux_banner::extract_linux_banners;
 use crate::linux_bash_history::{scan_linux_bash_hash, scan_linux_bash_history};
+use crate::linux_boottime::scan_linux_boottime;
+use crate::linux_check_creds::scan_linux_check_credentials;
 use crate::linux_dmesg::scan_linux_dmesg;
+use crate::linux_elfs::scan_linux_elfs;
 use crate::linux_file_descriptors::scan_linux_file_descriptors;
 use crate::linux_find_file::scan_linux_find_files;
 use crate::linux_iomem::scan_linux_iomem;
-use crate::linux_memory_regions::scan_linux_memory_regions;
+use crate::linux_kallsyms::scan_linux_kallsyms;
+use crate::linux_kthreads::scan_linux_kthreads;
+use crate::linux_memory_regions::{
+    scan_linux_library_list, scan_linux_memory_regions, scan_linux_vma_regex,
+};
 use crate::linux_modules::scan_linux_modules;
 use crate::linux_network::{scan_linux_tcp, scan_linux_udp};
 use crate::linux_network_interfaces::scan_linux_network_interfaces;
 use crate::linux_page_cache::{export_linux_page_cache, scan_linux_page_cache};
+use crate::linux_pidhashtable::scan_linux_pidhashtable;
 use crate::linux_process_memory::scan_linux_process_memory;
 use crate::linux_processes::scan_linux_processes;
+use crate::linux_ptrace::scan_linux_ptrace;
 use crate::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
+use crate::linux_vmcoreinfo::scan_linux_vmcoreinfo;
 use crate::macos_dmesg::scan_macos_dmesg;
 use crate::macos_dyld_maps::scan_macos_dyld_maps;
 use crate::macos_ifconfig::scan_macos_ifconfig;
@@ -31,6 +41,7 @@ use crate::macos_processes::scan_macos_processes;
 use crate::process_tree::{
     scan_linux_process_tree, scan_macos_process_tree, scan_windows_process_tree,
 };
+use crate::regex_scan::regex_scan_image;
 use crate::search::{SearchEncoding, search_image};
 use crate::strings::extract_image_strings;
 use crate::windows_atoms::scan_windows_atoms;
@@ -340,6 +351,61 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_network_interfaces",
             "Recover Linux namespace-scoped network interfaces, link flags, MAC addresses, qdisc details, and IPv4/IPv6 addresses from exact-release ISF layouts. Reports bounded list/read diagnostics; the current traversal requires x86_64 page-table and KASLR resolution, and profile-dependent fields remain unavailable when absent.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_boottime",
+            "Recover Linux boot time from the exact-release tk_core timekeeper using offs_real minus offs_boot. When task and time_namespace ISF layouts are available, returns one adjusted boot time per distinct time namespace, matching the Volatility view. Currently supports x86_64 ISFs with captured kernel page-table/KASLR resolution; image comparison is pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_kthreads",
+            "Recover Linux task candidates with task_struct.mm == NULL and, when the exact profile provides the fields, their kthread.threadfn handler addresses. Returns active-list membership and read diagnostics. Currently x86_64 ISF only; module and symbol names are not resolved and image comparison with Volatility is pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_kallsyms",
+            "Enumerate Linux core kernel symbols by expanding the exact-release kallsyms compressed names and address tables. Returns bounded symbol names, types, addresses, sizes, and export flags. Module, BPF, and ftrace symbols are not yet included; x86_64 ISFs only, with image comparison pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_vmcoreinfo",
+            "Scan image bytes for VMCOREINFO ELF notes, validate the note header and OSRELEASE tag, and return parsed key/value entries with file offsets. Output offsets are file offsets and do not match Volatility's translated-layer offsets for every image format.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_entries":{"type":"integer","minimum":1,"maximum":1000000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_elfs",
+            "Find Linux process VMAs whose start addresses contain a valid 16-byte ELF identification header. Returns PID, process name, VMA bounds, and mapped path where recovered. Does not dump ELF bytes or validate program headers; exact profile/page-table support and image comparison are pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_regex_scan",
+            "Scan mapped image bytes using Rust byte-regex syntax. Returns match offsets, physical addresses when known, full match length, UTF-8-lossy text, and bounded hex context. Look-around and backreferences are not supported, and matches cannot cross memory-region boundaries.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pattern":{"type":"string"},"max_size":{"type":"integer","minimum":1,"maximum":1048576,"default":128,"description":"Maximum returned bytes per match"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path","pattern"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_vmaregexscan",
+            "Scan Linux process VMAs through recovered x86/x86_64 user page tables using Rust byte-regex syntax. Returns process IDs, virtual match addresses, bounded context, and per-process scan diagnostics. Look-around and backreferences are unsupported; VMAs larger than 64 MiB are marked incomplete.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pattern":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_size":{"type":"integer","minimum":1,"maximum":1048576,"default":128},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path","pattern"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_library_list",
+            "Recover Linux loader-reported libraries by parsing ELF program headers, finding DT_PLTGOT, and walking the process link_map chain through user page tables. Returns PID, load address, link-map address, and path. The loader chain may be incomplete when user pages are absent; output has not yet been image-compared with Volatility.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_ptrace",
+            "Inspect active Linux tasks for ptrace relationships using task_struct.ptrace, parent, ptraced, and ptrace_entry fields from the exact profile. Returns tracer and tracee TIDs, raw flags, and diagnostics. Requires a complete active-task walk for complete coverage; image comparison with Volatility is pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_pidhashtable",
+            "Enumerate tasks from the XArray-backed IDR in init_pid_ns and report task offsets, PID/TID, parent PID, comm, and active-list membership. Currently requires a profile-described XArray IDR; legacy pid_hash and radix-tree IDR layouts and nested PID namespaces are not covered.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_check_creds",
+            "Group active Linux tasks that share the same credential object using exact-profile task_struct.cred and cred layouts. Shared credentials can be normal for threads or deliberately shared processes; the result is not by itself evidence of compromise.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_processes",
@@ -1007,6 +1073,147 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 10_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_linux_network_interfaces(&image, max_results)?)?
+        }
+        "mae_linux_boottime" => {
+            let path = required_str(&args, "path")?;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_boottime(&image)?)?
+        }
+        "mae_linux_kthreads" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_kthreads(&image, max_results)?)?
+        }
+        "mae_linux_kallsyms" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_kallsyms(&image, max_results)?)?
+        }
+        "mae_linux_vmcoreinfo" => {
+            let path = required_str(&args, "path")?;
+            let max_entries = args
+                .get("max_entries")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 1_000_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_vmcoreinfo(&image, max_entries))?
+        }
+        "mae_linux_elfs" => {
+            let path = required_str(&args, "path")?;
+            let pid = args
+                .get("pid")
+                .and_then(Value::as_u64)
+                .map(|pid| pid as u32);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_elfs(&image, pid, max_results)?)?
+        }
+        "mae_regex_scan" => {
+            let path = required_str(&args, "path")?;
+            let pattern = required_str(&args, "pattern")?;
+            let max_size = args
+                .get("max_size")
+                .and_then(Value::as_u64)
+                .unwrap_or(128)
+                .clamp(1, 1_048_576) as usize;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(regex_scan_image(&image, pattern, max_size, max_results)?)?
+        }
+        "mae_linux_vmaregexscan" => {
+            let path = required_str(&args, "path")?;
+            let pattern = required_str(&args, "pattern")?;
+            let pid = args
+                .get("pid")
+                .and_then(Value::as_u64)
+                .and_then(|pid| u32::try_from(pid).ok());
+            let max_size = args
+                .get("max_size")
+                .and_then(Value::as_u64)
+                .unwrap_or(128)
+                .clamp(1, 1_048_576) as usize;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            serde_json::to_value(scan_linux_vma_regex(
+                &image,
+                &tasks,
+                pid,
+                pattern,
+                max_size,
+                max_results,
+            )?)?
+        }
+        "mae_linux_library_list" => {
+            let path = required_str(&args, "path")?;
+            let pid = args
+                .get("pid")
+                .and_then(Value::as_u64)
+                .and_then(|pid| u32::try_from(pid).ok());
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            serde_json::to_value(scan_linux_library_list(&image, &tasks, pid, max_results)?)?
+        }
+        "mae_linux_ptrace" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            serde_json::to_value(scan_linux_ptrace(&image, &tasks, max_results)?)?
+        }
+        "mae_linux_pidhashtable" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            serde_json::to_value(scan_linux_pidhashtable(&image, &tasks, max_results)?)?
+        }
+        "mae_linux_check_creds" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            serde_json::to_value(scan_linux_check_credentials(&image, &tasks, max_results)?)?
         }
         "mae_linux_pstree" => {
             let path = required_str(&args, "path")?;

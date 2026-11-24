@@ -19,6 +19,7 @@ clap = { version = "4.5", features = ["derive"] }
 flate2 = "1.1"
 memmap2 = "0.9"
 memchr = "2.7"
+regex = "1.11"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sha2 = "0.10"
