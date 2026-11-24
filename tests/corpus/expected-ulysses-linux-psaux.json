@@ -1,0 +1,169 @@
+{
+  "source": "Volatility 2.6.1 linux_psaux",
+  "records": [
+    {
+      "pid": 1,
+      "command_line": "init [2]"
+    },
+    {
+      "pid": 2,
+      "command_line": "[kthreadd]"
+    },
+    {
+      "pid": 3,
+      "command_line": "[migration/0]"
+    },
+    {
+      "pid": 4,
+      "command_line": "[ksoftirqd/0]"
+    },
+    {
+      "pid": 5,
+      "command_line": "[watchdog/0]"
+    },
+    {
+      "pid": 6,
+      "command_line": "[events/0]"
+    },
+    {
+      "pid": 7,
+      "command_line": "[khelper]"
+    },
+    {
+      "pid": 39,
+      "command_line": "[kblockd/0]"
+    },
+    {
+      "pid": 41,
+      "command_line": "[kacpid]"
+    },
+    {
+      "pid": 42,
+      "command_line": "[kacpi_notify]"
+    },
+    {
+      "pid": 86,
+      "command_line": "[kseriod]"
+    },
+    {
+      "pid": 123,
+      "command_line": "[pdflush]"
+    },
+    {
+      "pid": 124,
+      "command_line": "[pdflush]"
+    },
+    {
+      "pid": 125,
+      "command_line": "[kswapd0]"
+    },
+    {
+      "pid": 126,
+      "command_line": "[aio/0]"
+    },
+    {
+      "pid": 581,
+      "command_line": "[ksuspend_usbd]"
+    },
+    {
+      "pid": 582,
+      "command_line": "[khubd]"
+    },
+    {
+      "pid": 594,
+      "command_line": "[ata/0]"
+    },
+    {
+      "pid": 595,
+      "command_line": "[ata_aux]"
+    },
+    {
+      "pid": 634,
+      "command_line": "[scsi_eh_0]"
+    },
+    {
+      "pid": 700,
+      "command_line": "[kjournald]"
+    },
+    {
+      "pid": 776,
+      "command_line": "udevd --daemon"
+    },
+    {
+      "pid": 1110,
+      "command_line": "[kpsmoused]"
+    },
+    {
+      "pid": 1429,
+      "command_line": "/sbin/portmap"
+    },
+    {
+      "pid": 1441,
+      "command_line": "/sbin/rpc.statd"
+    },
+    {
+      "pid": 1624,
+      "command_line": "dhclient3 -pf /var/run/dhclient.eth0.pid -lf /var/lib/dhcp3/dhclient.eth0.leases eth0"
+    },
+    {
+      "pid": 1661,
+      "command_line": "/usr/sbin/rsyslogd -c3"
+    },
+    {
+      "pid": 1672,
+      "command_line": "/usr/sbin/acpid"
+    },
+    {
+      "pid": 1687,
+      "command_line": "/usr/sbin/sshd"
+    },
+    {
+      "pid": 1942,
+      "command_line": "/usr/sbin/exim4 -bd -q30m"
+    },
+    {
+      "pid": 1973,
+      "command_line": "/usr/sbin/cron"
+    },
+    {
+      "pid": 1990,
+      "command_line": "/bin/login --"
+    },
+    {
+      "pid": 1992,
+      "command_line": "/sbin/getty 38400 tty2"
+    },
+    {
+      "pid": 1994,
+      "command_line": "/sbin/getty 38400 tty3"
+    },
+    {
+      "pid": 1996,
+      "command_line": "/sbin/getty 38400 tty4"
+    },
+    {
+      "pid": 1998,
+      "command_line": "/sbin/getty 38400 tty5"
+    },
+    {
+      "pid": 2000,
+      "command_line": "/sbin/getty 38400 tty6"
+    },
+    {
+      "pid": 2042,
+      "command_line": "-bash"
+    },
+    {
+      "pid": 2065,
+      "command_line": "sh"
+    },
+    {
+      "pid": 2168,
+      "command_line": "memdump"
+    },
+    {
+      "pid": 2169,
+      "command_line": "nc 192.168.56.1 8888"
+    }
+  ]
+}

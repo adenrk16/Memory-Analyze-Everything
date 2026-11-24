@@ -1,0 +1,634 @@
+{
+  "source": "Volatility 3 Framework 2.28.2 windows.handles",
+  "image_sha256": "ef92b50aa2ba2f830e3f816eb55ed8d15b0658fdfff0ab7af8adb68f2c8da460",
+  "pid": 4,
+  "process_name": "System",
+  "key_handle_count": 104,
+  "readable_path_count": 103,
+  "handles": [
+    {
+      "handle_value": 84,
+      "object_address": 213322954952864,
+      "granted_access": 131103,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\HIVELIST"
+    },
+    {
+      "handle_value": 88,
+      "object_address": 213322954299728,
+      "granted_access": 0,
+      "registry_key_path": ""
+    },
+    {
+      "handle_value": 96,
+      "object_address": 213322954949328,
+      "granted_access": 131097,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\LEAPSECONDINFORMATION"
+    },
+    {
+      "handle_value": 100,
+      "object_address": 213322954953408,
+      "granted_access": 131097,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\NOTIFICATIONS"
+    },
+    {
+      "handle_value": 104,
+      "object_address": 213322954953680,
+      "granted_access": 131103,
+      "registry_key_path": "MACHINE\\SYSTEM\\SETUP"
+    },
+    {
+      "handle_value": 108,
+      "object_address": 213322954953136,
+      "granted_access": 131097,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001"
+    },
+    {
+      "handle_value": 112,
+      "object_address": 213322954949600,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\SESSION MANAGER\\MEMORY MANAGEMENT\\PREFETCHPARAMETERS"
+    },
+    {
+      "handle_value": 116,
+      "object_address": 213322954921520,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001"
+    },
+    {
+      "handle_value": 124,
+      "object_address": 213322954954768,
+      "granted_access": 17,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\POWER"
+    },
+    {
+      "handle_value": 132,
+      "object_address": 213322954950688,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SYSTEM\\DRIVERDATABASE"
+    },
+    {
+      "handle_value": 136,
+      "object_address": 213322954923680,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SYSTEM"
+    },
+    {
+      "handle_value": 140,
+      "object_address": 213322954921760,
+      "granted_access": 983103,
+      "registry_key_path": "USER"
+    },
+    {
+      "handle_value": 148,
+      "object_address": 213322954950960,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\ENUM"
+    },
+    {
+      "handle_value": 152,
+      "object_address": 213322955503648,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\DEVICECLASSES"
+    },
+    {
+      "handle_value": 156,
+      "object_address": 213322954922480,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\DEVICECLASSES"
+    },
+    {
+      "handle_value": 160,
+      "object_address": 213322955507184,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\DEVICECONTAINERS"
+    },
+    {
+      "handle_value": 164,
+      "object_address": 213322955503376,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\CLASS"
+    },
+    {
+      "handle_value": 168,
+      "object_address": 213322955504192,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\DEVICEPANELS"
+    },
+    {
+      "handle_value": 172,
+      "object_address": 213322955505824,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\SERVICES"
+    },
+    {
+      "handle_value": 176,
+      "object_address": 213322955504464,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SYSTEM\\HARDWARECONFIG"
+    },
+    {
+      "handle_value": 184,
+      "object_address": 213322954923440,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\HARDWARE PROFILES"
+    },
+    {
+      "handle_value": 188,
+      "object_address": 213322961976752,
+      "granted_access": 131097,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL"
+    },
+    {
+      "handle_value": 192,
+      "object_address": 213322955722896,
+      "granted_access": 16,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\STORPORT"
+    },
+    {
+      "handle_value": 200,
+      "object_address": 213322955687408,
+      "granted_access": 131097,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\WMI\\SECURITY"
+    },
+    {
+      "handle_value": 204,
+      "object_address": 213322955689040,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SYSTEM\\HARDWARECONFIG\\{1F46BE71-ECC0-4382-99D4-47B06A534578}\\PRODUCTIDS"
+    },
+    {
+      "handle_value": 208,
+      "object_address": 213322955688496,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SYSTEM\\RNG"
+    },
+    {
+      "handle_value": 216,
+      "object_address": 213322959930336,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\SERVICES\\BAM\\STATE\\USERSETTINGS"
+    },
+    {
+      "handle_value": 232,
+      "object_address": 213322955682512,
+      "granted_access": 16,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\SERVICES\\DFSC\\PARAMETERS"
+    },
+    {
+      "handle_value": 236,
+      "object_address": 213322961974352,
+      "granted_access": 131097,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL"
+    },
+    {
+      "handle_value": 248,
+      "object_address": 213322959647968,
+      "granted_access": 16,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\LSA"
+    },
+    {
+      "handle_value": 252,
+      "object_address": 213322961970032,
+      "granted_access": 131097,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\POWER"
+    },
+    {
+      "handle_value": 256,
+      "object_address": 213322959324112,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\{7746D80F-97E0-4E26-9543-26B41FC22F79}\\{A25AE4F2-1B96-4CED-8007-AA30E9B1A218}"
+    },
+    {
+      "handle_value": 260,
+      "object_address": 213322955686048,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\{7746D80F-97E0-4E26-9543-26B41FC22F79}\\{D73E01AC-F5A0-4D80-928B-33C1920C38BA}"
+    },
+    {
+      "handle_value": 264,
+      "object_address": 213322955686320,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\{7746D80F-97E0-4E26-9543-26B41FC22F79}\\{59AEE675-B203-4D61-9A1F-04518A20F359}"
+    },
+    {
+      "handle_value": 268,
+      "object_address": 213323010144272,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SOFTWARE\\MICROSOFT\\WINDOWS NT\\CURRENTVERSION\\NOTIFICATIONS"
+    },
+    {
+      "handle_value": 272,
+      "object_address": 213322959936592,
+      "granted_access": 131103,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\SERVICES\\VWIFIFLT\\STATE\\PARAMETERS\\VWIFISETTINGS"
+    },
+    {
+      "handle_value": 276,
+      "object_address": 213322959931424,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\{7746D80F-97E0-4E26-9543-26B41FC22F79}\\{FB9F5B62-B48B-45F5-8586-E514958C92E2}"
+    },
+    {
+      "handle_value": 280,
+      "object_address": 213322962793984,
+      "granted_access": 16,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\SERVICES\\SWENUM\\NOTIFY"
+    },
+    {
+      "handle_value": 284,
+      "object_address": 213322961969312,
+      "granted_access": 17,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\LSA"
+    },
+    {
+      "handle_value": 292,
+      "object_address": 213322959935232,
+      "granted_access": 131097,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\HVSI"
+    },
+    {
+      "handle_value": 296,
+      "object_address": 213322959933600,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\{7746D80F-97E0-4E26-9543-26B41FC22F79}\\{221601AB-48C7-4970-B0EC-96E66F578407}"
+    },
+    {
+      "handle_value": 320,
+      "object_address": 213322962488048,
+      "granted_access": 131097,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL"
+    },
+    {
+      "handle_value": 376,
+      "object_address": 213323010144816,
+      "granted_access": 131097,
+      "registry_key_path": "MACHINE\\SOFTWARE\\MICROSOFT\\WINDOWS NT\\CURRENTVERSION\\PEERDIST\\SERVICE"
+    },
+    {
+      "handle_value": 380,
+      "object_address": 213322959931968,
+      "granted_access": 17,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\KERNELVELOCITY"
+    },
+    {
+      "handle_value": 416,
+      "object_address": 213322959326288,
+      "granted_access": 8,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\POWER\\PROFILE\\EVENTS\\{54533251-82BE-4824-96C1-47B60B740D00}\\{0AABB002-A307-447E-9B81-1D819DF6C6D0}\\{CE74AA52-A71A-4036-BEEF-B6C411010E28}"
+    },
+    {
+      "handle_value": 420,
+      "object_address": 213322959321664,
+      "granted_access": 8,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\POWER\\PROFILE\\EVENTS\\{54533251-82BE-4824-96C1-47B60B740D00}\\{0DA965DC-8FCF-4C0B-8EFE-8DD5E7BC959A}\\{7E01ADEF-81E6-4E1B-8075-56F373584694}"
+    },
+    {
+      "handle_value": 424,
+      "object_address": 213322959325472,
+      "granted_access": 8,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\POWER\\PROFILE\\EVENTS\\{54533251-82BE-4824-96C1-47B60B740D00}\\{8BC6262C-C026-411D-AE3B-7E2F70811A13}\\{C072EEBB-1955-4FA9-B4BA-421E96E1D674}"
+    },
+    {
+      "handle_value": 428,
+      "object_address": 213322959323296,
+      "granted_access": 8,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\POWER\\PROFILE\\EVENTS\\{54533251-82BE-4824-96C1-47B60B740D00}\\{D4140C81-EBBA-4E60-8561-6918290359CD}\\{35037BB4-9528-481D-8CB2-8FCC63A9DD81}"
+    },
+    {
+      "handle_value": 432,
+      "object_address": 213322959320848,
+      "granted_access": 8,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\POWER\\PROFILE\\EVENTS\\{54533251-82BE-4824-96C1-47B60B740D00}\\{EE1E4F72-E368-46B1-B3C6-5048B11C2DBD}\\{9C1F0DBA-33E9-43AF-9EDA-A607AA5139DA}"
+    },
+    {
+      "handle_value": 456,
+      "object_address": 213322959322752,
+      "granted_access": 16,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\FILESYSTEM"
+    },
+    {
+      "handle_value": 480,
+      "object_address": 213322955725536,
+      "granted_access": 16,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\FILESYSTEM"
+    },
+    {
+      "handle_value": 484,
+      "object_address": 213322959325744,
+      "granted_access": 16,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\POLICIES"
+    },
+    {
+      "handle_value": 488,
+      "object_address": 213322959325200,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\HARDWARE\\DEVICEMAP\\SCSI\\SCSI PORT 0\\SCSI BUS 2"
+    },
+    {
+      "handle_value": 496,
+      "object_address": 213322959322208,
+      "granted_access": 11,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\SERVICES\\NDIS\\IFTYPES\\24"
+    },
+    {
+      "handle_value": 500,
+      "object_address": 213322959322480,
+      "granted_access": 11,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\SERVICES\\NDIS\\IFTYPES\\71"
+    },
+    {
+      "handle_value": 508,
+      "object_address": 213322959321120,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\HARDWARE\\DEVICEMAP\\SCSI\\SCSI PORT 0\\SCSI BUS 1"
+    },
+    {
+      "handle_value": 516,
+      "object_address": 213322959320576,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\HARDWARE\\DEVICEMAP\\SCSI\\SCSI PORT 0\\SCSI BUS 0"
+    },
+    {
+      "handle_value": 520,
+      "object_address": 213322959319760,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\HARDWARE\\DEVICEMAP\\SCSI\\SCSI PORT 0\\SCSI BUS 3"
+    },
+    {
+      "handle_value": 524,
+      "object_address": 213322959326832,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\HARDWARE\\DEVICEMAP\\SCSI\\SCSI PORT 0\\SCSI BUS 4"
+    },
+    {
+      "handle_value": 528,
+      "object_address": 213322959319488,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\HARDWARE\\DEVICEMAP\\SCSI\\SCSI PORT 0\\SCSI BUS 5"
+    },
+    {
+      "handle_value": 532,
+      "object_address": 213322959324384,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\HARDWARE\\DEVICEMAP\\SCSI\\SCSI PORT 0\\SCSI BUS 6"
+    },
+    {
+      "handle_value": 536,
+      "object_address": 213322959324656,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\HARDWARE\\DEVICEMAP\\SCSI\\SCSI PORT 0\\SCSI BUS 7"
+    },
+    {
+      "handle_value": 548,
+      "object_address": 213322959648784,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\HARDWARE\\DEVICEMAP\\SCSI\\SCSI PORT 1\\SCSI BUS 0"
+    },
+    {
+      "handle_value": 552,
+      "object_address": 213322959643344,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\HARDWARE\\DEVICEMAP\\SCSI\\SCSI PORT 1\\SCSI BUS 1"
+    },
+    {
+      "handle_value": 556,
+      "object_address": 213322959646880,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\HARDWARE\\DEVICEMAP\\SCSI\\SCSI PORT 1\\SCSI BUS 2"
+    },
+    {
+      "handle_value": 560,
+      "object_address": 213322959645248,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\HARDWARE\\DEVICEMAP\\SCSI\\SCSI PORT 1\\SCSI BUS 3"
+    },
+    {
+      "handle_value": 564,
+      "object_address": 213322959649328,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\HARDWARE\\DEVICEMAP\\SCSI\\SCSI PORT 1\\SCSI BUS 4"
+    },
+    {
+      "handle_value": 568,
+      "object_address": 213322959649056,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\HARDWARE\\DEVICEMAP\\SCSI\\SCSI PORT 1\\SCSI BUS 5"
+    },
+    {
+      "handle_value": 572,
+      "object_address": 213322959647696,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\HARDWARE\\DEVICEMAP\\SCSI\\SCSI PORT 1\\SCSI BUS 6"
+    },
+    {
+      "handle_value": 576,
+      "object_address": 213322959648240,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\HARDWARE\\DEVICEMAP\\SCSI\\SCSI PORT 1\\SCSI BUS 7"
+    },
+    {
+      "handle_value": 596,
+      "object_address": 213322959326560,
+      "granted_access": 16,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\NETWORKPROVIDER\\ORDER"
+    },
+    {
+      "handle_value": 604,
+      "object_address": 213322959319216,
+      "granted_access": 16,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\NETWORKPROVIDER\\PROVIDERORDER"
+    },
+    {
+      "handle_value": 608,
+      "object_address": 213322955721216,
+      "granted_access": 131097,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\SERVICES\\MUP"
+    },
+    {
+      "handle_value": 616,
+      "object_address": 213322955722176,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\SERVICES\\IORATE"
+    },
+    {
+      "handle_value": 656,
+      "object_address": 213322955725056,
+      "granted_access": 16,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\SESSION MANAGER\\MEMORY MANAGEMENT"
+    },
+    {
+      "handle_value": 664,
+      "object_address": 213322961974112,
+      "granted_access": 16,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\FILESYSTEM"
+    },
+    {
+      "handle_value": 764,
+      "object_address": 213323010138560,
+      "granted_access": 131097,
+      "registry_key_path": "MACHINE\\SOFTWARE\\POLICIES\\MICROSOFT"
+    },
+    {
+      "handle_value": 776,
+      "object_address": 213323010145360,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SOFTWARE\\MICROSOFT\\WINDOWS NT\\CURRENTVERSION\\NOTIFICATIONS\\DATA"
+    },
+    {
+      "handle_value": 788,
+      "object_address": 213322962796160,
+      "granted_access": 131097,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL"
+    },
+    {
+      "handle_value": 796,
+      "object_address": 213322962795616,
+      "granted_access": 131097,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL"
+    },
+    {
+      "handle_value": 860,
+      "object_address": 213322958426288,
+      "granted_access": 131097,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL"
+    },
+    {
+      "handle_value": 1220,
+      "object_address": 213323010139648,
+      "granted_access": 16,
+      "registry_key_path": "MACHINE\\SOFTWARE\\MICROSOFT\\WINDOWS\\CURRENTVERSION\\APPMODELUNLOCK"
+    },
+    {
+      "handle_value": 1224,
+      "object_address": 213323010139376,
+      "granted_access": 16,
+      "registry_key_path": "MACHINE\\SOFTWARE\\POLICIES\\MICROSOFT\\WINDOWS"
+    },
+    {
+      "handle_value": 1232,
+      "object_address": 213323010144000,
+      "granted_access": 9,
+      "registry_key_path": "MACHINE\\SOFTWARE\\MICROSOFT\\WINDOWS NT\\CURRENTVERSION\\IMAGE FILE EXECUTION OPTIONS"
+    },
+    {
+      "handle_value": 1320,
+      "object_address": 213322962794256,
+      "granted_access": 2,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\CLASS\\{4D36E97D-E325-11CE-BFC1-08002BE10318}\\0023"
+    },
+    {
+      "handle_value": 2152,
+      "object_address": 213323011494080,
+      "granted_access": 9,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\SESSION MANAGER\\QUOTA SYSTEM"
+    },
+    {
+      "handle_value": 2316,
+      "object_address": 213323012997536,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SOFTWARE\\MICROSOFT\\WINDOWS NT\\CURRENTVERSION\\VOLATILENOTIFICATIONS"
+    },
+    {
+      "handle_value": 2560,
+      "object_address": 213323014060800,
+      "granted_access": 131097,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\SERVICES\\WCIFS\\INSTANCES\\WCIFS INSTANCE"
+    },
+    {
+      "handle_value": 2900,
+      "object_address": 213323014013312,
+      "granted_access": 131103,
+      "registry_key_path": "MACHINE\\SOFTWARE\\MICROSOFT\\WINDOWS\\CURRENTVERSION\\GROUP POLICY\\STATE\\MACHINE"
+    },
+    {
+      "handle_value": 2908,
+      "object_address": 213323015396912,
+      "granted_access": 131103,
+      "registry_key_path": "MACHINE\\SOFTWARE\\MICROSOFT\\WINDOWS\\CURRENTVERSION\\GROUP POLICY\\STATE\\MACHINE"
+    },
+    {
+      "handle_value": 3040,
+      "object_address": 213323018540800,
+      "granted_access": 131103,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\SERVICES\\HTTP\\PARAMETERS\\URLACLINFO"
+    },
+    {
+      "handle_value": 3612,
+      "object_address": 213323014011152,
+      "granted_access": 131103,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\SERVICES\\TCPIP\\PARAMETERS"
+    },
+    {
+      "handle_value": 3624,
+      "object_address": 213323014016672,
+      "granted_access": 131103,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\SERVICES\\TCPIP\\PARAMETERS\\INTERFACES\\{2A56BAD4-5D7F-4FDC-846D-85808BBF1DEE}"
+    },
+    {
+      "handle_value": 3628,
+      "object_address": 213323020494336,
+      "granted_access": 131103,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\SERVICES\\TCPIP\\PARAMETERS\\INTERFACES\\{41789D14-570C-4ADC-89B7-0381386A742C}"
+    },
+    {
+      "handle_value": 3632,
+      "object_address": 213323020496240,
+      "granted_access": 131103,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\SERVICES\\TCPIP\\PARAMETERS\\PERSISTENTROUTES"
+    },
+    {
+      "handle_value": 4340,
+      "object_address": 213323041011456,
+      "granted_access": 131097,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\CLASS\\{4D36E96E-E325-11CE-BFC1-08002BE10318}\\0001"
+    },
+    {
+      "handle_value": 4536,
+      "object_address": 213323024381024,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SYSTEM\\DRIVERDATABASE\\DRIVERINFFILES"
+    },
+    {
+      "handle_value": 4596,
+      "object_address": 213323024385104,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SYSTEM\\DRIVERDATABASE\\DRIVERPACKAGES"
+    },
+    {
+      "handle_value": 5004,
+      "object_address": 213323028733312,
+      "granted_access": 131097,
+      "registry_key_path": "MACHINE\\SOFTWARE\\POLICIES\\MICROSOFT\\WINDOWS\\NETWORKPROVIDER\\HARDENEDPATHS"
+    },
+    {
+      "handle_value": 6004,
+      "object_address": 213323038179104,
+      "granted_access": 3,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\ENUM\\SWD\\REMOTEDISPLAYENUM\\RDPIDD_INDIRECTDISPLAY&SESSIONID_0002\\DEVICE PARAMETERS\\WUDFDIAGNOSTICINFO"
+    },
+    {
+      "handle_value": 7244,
+      "object_address": 213323052243104,
+      "granted_access": 983103,
+      "registry_key_path": "USER\\S-1-5-21-1398193797-2177366548-4015444359-500\\SOFTWARE\\MICROSOFT\\WINDOWS NT\\CURRENTVERSION\\WINLOGON"
+    },
+    {
+      "handle_value": 7332,
+      "object_address": 213323047733472,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\CODEVICEINSTALLERS"
+    },
+    {
+      "handle_value": 7508,
+      "object_address": 213323047733232,
+      "granted_access": 983103,
+      "registry_key_path": "MACHINE\\SYSTEM\\DRIVERDATABASE\\DEVICEIDS"
+    },
+    {
+      "handle_value": 8128,
+      "object_address": 213323052555920,
+      "granted_access": 131103,
+      "registry_key_path": "MACHINE\\SYSTEM\\CONTROLSET001\\CONTROL\\PRODUCTOPTIONS"
+    }
+  ]
+}

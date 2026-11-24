@@ -1,0 +1,31 @@
+{
+  "source": "Volatility 3 Framework 2.28.2 windows.registry.hivelist",
+  "image_sha256": "ef92b50aa2ba2f830e3f816eb55ed8d15b0658fdfff0ab7af8adb68f2c8da460",
+  "rows_total": 24,
+  "rows": [
+    {"offset":213322954346496,"name":""},
+    {"offset":213322954362880,"name":"\\REGISTRY\\MACHINE\\SYSTEM"},
+    {"offset":213322954969088,"name":"\\REGISTRY\\MACHINE\\HARDWARE"},
+    {"offset":213322954985472,"name":"\\Device\\HarddiskVolume3\\EFI\\Microsoft\\Boot\\BCD"},
+    {"offset":213322964488192,"name":"\\SystemRoot\\System32\\Config\\SOFTWARE"},
+    {"offset":213322962362368,"name":"\\SystemRoot\\System32\\Config\\DEFAULT"},
+    {"offset":213323011387392,"name":"\\SystemRoot\\System32\\Config\\SECURITY"},
+    {"offset":213323011252224,"name":"\\SystemRoot\\System32\\Config\\SAM"},
+    {"offset":213323013046272,"name":"\\??\\C:\\Windows\\ServiceProfiles\\NetworkService\\NTUSER.DAT"},
+    {"offset":213323014123520,"name":"\\??\\C:\\Windows\\ServiceProfiles\\LocalService\\NTUSER.DAT"},
+    {"offset":213323013799936,"name":"\\SystemRoot\\System32\\Config\\BBI"},
+    {"offset":213323041546240,"name":"\\??\\C:\\Windows\\AppCompat\\Programs\\Amcache.hve"},
+    {"offset":213323048636416,"name":"\\??\\C:\\Users\\generic-user\\ntuser.dat"},
+    {"offset":213323047776256,"name":"\\??\\C:\\Users\\generic-user\\AppData\\Local\\Microsoft\\Windows\\UsrClass.dat"},
+    {"offset":213323061571584,"name":"\\??\\C:\\ProgramData\\Microsoft\\Windows\\AppRepository\\Packages\\Microsoft.Windows.StartMenuExperienceHost_10.0.19041.5438_neutral_neutral_cw5n1h2txyewy\\ActivationStore.dat"},
+    {"offset":213323067502592,"name":"\\??\\C:\\Users\\generic-user\\AppData\\Local\\Packages\\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\\Settings\\settings.dat"},
+    {"offset":213323067707392,"name":"\\??\\C:\\ProgramData\\Microsoft\\Windows\\AppRepository\\Packages\\Microsoft.Windows.Search_1.14.17.19041_neutral_neutral_cw5n1h2txyewy\\ActivationStore.dat"},
+    {"offset":213323069669376,"name":"\\??\\C:\\Users\\generic-user\\AppData\\Local\\Packages\\Microsoft.Windows.Search_cw5n1h2txyewy\\Settings\\settings.dat"},
+    {"offset":213323070193664,"name":"\\??\\C:\\ProgramData\\Microsoft\\Windows\\AppRepository\\Packages\\MicrosoftWindows.Client.CBS_1000.19061.1000.0_x64__cw5n1h2txyewy\\ActivationStore.dat"},
+    {"offset":213323069112320,"name":"\\??\\C:\\Users\\generic-user\\AppData\\Local\\Packages\\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\\Settings\\settings.dat"},
+    {"offset":213323072327680,"name":"\\??\\C:\\ProgramData\\Microsoft\\Windows\\AppRepository\\Packages\\Microsoft.SkypeApp_14.53.77.0_x64__kzf8qxf38zg5c\\ActivationStore.dat"},
+    {"offset":213323078791168,"name":"\\??\\C:\\Users\\generic-user\\AppData\\Local\\Packages\\Microsoft.SkypeApp_kzf8qxf38zg5c\\Settings\\settings.dat"},
+    {"offset":213323079548928,"name":"\\??\\C:\\ProgramData\\Microsoft\\Windows\\AppRepository\\Packages\\Microsoft.Windows.ContentDeliveryManager_10.0.19041.4239_neutral_neutral_cw5n1h2txyewy\\ActivationStore.dat"},
+    {"offset":213323081900032,"name":"\\??\\C:\\Users\\generic-user\\AppData\\Local\\Packages\\Microsoft.Windows.ContentDeliveryManager_cw5n1h2txyewy\\Settings\\settings.dat"}
+  ]
+}

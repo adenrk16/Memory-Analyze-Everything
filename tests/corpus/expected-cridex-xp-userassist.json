@@ -1,0 +1,354 @@
+{
+  "columns": [
+    "Path",
+    "LastWrite",
+    "Value",
+    "ID",
+    "Count",
+    "FocusCount",
+    "TimeFocused",
+    "LastUpdated"
+  ],
+  "rows": [
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{5E6AB780-7743-11CF-A12B-00AA004AE837}\\Count",
+      "2012-07-22 02:26:25 UTC+0000",
+      "UEME_CTLSESSION",
+      -1,
+      -1,
+      -1,
+      "-",
+      "-"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{5E6AB780-7743-11CF-A12B-00AA004AE837}\\Count",
+      "2012-07-22 02:26:25 UTC+0000",
+      "UEME_CTLCUACount:ctor",
+      1,
+      2,
+      -1,
+      "N/A",
+      "1970-01-01 00:00:00 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{5E6AB780-7743-11CF-A12B-00AA004AE837}\\Count",
+      "2012-07-22 02:26:25 UTC+0000",
+      "UEME_UITOOLBAR",
+      1,
+      1,
+      -1,
+      "N/A",
+      "2011-04-13 00:56:58 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{5E6AB780-7743-11CF-A12B-00AA004AE837}\\Count",
+      "2012-07-22 02:26:25 UTC+0000",
+      "UEME_UITOOLBAR:0x4,7031",
+      1,
+      1,
+      -1,
+      "N/A",
+      "2011-04-13 00:56:58 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_CTLSESSION",
+      -1,
+      -1,
+      -1,
+      "-",
+      "-"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_RUNPIDL:%csidl2%\\MSN.lnk",
+      1,
+      14,
+      -1,
+      "N/A",
+      "2011-04-13 00:51:21 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_RUNPIDL:%csidl2%\\Windows Media Player.lnk",
+      1,
+      13,
+      -1,
+      "N/A",
+      "2011-04-13 00:51:21 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_RUNPIDL:%csidl2%\\Windows Messenger.lnk",
+      1,
+      12,
+      -1,
+      "N/A",
+      "2011-04-13 00:51:21 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_RUNPIDL:%csidl2%\\Accessories\\Tour Windows XP.lnk",
+      1,
+      11,
+      -1,
+      "N/A",
+      "2011-04-13 00:51:21 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_RUNPIDL:%csidl2%\\Accessories\\System Tools\\Files and Settings Transfer Wizard.lnk",
+      1,
+      10,
+      -1,
+      "N/A",
+      "2011-04-13 00:51:21 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_CTLCUACount:ctor",
+      1,
+      2,
+      -1,
+      "N/A",
+      "1970-01-01 00:00:00 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_RUNCPL",
+      2,
+      7,
+      -1,
+      "N/A",
+      "2012-07-22 02:26:06 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_RUNCPL:\"C:\\WINDOWS\\system32\\firewall.cpl\",Windows Firewall",
+      2,
+      2,
+      -1,
+      "N/A",
+      "2012-07-22 02:26:19 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_RUNCPL:\"C:\\WINDOWS\\system32\\appwiz.cpl\",Add or Remove Programs",
+      1,
+      1,
+      -1,
+      "N/A",
+      "2011-04-13 00:54:24 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_RUNCPL:\"C:\\WINDOWS\\system32\\wscui.cpl\",Security Center",
+      2,
+      3,
+      -1,
+      "N/A",
+      "2012-07-22 02:25:48 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_RUNPIDL",
+      3,
+      8,
+      -1,
+      "N/A",
+      "2012-07-22 02:31:28 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_RUNPIDL:%csidl2%\\Accessories\\Windows Explorer.lnk",
+      1,
+      1,
+      -1,
+      "N/A",
+      "2011-04-13 00:56:56 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_RUNPIDL:%csidl2%\\Accessories",
+      1,
+      2,
+      -1,
+      "N/A",
+      "2012-02-18 20:16:09 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_RUNPATH",
+      3,
+      18,
+      -1,
+      "N/A",
+      "2012-07-22 02:31:51 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_RUNPATH:C:\\WINDOWS\\explorer.exe",
+      3,
+      4,
+      -1,
+      "N/A",
+      "2012-07-22 02:30:20 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_RUNPATH:C:\\Program Files\\Internet Explorer\\iexplore.exe",
+      3,
+      3,
+      -1,
+      "N/A",
+      "2012-07-22 02:31:28 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_RUNPIDL:::{2559A1F4-21D7-11D4-BDAF-00C04F60B9F0}",
+      3,
+      3,
+      -1,
+      "N/A",
+      "2012-07-22 02:31:28 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_UISCUT",
+      3,
+      5,
+      -1,
+      "N/A",
+      "2012-07-22 02:30:20 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_RUNPATH:WinSCP.lnk",
+      1,
+      1,
+      -1,
+      "N/A",
+      "2012-02-18 19:57:30 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_RUNPATH:C:\\Program Files\\WinSCP\\WinSCP.exe",
+      1,
+      1,
+      -1,
+      "N/A",
+      "2012-02-18 19:57:30 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_RUNPATH:Windows Explorer.lnk",
+      3,
+      3,
+      -1,
+      "N/A",
+      "2012-07-22 02:30:20 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_RUNPATH:C:\\Documents and Settings\\Robert\\My Documents\\AdbeRdr90_en_US.exe",
+      1,
+      1,
+      -1,
+      "N/A",
+      "2012-02-18 20:02:04 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_RUNPIDL:%csidl2%\\Adobe Reader 9.lnk",
+      1,
+      2,
+      -1,
+      "N/A",
+      "1970-01-01 00:00:00 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_RUNPATH:Adobe Reader 9.lnk",
+      1,
+      1,
+      -1,
+      "N/A",
+      "2012-02-18 20:12:36 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_RUNPATH:C:\\Program Files\\Adobe\\Reader 9.0\\Reader\\AcroRd32.exe",
+      1,
+      1,
+      -1,
+      "N/A",
+      "2012-02-18 20:12:36 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_RUNPIDL:%csidl2%\\Accessories\\Command Prompt.lnk",
+      2,
+      2,
+      -1,
+      "N/A",
+      "2012-07-22 02:26:27 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_RUNPATH:C:\\WINDOWS\\system32\\cmd.exe",
+      2,
+      2,
+      -1,
+      "N/A",
+      "2012-07-22 02:26:27 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_RUNCPL:\"C:\\WINDOWS\\system32\\inetcpl.cpl\",Internet Options",
+      2,
+      1,
+      -1,
+      "N/A",
+      "2012-07-22 02:25:41 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{75048700-EF1F-11D0-9888-006097DEACF9}\\Count",
+      "2012-07-22 02:31:51 UTC+0000",
+      "UEME_RUNPATH:C:\\WINDOWS\\cridex1.exe",
+      3,
+      1,
+      -1,
+      "N/A",
+      "2012-07-22 02:31:51 UTC+0000"
+    ]
+  ]
+}

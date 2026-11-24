@@ -1,0 +1,232 @@
+{
+  "source": "Volatility 3 Framework 2.28.3 windows.registry.hivelist and windows.registry.printkey",
+  "image": "13Cubed Windows 11 24H2 build 26100 public challenge image",
+  "hives": [
+    {
+      "virtual_address": 145708949291008,
+      "name": null
+    },
+    {
+      "virtual_address": 145708949430272,
+      "name": "\\REGISTRY\\MACHINE\\SYSTEM"
+    },
+    {
+      "virtual_address": 145708950167552,
+      "name": "\\REGISTRY\\MACHINE\\HARDWARE"
+    },
+    {
+      "virtual_address": 145708958879744,
+      "name": "\\SystemRoot\\System32\\Config\\SOFTWARE"
+    },
+    {
+      "virtual_address": 145708960931840,
+      "name": "\\Device\\HarddiskVolume1\\EFI\\Microsoft\\Boot\\BCD"
+    },
+    {
+      "virtual_address": 145708958908416,
+      "name": "\\SystemRoot\\System32\\Config\\DEFAULT"
+    },
+    {
+      "virtual_address": 145708958871552,
+      "name": "\\SystemRoot\\System32\\Config\\SECURITY"
+    },
+    {
+      "virtual_address": 145708958900224,
+      "name": "\\SystemRoot\\System32\\Config\\SAM"
+    },
+    {
+      "virtual_address": 145709032800256,
+      "name": "\\??\\C:\\WINDOWS\\ServiceProfiles\\NetworkService\\NTUSER.DAT"
+    },
+    {
+      "virtual_address": 145709032656896,
+      "name": "\\??\\C:\\WINDOWS\\ServiceProfiles\\LocalService\\NTUSER.DAT"
+    },
+    {
+      "virtual_address": 145709032681472,
+      "name": "\\SystemRoot\\System32\\Config\\BBI"
+    },
+    {
+      "virtual_address": 145709042671616,
+      "name": "\\??\\C:\\Users\\Robert Paulson\\ntuser.dat"
+    },
+    {
+      "virtual_address": 145709042712576,
+      "name": "\\??\\C:\\Users\\Robert Paulson\\AppData\\Local\\Microsoft\\Windows\\UsrClass.dat"
+    },
+    {
+      "virtual_address": 145709062819840,
+      "name": "\\??\\C:\\WINDOWS\\AppCompat\\Programs\\Amcache.hve"
+    },
+    {
+      "virtual_address": 145709065076736,
+      "name": "\\??\\C:\\ProgramData\\Microsoft\\Windows\\AppRepository\\Packages\\Microsoft.UI.Xaml.CBS_9.2311.10002.0_x64__8wekyb3d8bbwe\\ActivationStore.dat"
+    },
+    {
+      "virtual_address": 145709066141696,
+      "name": "\\??\\C:\\ProgramData\\Microsoft\\Windows\\AppRepository\\Packages\\MicrosoftWindows.Client.Photon_1000.26100.8.0_x64__cw5n1h2txyewy\\ActivationStore.dat"
+    },
+    {
+      "virtual_address": 145709066149888,
+      "name": "\\??\\C:\\ProgramData\\Microsoft\\Windows\\AppRepository\\Packages\\MicrosoftWindows.Client.OOBE_1000.26100.2.0_x64__cw5n1h2txyewy\\ActivationStore.dat"
+    },
+    {
+      "virtual_address": 145709066174464,
+      "name": "\\??\\C:\\ProgramData\\Microsoft\\Windows\\AppRepository\\Packages\\MicrosoftWindows.Client.FileExp_1000.26100.3.0_x64__cw5n1h2txyewy\\ActivationStore.dat"
+    },
+    {
+      "virtual_address": 145709066194944,
+      "name": "\\??\\C:\\ProgramData\\Microsoft\\Windows\\AppRepository\\Packages\\MicrosoftWindows.Client.Core_1000.26100.35.0_x64__cw5n1h2txyewy\\ActivationStore.dat"
+    },
+    {
+      "virtual_address": 145709066293248,
+      "name": "\\??\\C:\\ProgramData\\Microsoft\\Windows\\AppRepository\\Packages\\MicrosoftWindows.Client.CBS_1000.26100.48.0_x64__cw5n1h2txyewy\\ActivationStore.dat"
+    },
+    {
+      "virtual_address": 145709069041664,
+      "name": "\\??\\C:\\ProgramData\\Microsoft\\Windows\\AppRepository\\Packages\\Microsoft.Windows.AugLoop.CBS_1.1004.2226.0_x64__8wekyb3d8bbwe\\ActivationStore.dat"
+    },
+    {
+      "virtual_address": 145709072183296,
+      "name": "\\??\\C:\\ProgramData\\Microsoft\\Windows\\AppRepository\\Packages\\Microsoft.Windows.StartMenuExperienceHost_10.0.26100.1882_neutral_neutral_cw5n1h2txyewy\\ActivationStore.dat"
+    },
+    {
+      "virtual_address": 145709073477632,
+      "name": "\\??\\C:\\ProgramData\\Microsoft\\Windows\\AppRepository\\Packages\\MicrosoftWindows.Client.WebExperience_525.1301.30.0_x64__cw5n1h2txyewy\\ActivationStore.dat"
+    },
+    {
+      "virtual_address": 145709073539072,
+      "name": "\\??\\C:\\Users\\Robert Paulson\\AppData\\Local\\Packages\\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\\Settings\\settings.dat"
+    },
+    {
+      "virtual_address": 145709072928768,
+      "name": "\\??\\C:\\ProgramData\\Packages\\MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy\\S-1-5-21-2126657629-3337008557-1579520640-1001\\SystemAppData\\Helium\\Cache\\6033eba15828e069.dat"
+    },
+    {
+      "virtual_address": 145709072936960,
+      "name": "\\??\\C:\\Users\\Robert Paulson\\AppData\\Local\\Packages\\MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy\\SystemAppData\\Helium\\User.dat"
+    },
+    {
+      "virtual_address": 145709072953344,
+      "name": "\\??\\C:\\Users\\Robert Paulson\\AppData\\Local\\Packages\\MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy\\SystemAppData\\Helium\\UserClasses.dat"
+    },
+    {
+      "virtual_address": 145709072961536,
+      "name": "\\??\\C:\\ProgramData\\Packages\\MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy\\S-1-5-21-2126657629-3337008557-1579520640-1001\\SystemAppData\\Helium\\Cache\\6033eba15828e069_COM15.dat"
+    },
+    {
+      "virtual_address": 145709072969728,
+      "name": "\\??\\C:\\ProgramData\\Packages\\MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy\\S-1-5-21-2126657629-3337008557-1579520640-1001\\SystemAppData\\Helium\\Cache\\6033eba15828e069.dat"
+    },
+    {
+      "virtual_address": 145709075947520,
+      "name": "\\??\\C:\\Users\\Robert Paulson\\AppData\\Local\\Packages\\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\\Settings\\settings.dat"
+    },
+    {
+      "virtual_address": 145709077966848,
+      "name": "\\??\\C:\\ProgramData\\Packages\\Microsoft.WidgetsPlatformRuntime_8wekyb3d8bbwe\\S-1-5-21-2126657629-3337008557-1579520640-1001\\SystemAppData\\Helium\\Cache\\5b8110f40ec1d5f3.dat"
+    },
+    {
+      "virtual_address": 145709077975040,
+      "name": "\\??\\C:\\Users\\Robert Paulson\\AppData\\Local\\Packages\\Microsoft.WidgetsPlatformRuntime_8wekyb3d8bbwe\\SystemAppData\\Helium\\User.dat"
+    },
+    {
+      "virtual_address": 145709078151168,
+      "name": "\\??\\C:\\Users\\Robert Paulson\\AppData\\Local\\Packages\\Microsoft.WidgetsPlatformRuntime_8wekyb3d8bbwe\\SystemAppData\\Helium\\UserClasses.dat"
+    },
+    {
+      "virtual_address": 145709078175744,
+      "name": "\\??\\C:\\ProgramData\\Packages\\Microsoft.WidgetsPlatformRuntime_8wekyb3d8bbwe\\S-1-5-21-2126657629-3337008557-1579520640-1001\\SystemAppData\\Helium\\Cache\\5b8110f40ec1d5f3_COM15.dat"
+    },
+    {
+      "virtual_address": 145709078183936,
+      "name": "\\??\\C:\\ProgramData\\Packages\\Microsoft.WidgetsPlatformRuntime_8wekyb3d8bbwe\\S-1-5-21-2126657629-3337008557-1579520640-1001\\SystemAppData\\Helium\\Cache\\5b8110f40ec1d5f3.dat"
+    },
+    {
+      "virtual_address": 145709078274048,
+      "name": "\\??\\C:\\ProgramData\\Microsoft\\Windows\\AppRepository\\Packages\\Microsoft.WidgetsPlatformRuntime_1.6.2.0_x64__8wekyb3d8bbwe\\ActivationStore.dat"
+    },
+    {
+      "virtual_address": 145709091057664,
+      "name": "\\??\\C:\\Users\\Robert Paulson\\AppData\\Local\\Packages\\MicrosoftWindows.Client.WebExperience_cw5n1h2txyewy\\Settings\\settings.dat"
+    },
+    {
+      "virtual_address": 145709091016704,
+      "name": "\\??\\C:\\ProgramData\\Microsoft\\Windows\\AppRepository\\Packages\\Microsoft.WindowsAppRuntime.1.5_5001.373.1736.0_x64__8wekyb3d8bbwe\\ActivationStore.dat"
+    },
+    {
+      "virtual_address": 145709154357248,
+      "name": "\\??\\C:\\WINDOWS\\ServiceProfiles\\NetworkService\\AppData\\Local\\Microsoft\\Windows\\DeliveryOptimization\\State\\dosvcState.dat"
+    },
+    {
+      "virtual_address": 145709162332160,
+      "name": "\\??\\C:\\ProgramData\\Microsoft\\Windows\\AppRepository\\Packages\\Microsoft.Windows.ShellExperienceHost_10.0.26100.3037_neutral_neutral_cw5n1h2txyewy\\ActivationStore.dat"
+    },
+    {
+      "virtual_address": 145709172391936,
+      "name": "\\??\\C:\\ProgramData\\Microsoft\\Windows\\AppRepository\\Packages\\Microsoft.SecHealthUI_1000.27703.1006.0_x64__8wekyb3d8bbwe\\ActivationStore.dat"
+    },
+    {
+      "virtual_address": 145709111820288,
+      "name": "\\??\\C:\\ProgramData\\Microsoft\\Windows\\AppRepository\\Packages\\Microsoft.UI.Xaml.2.8_8.2501.31001.0_x64__8wekyb3d8bbwe\\ActivationStore.dat"
+    },
+    {
+      "virtual_address": 145709105106944,
+      "name": "\\??\\C:\\ProgramData\\Microsoft\\Windows\\AppRepository\\Packages\\Microsoft.WindowsAppRuntime.CBS_5001.311.2039.0_x64__8wekyb3d8bbwe\\ActivationStore.dat"
+    },
+    {
+      "virtual_address": 145709179441152,
+      "name": "\\??\\C:\\ProgramData\\Packages\\Microsoft.WindowsNotepad_8wekyb3d8bbwe\\S-1-5-21-2126657629-3337008557-1579520640-1001\\SystemAppData\\Helium\\Cache\\b6a9658ac2ee4b8.dat"
+    },
+    {
+      "virtual_address": 145709179080704,
+      "name": "\\??\\C:\\Users\\Robert Paulson\\AppData\\Local\\Packages\\Microsoft.WindowsNotepad_8wekyb3d8bbwe\\SystemAppData\\Helium\\User.dat"
+    },
+    {
+      "virtual_address": 145709179006976,
+      "name": "\\??\\C:\\Users\\Robert Paulson\\AppData\\Local\\Packages\\Microsoft.WindowsNotepad_8wekyb3d8bbwe\\SystemAppData\\Helium\\UserClasses.dat"
+    },
+    {
+      "virtual_address": 145709178789888,
+      "name": "\\??\\C:\\ProgramData\\Packages\\Microsoft.WindowsNotepad_8wekyb3d8bbwe\\S-1-5-21-2126657629-3337008557-1579520640-1001\\SystemAppData\\Helium\\Cache\\b6a9658ac2ee4b8_COM15.dat"
+    },
+    {
+      "virtual_address": 145709188448256,
+      "name": "\\??\\C:\\ProgramData\\Packages\\Microsoft.WindowsNotepad_8wekyb3d8bbwe\\S-1-5-21-2126657629-3337008557-1579520640-1001\\SystemAppData\\Helium\\Cache\\b6a9658ac2ee4b8.dat"
+    },
+    {
+      "virtual_address": 145709096620032,
+      "name": "\\??\\C:\\ProgramData\\Microsoft\\Windows\\AppRepository\\Packages\\Microsoft.WindowsNotepad_11.2412.16.0_x64__8wekyb3d8bbwe\\ActivationStore.dat"
+    },
+    {
+      "virtual_address": 145709163692032,
+      "name": "\\??\\C:\\Users\\Robert Paulson\\AppData\\Local\\Packages\\Microsoft.WindowsNotepad_8wekyb3d8bbwe\\Settings\\settings.dat"
+    }
+  ],
+  "system_select": {
+    "hive_name": "\\REGISTRY\\MACHINE\\SYSTEM",
+    "path": "Select",
+    "values": [
+      {
+        "name": "Current",
+        "type_name": "REG_DWORD",
+        "data": "1"
+      },
+      {
+        "name": "Default",
+        "type_name": "REG_DWORD",
+        "data": "1"
+      },
+      {
+        "name": "Failed",
+        "type_name": "REG_DWORD",
+        "data": "0"
+      },
+      {
+        "name": "LastKnownGood",
+        "type_name": "REG_DWORD",
+        "data": "1"
+      }
+    ]
+  }
+}

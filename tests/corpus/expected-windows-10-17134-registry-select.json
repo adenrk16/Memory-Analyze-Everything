@@ -1,0 +1,13 @@
+{
+  "build": "Windows 10 build 17134",
+  "image_sha256": "a18fff858422bc3957a71d242bb1776fff6d177281ff4bc6f86be5fb798e411b",
+  "pdb_sha256": "d21c5db2b980e5670413c22c6bb7d8c02d1fb3ad73fa30b50c817ae3797e93eb",
+  "hive_name": "\\REGISTRY\\MACHINE\\SYSTEM",
+  "key_path": "Select",
+  "values": {
+    "Current": 1,
+    "Default": 1,
+    "Failed": 0,
+    "LastKnownGood": 1
+  }
+}

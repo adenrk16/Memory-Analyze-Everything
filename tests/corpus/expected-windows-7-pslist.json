@@ -1,0 +1,328 @@
+{
+  "image": {
+    "path": "Challenge.raw",
+    "sha256": "80366d7ec64a5529c95c2f523f4281a5f11efbad33ecb19f73525470c1407b23"
+  },
+  "reference": "Volatility 2.6.1 pslist --profile=Win7SP1x64",
+  "layout": "Windows 6.1.7601 x64",
+  "processes": [
+    {
+      "pid": 4,
+      "parent_pid": 0,
+      "name": "System",
+      "kernel_virtual_address": 18446738026415149120
+    },
+    {
+      "pid": 264,
+      "parent_pid": 4,
+      "name": "smss.exe",
+      "kernel_virtual_address": 18446738026439054448
+    },
+    {
+      "pid": 336,
+      "parent_pid": 328,
+      "name": "csrss.exe",
+      "kernel_virtual_address": 18446738026432613168
+    },
+    {
+      "pid": 384,
+      "parent_pid": 328,
+      "name": "wininit.exe",
+      "kernel_virtual_address": 18446738026440354064
+    },
+    {
+      "pid": 396,
+      "parent_pid": 376,
+      "name": "csrss.exe",
+      "kernel_virtual_address": 18446738026440388704
+    },
+    {
+      "pid": 436,
+      "parent_pid": 376,
+      "name": "winlogon.exe",
+      "kernel_virtual_address": 18446738026441106784
+    },
+    {
+      "pid": 480,
+      "parent_pid": 384,
+      "name": "services.exe",
+      "kernel_virtual_address": 18446738026441314816
+    },
+    {
+      "pid": 496,
+      "parent_pid": 384,
+      "name": "lsass.exe",
+      "kernel_virtual_address": 18446738026441426432
+    },
+    {
+      "pid": 504,
+      "parent_pid": 384,
+      "name": "lsm.exe",
+      "kernel_virtual_address": 18446738026432297232
+    },
+    {
+      "pid": 608,
+      "parent_pid": 480,
+      "name": "svchost.exe",
+      "kernel_virtual_address": 18446738026442688320
+    },
+    {
+      "pid": 668,
+      "parent_pid": 480,
+      "name": "VBoxService.ex",
+      "kernel_virtual_address": 18446738026442862688
+    },
+    {
+      "pid": 724,
+      "parent_pid": 480,
+      "name": "svchost.exe",
+      "kernel_virtual_address": 18446738026443094832
+    },
+    {
+      "pid": 780,
+      "parent_pid": 480,
+      "name": "svchost.exe",
+      "kernel_virtual_address": 18446738026443111216
+    },
+    {
+      "pid": 896,
+      "parent_pid": 480,
+      "name": "svchost.exe",
+      "kernel_virtual_address": 18446738026443634160
+    },
+    {
+      "pid": 948,
+      "parent_pid": 480,
+      "name": "svchost.exe",
+      "kernel_virtual_address": 18446738026443709232
+    },
+    {
+      "pid": 1008,
+      "parent_pid": 780,
+      "name": "audiodg.exe",
+      "kernel_virtual_address": 18446738026443878848
+    },
+    {
+      "pid": 400,
+      "parent_pid": 480,
+      "name": "svchost.exe",
+      "kernel_virtual_address": 18446738026444244464
+    },
+    {
+      "pid": 1052,
+      "parent_pid": 480,
+      "name": "svchost.exe",
+      "kernel_virtual_address": 18446738026444539712
+    },
+    {
+      "pid": 1176,
+      "parent_pid": 480,
+      "name": "spoolsv.exe",
+      "kernel_virtual_address": 18446738026444319536
+    },
+    {
+      "pid": 1212,
+      "parent_pid": 480,
+      "name": "svchost.exe",
+      "kernel_virtual_address": 18446738026445199232
+    },
+    {
+      "pid": 1308,
+      "parent_pid": 480,
+      "name": "svchost.exe",
+      "kernel_virtual_address": 18446738026445380400
+    },
+    {
+      "pid": 1812,
+      "parent_pid": 480,
+      "name": "taskhost.exe",
+      "kernel_virtual_address": 18446738026447258192
+    },
+    {
+      "pid": 1868,
+      "parent_pid": 896,
+      "name": "dwm.exe",
+      "kernel_virtual_address": 18446738026447372576
+    },
+    {
+      "pid": 1876,
+      "parent_pid": 948,
+      "name": "taskeng.exe",
+      "kernel_virtual_address": 18446738026447391536
+    },
+    {
+      "pid": 1944,
+      "parent_pid": 1844,
+      "name": "explorer.exe",
+      "kernel_virtual_address": 18446738026447609952
+    },
+    {
+      "pid": 1292,
+      "parent_pid": 1928,
+      "name": "GoogleCrashHan",
+      "kernel_virtual_address": 18446738026448187488
+    },
+    {
+      "pid": 924,
+      "parent_pid": 1928,
+      "name": "GoogleCrashHan",
+      "kernel_virtual_address": 18446738026448130144
+    },
+    {
+      "pid": 1108,
+      "parent_pid": 1944,
+      "name": "VBoxTray.exe",
+      "kernel_virtual_address": 18446738026448517136
+    },
+    {
+      "pid": 880,
+      "parent_pid": 1944,
+      "name": "cmd.exe",
+      "kernel_virtual_address": 18446738026432449328
+    },
+    {
+      "pid": 916,
+      "parent_pid": 396,
+      "name": "conhost.exe",
+      "kernel_virtual_address": 18446738026432422768
+    },
+    {
+      "pid": 856,
+      "parent_pid": 480,
+      "name": "SearchIndexer.",
+      "kernel_virtual_address": 18446738026449162336
+    },
+    {
+      "pid": 2124,
+      "parent_pid": 1944,
+      "name": "chrome.exe",
+      "kernel_virtual_address": 18446738026432621360
+    },
+    {
+      "pid": 2132,
+      "parent_pid": 2124,
+      "name": "chrome.exe",
+      "kernel_virtual_address": 18446738026432624512
+    },
+    {
+      "pid": 2168,
+      "parent_pid": 2124,
+      "name": "chrome.exe",
+      "kernel_virtual_address": 18446738026447305392
+    },
+    {
+      "pid": 2292,
+      "parent_pid": 608,
+      "name": "WmiPrvSE.exe",
+      "kernel_virtual_address": 18446738026448916576
+    },
+    {
+      "pid": 2340,
+      "parent_pid": 2124,
+      "name": "chrome.exe",
+      "kernel_virtual_address": 18446738026449050224
+    },
+    {
+      "pid": 2440,
+      "parent_pid": 2124,
+      "name": "chrome.exe",
+      "kernel_virtual_address": 18446738026453539632
+    },
+    {
+      "pid": 2452,
+      "parent_pid": 2124,
+      "name": "chrome.exe",
+      "kernel_virtual_address": 18446738026453580592
+    },
+    {
+      "pid": 2800,
+      "parent_pid": 480,
+      "name": "WmiApSrv.exe",
+      "kernel_virtual_address": 18446738026441162848
+    },
+    {
+      "pid": 2896,
+      "parent_pid": 608,
+      "name": "WmiPrvSE.exe",
+      "kernel_virtual_address": 18446738026443434672
+    },
+    {
+      "pid": 2940,
+      "parent_pid": 2124,
+      "name": "chrome.exe",
+      "kernel_virtual_address": 18446738026448896896
+    },
+    {
+      "pid": 2080,
+      "parent_pid": 3060,
+      "name": "firefox.exe",
+      "kernel_virtual_address": 18446738026455391024
+    },
+    {
+      "pid": 2860,
+      "parent_pid": 2080,
+      "name": "firefox.exe",
+      "kernel_virtual_address": 18446738026431227440
+    },
+    {
+      "pid": 3016,
+      "parent_pid": 2080,
+      "name": "firefox.exe",
+      "kernel_virtual_address": 18446738026416194944
+    },
+    {
+      "pid": 2968,
+      "parent_pid": 2080,
+      "name": "firefox.exe",
+      "kernel_virtual_address": 18446738026416659248
+    },
+    {
+      "pid": 3316,
+      "parent_pid": 2080,
+      "name": "firefox.exe",
+      "kernel_virtual_address": 18446738026416917296
+    },
+    {
+      "pid": 3716,
+      "parent_pid": 1944,
+      "name": "WinRAR.exe",
+      "kernel_virtual_address": 18446738026452120032
+    },
+    {
+      "pid": 4084,
+      "parent_pid": 1944,
+      "name": "DumpIt.exe",
+      "kernel_virtual_address": 18446738026418070528
+    },
+    {
+      "pid": 4092,
+      "parent_pid": 396,
+      "name": "conhost.exe",
+      "kernel_virtual_address": 18446738026417360992
+    },
+    {
+      "pid": 1224,
+      "parent_pid": 480,
+      "name": "sppsvc.exe",
+      "kernel_virtual_address": 18446738026417266784
+    },
+    {
+      "pid": 2256,
+      "parent_pid": 2396,
+      "name": "GoogleUpdate.e",
+      "kernel_virtual_address": 18446738026418137904
+    },
+    {
+      "pid": 1192,
+      "parent_pid": 2256,
+      "name": "GoogleCrashHan",
+      "kernel_virtual_address": 18446738026417590368
+    },
+    {
+      "pid": 864,
+      "parent_pid": 2256,
+      "name": "GoogleCrashHan",
+      "kernel_virtual_address": 18446738026452104960
+    }
+  ]
+}

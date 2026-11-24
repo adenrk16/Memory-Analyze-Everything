@@ -1,0 +1,126 @@
+{
+  "histories": [
+    {
+      "process_name": "conhost.exe",
+      "pid": 916,
+      "history": 2091696,
+      "application": "cmd.exe",
+      "flags": "Allocated, Reset",
+      "count": 2,
+      "last_added": 1,
+      "last_displayed": 1,
+      "first_command": 0,
+      "count_max": 50,
+      "process_handle": 96,
+      "commands": [
+        [
+          0,
+          2086192,
+          "whoami"
+        ],
+        [
+          1,
+          2088416,
+          "env"
+        ],
+        [
+          15,
+          1835352,
+          "\u001f"
+        ],
+        [
+          16,
+          2087968,
+          "\u001f"
+        ]
+      ]
+    },
+    {
+      "process_name": "conhost.exe",
+      "pid": 4092,
+      "history": 3205808,
+      "application": "DumpIt.exe",
+      "flags": "Allocated",
+      "count": 0,
+      "last_added": -1,
+      "last_displayed": -1,
+      "first_command": 0,
+      "count_max": 50,
+      "process_handle": 96,
+      "commands": [
+        [
+          15,
+          2949464,
+          "0"
+        ],
+        [
+          16,
+          3200064,
+          "0"
+        ]
+      ]
+    }
+  ],
+  "rows": [
+    [
+      2091696,
+      916,
+      "conhost.exe",
+      "cmd.exe",
+      2,
+      0,
+      2086192,
+      "whoami"
+    ],
+    [
+      2091696,
+      916,
+      "conhost.exe",
+      "cmd.exe",
+      2,
+      1,
+      2088416,
+      "env"
+    ],
+    [
+      2091696,
+      916,
+      "conhost.exe",
+      "cmd.exe",
+      2,
+      15,
+      1835352,
+      "\u001f"
+    ],
+    [
+      2091696,
+      916,
+      "conhost.exe",
+      "cmd.exe",
+      2,
+      16,
+      2087968,
+      "\u001f"
+    ],
+    [
+      3205808,
+      4092,
+      "conhost.exe",
+      "DumpIt.exe",
+      0,
+      15,
+      2949464,
+      "0"
+    ],
+    [
+      3205808,
+      4092,
+      "conhost.exe",
+      "DumpIt.exe",
+      0,
+      16,
+      3200064,
+      "0"
+    ]
+  ]
+}

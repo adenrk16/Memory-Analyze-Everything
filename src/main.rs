@@ -1,0 +1,2830 @@
+use anyhow::Result;
+use clap::{Parser, Subcommand, ValueEnum};
+use mae::analysis::save_analysis_report;
+use mae::extractors::registry;
+use mae::file_artifacts::{export_file_artifact, scan_file_artifacts};
+use mae::image::{MemoryImage, inspect_image};
+use mae::linux_banner::extract_linux_banners;
+use mae::linux_bash_history::{scan_linux_bash_hash, scan_linux_bash_history};
+use mae::linux_dmesg::scan_linux_dmesg;
+use mae::linux_file_descriptors::scan_linux_file_descriptors;
+use mae::linux_find_file::scan_linux_find_files;
+use mae::linux_memory_regions::scan_linux_memory_regions;
+use mae::linux_modules::scan_linux_modules;
+use mae::linux_network::{scan_linux_tcp, scan_linux_udp};
+use mae::linux_page_cache::{export_linux_page_cache, scan_linux_page_cache};
+use mae::linux_process_memory::scan_linux_process_memory;
+use mae::linux_processes::scan_linux_processes;
+use mae::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
+use mae::macos_dyld_maps::scan_macos_dyld_maps;
+use mae::macos_memory_regions::scan_macos_memory_regions;
+use mae::macos_network::scan_macos_network;
+use mae::macos_process_arguments::scan_macos_process_arguments;
+use mae::macos_process_environment::scan_macos_process_environment;
+use mae::macos_processes::scan_macos_processes;
+use mae::process_memory_read::read_process_memory;
+use mae::search::{SearchEncoding, search_image};
+use mae::strings::{StringEncoding, extract_image_strings};
+use mae::windows_atoms::scan_windows_atoms;
+use mae::windows_auditpol::scan_windows_auditpol;
+use mae::windows_command_history::scan_windows_command_history;
+use mae::windows_command_lines::scan_windows_command_lines;
+use mae::windows_consoles::scan_windows_consoles;
+use mae::windows_driver_objects::scan_windows_driver_objects;
+use mae::windows_envars::scan_windows_envars;
+use mae::windows_files::scan_windows_files;
+use mae::windows_handles::scan_windows_handles;
+use mae::windows_iehistory::scan_windows_iehistory;
+use mae::windows_kernel_modules::scan_windows_kernel_modules;
+use mae::windows_malfind::scan_windows_malfind;
+use mae::windows_memory_regions::scan_windows_memory_regions;
+use mae::windows_modules::scan_windows_modules;
+use mae::windows_mutants::scan_windows_mutants;
+use mae::windows_network::scan_windows_network;
+use mae::windows_privileges::scan_windows_privileges;
+use mae::windows_processes::{scan_windows_processes, scan_windows_processes_with_pdb};
+use mae::windows_registry::scan_windows_registry;
+use mae::windows_registry_hives::scan_windows_registry_hives;
+use mae::windows_services::scan_windows_services;
+use mae::windows_shellbags::scan_windows_shellbags;
+use mae::windows_shimcache::scan_windows_shimcache;
+use mae::windows_shutdown_time::scan_windows_shutdown_time;
+use mae::windows_sids::scan_windows_sids;
+use mae::windows_symbols::inspect_windows_symbols;
+use mae::windows_threads::scan_windows_threads;
+use mae::windows_userassist::scan_windows_userassist;
+use mae::{analyze_image, mcp};
+use serde::Serialize;
+use std::path::PathBuf;
+
+#[derive(Debug, Parser)]
+#[command(
+    name = "mae",
+    version,
+    about = "Fast, evidence-first memory analysis for Codex"
+)]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Debug, Subcommand)]
+enum Command {
+    /// Identify an image format and report its size.
+    Inspect {
+        image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Run a general analysis and the OS-specific artifact extractors MAE supports.
+    Analyze {
+        image: PathBuf,
+        #[arg(long)]
+        json: bool,
+        /// Save a versioned JSON analysis snapshot to a new file without overwriting.
+        #[arg(long, value_name = "PATH")]
+        save: Option<PathBuf>,
+    },
+    /// Search for an exact string in memory.
+    Search {
+        image: PathBuf,
+        query: String,
+        #[arg(long, value_enum, default_value_t = EncodingArg::Both)]
+        encoding: EncodingArg,
+        #[arg(long, default_value_t = 100)]
+        max_hits: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Extract printable strings with image offsets.
+    Strings {
+        image: PathBuf,
+        #[arg(long, default_value_t = 8)]
+        min_chars: usize,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long, value_enum, default_value_t = EncodingArg::Both)]
+        encoding: EncodingArg,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Find bounded, structurally plausible file and executable candidates.
+    Files {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Export one validated file candidate without overwriting existing files.
+    ExtractFile {
+        image: PathBuf,
+        /// File offset from `mae files` (decimal or 0x-prefixed hexadecimal).
+        file_offset: String,
+        destination: PathBuf,
+        #[arg(long, default_value_t = 10_000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover Linux kernel version banners without symbols.
+    LinuxBanner {
+        image: PathBuf,
+        #[arg(long, default_value_t = 20)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover Linux task_struct candidates using a locally matched DWARF profile.
+    LinuxProcesses {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover macOS process records from the symbol-validated kernel allproc list.
+    MacosProcesses {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover process argument strings through macOS user page tables.
+    MacosProcessArguments {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<i32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover initial process environment strings through macOS user page tables.
+    MacosProcessEnvironment {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<i32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Enumerate process virtual-memory maps using the matching macOS ISF.
+    MacosMemoryRegions {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<i32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover loader-reported macOS images from dyld process metadata.
+    MacosDyldMaps {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<i32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover global TCP, UDP, and raw PCB records from a macOS memory image.
+    MacosNetwork {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover Linux process arguments and environment strings through user page tables.
+    LinuxProcessMemory {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u32>,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover Linux Bash command history from validated process heap records.
+    LinuxBashHistory {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u32>,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover Bash command-to-executable hash-table entries.
+    LinuxBashHash {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u32>,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover the Linux kernel printk buffer using exact-release symbols.
+    LinuxDmesg {
+        image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Read a bounded virtual-address range from a selected process.
+    ReadProcessMemory {
+        image: PathBuf,
+        #[arg(long)]
+        pid: u64,
+        /// Decimal or 0x-prefixed hexadecimal process virtual address.
+        #[arg(long)]
+        address: String,
+        #[arg(long, default_value_t = 256)]
+        length: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover Linux process virtual-memory regions from VMA lists or x86_64 maple trees.
+    LinuxMemoryRegions {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List Linux process file descriptors from profile-described fd tables.
+    LinuxFiles {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List inode-backed files reachable from mounted Linux dentry trees.
+    LinuxFindFiles {
+        image: PathBuf,
+        #[arg(long)]
+        path: Option<String>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Enumerate resident Linux page-cache pages for a kernel inode address.
+    LinuxPageCache {
+        image: PathBuf,
+        /// Inode kernel virtual address from a validated MAE result (decimal or 0x-prefixed hex).
+        #[arg(long)]
+        inode_address: String,
+        #[arg(long, default_value_t = 4096)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Reconstruct a sparse file from resident Linux page-cache pages.
+    LinuxExportCachedFile {
+        image: PathBuf,
+        /// Inode kernel virtual address from a validated MAE result.
+        #[arg(long)]
+        inode_address: String,
+        /// New output path; the file and its .mae.json manifest must not exist.
+        #[arg(long)]
+        destination: PathBuf,
+        #[arg(long, default_value_t = 4096)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover profile-driven Linux kernel module candidates.
+    LinuxModules {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover profile-described IPv4/IPv6 TCP sockets and connections.
+    LinuxTcp {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover profile-described Linux IPv4/IPv6 UDP sockets.
+    LinuxUdp {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover profile-described Linux Unix domain socket candidates.
+    LinuxUnixSockets {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan a supported Windows image for structurally plausible processes.
+    Processes {
+        image: PathBuf,
+        #[arg(long, value_name = "PDB")]
+        pdb: Option<PathBuf>,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Extract Windows process command lines through their PEBs and page tables.
+    WindowsCommandLines {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Extract process environment variables through their PEBs and page tables.
+    WindowsEnvars {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
+        #[arg(long, default_value_t = 10_000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Extract token privilege presence and enabled state for Windows processes.
+    WindowsPrivileges {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
+        #[arg(long, default_value_t = 10_000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Extract process primary-token SIDs and group attributes for Windows processes.
+    WindowsSids {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
+        #[arg(long, default_value_t = 10_000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover ROT13-decoded program execution history from Windows UserAssist keys.
+    WindowsUserAssist {
+        image: PathBuf,
+        #[arg(long)]
+        hive: Option<String>,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Decode the active Windows AppCompatCache (Shimcache) execution trace.
+    WindowsShimcache {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover Windows Shellbag folder-navigation records.
+    WindowsShellbags {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover resident Internet Explorer URL cache records.
+    WindowsIehistory {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover console command-history buffers from supported Windows processes.
+    WindowsCmdscan {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover supported Windows console titles, histories, and screen buffers.
+    WindowsConsoles {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Enumerate user-mode modules from supported Windows process loader lists.
+    WindowsModules {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
+        #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Enumerate linked kernel drivers using a matching PDB or supported fixed layout.
+    WindowsKernelModules {
+        image: PathBuf,
+        #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan protected Windows kernel pools for Driver object candidates.
+    WindowsDriverObjects {
+        image: PathBuf,
+        #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Enumerate process handles using a matching PDB or supported fixed layout.
+    WindowsHandles {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
+        #[arg(long, default_value_t = 10_000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan protected Windows kernel pools for FILE_OBJECT candidates.
+    WindowsFiles {
+        image: PathBuf,
+        #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover threads from PDB-derived process lists or supported kernel pools.
+    WindowsThreads {
+        image: PathBuf,
+        #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan protected Windows kernel pools for mutant/mutex objects.
+    WindowsMutants {
+        image: PathBuf,
+        #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan Windows kernel pools for registry hive candidates.
+    WindowsRegistryHives {
+        image: PathBuf,
+        #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Read a registry key, values, and optionally a bounded subtree from supported Windows hives.
+    WindowsRegistry {
+        image: PathBuf,
+        #[arg(long)]
+        hive: Option<String>,
+        #[arg(long)]
+        key: Option<String>,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long, default_value_t = 0)]
+        max_depth: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan Service Control Manager memory for service records.
+    WindowsServices {
+        image: PathBuf,
+        #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Decode configured Windows audit categories from the SECURITY hive.
+    WindowsAuditpol {
+        image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Read the active SYSTEM control set's Windows shutdown timestamp.
+    WindowsShutdownTime {
+        image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan Windows 7 kernel pools for string atom tables.
+    WindowsAtoms {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10_000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Find Windows CodeView PDB identities and optionally verify a local PDB.
+    WindowsSymbols {
+        image: PathBuf,
+        #[arg(long, value_name = "PDB")]
+        pdb: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List process virtual memory regions from supported Windows VAD trees.
+    WindowsMemoryRegions {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
+        #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan Windows process VADs for executable and writable injection candidates.
+    WindowsMalfind {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan supported Windows kernel pools for TCP and UDP endpoint objects.
+    WindowsNetwork {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
+        #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List available and planned extractors.
+    Plugins {
+        #[arg(long)]
+        json: bool,
+    },
+    /// Run the local MCP server for Codex over stdio.
+    Mcp,
+}
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+enum EncodingArg {
+    Ascii,
+    Utf16le,
+    Both,
+}
+
+impl EncodingArg {
+    fn search_encodings(self) -> Vec<SearchEncoding> {
+        match self {
+            Self::Ascii => vec![SearchEncoding::Ascii],
+            Self::Utf16le => vec![SearchEncoding::Utf16Le],
+            Self::Both => vec![SearchEncoding::Ascii, SearchEncoding::Utf16Le],
+        }
+    }
+
+    fn string_flags(self) -> (bool, bool) {
+        match self {
+            Self::Ascii => (true, false),
+            Self::Utf16le => (false, true),
+            Self::Both => (true, true),
+        }
+    }
+}
+
+fn main() -> Result<()> {
+    match Cli::parse().command {
+        Command::Inspect { image, json } => {
+            let info = inspect_image(image)?;
+            if json {
+                emit(&info, true)?;
+            } else {
+                println!("Image:       {}", info.path.display());
+                println!("Size:        {} bytes", info.size_bytes);
+                println!("Format:      {:?}", info.format);
+                println!("Read only:   {}", info.read_only);
+                for evidence in info.format_evidence {
+                    println!("Evidence:    {evidence}");
+                }
+            }
+        }
+        Command::Analyze { image, json, save } => {
+            let report = analyze_image(image)?;
+            if let Some(path) = &save {
+                save_analysis_report(&report, path)?;
+            }
+            if json {
+                emit(&report, true)?;
+            } else {
+                if let Some(path) = save {
+                    println!("Saved analysis snapshot: {}", path.display());
+                }
+                println!(
+                    "Image: {} ({} bytes, {:?})",
+                    report.image.path.display(),
+                    report.image.size_bytes,
+                    report.image.format
+                );
+                println!("Analysis status: {}", report.status);
+                if let Some(os) = report.os_assessment {
+                    println!("OS assessment: {} ({})", os.family, os.confidence);
+                    for item in os.evidence {
+                        println!(
+                            "  evidence: {} at file offset 0x{:x} ({:?})",
+                            item.matched, item.offset, item.encoding
+                        );
+                    }
+                } else {
+                    println!("OS assessment: unknown");
+                }
+                for artifact in report.artifact_summaries {
+                    println!(
+                        "Artifact scan: {} status={} count={} partial={}{}",
+                        artifact.extractor,
+                        artifact.status,
+                        artifact.count,
+                        artifact.partial_count,
+                        if artifact.truncated { " truncated" } else { "" }
+                    );
+                    if let Some(source) = artifact.profile_source {
+                        println!("  context: {source}");
+                    }
+                    for example in artifact.examples {
+                        println!("  {example}");
+                    }
+                    for limitation in artifact.limitations {
+                        println!("  limitation: {limitation}");
+                    }
+                }
+                for item in report.observations {
+                    println!("Observation: {item}");
+                }
+                for item in report.limitations {
+                    println!("Limitation:  {item}");
+                }
+            }
+        }
+        Command::Search {
+            image,
+            query,
+            encoding,
+            max_hits,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let hits = search_image(
+                &image,
+                &query,
+                &encoding.search_encodings(),
+                max_hits.clamp(1, 100_000),
+            )?;
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "extractor":"memory_search",
+                        "status":if hits.truncated {"incomplete"} else if hits.hits.is_empty() {"not_found_after_completed_checks"} else {"found"},
+                        "hits":hits.hits,
+                        "truncated":hits.truncated
+                    }))?
+                );
+            } else if hits.hits.is_empty() {
+                println!("No exact match found after completed ASCII/UTF-16LE search.");
+            } else {
+                println!("Offset             Encoding   Match");
+                for hit in &hits.hits {
+                    println!(
+                        "0x{:016x}  {:<10?} {}",
+                        hit.offset, hit.encoding, hit.matched
+                    );
+                }
+                if hits.truncated {
+                    println!("Additional matches may exist; increase --max-hits to inspect more.");
+                }
+            }
+        }
+        Command::Strings {
+            image,
+            min_chars,
+            max_results,
+            encoding,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let (ascii, utf16) = encoding.string_flags();
+            let strings = extract_image_strings(
+                &image,
+                min_chars.clamp(2, 1024),
+                max_results.clamp(1, 100_000),
+                ascii,
+                utf16,
+            )?;
+            let truncated = strings.len() == max_results.clamp(1, 100_000);
+            if json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&serde_json::json!({
+                        "extractor":"memory_strings",
+                        "status":if truncated {"incomplete"} else if strings.is_empty() {"not_found_after_completed_checks"} else {"found"},
+                        "result_limit":max_results.clamp(1, 100_000),
+                        "truncated":truncated,
+                        "strings":strings
+                    }))?
+                );
+            } else {
+                println!("Offset             Encoding   String");
+                for string in &strings {
+                    let encoding = match string.encoding {
+                        StringEncoding::Ascii => "ASCII",
+                        StringEncoding::Utf16Le => "UTF-16LE",
+                    };
+                    println!("0x{:016x}  {:<10} {}", string.offset, encoding, string.text);
+                }
+                if truncated {
+                    println!("Output limit reached; the image scan may be incomplete.");
+                } else if strings.is_empty() {
+                    println!("No matching strings found after scanning the image.");
+                }
+            }
+        }
+        Command::Files {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_file_artifacts(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("File offset        Format       Declared size       Name");
+                for artifact in report.artifacts {
+                    println!(
+                        "0x{:016x}  {:<12} {:<18} {}",
+                        artifact.file_offset,
+                        artifact.format,
+                        artifact
+                            .declared_size_bytes
+                            .map_or_else(|| "unknown".into(), |size| size.to_string()),
+                        artifact.filename.as_deref().unwrap_or("-")
+                    );
+                    println!("  Validation: {}", artifact.validation);
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::ExtractFile {
+            image,
+            file_offset,
+            destination,
+            max_results,
+            json,
+        } => {
+            let offset = parse_file_offset(&file_offset)?;
+            let image = MemoryImage::open(image)?;
+            let candidates = scan_file_artifacts(&image, max_results)?;
+            let artifact = candidates
+                .artifacts
+                .iter()
+                .find(|artifact| artifact.file_offset == offset)
+                .ok_or_else(|| {
+                    anyhow::anyhow!(
+                        "no supported candidate at file offset 0x{offset:x} in the scanned result set ({} results, truncated={})",
+                        candidates.artifacts.len(),
+                        candidates.truncated
+                    )
+                })?;
+            let exported = export_file_artifact(&image, artifact, destination)?;
+            if json {
+                emit(&exported, true)?;
+            } else {
+                println!("Output: {}", exported.output_path.display());
+                println!("Format: {} ({})", exported.format, exported.extraction_kind);
+                println!("Source file offset: 0x{:x}", exported.source_file_offset);
+                println!("Bytes written: {}", exported.bytes_written);
+                println!("SHA-256: {}", exported.sha256);
+            }
+        }
+        Command::LinuxBanner {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = extract_linux_banners(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                for banner in report.banners {
+                    println!("0x{:016x}  {}", banner.file_offset, banner.banner);
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxProcesses {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_processes(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source {
+                    println!("Profile: {source}");
+                }
+                println!(
+                    "Active task list: status={} count={}",
+                    report.active_list_status,
+                    report
+                        .active_list_count
+                        .map_or_else(|| "unknown".to_string(), |count| count.to_string())
+                );
+                if let Some(diagnostic) = report.active_list_diagnostic {
+                    println!("  {diagnostic}");
+                }
+                println!(
+                    "File offset        PID      TGID     PPID     UID      GID      EUID     EGID     Kernel VA        Active   Command"
+                );
+                for task in report.tasks {
+                    println!(
+                        "0x{:016x}  {:<8} {:<8} {:<8} {:<8} {:<8} {:<8} {:<8} {:<16} {:<8} {}",
+                        task.file_offset,
+                        task.pid,
+                        task.tgid,
+                        task.parent_pid
+                            .map_or_else(|| "?".to_string(), |pid| pid.to_string()),
+                        task.credentials
+                            .as_ref()
+                            .and_then(|cred| cred.uid)
+                            .map_or_else(|| "?".to_string(), |id| id.to_string()),
+                        task.credentials
+                            .as_ref()
+                            .and_then(|cred| cred.gid)
+                            .map_or_else(|| "?".to_string(), |id| id.to_string()),
+                        task.credentials
+                            .as_ref()
+                            .and_then(|cred| cred.euid)
+                            .map_or_else(|| "?".to_string(), |id| id.to_string()),
+                        task.credentials
+                            .as_ref()
+                            .and_then(|cred| cred.egid)
+                            .map_or_else(|| "?".to_string(), |id| id.to_string()),
+                        task.kernel_virtual_address
+                            .map_or_else(|| "?".to_string(), |address| format!("0x{address:016x}")),
+                        task.active_list_member.map_or_else(
+                            || "?".to_string(),
+                            |active| if active { "yes" } else { "no" }.to_string()
+                        ),
+                        task.comm
+                    );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosProcesses {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_processes(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                if let Some(slide) = report.kaslr_slide {
+                    println!("KASLR slide: 0x{slide:x}");
+                }
+                if let Some(source) = report.symbol_source {
+                    println!("Symbols: {source}");
+                }
+                println!("PID      PPID     PGID     UID      GID      Kernel VA        Name");
+                for process in report.processes {
+                    println!(
+                        "{:<8} {:<8} {:<8} {:<8} {:<8} 0x{:016x} {}",
+                        process.pid,
+                        process.parent_pid,
+                        process.process_group_id,
+                        process.user_id,
+                        process.group_id,
+                        process.kernel_virtual_address,
+                        process.name
+                    );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosProcessArguments {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_process_arguments(&image, pid, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                println!("Processes: {}", report.process_count);
+                println!("With arguments: {}", report.nonempty_argument_count);
+                println!("Unavailable: {}", report.unavailable_count);
+                for process in report.processes {
+                    println!(
+                        "PID {} {} [{}]: {}",
+                        process.pid,
+                        process.name,
+                        process.status,
+                        process.arguments.as_deref().unwrap_or("<unavailable>")
+                    );
+                    if let Some(limitation) = process.limitation {
+                        println!("  Limitation: {limitation}");
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosProcessEnvironment {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_process_environment(&image, pid, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                println!("Processes: {}", report.process_count);
+                println!(
+                    "Environment variables: {}",
+                    report.environment_variable_count
+                );
+                println!("Unavailable: {}", report.unavailable_count);
+                for process in report.processes {
+                    println!("PID {} {} [{}]", process.pid, process.name, process.status);
+                    for variable in process.environment_variables {
+                        println!("  {}={}", variable.name, variable.value);
+                    }
+                    if let Some(limitation) = process.limitation {
+                        println!("  Limitation: {limitation}");
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosMemoryRegions {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_memory_regions(&image, pid, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                println!("Processes: {}", report.process_count);
+                println!("Regions: {}", report.region_count);
+                println!("Partial processes: {}", report.partial_count);
+                for process in report.processes {
+                    println!("PID {} {} [{}]", process.pid, process.name, process.status);
+                    for region in process.regions {
+                        println!(
+                            "  0x{:x}-0x{:x} {} max={} offset=0x{:x} shared={} sub_map={}",
+                            region.start,
+                            region.end,
+                            region.protection_text,
+                            region.max_protection_text,
+                            region.object_offset,
+                            region.shared,
+                            region.sub_map
+                        );
+                    }
+                    if let Some(diagnostic) = process.diagnostic {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosDyldMaps {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_dyld_maps(&image, pid, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                println!("Processes: {}", report.process_count);
+                println!("Loaded images: {}", report.image_count);
+                println!("Partial processes: {}", report.partial_count);
+                for process in report.processes {
+                    println!("PID {} {} [{}]", process.pid, process.name, process.status);
+                    for module in process.images {
+                        println!(
+                            "  0x{:x} {}",
+                            module.image_load_address,
+                            module
+                                .image_file_path
+                                .as_deref()
+                                .unwrap_or("<path unavailable>")
+                        );
+                    }
+                    if let Some(diagnostic) = process.diagnostic {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosNetwork {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_network(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                println!(
+                    "Connections: {} (TCP {}, UDP {}, RAW {})",
+                    report.connection_count, report.tcp_count, report.udp_count, report.raw_count
+                );
+                for connection in report.connections {
+                    println!(
+                        "{} {}:{} -> {}:{} {}",
+                        connection.protocol,
+                        connection.local_address,
+                        connection.local_port,
+                        connection.remote_address,
+                        connection.remote_port,
+                        connection.state
+                    );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxProcessMemory {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            let report = scan_linux_process_memory(&image, &tasks, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(pid) = report.pid_filter {
+                    println!("PID filter: {pid}");
+                }
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source {
+                    println!("Profile: {source}");
+                }
+                for process in report.processes {
+                    println!(
+                        "PID {} ({}) status={}",
+                        process.pid, process.comm, process.status
+                    );
+                    if let Some(command_line) = process.command_line {
+                        println!("  Arguments: {command_line}");
+                    }
+                    for variable in process.environment {
+                        println!("  Environment: {variable}");
+                    }
+                    if let Some(diagnostic) = process.diagnostic {
+                        println!("  Detail: {diagnostic}");
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxBashHistory {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_bash_history(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source {
+                    println!("Profile: {source}");
+                }
+                for process in report.processes {
+                    println!(
+                        "PID {} ({}) status={}",
+                        process.pid, process.comm, process.status
+                    );
+                    for entry in process.entries {
+                        println!("  {}  {}", entry.timestamp_unix_seconds, entry.command);
+                    }
+                    if let Some(diagnostic) = process.diagnostic {
+                        println!("  Detail: {diagnostic}");
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxDmesg { image, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_dmesg(&image)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source {
+                    println!("Profile: {source}");
+                }
+                if let Some(text) = report.text {
+                    print!("{text}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxBashHash {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_bash_hash(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                for process in report.processes {
+                    println!(
+                        "PID {} ({}) status={}",
+                        process.pid, process.comm, process.status
+                    );
+                    for entry in process.entries {
+                        println!(
+                            "  {} -> {} (hits={}, flags={})",
+                            entry.command, entry.path, entry.times_found, entry.flags
+                        );
+                    }
+                    if let Some(diagnostic) = process.diagnostic {
+                        println!("  Detail: {diagnostic}");
+                    }
+                }
+            }
+        }
+        Command::ReadProcessMemory {
+            image,
+            pid,
+            address,
+            length,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let virtual_address = parse_file_offset(&address)?;
+            let result = read_process_memory(&image, pid, virtual_address, length)?;
+            if json {
+                emit(&result, true)?;
+            } else {
+                println!("Status: {}", result.status);
+                println!("PID: {}", result.pid);
+                if let Some(name) = result.process_name {
+                    println!("Process: {name}");
+                }
+                println!("Virtual address: 0x{:x}", result.virtual_address);
+                println!("Bytes read: {}", result.bytes_read);
+                if let Some(hex) = result.data_hex {
+                    println!("Hex: {hex}");
+                }
+                if let Some(ascii) = result.printable_ascii {
+                    println!("ASCII: {ascii}");
+                }
+                if let Some(diagnostic) = result.diagnostic {
+                    println!("Diagnostic: {diagnostic}");
+                }
+            }
+        }
+        Command::LinuxMemoryRegions {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            let report = scan_linux_memory_regions(&image, &tasks, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source {
+                    println!("Profile: {source}");
+                }
+                println!(
+                    "Active task list: status={} count={}",
+                    report.active_list_status,
+                    report
+                        .active_list_count
+                        .map_or_else(|| "unknown".to_string(), |count| count.to_string())
+                );
+                println!(
+                    "PID      Process              Start              End                Perms  Shared  File offset        Path"
+                );
+                for process in report.processes {
+                    for region in process.regions {
+                        println!(
+                            "{:<8} {:<20} 0x{:016x} 0x{:016x} {:<6} {:<6} 0x{:016x} {}",
+                            process.pid,
+                            process.comm,
+                            region.start,
+                            region.end,
+                            region.permissions,
+                            if region.shared { "yes" } else { "no" },
+                            region.file_offset,
+                            region.file_path.as_deref().unwrap_or("")
+                        );
+                    }
+                    if let Some(diagnostic) = process.diagnostic {
+                        println!("PID {}: {diagnostic}", process.pid);
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxFiles {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            let report = scan_linux_file_descriptors(&image, &tasks, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source {
+                    println!("Profile: {source}");
+                }
+                println!("PID      Process              FD       Inode address    Inode      Path");
+                for process in report.processes {
+                    for descriptor in process.descriptors {
+                        println!(
+                            "{:<8} {:<20} {:<8} {:<16} {:<10} {}",
+                            process.pid,
+                            process.comm,
+                            descriptor.fd,
+                            descriptor
+                                .inode_kernel_address
+                                .map_or_else(|| "?".into(), |address| format!("0x{address:016x}")),
+                            descriptor
+                                .inode_number
+                                .map_or_else(|| "-".to_string(), |inode| inode.to_string()),
+                            descriptor.path.as_deref().unwrap_or("")
+                        );
+                    }
+                    if let Some(diagnostic) = process.diagnostic {
+                        println!("PID {}: {diagnostic}", process.pid);
+                    }
+                }
+            }
+        }
+        Command::LinuxFindFiles {
+            image,
+            path,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            let report = scan_linux_find_files(&image, &tasks, max_results, path.as_deref())?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Kernel release: {}",
+                    report.kernel_release.as_deref().unwrap_or("unknown")
+                );
+                println!("Mounts: {}", report.mount_count);
+                println!("Dentries visited: {}", report.visited_dentry_count);
+                println!(
+                    "Paths and inode entries: {} ({} pathless inodes, {} unreadable)",
+                    report.total_file_count, report.pathless_inode_count, report.unreadable_count
+                );
+                println!("Path                                Inode address    Inode      Size");
+                for file in report.files {
+                    println!(
+                        "{:<35} 0x{:012x} {:<10} {}",
+                        file.path.as_deref().unwrap_or("<path unavailable>"),
+                        file.inode_kernel_address,
+                        file.inode_number
+                            .map_or_else(|| "-".to_string(), |value| value.to_string()),
+                        file.size_bytes
+                            .map_or_else(|| "-".to_string(), |value| value.to_string())
+                    );
+                }
+                for check in report.completed_checks {
+                    println!("Check: {check}");
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxPageCache {
+            image,
+            inode_address,
+            max_results,
+            json,
+        } => {
+            let inode_address = parse_file_offset(&inode_address)?;
+            let image = MemoryImage::open(image)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            let report = scan_linux_page_cache(&image, &tasks, inode_address, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Inode address: 0x{:016x}", report.inode_kernel_address);
+                if let Some(inode) = report.inode_number {
+                    println!("Inode number: {inode}");
+                }
+                if let Some(size) = report.file_size {
+                    println!("File size: {size}");
+                }
+                println!(
+                    "Cached pages: {} ({} unreadable)",
+                    report.cached_page_count, report.unreadable_page_count
+                );
+                println!("Index      Physical address   Source offset       Preview");
+                for page in report.cached_pages {
+                    println!(
+                        "{:<10} {:<18} {:<18} {}",
+                        page.index,
+                        page.physical_address
+                            .map_or_else(|| "?".into(), |value| format!("0x{value:016x}")),
+                        page.source_file_offset
+                            .map_or_else(|| "?".into(), |value| format!("0x{value:x}")),
+                        page.preview_hex
+                    );
+                }
+                for check in report.completed_checks {
+                    println!("Check: {check}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxExportCachedFile {
+            image,
+            inode_address,
+            destination,
+            max_results,
+            json,
+        } => {
+            let inode_address = parse_file_offset(&inode_address)?;
+            let image = MemoryImage::open(image)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            let report =
+                export_linux_page_cache(&image, &tasks, inode_address, destination, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Output: {}", report.output_path.display());
+                println!("Manifest: {}", report.manifest_path.display());
+                println!("Bytes written: {}", report.bytes_written);
+                println!(
+                    "Recovered pages: {}/{}",
+                    report.recovered_page_count, report.expected_page_count
+                );
+                println!("SHA-256: {}", report.output_sha256);
+                for range in report.missing_page_ranges {
+                    println!(
+                        "Missing source bytes: 0x{:x}-0x{:x} (end exclusive)",
+                        range.start_offset, range.end_offset
+                    );
+                }
+            }
+        }
+        Command::LinuxModules {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_modules(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source {
+                    println!("Profile: {source}");
+                }
+                println!(
+                    "Active module list: {} ({} entries)",
+                    report.active_list_status,
+                    report
+                        .active_list_count
+                        .map_or_else(|| "unknown".to_string(), |count| count.to_string())
+                );
+                if let Some(diagnostic) = report.active_list_diagnostic {
+                    println!("Active module list check: {diagnostic}");
+                }
+                println!(
+                    "File offset        Physical address  Active  State  Refcount  Validation                        Name"
+                );
+                for module in report.modules {
+                    println!(
+                        "0x{:016x}  {:<16} {:<7} {:<6} {:<9} {:<32} {}",
+                        module.file_offset,
+                        module.physical_address.map_or_else(
+                            || "unknown".to_string(),
+                            |address| format!("0x{address:x}")
+                        ),
+                        module
+                            .active_list_member
+                            .map_or_else(|| "unknown".to_string(), |active| active.to_string()),
+                        module.state,
+                        module
+                            .reference_count
+                            .map_or_else(|| "unknown".to_string(), |count| count.to_string()),
+                        module.validation,
+                        module.name
+                    );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxTcp {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_tcp(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source {
+                    println!("Profile: {source}");
+                }
+                println!(
+                    "TCP active-table status: {} (entries: {})",
+                    report.active_list_status,
+                    report
+                        .active_list_count
+                        .map_or_else(|| "unknown".to_string(), |count| count.to_string())
+                );
+                println!(
+                    "File offset        State          Active-table  Local endpoint                    Remote endpoint                   Owners"
+                );
+                for socket in report.sockets {
+                    println!(
+                        "0x{:016x}  {:<14} {:<13} {}:{} -> {}:{}  {} ({})",
+                        socket.file_offset,
+                        socket.state,
+                        socket
+                            .active_list_member
+                            .map_or_else(|| "unknown".to_string(), |member| member.to_string()),
+                        socket.local_address,
+                        socket.local_port,
+                        socket.remote_address,
+                        socket.remote_port,
+                        socket
+                            .owners
+                            .iter()
+                            .map(|owner| format!("{}:{}", owner.comm, owner.fd))
+                            .collect::<Vec<_>>()
+                            .join(","),
+                        socket.owner_status
+                    );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxUdp {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_udp(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source {
+                    println!("Profile: {source}");
+                }
+                println!(
+                    "UDP active-table status: {} (entries: {})",
+                    report.active_list_status,
+                    report
+                        .active_list_count
+                        .map_or_else(|| "unknown".to_string(), |count| count.to_string())
+                );
+                println!(
+                    "File offset        State          Active-table  Local endpoint                    Remote endpoint                   Owners"
+                );
+                for socket in report.sockets {
+                    println!(
+                        "0x{:016x}  {:<14} {:<13} {}:{} -> {}:{}  {} ({})",
+                        socket.file_offset,
+                        socket.state,
+                        socket
+                            .active_list_member
+                            .map_or_else(|| "unknown".to_string(), |member| member.to_string()),
+                        socket.local_address,
+                        socket.local_port,
+                        socket.remote_address,
+                        socket.remote_port,
+                        socket
+                            .owners
+                            .iter()
+                            .map(|owner| format!("{}:{}", owner.comm, owner.fd))
+                            .collect::<Vec<_>>()
+                            .join(","),
+                        socket.owner_status
+                    );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxUnixSockets {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            let descriptors = scan_linux_file_descriptors(&image, &tasks, None, 100_000)?;
+            let report = scan_linux_unix_sockets_with_descriptors(
+                &image,
+                &tasks,
+                &descriptors,
+                max_results,
+            )?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source {
+                    println!("Profile: {source}");
+                }
+                println!(
+                    "Active socket table: {}{}",
+                    report.active_list_status,
+                    report
+                        .active_list_count
+                        .map(|count| format!(" ({count} entries validated)"))
+                        .unwrap_or_default()
+                );
+                if let Some(diagnostic) = &report.active_list_diagnostic {
+                    println!("Active-table detail: {diagnostic}");
+                }
+                println!(
+                    "File offset        Type       State      Table member  Path -> Peer (owners)"
+                );
+                for socket in report.sockets {
+                    println!(
+                        "0x{:016x}  {:<10} {:<10} {:<13} {} -> {} ({})",
+                        socket.file_offset,
+                        socket.socket_type,
+                        socket.state,
+                        socket
+                            .active_list_member
+                            .map_or_else(|| "unknown".to_string(), |active| active.to_string()),
+                        socket.path.as_deref().unwrap_or("unknown"),
+                        socket.peer_path.as_deref().unwrap_or("unknown"),
+                        socket.owners.len()
+                    );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::Processes {
+            image,
+            pdb,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = if let Some(pdb) = pdb {
+                scan_windows_processes_with_pdb(&image, max_results, &pdb)?
+            } else {
+                scan_windows_processes(&image, max_results)?
+            };
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                println!("Page-frame source: {}", report.page_frame_source);
+                println!(
+                    "Active list: {}{}",
+                    report.active_list_status,
+                    report
+                        .active_list_count
+                        .map(|count| format!(" ({count} entries validated)"))
+                        .unwrap_or_default()
+                );
+                if let Some(diagnostic) = &report.active_list_diagnostic {
+                    println!("Active-list detail: {diagnostic}");
+                }
+                println!(
+                    "Offset             Kernel VA          PID      PPID     Active   Image name"
+                );
+                for process in &report.processes {
+                    println!(
+                        "0x{:016x}  {:<18} {:<8} {:<8} {:<8} {}",
+                        process.file_offset,
+                        process
+                            .kernel_virtual_address
+                            .map(|address| format!("0x{address:016x}"))
+                            .unwrap_or_else(|| "-".to_string()),
+                        process.pid,
+                        process.parent_pid,
+                        match process.active_list_member {
+                            Some(true) => "yes",
+                            Some(false) => "no",
+                            None => "unknown",
+                        },
+                        process.image_name
+                    );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsCommandLines {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_command_lines(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                println!("Page-frame source: {}", report.page_frame_source);
+                println!("PID      Image name       Command line");
+                for entry in &report.command_lines {
+                    println!(
+                        "{:<8} {:<16} {}",
+                        entry.pid,
+                        entry.image_name,
+                        entry.command_line.as_deref().unwrap_or("<unavailable>")
+                    );
+                    if let Some(detail) = &entry.detail {
+                        println!("  Detail: {detail}");
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsEnvars {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_envars(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                println!("Page-frame source: {}", report.page_frame_source);
+                println!("PID      Process          Variable                         Value");
+                for entry in &report.variables {
+                    println!(
+                        "{:<8} {:<16} {:<31} {}",
+                        entry.pid, entry.image_name, entry.name, entry.value
+                    );
+                }
+                for process in report.processes.iter().filter(|process| {
+                    process.status != "found" && process.status != "not_applicable"
+                }) {
+                    println!(
+                        "PID {} {}: {}",
+                        process.pid,
+                        process.status,
+                        process.detail.as_deref().unwrap_or("no detail")
+                    );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsPrivileges {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_privileges(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                println!(
+                    "Complete process token reads: {}/{}",
+                    report.complete_process_count, report.process_count
+                );
+                println!(
+                    "PID      Process          Value Privilege                         Present Enabled Default Source"
+                );
+                for process in &report.processes {
+                    if process.privileges.is_empty() {
+                        println!(
+                            "{:<8} {:<16} <{}: {}>",
+                            process.pid,
+                            process.image_name,
+                            process.status,
+                            process.diagnostic.as_deref().unwrap_or("no token data")
+                        );
+                        continue;
+                    }
+                    for privilege in &process.privileges {
+                        println!(
+                            "{:<8} {:<16} {:>5} {:<32} {:<7} {:<7} {:<7} {}",
+                            process.pid,
+                            process.image_name,
+                            privilege.value,
+                            privilege.name,
+                            privilege.present,
+                            privilege.enabled,
+                            privilege.enabled_by_default,
+                            process.privilege_source_file_offset.map_or_else(
+                                || "unknown".to_string(),
+                                |offset| format!("0x{offset:x}")
+                            )
+                        );
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsSids {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_sids(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                println!(
+                    "Process rows: {}; SID rows: {}",
+                    report.process_count, report.sid_count
+                );
+                println!(
+                    "Profile-name resolution: {}",
+                    report.profile_name_resolution_status
+                );
+                println!(
+                    "PID      Process          SID                                  Name                                             Attributes Flags Source offset"
+                );
+                for process in &report.processes {
+                    if process.sids.is_empty() {
+                        println!(
+                            "{:<8} {:<16} <{}: {}>",
+                            process.pid,
+                            process.image_name,
+                            process.status,
+                            process.diagnostic.as_deref().unwrap_or("no SID data")
+                        );
+                    }
+                    for sid in &process.sids {
+                        println!(
+                            "{:<8} {:<16} {:<34} {:<46} 0x{:08x} {:<50} {}",
+                            process.pid,
+                            process.image_name,
+                            sid.sid,
+                            sid.name.as_deref().unwrap_or("[unresolved]"),
+                            sid.attributes,
+                            sid.attribute_flags.join(","),
+                            sid.source_file_offset.map_or_else(
+                                || "unknown".to_string(),
+                                |offset| format!("0x{offset:x}")
+                            )
+                        );
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsUserAssist {
+            image,
+            hive,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_userassist(&image, hive.as_deref(), max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                println!("Registry hives considered: {}", report.hives_considered);
+                println!(
+                    "Hive                         Run count Focus count Last updated                  Value"
+                );
+                for entry in &report.entries {
+                    println!(
+                        "{:<28} {:>10} {:>11} {:<28} {}",
+                        entry.hive_name.as_deref().unwrap_or("[unnamed]"),
+                        entry
+                            .run_count
+                            .map_or_else(|| "-".into(), |count| count.to_string()),
+                        entry
+                            .focus_count
+                            .map_or_else(|| "-".into(), |count| count.to_string()),
+                        entry.last_updated.as_deref().unwrap_or("-"),
+                        entry.value_name
+                    );
+                }
+                for check in &report.completed_checks {
+                    println!("Check: {check}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsShimcache {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_shimcache(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                if let Some(control_set) = &report.active_control_set {
+                    println!("Active control set: {control_set}");
+                }
+                println!("Shimcache entries: {}", report.entries.len());
+                println!("Last modified                  Path");
+                for entry in &report.entries {
+                    println!(
+                        "{:<30} {}",
+                        entry.last_modified.as_deref().unwrap_or("[unavailable]"),
+                        entry.path.as_deref().unwrap_or("[unavailable]")
+                    );
+                }
+                for check in report.completed_checks {
+                    println!("Check: {check}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsShellbags {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_shellbags(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                println!("Shellbag rows: {}", report.entries.len());
+                println!(
+                    "LastWrite                    File Name        Modified                     Path"
+                );
+                for entry in &report.entries {
+                    println!(
+                        "{:<28} {:<15} {:<28} {}",
+                        entry
+                            .registry_key_last_write
+                            .as_deref()
+                            .unwrap_or("[unavailable]"),
+                        entry.file_name,
+                        entry.modified.as_deref().unwrap_or("[unavailable]"),
+                        entry.path.as_deref().unwrap_or("[unavailable]")
+                    );
+                }
+                for check in report.completed_checks {
+                    println!("Check: {check}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsIehistory {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_iehistory(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                println!("IE URL cache records: {}", report.records.len());
+                println!("PID  Process             Last accessed                  URL");
+                for record in &report.records {
+                    println!(
+                        "{:<4} {:<19} {:016x} {}",
+                        record.pid, record.process_name, record.last_accessed_filetime, record.url
+                    );
+                }
+                for check in &report.completed_checks {
+                    println!("Check: {check}");
+                }
+                for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsCmdscan {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_command_history(&image, max_results)?;
+            emit(&report, json)?;
+        }
+        Command::WindowsConsoles {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_consoles(&image, max_results)?;
+            emit(&report, json)?;
+        }
+        Command::WindowsModules {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_modules(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                println!("PID      Image name       Base               Size       Module");
+                for module in &report.modules {
+                    println!(
+                        "{:<8} {:<16} 0x{:016x} 0x{:08x} {}",
+                        module.pid,
+                        module.process_image_name,
+                        module.dll_base,
+                        module.size_of_image,
+                        module.base_name
+                    );
+                }
+                for process in &report.processes {
+                    if let Some(detail) = &process.detail {
+                        println!("PID {} incomplete: {detail}", process.pid);
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsMemoryRegions {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_memory_regions(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                println!(
+                    "PID      Image name       Start              End                Size       Protection                  Type"
+                );
+                for region in &report.regions {
+                    println!(
+                        "{:<8} {:<16} 0x{:016x} 0x{:016x} 0x{:08x} {:<27} {}",
+                        region.pid,
+                        region.process_image_name,
+                        region.start_address,
+                        region.end_address,
+                        region.size_bytes,
+                        region.protection,
+                        region.vad_type
+                    );
+                }
+                for process in &report.processes {
+                    if let Some(detail) = &process.detail {
+                        println!("PID {} incomplete: {detail}", process.pid);
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsMalfind {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_malfind(&image, max_results)?;
+            emit(&report, json)?;
+        }
+        Command::WindowsNetwork {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_network(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                if report.active_tcp_table_status != "not_applicable" {
+                    println!("Active TCP table: {}", report.active_tcp_table_status);
+                    if let Some(detail) = &report.active_tcp_table_detail {
+                        println!("Active TCP table detail: {detail}");
+                    }
+                    println!(
+                        "Active address-object table: {}",
+                        report.active_socket_table_status
+                    );
+                    if let Some(detail) = &report.active_socket_table_detail {
+                        println!("Active address-object table detail: {detail}");
+                    }
+                }
+                println!(
+                    "Offset             Proto    Local Address                  Foreign Address      State            PID      Owner              Active table"
+                );
+                for endpoint in &report.endpoints {
+                    println!(
+                        "0x{:016x} {:<8} {:>21}:{:<5} {:>21}:{:<5} {:<16} {:<8} {:<18} {}",
+                        endpoint.object_physical_address,
+                        endpoint.protocol,
+                        endpoint.local_address,
+                        endpoint.local_port,
+                        endpoint.foreign_address,
+                        endpoint.foreign_port,
+                        endpoint.state.unwrap_or(""),
+                        endpoint
+                            .pid
+                            .map_or_else(|| "-".to_string(), |pid| pid.to_string()),
+                        endpoint.process_name.as_deref().unwrap_or(""),
+                        endpoint
+                            .active_table_member
+                            .map_or("-", |active| if active { "yes" } else { "no" })
+                    );
+                }
+                println!(
+                    "Pool tags: {}; candidate allocations: {}; rejected: {}",
+                    report.scanned_pool_tags, report.pool_candidates, report.rejected_candidates
+                );
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsKernelModules {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_kernel_modules(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                if let Some(kdbg) = report.kdbg_kernel_virtual_address {
+                    println!("KDBG: 0x{kdbg:016x}");
+                }
+                if let Some(list) = report.loaded_module_list {
+                    println!("PsLoadedModuleList: 0x{list:016x} ({})", report.list_status);
+                }
+                println!("Base               Size       Driver");
+                for module in &report.modules {
+                    println!(
+                        "0x{:016x} 0x{:08x} {}",
+                        module.dll_base,
+                        module.size_of_image,
+                        module.base_name.as_deref().unwrap_or("<unnamed>")
+                    );
+                }
+                for check in &report.completed_checks {
+                    println!("Check: {check}");
+                }
+                for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsDriverObjects {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_driver_objects(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                println!(
+                    "File offset       Start              Size       Driver name / service key"
+                );
+                for driver in &report.drivers {
+                    println!(
+                        "0x{:012x} 0x{:016x} 0x{:08x} {} / {}",
+                        driver.file_offset,
+                        driver.driver_start,
+                        driver.driver_size,
+                        driver.driver_name.as_deref().unwrap_or("<unnamed>"),
+                        driver.service_key_name.as_deref().unwrap_or("<unknown>")
+                    );
+                }
+                println!(
+                    "Pool tags: {}; candidates: {}; rejected: {}",
+                    report.scanned_pool_tags, report.pool_candidates, report.rejected_candidates
+                );
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsHandles {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_handles(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                println!(
+                    "PID      Handle     Access     Type                 Object             Name"
+                );
+                for handle in &report.handles {
+                    println!(
+                        "{:<8} 0x{:08x} 0x{:08x} {:<20} 0x{:016x} {}",
+                        handle.process_id,
+                        handle.handle_value,
+                        handle.granted_access,
+                        handle.object_type,
+                        handle.object_body_virtual_address,
+                        handle.object_name.as_deref().unwrap_or("")
+                    );
+                }
+                for process in &report.processes {
+                    if let Some(diagnostic) = &process.diagnostic {
+                        println!("PID {} {}: {diagnostic}", process.pid, process.status);
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsFiles {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_files(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                println!("File offset       Access  Name");
+                for file in &report.files {
+                    println!(
+                        "0x{:012x}  {}  {}",
+                        file.file_offset,
+                        file.access,
+                        file.file_name.as_deref().unwrap_or("<unknown>")
+                    );
+                }
+                println!(
+                    "Pool tags: {}; candidates: {}; rejected: {}",
+                    report.scanned_pool_tags, report.pool_candidates, report.rejected_candidates
+                );
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsThreads {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_threads(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                println!(
+                    "Offset           PID     TID     Start Address     Create Time                Exit Time"
+                );
+                for thread in &report.threads {
+                    println!(
+                        "0x{:012x} {:>6} {:>6} 0x{:016x} {} {}",
+                        thread.file_offset,
+                        thread.process_id,
+                        thread.thread_id,
+                        thread.start_address,
+                        if thread.create_time.is_empty() {
+                            "-"
+                        } else {
+                            &thread.create_time
+                        },
+                        if thread.exit_time.is_empty() {
+                            "-"
+                        } else {
+                            &thread.exit_time
+                        }
+                    );
+                }
+                println!(
+                    "Pool tags: {}; candidates: {}; rejected: {}",
+                    report.scanned_pool_tags, report.pool_candidates, report.rejected_candidates
+                );
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsMutants {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_mutants(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                println!("Offset           Ptrs Handles Signal Owner Thread CID          Name");
+                for mutant in &report.mutants {
+                    println!(
+                        "0x{:012x} {:>4} {:>7} {:>6} 0x{:016x} {:>12} {}",
+                        mutant.file_offset,
+                        mutant.pointer_count,
+                        mutant.handle_count,
+                        mutant.signal_state,
+                        mutant.owner_thread,
+                        mutant.cid.as_deref().unwrap_or(""),
+                        mutant.name.as_deref().unwrap_or("")
+                    );
+                }
+                println!(
+                    "Pool tags: {}; candidates: {}; rejected: {}",
+                    report.scanned_pool_tags, report.pool_candidates, report.rejected_candidates
+                );
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsRegistryHives {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_registry_hives(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                println!("Offset(P)       Virtual          Name");
+                for hive in &report.hives {
+                    println!(
+                        "0x{:012x} 0x{:016x} {}",
+                        hive.file_offset,
+                        hive.virtual_address.unwrap_or(0),
+                        hive.name.as_deref().unwrap_or("[no name]")
+                    );
+                }
+                println!(
+                    "Pool tags: {}; candidates: {}; rejected: {}",
+                    report.scanned_pool_tags, report.pool_candidates, report.rejected_candidates
+                );
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsRegistry {
+            image,
+            hive,
+            key,
+            max_results,
+            max_depth,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_registry(
+                &image,
+                hive.as_deref(),
+                key.as_deref(),
+                max_results,
+                max_depth,
+            )?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Depth limit: {}; deeper keys remain: {}",
+                    report.max_depth, report.depth_limited
+                );
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                for key in &report.keys {
+                    println!(
+                        "\nHive: {}",
+                        key.hive_name.as_deref().unwrap_or("[unknown]")
+                    );
+                    println!(
+                        "Key: {} (cell 0x{:08x}; last_write_filetime={})",
+                        key.path, key.cell_index, key.last_write_filetime
+                    );
+                    println!("Subkeys ({}):", key.subkeys_status);
+                    for name in &key.subkeys {
+                        println!("  {name}");
+                    }
+                    println!("Values ({}):", key.values_status);
+                    for value in &key.values {
+                        println!(
+                            "  {} [{}] {}",
+                            value.name,
+                            value.type_name,
+                            value
+                                .data_display
+                                .as_deref()
+                                .or(value.data_hex.as_deref())
+                                .unwrap_or("[unavailable]")
+                        );
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsAuditpol { image, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_auditpol(&image)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Registry scan status: {}", report.registry_scan_status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                for policy in &report.policies {
+                    println!(
+                        "\nHive: {}",
+                        policy.hive_name.as_deref().unwrap_or("[unknown]")
+                    );
+                    println!(
+                        "Key: {} (cell 0x{:08x})",
+                        policy.registry_key_path, policy.registry_key_cell_index
+                    );
+                    if let Some(enabled) = policy.enabled {
+                        println!("Auditing: {}", if enabled { "Enabled" } else { "Disabled" });
+                    }
+                    println!("Category                 Mode                 Code");
+                    for setting in &policy.settings {
+                        println!(
+                            "{:<24} {:<20} 0x{:04x}",
+                            setting.name, setting.audit_mode, setting.code
+                        );
+                    }
+                    println!("Policy status: {}", policy.status);
+                    if !policy.trailing_data_hex.is_empty() {
+                        println!(
+                            "Trailing policy bytes: {}",
+                            policy.trailing_data_hex.len() / 2
+                        );
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsShutdownTime { image, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_shutdown_time(&image)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Registry scan status: {}", report.registry_scan_status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                if let Some(shutdown) = &report.shutdown {
+                    println!(
+                        "Hive: {}",
+                        shutdown.hive_name.as_deref().unwrap_or("[unknown]")
+                    );
+                    println!(
+                        "Key: {} (cell 0x{:08x})",
+                        shutdown.registry_key_path, shutdown.registry_key_cell_index
+                    );
+                    println!(
+                        "Active control set: {} ({})",
+                        shutdown.active_control_set, shutdown.control_set_source
+                    );
+                    println!("Key last updated: {}", shutdown.registry_key_last_write);
+                    println!(
+                        "ShutdownTime: {}",
+                        shutdown.shutdown_time.as_deref().unwrap_or("unavailable")
+                    );
+                    println!("Raw value: {}", shutdown.raw_data_hex);
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsAtoms {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_atoms(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                println!("Table offset      Entry VA          Atom  Refs HIndex Pin Name");
+                for atom in &report.atoms {
+                    println!(
+                        "0x{:012x} 0x{:016x} 0x{:04x} {:>5} {:>6} {:>3} {}",
+                        atom.table_file_offset,
+                        atom.entry_virtual_address,
+                        atom.atom_id,
+                        atom.reference_count,
+                        atom.handle_index,
+                        u8::from(atom.pinned),
+                        atom.name
+                    );
+                }
+                println!(
+                    "Tables: {}; pool tags: {}; unreadable entries: {}; truncated: {}",
+                    report.tables_scanned,
+                    report.scanned_pool_tags,
+                    report.unreadable_entries,
+                    report.truncated
+                );
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsSymbols { image, pdb, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = inspect_windows_symbols(&image, pdb.as_deref())?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                for record in &report.records {
+                    println!(
+                        "PDB: {} GUID={} age={} key={} offset=0x{:x}",
+                        record.pdb_path,
+                        record.guid,
+                        record.age,
+                        record.symbol_server_key,
+                        record.file_offset
+                    );
+                }
+                if report.truncated {
+                    println!(
+                        "Records: showing {} of {} distinct identities",
+                        report.records.len(),
+                        report.records_total
+                    );
+                }
+                if let Some(verification) = &report.verification {
+                    println!(
+                        "Verification: matches={} GUID={} PDB age={} original age={:?} machine={} ({})",
+                        verification.matches_image,
+                        verification.pdb_guid,
+                        verification.pdb_information_age,
+                        verification.pdb_original_age,
+                        verification.machine_type,
+                        verification.diagnostic
+                    );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsServices {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_services(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                println!(
+                    "Offset           Order Start               State                  Type                          Service"
+                );
+                for service in &report.services {
+                    println!(
+                        "0x{:012x} {:>5} {:<20} {:<22} {:<30} {}",
+                        service.virtual_address,
+                        service.order,
+                        service.start_type_name,
+                        service.state_name,
+                        service.service_type_name,
+                        service.service_name
+                    );
+                }
+                println!(
+                    "Registry services: status={} active_control_set={} count={}",
+                    report.registry_service_status,
+                    report.active_control_set.as_deref().unwrap_or("unknown"),
+                    report.registry_services.len()
+                );
+                for service in &report.registry_services {
+                    println!(
+                        "  {} start={:?} type={:?} image_path={} service_dll={}",
+                        service.service_name,
+                        service.start_type,
+                        service.service_type,
+                        service.image_path.as_deref().unwrap_or("-"),
+                        service.service_dll.as_deref().unwrap_or("-")
+                    );
+                }
+                for check in &report.registry_service_checks {
+                    println!("Registry check: {check}");
+                }
+                println!(
+                    "Scanned tags: {}; candidate records: {}; rejected: {}",
+                    report.scanned_tags, report.candidate_records, report.rejected_candidates
+                );
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::Plugins { json } => emit(&registry(), json)?,
+        Command::Mcp => mcp::serve_stdio()?,
+    }
+    Ok(())
+}
+
+fn parse_file_offset(value: &str) -> Result<u64> {
+    if let Some(hex) = value
+        .strip_prefix("0x")
+        .or_else(|| value.strip_prefix("0X"))
+    {
+        Ok(u64::from_str_radix(hex, 16)?)
+    } else {
+        Ok(value.parse()?)
+    }
+}
+
+fn emit<T: Serialize>(value: &T, _json: bool) -> Result<()> {
+    println!("{}", serde_json::to_string_pretty(value)?);
+    Ok(())
+}

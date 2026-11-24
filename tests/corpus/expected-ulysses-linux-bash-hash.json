@@ -1,0 +1,21 @@
+{
+  "image_sha256": "dd225a5ab1f109afd9433d144b90df626cc90030a382003263435cb5eaf1a7ec",
+  "volatility_version": "2.6.1",
+  "plugin": "linux_bash_hash",
+  "records": [
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "command": "ifconfig",
+      "path": "/sbin/ifconfig",
+      "times_found": 1
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "command": "mesg",
+      "path": "/usr/bin/mesg",
+      "times_found": 1
+    }
+  ]
+}

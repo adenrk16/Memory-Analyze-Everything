@@ -1,0 +1,195 @@
+{
+  "image": {
+    "path": "cridex.vmem",
+    "sha256": "02a63be2fcf3a63446c3c8ca9151aff963f888204d141e46c6be60ddde7c3e8d"
+  },
+  "profile": "WinXPSP3x86",
+  "process_reference": "Volatility 2.6.1 pslist",
+  "command_line_reference": "Volatility 2.6.1 cmdline",
+  "processes": [
+    {
+      "pid": 4,
+      "parent_pid": 0,
+      "name": "System",
+      "kernel_virtual_address": 2185005512
+    },
+    {
+      "pid": 368,
+      "parent_pid": 4,
+      "name": "smss.exe",
+      "kernel_virtual_address": 2184122400
+    },
+    {
+      "pid": 584,
+      "parent_pid": 368,
+      "name": "csrss.exe",
+      "kernel_virtual_address": 2183792024
+    },
+    {
+      "pid": 608,
+      "parent_pid": 368,
+      "name": "winlogon.exe",
+      "kernel_virtual_address": 2183759616
+    },
+    {
+      "pid": 652,
+      "parent_pid": 608,
+      "name": "services.exe",
+      "kernel_virtual_address": 2179115816
+    },
+    {
+      "pid": 664,
+      "parent_pid": 608,
+      "name": "lsass.exe",
+      "kernel_virtual_address": 2179113912
+    },
+    {
+      "pid": 824,
+      "parent_pid": 652,
+      "name": "svchost.exe",
+      "kernel_virtual_address": 2184254304
+    },
+    {
+      "pid": 908,
+      "parent_pid": 652,
+      "name": "svchost.exe",
+      "kernel_virtual_address": 2179111608
+    },
+    {
+      "pid": 1004,
+      "parent_pid": 652,
+      "name": "svchost.exe",
+      "kernel_virtual_address": 2184184272
+    },
+    {
+      "pid": 1056,
+      "parent_pid": 652,
+      "name": "svchost.exe",
+      "kernel_virtual_address": 2183003552
+    },
+    {
+      "pid": 1220,
+      "parent_pid": 652,
+      "name": "svchost.exe",
+      "kernel_virtual_address": 2183747152
+    },
+    {
+      "pid": 1484,
+      "parent_pid": 1464,
+      "name": "explorer.exe",
+      "kernel_virtual_address": 2182998640
+    },
+    {
+      "pid": 1512,
+      "parent_pid": 652,
+      "name": "spoolsv.exe",
+      "kernel_virtual_address": 2179667896
+    },
+    {
+      "pid": 1640,
+      "parent_pid": 1484,
+      "name": "reader_sl.exe",
+      "kernel_virtual_address": 2179448224
+    },
+    {
+      "pid": 788,
+      "parent_pid": 652,
+      "name": "alg.exe",
+      "kernel_virtual_address": 2181991840
+    },
+    {
+      "pid": 1136,
+      "parent_pid": 1004,
+      "name": "wuauclt.exe",
+      "kernel_virtual_address": 2183122336
+    },
+    {
+      "pid": 1588,
+      "parent_pid": 1004,
+      "name": "wuauclt.exe",
+      "kernel_virtual_address": 2181414304
+    }
+  ],
+  "command_lines": [
+    {
+      "pid": 368,
+      "name": "smss.exe",
+      "command_line": "\\SystemRoot\\System32\\smss.exe"
+    },
+    {
+      "pid": 584,
+      "name": "csrss.exe",
+      "command_line": "C:\\WINDOWS\\system32\\csrss.exe ObjectDirectory=\\Windows SharedSection=1024,3072,512 Windows=On SubSystemType=Windows ServerDll=basesrv,1 ServerDll=winsrv:UserServerDllInitialization,3 ServerDll=winsrv:ConServerDllInitialization,2 ProfileControl=Off MaxRequestThreads=16"
+    },
+    {
+      "pid": 608,
+      "name": "winlogon.exe",
+      "command_line": "winlogon.exe"
+    },
+    {
+      "pid": 652,
+      "name": "services.exe",
+      "command_line": "C:\\WINDOWS\\system32\\services.exe"
+    },
+    {
+      "pid": 664,
+      "name": "lsass.exe",
+      "command_line": "C:\\WINDOWS\\system32\\lsass.exe"
+    },
+    {
+      "pid": 824,
+      "name": "svchost.exe",
+      "command_line": "C:\\WINDOWS\\system32\\svchost -k DcomLaunch"
+    },
+    {
+      "pid": 908,
+      "name": "svchost.exe",
+      "command_line": "C:\\WINDOWS\\system32\\svchost -k rpcss"
+    },
+    {
+      "pid": 1004,
+      "name": "svchost.exe",
+      "command_line": "C:\\WINDOWS\\System32\\svchost.exe -k netsvcs"
+    },
+    {
+      "pid": 1056,
+      "name": "svchost.exe",
+      "command_line": "C:\\WINDOWS\\system32\\svchost.exe -k NetworkService"
+    },
+    {
+      "pid": 1220,
+      "name": "svchost.exe",
+      "command_line": "C:\\WINDOWS\\system32\\svchost.exe -k LocalService"
+    },
+    {
+      "pid": 1484,
+      "name": "explorer.exe",
+      "command_line": "C:\\WINDOWS\\Explorer.EXE"
+    },
+    {
+      "pid": 1512,
+      "name": "spoolsv.exe",
+      "command_line": "C:\\WINDOWS\\system32\\spoolsv.exe"
+    },
+    {
+      "pid": 1640,
+      "name": "reader_sl.exe",
+      "command_line": "\"C:\\Program Files\\Adobe\\Reader 9.0\\Reader\\Reader_sl.exe\""
+    },
+    {
+      "pid": 788,
+      "name": "alg.exe",
+      "command_line": "C:\\WINDOWS\\System32\\alg.exe"
+    },
+    {
+      "pid": 1136,
+      "name": "wuauclt.exe",
+      "command_line": "\"C:\\WINDOWS\\system32\\wuauclt.exe\" /RunStoreAsComServer Local\\[3ec]SUSDSb81eb56fa3105543beb3109274ef8ec1"
+    },
+    {
+      "pid": 1588,
+      "name": "wuauclt.exe",
+      "command_line": "\"C:\\WINDOWS\\system32\\wuauclt.exe\""
+    }
+  ]
+}

@@ -1,0 +1,776 @@
+{
+  "reference": "Volatility 2.6.1 mac_psenv --profile=MacMacMavericks_10_9_3_13d65x64x64",
+  "image_sha256": "fc9d0123ec2d7411e0656b43540929ee63968e093140ecce2c91693b77f234ab",
+  "volatility_profile_zip_sha256": "977f27f65e314fe1451f9151a64cfac72e32d2e646e55d89792912a5560764b5",
+  "reference_scope": "Volatility psenv may recover live dynamic environment pointers or initial process-stack environment values; MAE reports only variables recovered from the bounded initial stack region.",
+  "columns": [
+    "Pid",
+    "Name",
+    "Bits",
+    "Arguments"
+  ],
+  "rows": [
+    {
+      "Pid": 0,
+      "Name": "kernel_task",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": ""
+    },
+    {
+      "Pid": 1,
+      "Name": "launchd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": ""
+    },
+    {
+      "Pid": 11,
+      "Name": "UserEventAgent",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 12,
+      "Name": "kextd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=32 __CF_USER_TEXT_ENCODING=0x0:0:0 KEXT_LOG_FILTER_KERNEL=0x0 KEXT_LOG_FILTER_USER=0xff3 "
+    },
+    {
+      "Pid": 13,
+      "Name": "taskgated",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=33 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 14,
+      "Name": "securityd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=34 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 15,
+      "Name": "notifyd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=35 __CF_USER_TEXT_ENCODING=0x0:0:0 ASL_DISABLE=1 "
+    },
+    {
+      "Pid": 16,
+      "Name": "powerd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=37 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 17,
+      "Name": "diskarbitrationd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=38 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 18,
+      "Name": "configd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=39 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 19,
+      "Name": "distnoted",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=40 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 20,
+      "Name": "syslogd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=41 __CF_USER_TEXT_ENCODING=0x0:0:0 ASL_DISABLE=1 "
+    },
+    {
+      "Pid": 21,
+      "Name": "opendirectoryd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=42 __CF_USER_TEXT_ENCODING=0x0:0:0 __CFPREFERENCES_AVOID_DAEMON=1 "
+    },
+    {
+      "Pid": 23,
+      "Name": "wdhelper",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=44 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 24,
+      "Name": "warmd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=45 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 25,
+      "Name": "usbmuxd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/zz/zyxvpxvq6csfxvn_n00000tm00006n/T/ SHELL=/usr/bin/false HOME=/var/db/lockdown USER=_usbmuxd LOGNAME=_usbmuxd __CF_USER_TEXT_ENCODING=0xD5:0:0 "
+    },
+    {
+      "Pid": 28,
+      "Name": "stackshot",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 29,
+      "Name": "softwareupdate_f",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/zz/zyxvpxvq6csfxvn_n00000s0000068/T/ SHELL=/usr/bin/false HOME=/var/empty USER=_softwareupdate LOGNAME=_softwareupdate __CF_USER_TEXT_ENCODING=0xC8:0:0 "
+    },
+    {
+      "Pid": 31,
+      "Name": "SleepServicesD",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=47 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 33,
+      "Name": "revisiond",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=49 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 38,
+      "Name": "mds",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=50 __CF_USER_TEXT_ENCODING=0x0:0:0 DIRHELPER_USER_DIR_SUFFIX=com.apple.Spotight.mds TMPDIR=/var/folders/zz/zyxvpxvq6csfxvn_n0000000000000/T/com.apple.Spotight.mds/ "
+    },
+    {
+      "Pid": 39,
+      "Name": "mDNSResponder",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=51 TMPDIR=/var/folders/zz/zyxvpxvq6csfxvn_n0000084000021/T/ SHELL=/usr/bin/false HOME=/var/empty USER=_mdnsresponder LOGNAME=_mdnsresponder __CF_USER_TEXT_ENCODING=0x41:0:0 "
+    },
+    {
+      "Pid": 42,
+      "Name": "loginwindow",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __CF_USER_TEXT_ENCODING=0x0:0:0 SECURITYSESSIONID=186a4 __CHECKFIX1436934=1 HOME=/Users/passmark SHELL=/bin/bash USER=passmark "
+    },
+    {
+      "Pid": 43,
+      "Name": "logind",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=54 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 44,
+      "Name": "locationd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=55 TMPDIR=/var/folders/zz/zyxvpxvq6csfxvn_n00000sm00006d/T/ SHELL=/usr/bin/false HOME=/var/db/locationd USER=_locationd LOGNAME=_locationd __CF_USER_TEXT_ENCODING=0xCD:0:0 "
+    },
+    {
+      "Pid": 45,
+      "Name": "KernelEventAgent",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 47,
+      "Name": "hidd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=56 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 48,
+      "Name": "fseventsd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=57 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 50,
+      "Name": "dynamic_pager",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 54,
+      "Name": "launchservicesd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=59 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 55,
+      "Name": "appleeventsd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=60 TMPDIR=/var/folders/zz/zyxvpxvq6csfxvn_n000006w00001q/T/ SHELL=/usr/bin/false HOME=/var/empty USER=_appleevents LOGNAME=_appleevents __CF_USER_TEXT_ENCODING=0x37:0:0 "
+    },
+    {
+      "Pid": 60,
+      "Name": "autofsd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 62,
+      "Name": "aosnotifyd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=66 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 63,
+      "Name": "airportd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=67 __CF_USER_TEXT_ENCODING=0x0:0:0 REACH_DARK_WAKE_CONTROL=TRUE REACH_DARK_WAKE_NOTIFY=TRUE "
+    },
+    {
+      "Pid": 69,
+      "Name": "coreservicesd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=72 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 70,
+      "Name": "xpcd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=67 LaunchInstanceID=00000000-0000-0000-0000-000000000000 XPC_SERVICES_UNAVAILABLE=1 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 73,
+      "Name": "authd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=72 "
+    },
+    {
+      "Pid": 74,
+      "Name": "cfprefsd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=73 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 90,
+      "Name": "coresymbolicatio",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=75 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 91,
+      "Name": "mds_stores",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=76 __CF_USER_TEXT_ENCODING=0x0:0:0 DIRHELPER_USER_DIR_SUFFIX=com.apple.Spotight.mds_stores TMPDIR=/var/folders/zz/zyxvpxvq6csfxvn_n0000000000000/T/com.apple.Spotight.mds_stores/ "
+    },
+    {
+      "Pid": 94,
+      "Name": "WindowServer",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=79 __CF_USER_TEXT_ENCODING=0x0:0:0 APPLECMM_THREADCOUNT=1 "
+    },
+    {
+      "Pid": 99,
+      "Name": "sandboxd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=79 __CF_USER_TEXT_ENCODING=0x0:0:0 DIRHELPER_USER_DIR_SUFFIX=com.apple.sandboxd TMPDIR=/var/folders/zz/zyxvpxvq6csfxvn_n0000000000000/T/com.apple.sandboxd/ "
+    },
+    {
+      "Pid": 112,
+      "Name": "networkd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=85 TMPDIR=/var/folders/zz/zyxvpxvq6csfxvn_n000003000000r/T/ SHELL=/usr/bin/false HOME=/var/networkd USER=_networkd LOGNAME=_networkd __CF_USER_TEXT_ENCODING=0x18:0:0 "
+    },
+    {
+      "Pid": 117,
+      "Name": "sysmond",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=87 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 118,
+      "Name": "usbd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=88 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 121,
+      "Name": "networkd_privile",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=88 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 122,
+      "Name": "ntpd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "__CF_USER_TEXT_ENCODING=0x0:0:0 PATH=/usr/sbin:/usr/bin:/bin PWD=/ SHLVL=0 "
+    },
+    {
+      "Pid": 124,
+      "Name": "pacemaker",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 126,
+      "Name": "CVMServer",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=89 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 132,
+      "Name": "com.apple.CodeSi",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=80 "
+    },
+    {
+      "Pid": 148,
+      "Name": "tccd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=96 __CF_USER_TEXT_ENCODING=0x0:0:0 DIRHELPER_USER_DIR_SUFFIX=com.apple.tccd "
+    },
+    {
+      "Pid": 164,
+      "Name": "ntpd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "__CF_USER_TEXT_ENCODING=0x0:0:0 PATH=/usr/sbin:/usr/bin:/bin PWD=/ SHLVL=0 "
+    },
+    {
+      "Pid": 173,
+      "Name": "launchd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=70 TMPDIR=/var/folders/zz/zyxvpxvq6csfxvn_n00000b400002s/T/ SHELL=/usr/bin/false HOME=/var/empty USER=_spotlight LOGNAME=_spotlight "
+    },
+    {
+      "Pid": 175,
+      "Name": "mdworker",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/zz/zyxvpxvq6csfxvn_n00000b400002s/T/com.apple.mdworker.sizing/ SHELL=/usr/bin/false HOME=/var/empty USER=_spotlight LOGNAME=_spotlight __LAUNCHD_FD=10 MallocCorruptionAbort=1 __CF_USER_TEXT_ENCODING=0x59:0:0 DIRHELPER_USER_DIR_SUFFIX=com.apple.mdworker.sizing "
+    },
+    {
+      "Pid": 176,
+      "Name": "distnoted",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/zz/zyxvpxvq6csfxvn_n00000b400002s/T/ SHELL=/usr/bin/false HOME=/var/empty USER=_spotlight LOGNAME=_spotlight __LAUNCHD_FD=10 __CF_USER_TEXT_ENCODING=0x59:0:0 "
+    },
+    {
+      "Pid": 185,
+      "Name": "securityd_servic",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=68 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 186,
+      "Name": "launchd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=70 TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ SHELL=/bin/bash HOME=/Users/passmark USER=passmark LOGNAME=passmark "
+    },
+    {
+      "Pid": 189,
+      "Name": "UserEventAgent",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ SHELL=/bin/bash HOME=/Users/passmark USER=passmark LOGNAME=passmark SSH_AUTH_SOCK=/tmp/launch-ByLMKg/Listeners Apple_PubSub_Socket_Render=/tmp/launch-1MVKyJ/Render __CF_USER_TEXT_ENCODING=0x1F7:0:0 "
+    },
+    {
+      "Pid": 190,
+      "Name": "distnoted",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ SHELL=/bin/bash HOME=/Users/passmark USER=passmark LOGNAME=passmark __LAUNCHD_FD=12 __CF_USER_TEXT_ENCODING=0x1F7:0:0 "
+    },
+    {
+      "Pid": 193,
+      "Name": "cfprefsd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ SHELL=/bin/bash HOME=/Users/passmark USER=passmark LOGNAME=passmark __LAUNCHD_FD=15 __CF_USER_TEXT_ENCODING=0x1F7:0:0 "
+    },
+    {
+      "Pid": 195,
+      "Name": "Google Chrome",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ SHELL=/bin/bash HOME=/Users/passmark USER=passmark LOGNAME=passmark SSH_AUTH_SOCK=/tmp/launch-ByLMKg/Listeners Apple_PubSub_Socket_Render=/tmp/launch-1MVKyJ/Render COMMAND_MODE=unix2003 __CHECKFIX1436934=1 SECURITYSESSIONID=186a4 __CF_USER_TEXT_ENCODING=0x1F7:0:0 "
+    },
+    {
+      "Pid": 197,
+      "Name": "Terminal",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ SHELL=/bin/bash HOME=/Users/passmark USER=passmark LOGNAME=passmark SSH_AUTH_SOCK=/tmp/launch-ByLMKg/Listeners Apple_PubSub_Socket_Render=/tmp/launch-1MVKyJ/Render COMMAND_MODE=unix2003 __CHECKFIX1436934=1 SECURITYSESSIONID=186a4 __CF_USER_TEXT_ENCODING=0x0:0:0 MallocNanoZone=1 "
+    },
+    {
+      "Pid": 199,
+      "Name": "xpcd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=70 LaunchInstanceID=F7010000-0000-0000-0000-000000000000 XPC_SERVICES_UNAVAILABLE=1 __CF_USER_TEXT_ENCODING=0x1F7:0:0 "
+    },
+    {
+      "Pid": 203,
+      "Name": "Dock",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ SHELL=/bin/bash HOME=/Users/passmark USER=passmark LOGNAME=passmark __LAUNCHD_FD=15 SSH_AUTH_SOCK=/tmp/launch-ByLMKg/Listeners Apple_PubSub_Socket_Render=/tmp/launch-1MVKyJ/Render __CF_USER_TEXT_ENCODING=0x1F7:0:0 __CHECKFIX1436934=1 "
+    },
+    {
+      "Pid": 204,
+      "Name": "SystemUIServer",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ SHELL=/bin/bash HOME=/Users/passmark USER=passmark LOGNAME=passmark __LAUNCHD_FD=17 SSH_AUTH_SOCK=/tmp/launch-ByLMKg/Listeners Apple_PubSub_Socket_Render=/tmp/launch-1MVKyJ/Render __CF_USER_TEXT_ENCODING=0x1F7:0:0 __CHECKFIX1436934=1 "
+    },
+    {
+      "Pid": 205,
+      "Name": "pboard",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ SHELL=/bin/bash HOME=/Users/passmark USER=passmark LOGNAME=passmark __LAUNCHD_FD=18 SSH_AUTH_SOCK=/tmp/launch-ByLMKg/Listeners Apple_PubSub_Socket_Render=/tmp/launch-1MVKyJ/Render __CF_USER_TEXT_ENCODING=0x1F7:0:0 "
+    },
+    {
+      "Pid": 206,
+      "Name": "Finder",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ SHELL=/bin/bash HOME=/Users/passmark USER=passmark LOGNAME=passmark SSH_AUTH_SOCK=/tmp/launch-ByLMKg/Listeners Apple_PubSub_Socket_Render=/tmp/launch-1MVKyJ/Render __CF_USER_TEXT_ENCODING=0x1F7:0:0 __CHECKFIX1436934=1 "
+    },
+    {
+      "Pid": 207,
+      "Name": "coreaudiod",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=73 TMPDIR=/var/folders/zz/zyxvpxvq6csfxvn_n00000s800006_/T/ SHELL=/usr/bin/false HOME=/var/empty USER=_coreaudiod LOGNAME=_coreaudiod __CF_USER_TEXT_ENCODING=0xCA:0:0 "
+    },
+    {
+      "Pid": 211,
+      "Name": "xpcd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=79 LaunchInstanceID=CA000000-0000-0000-0000-000000000000 XPC_SERVICES_UNAVAILABLE=1 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 212,
+      "Name": "fontd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ SHELL=/bin/bash HOME=/Users/passmark USER=passmark LOGNAME=passmark __LAUNCHD_FD=19 SSH_AUTH_SOCK=/tmp/launch-ByLMKg/Listeners Apple_PubSub_Socket_Render=/tmp/launch-1MVKyJ/Render __CF_USER_TEXT_ENCODING=0x1F7:0:0 "
+    },
+    {
+      "Pid": 213,
+      "Name": "com.apple.audio.",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=80 HOME=/var/empty __CF_USER_TEXT_ENCODING=0xCA:0:0 TMPDIR=/var/folders/zz/zyxvpxvq6csfxvn_n00000s800006_/T/ "
+    },
+    {
+      "Pid": 215,
+      "Name": "usernoted",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ SHELL=/bin/bash HOME=/Users/passmark USER=passmark LOGNAME=passmark __LAUNCHD_FD=20 SSH_AUTH_SOCK=/tmp/launch-ByLMKg/Listeners Apple_PubSub_Socket_Render=/tmp/launch-1MVKyJ/Render __CF_USER_TEXT_ENCODING=0x1F7:0:0 "
+    },
+    {
+      "Pid": 219,
+      "Name": "sharingd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ SHELL=/bin/bash HOME=/Users/passmark USER=passmark LOGNAME=passmark __LAUNCHD_FD=23 SSH_AUTH_SOCK=/tmp/launch-ByLMKg/Listeners Apple_PubSub_Socket_Render=/tmp/launch-1MVKyJ/Render __CF_USER_TEXT_ENCODING=0x1F7:0:0 "
+    },
+    {
+      "Pid": 220,
+      "Name": "tccd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ SHELL=/bin/bash HOME=/Users/passmark USER=passmark LOGNAME=passmark __LAUNCHD_FD=24 __CF_USER_TEXT_ENCODING=0x1F7:0:0 DIRHELPER_USER_DIR_SUFFIX=com.apple.tccd "
+    },
+    {
+      "Pid": 221,
+      "Name": "librariand",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ SHELL=/bin/bash HOME=/Users/passmark USER=passmark LOGNAME=passmark SSH_AUTH_SOCK=/tmp/launch-ByLMKg/Listeners Apple_PubSub_Socket_Render=/tmp/launch-1MVKyJ/Render __CF_USER_TEXT_ENCODING=0x1F7:0:0 "
+    },
+    {
+      "Pid": 222,
+      "Name": "AirPlayUIAgent",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ SHELL=/bin/bash HOME=/Users/passmark USER=passmark LOGNAME=passmark __LAUNCHD_FD=26 SSH_AUTH_SOCK=/tmp/launch-ByLMKg/Listeners Apple_PubSub_Socket_Render=/tmp/launch-1MVKyJ/Render __CF_USER_TEXT_ENCODING=0x1F7:0:0 __CHECKFIX1436934=1 "
+    },
+    {
+      "Pid": 223,
+      "Name": "ubd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ SHELL=/bin/bash HOME=/Users/passmark USER=passmark LOGNAME=passmark __LAUNCHD_FD=28 SSH_AUTH_SOCK=/tmp/launch-ByLMKg/Listeners Apple_PubSub_Socket_Render=/tmp/launch-1MVKyJ/Render __CF_USER_TEXT_ENCODING=0x1F7:0:0 MMCS_LOG_DIR=/Users/passmark/Library/Logs/Ubiquity "
+    },
+    {
+      "Pid": 227,
+      "Name": "NotificationCent",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ SHELL=/bin/bash HOME=/Users/passmark USER=passmark LOGNAME=passmark __LAUNCHD_FD=29 SSH_AUTH_SOCK=/tmp/launch-ByLMKg/Listeners Apple_PubSub_Socket_Render=/tmp/launch-1MVKyJ/Render __CF_USER_TEXT_ENCODING=0x1F7:0:0 __CHECKFIX1436934=1 "
+    },
+    {
+      "Pid": 229,
+      "Name": "filecoordination",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=82 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 230,
+      "Name": "CalendarAgent",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin SHELL=/bin/bash HOME=/Users/passmark/Library/Containers/com.apple.CalendarAgent/Data USER=passmark LOGNAME=passmark __LAUNCHD_FD=31 SSH_AUTH_SOCK=/tmp/launch-ByLMKg/Listeners Apple_PubSub_Socket_Render=/tmp/launch-1MVKyJ/Render NSRunningFromLaunchd=1 CFFIXED_USER_HOME=/Users/passmark/Library/Containers/com.apple.CalendarAgent/Data APP_SANDBOX_CONTAINER_ID=com.apple.CalendarAgent TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/com.apple.CalendarAgent/ __CF_USER_TEXT_ENCODING=0x1F7:0:0 "
+    },
+    {
+      "Pid": 231,
+      "Name": "com.apple.IconSe",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=83 HOME=/Users/passmark TMP=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ __CF_USER_TEXT_ENCODING=0x1F7:0:0 "
+    },
+    {
+      "Pid": 233,
+      "Name": "com.apple.ShareK",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=85 HOME=/Users/passmark/Library/Containers/com.apple.ShareKitHelper/Data TMP=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ CFFIXED_USER_HOME=/Users/passmark/Library/Containers/com.apple.ShareKitHelper/Data APP_SANDBOX_CONTAINER_ID=com.apple.ShareKitHelper TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/com.apple.ShareKitHelper/ __CF_USER_TEXT_ENCODING=0x1F7:0:0 __CHECKFIX1436934=1 "
+    },
+    {
+      "Pid": 238,
+      "Name": "imagent",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ SHELL=/bin/bash HOME=/Users/passmark USER=passmark LOGNAME=passmark __LAUNCHD_FD=32 SSH_AUTH_SOCK=/tmp/launch-ByLMKg/Listeners Apple_PubSub_Socket_Render=/tmp/launch-1MVKyJ/Render NSRunningFromLaunchd=1 __CF_USER_TEXT_ENCODING=0x1F7:0:0 "
+    },
+    {
+      "Pid": 239,
+      "Name": "xpcd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=85 LaunchInstanceID=37000000-0000-0000-0000-000000000000 XPC_SERVICES_UNAVAILABLE=1 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 240,
+      "Name": "com.apple.audio.",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=89 HOME=/var/empty __CF_USER_TEXT_ENCODING=0xCA:0:0 TMPDIR=/var/folders/zz/zyxvpxvq6csfxvn_n00000s800006_/T/ "
+    },
+    {
+      "Pid": 251,
+      "Name": "crashpad_handler",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "--annotation=channel= --annotation=plat=OS X --annotation=prod=Chrome_Mac --annotation=ver=66.0.3359.181 --handshake-fd=9 PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ SHELL=/bin/bash HOME=/Users/passmark USER=passmark LOGNAME=passmark SSH_AUTH_SOCK=/tmp/launch-ByLMKg/Listeners Apple_PubSub_Socket_Render=/tmp/launch-1MVKyJ/Render COMMAND_MODE=unix2003 __CHECKFIX1436934=1 SECURITYSESSIONID=186a4 __CF_USER_TEXT_ENCODING=0x1F7:0:0 "
+    },
+    {
+      "Pid": 252,
+      "Name": "IMDPersistenceAg",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=89 HOME=/Users/passmark TMP=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ __CF_USER_TEXT_ENCODING=0x1F7:0:0 "
+    },
+    {
+      "Pid": 253,
+      "Name": "lsboxd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ SHELL=/bin/bash HOME=/Users/passmark USER=passmark LOGNAME=passmark __LAUNCHD_FD=34 SSH_AUTH_SOCK=/tmp/launch-ByLMKg/Listeners Apple_PubSub_Socket_Render=/tmp/launch-1MVKyJ/Render __CF_USER_TEXT_ENCODING=0x1F7:0:0 LSSANDBOX=ignore "
+    },
+    {
+      "Pid": 255,
+      "Name": "crashpad_handler",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "--annotation=channel= --annotation=plat=OS X --annotation=prod=Chrome_Mac --annotation=ver=66.0.3359.181 --handshake-fd=4 PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ SHELL=/bin/bash HOME=/Users/passmark USER=passmark LOGNAME=passmark SSH_AUTH_SOCK=/tmp/launch-ByLMKg/Listeners Apple_PubSub_Socket_Render=/tmp/launch-1MVKyJ/Render COMMAND_MODE=unix2003 __CHECKFIX1436934=1 SECURITYSESSIONID=186a4 __CF_USER_TEXT_ENCODING=0x1F7:0:0 "
+    },
+    {
+      "Pid": 257,
+      "Name": "com.apple.dock.e",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=89 HOME=/Users/passmark SSH_AUTH_SOCK=/tmp/launch-ByLMKg/Listeners TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ Apple_PubSub_Socket_Render=/tmp/launch-1MVKyJ/Render __CF_USER_TEXT_ENCODING=0x1F7:0:0 __CHECKFIX1436934=1 "
+    },
+    {
+      "Pid": 264,
+      "Name": "identityservices",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ SHELL=/bin/bash HOME=/Users/passmark USER=passmark LOGNAME=passmark __LAUNCHD_FD=36 SSH_AUTH_SOCK=/tmp/launch-ByLMKg/Listeners Apple_PubSub_Socket_Render=/tmp/launch-1MVKyJ/Render NSRunningFromLaunchd=1 __CF_USER_TEXT_ENCODING=0x1F7:0:0 "
+    },
+    {
+      "Pid": 272,
+      "Name": "accountsd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": ""
+    },
+    {
+      "Pid": 273,
+      "Name": "secd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ SHELL=/bin/bash HOME=/Users/passmark USER=passmark LOGNAME=passmark __LAUNCHD_FD=39 DEBUGSCOPE=none WAIT4DEBUGGER=NO __CF_USER_TEXT_ENCODING=0x1F7:0:0 "
+    },
+    {
+      "Pid": 287,
+      "Name": "apsd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": ""
+    },
+    {
+      "Pid": 288,
+      "Name": "Google Chrome He",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "--service-request-channel-token=B50F76C7DE0538B15633F47200865C9F PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ SHELL=/bin/bash HOME=/Users/passmark USER=passmark LOGNAME=passmark SSH_AUTH_SOCK=/tmp/launch-ByLMKg/Listeners Apple_PubSub_Socket_Render=/tmp/launch-1MVKyJ/Render COMMAND_MODE=unix2003 __CHECKFIX1436934=1 SECURITYSESSIONID=186a4 __CF_USER_TEXT_ENCODING=0x1F7:0:0 "
+    },
+    {
+      "Pid": 292,
+      "Name": "VTDecoderXPCServ",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=93 HOME=/Users/passmark SSH_AUTH_SOCK=/tmp/launch-ByLMKg/Listeners __CF_USER_TEXT_ENCODING=0x1F7:0:0 TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ Apple_PubSub_Socket_Render=/tmp/launch-1MVKyJ/Render "
+    },
+    {
+      "Pid": 293,
+      "Name": "pbs",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ SHELL=/bin/bash HOME=/Users/passmark USER=passmark LOGNAME=passmark __LAUNCHD_FD=36 SSH_AUTH_SOCK=/tmp/launch-ByLMKg/Listeners Apple_PubSub_Socket_Render=/tmp/launch-1MVKyJ/Render NSRunningFromLaunchd=1 __CF_USER_TEXT_ENCODING=0x1F7:0:0 "
+    },
+    {
+      "Pid": 302,
+      "Name": "AlertNotificatio",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=97 HOME=/Users/passmark SSH_AUTH_SOCK=/tmp/launch-ByLMKg/Listeners __CF_USER_TEXT_ENCODING=0x1F7:0:0 TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ Apple_PubSub_Socket_Render=/tmp/launch-1MVKyJ/Render "
+    },
+    {
+      "Pid": 306,
+      "Name": "AppleSpell",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ SHELL=/bin/bash HOME=/Users/passmark USER=passmark LOGNAME=passmark SSH_AUTH_SOCK=/tmp/launch-ByLMKg/Listeners Apple_PubSub_Socket_Render=/tmp/launch-1MVKyJ/Render __CF_USER_TEXT_ENCODING=0x1F7:0:0 SECURITYSESSIONID=186a4 __CHECKFIX1436934=1 COMMAND_MODE=unix2003 "
+    },
+    {
+      "Pid": 310,
+      "Name": "com.apple.InputM",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": ""
+    },
+    {
+      "Pid": 311,
+      "Name": "WiFiKeychainProx",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": ""
+    },
+    {
+      "Pid": 312,
+      "Name": "SocialPushAgent",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": ""
+    },
+    {
+      "Pid": 317,
+      "Name": "helpd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": ""
+    },
+    {
+      "Pid": 319,
+      "Name": "AppleIDAuthAgent",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": ""
+    },
+    {
+      "Pid": 328,
+      "Name": "CloudKeychainPro",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": ""
+    },
+    {
+      "Pid": 343,
+      "Name": "softwareupdated",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": ""
+    },
+    {
+      "Pid": 344,
+      "Name": "xpcd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=101 LaunchInstanceID=C8000000-0000-0000-0000-000000000000 XPC_SERVICES_UNAVAILABLE=1 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 345,
+      "Name": "suhelperd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": ""
+    },
+    {
+      "Pid": 353,
+      "Name": "storeagent",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": ""
+    },
+    {
+      "Pid": 363,
+      "Name": "writeconfig",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": ""
+    },
+    {
+      "Pid": 391,
+      "Name": "mdflagwriter",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin TMPDIR=/var/folders/5j/kk13yhd509g0t9chs8cllgrw0000gq/T/ SHELL=/bin/bash HOME=/Users/passmark USER=passmark LOGNAME=passmark __LAUNCHD_FD=48 MallocCorruptionAbort=1 "
+    },
+    {
+      "Pid": 423,
+      "Name": "DataDetectorsDyn",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": ""
+    },
+    {
+      "Pid": 428,
+      "Name": "systemstatsd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=99 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 434,
+      "Name": "launchd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": ""
+    },
+    {
+      "Pid": 436,
+      "Name": "mdflagwriter",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": ""
+    },
+    {
+      "Pid": 536,
+      "Name": "DiskArbitrationA",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": ""
+    },
+    {
+      "Pid": 537,
+      "Name": "DiskUnmountWatch",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": ""
+    },
+    {
+      "Pid": 538,
+      "Name": "USBAgent",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": ""
+    },
+    {
+      "Pid": 658,
+      "Name": "ocspd",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": "PATH=/usr/bin:/bin:/usr/sbin:/sbin __LAUNCHD_FD=91 __CF_USER_TEXT_ENCODING=0x0:0:0 "
+    },
+    {
+      "Pid": 677,
+      "Name": "login",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": ""
+    },
+    {
+      "Pid": 678,
+      "Name": "bash",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": ""
+    },
+    {
+      "Pid": 683,
+      "Name": "sudo",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": ""
+    },
+    {
+      "Pid": 684,
+      "Name": "su",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": ""
+    },
+    {
+      "Pid": 685,
+      "Name": "sh",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": ""
+    },
+    {
+      "Pid": 718,
+      "Name": "ReportCrash",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": ""
+    },
+    {
+      "Pid": 720,
+      "Name": "mdworker",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": ""
+    },
+    {
+      "Pid": 725,
+      "Name": "osxpmem",
+      "Bits": "TASK_MAP_64BIT",
+      "Arguments": ""
+    }
+  ]
+}

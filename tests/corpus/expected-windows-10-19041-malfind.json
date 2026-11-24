@@ -1,0 +1,59 @@
+{
+  "candidates": [
+    {
+      "pid": 1944,
+      "private_memory": true,
+      "process_image_name": "WindowsAzureGu",
+      "protection": "PAGE_EXECUTE_READWRITE",
+      "sample_prefix_hex": "0000000000000000b3179269e2220001",
+      "start_address": 2156383764480,
+      "vad_tag": "VadS"
+    },
+    {
+      "pid": 1956,
+      "private_memory": true,
+      "process_image_name": "MsMpEng.exe",
+      "protection": "PAGE_EXECUTE_READWRITE",
+      "sample_prefix_hex": "5657535541544155415641574883ec28",
+      "start_address": 2881274445824,
+      "vad_tag": "VadS"
+    },
+    {
+      "pid": 1956,
+      "private_memory": true,
+      "process_image_name": "MsMpEng.exe",
+      "protection": "PAGE_EXECUTE_READWRITE",
+      "sample_prefix_hex": "cccccccccccccccccccccccccccccccc",
+      "start_address": 2881404600320,
+      "vad_tag": "VadS"
+    },
+    {
+      "pid": 1956,
+      "private_memory": true,
+      "process_image_name": "MsMpEng.exe",
+      "protection": "PAGE_EXECUTE_READWRITE",
+      "sample_prefix_hex": "cccccccccccccccccccccccccccccccc",
+      "start_address": 2881493139456,
+      "vad_tag": "VadS"
+    },
+    {
+      "pid": 1956,
+      "private_memory": true,
+      "process_image_name": "MsMpEng.exe",
+      "protection": "PAGE_EXECUTE_READWRITE",
+      "sample_prefix_hex": "5657535541544155415641574883ec28",
+      "start_address": 2881502904320,
+      "vad_tag": "VadS"
+    },
+    {
+      "pid": 1956,
+      "private_memory": true,
+      "process_image_name": "MsMpEng.exe",
+      "protection": "PAGE_EXECUTE_READWRITE",
+      "sample_prefix_hex": "5657535541544155415641574883ec28",
+      "start_address": 2881509982208,
+      "vad_tag": "VadS"
+    }
+  ],
+  "reference": "Volatility 3 Framework 2.28.2 windows.malware.malfind"
+}

@@ -1,0 +1,423 @@
+{
+  "source": "Volatility 2.6.1 vadinfo --profile=Win10x64_15063 --pid=716",
+  "image": "OSForensics Windows 10 build 15063.786",
+  "pid": 716,
+  "regions": [
+    {
+      "node": "0xffffd98df65e0dc0",
+      "start": "0x00007df5ff400000",
+      "end": "0x00007ff5ff3fffff",
+      "tag": "Vad",
+      "protection": "PAGE_NOACCESS",
+      "vad_type": "VadNone"
+    },
+    {
+      "node": "0xffffd98df6bab980",
+      "start": "0x000000d865500000",
+      "end": "0x000000d86557ffff",
+      "tag": "VadS",
+      "protection": "PAGE_READWRITE",
+      "vad_type": "VadNone"
+    },
+    {
+      "node": "0xffffd98df6768670",
+      "start": "0x000000d864e80000",
+      "end": "0x000000d864efffff",
+      "tag": "VadS",
+      "protection": "PAGE_READWRITE",
+      "vad_type": "VadNone"
+    },
+    {
+      "node": "0xffffd98df5f060d0",
+      "start": "0x000000007ffe1000",
+      "end": "0x000000007ffeffff",
+      "tag": "VadS",
+      "protection": "PAGE_READONLY",
+      "vad_type": "VadNone"
+    },
+    {
+      "node": "0xffffd98df4a958f0",
+      "start": "0x000000007ffe0000",
+      "end": "0x000000007ffe0fff",
+      "tag": "VadS",
+      "protection": "PAGE_READONLY",
+      "vad_type": "VadNone"
+    },
+    {
+      "node": "0xffffd98df6688820",
+      "start": "0x000000d864c80000",
+      "end": "0x000000d864cfffff",
+      "tag": "VadS",
+      "protection": "PAGE_READWRITE",
+      "vad_type": "VadNone"
+    },
+    {
+      "node": "0xffffd98df60b43c0",
+      "start": "0x000000d864800000",
+      "end": "0x000000d8649fffff",
+      "tag": "VadS",
+      "protection": "PAGE_READWRITE",
+      "vad_type": "VadNone"
+    },
+    {
+      "node": "0xffffd98df67777a0",
+      "start": "0x000000d865180000",
+      "end": "0x000000d8651fffff",
+      "tag": "VadS",
+      "protection": "PAGE_READWRITE",
+      "vad_type": "VadNone"
+    },
+    {
+      "node": "0xffffd98df6764fc0",
+      "start": "0x000000d865000000",
+      "end": "0x000000d86507ffff",
+      "tag": "VadS",
+      "protection": "PAGE_READWRITE",
+      "vad_type": "VadNone"
+    },
+    {
+      "node": "0xffffd98df6abc990",
+      "start": "0x000001f55fe30000",
+      "end": "0x000001f55fe30fff",
+      "tag": "VadS",
+      "protection": "PAGE_READWRITE",
+      "vad_type": "VadNone"
+    },
+    {
+      "node": "0xffffd98df65e0b50",
+      "start": "0x000001f55fdf0000",
+      "end": "0x000001f55fe07fff",
+      "tag": "Vad",
+      "protection": "PAGE_READONLY",
+      "vad_type": "VadNone"
+    },
+    {
+      "node": "0xffffd98df666bf70",
+      "start": "0x000001f55fde0000",
+      "end": "0x000001f55fde4fff",
+      "tag": "Vad",
+      "protection": "PAGE_READONLY",
+      "vad_type": "VadNone"
+    },
+    {
+      "node": "0xffffd98df65641d0",
+      "start": "0x000001f55fe20000",
+      "end": "0x000001f55fe20fff",
+      "tag": "Vad",
+      "protection": "PAGE_READONLY",
+      "vad_type": "VadNone"
+    },
+    {
+      "node": "0xffffd98df597ee00",
+      "start": "0x000001f55fe10000",
+      "end": "0x000001f55fe13fff",
+      "tag": "Vad",
+      "protection": "PAGE_READONLY",
+      "vad_type": "VadNone"
+    },
+    {
+      "node": "0xffffd98df664f440",
+      "start": "0x000001f560230000",
+      "end": "0x000001f56023cfff",
+      "tag": "VadS",
+      "protection": "PAGE_READWRITE",
+      "vad_type": "VadNone"
+    },
+    {
+      "node": "0xffffd98df60e5690",
+      "start": "0x000001f55fe70000",
+      "end": "0x000001f55fe7cfff",
+      "tag": "VadS",
+      "protection": "PAGE_READWRITE",
+      "vad_type": "VadNone"
+    },
+    {
+      "node": "0xffffd98df73beac0",
+      "start": "0x000001f55fe50000",
+      "end": "0x000001f55fe54fff",
+      "tag": "Vad",
+      "protection": "PAGE_READWRITE",
+      "vad_type": "VadNone"
+    },
+    {
+      "node": "0xffffd98df7091830",
+      "start": "0x000001f55fe40000",
+      "end": "0x000001f55fe49fff",
+      "tag": "Vad",
+      "protection": "PAGE_READONLY",
+      "vad_type": "VadNone"
+    },
+    {
+      "node": "0xffffd98df60dda60",
+      "start": "0x000001f55ff00000",
+      "end": "0x000001f55fffffff",
+      "tag": "VadS",
+      "protection": "PAGE_READWRITE",
+      "vad_type": "VadNone"
+    },
+    {
+      "node": "0xffffd98df54a0f70",
+      "start": "0x000001f560000000",
+      "end": "0x000001f5600c4fff",
+      "tag": "Vad",
+      "protection": "PAGE_READONLY",
+      "vad_type": "VadNone"
+    },
+    {
+      "node": "0xffffd98df6acf990",
+      "start": "0x000001f560500000",
+      "end": "0x000001f5605fffff",
+      "tag": "VadS",
+      "protection": "PAGE_READWRITE",
+      "vad_type": "VadNone"
+    },
+    {
+      "node": "0xffffd98df6650fc0",
+      "start": "0x000001f560300000",
+      "end": "0x000001f5603fffff",
+      "tag": "VadS",
+      "protection": "PAGE_READWRITE",
+      "vad_type": "VadNone"
+    },
+    {
+      "node": "0xffffd98df6722bb0",
+      "start": "0x000001f560400000",
+      "end": "0x000001f5604fffff",
+      "tag": "VadS",
+      "protection": "PAGE_READWRITE",
+      "vad_type": "VadNone"
+    },
+    {
+      "node": "0xffffd98df75bf120",
+      "start": "0x000001f560700000",
+      "end": "0x000001f5607fffff",
+      "tag": "VadS",
+      "protection": "PAGE_READWRITE",
+      "vad_type": "VadNone"
+    },
+    {
+      "node": "0xffffd98df5c97b10",
+      "start": "0x000001f560600000",
+      "end": "0x000001f5606fffff",
+      "tag": "VadS",
+      "protection": "PAGE_READWRITE",
+      "vad_type": "VadNone"
+    },
+    {
+      "node": "0xffffd98df50bed20",
+      "start": "0x00007ff9a5e10000",
+      "end": "0x00007ff9a6058fff",
+      "tag": "Vad",
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "vad_type": "VadImageMap"
+    },
+    {
+      "node": "0xffffd98df6650ea0",
+      "start": "0x00007ff9a5030000",
+      "end": "0x00007ff9a5077fff",
+      "tag": "Vad",
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "vad_type": "VadImageMap"
+    },
+    {
+      "node": "0xffffd98df65f1e50",
+      "start": "0x00007ff7164d0000",
+      "end": "0x00007ff716552fff",
+      "tag": "Vad",
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "vad_type": "VadImageMap"
+    },
+    {
+      "node": "0xffffd98df55531d0",
+      "start": "0x00007ff7158e0000",
+      "end": "0x00007ff7159dffff",
+      "tag": "Vad",
+      "protection": "PAGE_READONLY",
+      "vad_type": "VadNone"
+    },
+    {
+      "node": "0xffffd98df65e0d20",
+      "start": "0x00007ff7159e0000",
+      "end": "0x00007ff715a02fff",
+      "tag": "Vad",
+      "protection": "PAGE_READONLY",
+      "vad_type": "VadNone"
+    },
+    {
+      "node": "0xffffd98df6806f70",
+      "start": "0x00007ff9a4410000",
+      "end": "0x00007ff9a448dfff",
+      "tag": "Vad",
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "vad_type": "VadImageMap"
+    },
+    {
+      "node": "0xffffd98df6afcf70",
+      "start": "0x00007ff99ef40000",
+      "end": "0x00007ff99ef5bfff",
+      "tag": "Vad",
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "vad_type": "VadImageMap"
+    },
+    {
+      "node": "0xffffd98df4ea4620",
+      "start": "0x00007ff99b650000",
+      "end": "0x00007ff99b675fff",
+      "tag": "Vad",
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "vad_type": "VadImageMap"
+    },
+    {
+      "node": "0xffffd98df365bc10",
+      "start": "0x00007ff9a1a80000",
+      "end": "0x00007ff9a1a94fff",
+      "tag": "Vad",
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "vad_type": "VadImageMap"
+    },
+    {
+      "node": "0xffffd98df5090560",
+      "start": "0x00007ff9a4490000",
+      "end": "0x00007ff9a4497fff",
+      "tag": "Vad",
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "vad_type": "VadImageMap"
+    },
+    {
+      "node": "0xffffd98df6711290",
+      "start": "0x00007ff9a44a0000",
+      "end": "0x00007ff9a44bcfff",
+      "tag": "Vad",
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "vad_type": "VadImageMap"
+    },
+    {
+      "node": "0xffffd98df65e6120",
+      "start": "0x00007ff9a5b70000",
+      "end": "0x00007ff9a5b87fff",
+      "tag": "Vad",
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "vad_type": "VadImageMap"
+    },
+    {
+      "node": "0xffffd98df664f530",
+      "start": "0x00007ff9a5080000",
+      "end": "0x00007ff9a50fffff",
+      "tag": "Vad",
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "vad_type": "VadImageMap"
+    },
+    {
+      "node": "0xffffd98df6bb7d30",
+      "start": "0x00007ff9a5610000",
+      "end": "0x00007ff9a566bfff",
+      "tag": "Vad",
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "vad_type": "VadImageMap"
+    },
+    {
+      "node": "0xffffd98df6588080",
+      "start": "0x00007ff9a5db0000",
+      "end": "0x00007ff9a5dc0fff",
+      "tag": "Vad",
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "vad_type": "VadImageMap"
+    },
+    {
+      "node": "0xffffd98df6642b00",
+      "start": "0x00007ff9a5c90000",
+      "end": "0x00007ff9a5cbffff",
+      "tag": "Vad",
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "vad_type": "VadImageMap"
+    },
+    {
+      "node": "0xffffd98df664da10",
+      "start": "0x00007ff9a5dd0000",
+      "end": "0x00007ff9a5de4fff",
+      "tag": "Vad",
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "vad_type": "VadImageMap"
+    },
+    {
+      "node": "0xffffd98df65de590",
+      "start": "0x00007ff9a78c0000",
+      "end": "0x00007ff9a796dfff",
+      "tag": "Vad",
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "vad_type": "VadImageMap"
+    },
+    {
+      "node": "0xffffd98df65da890",
+      "start": "0x00007ff9a6e70000",
+      "end": "0x00007ff9a6f94fff",
+      "tag": "Vad",
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "vad_type": "VadImageMap"
+    },
+    {
+      "node": "0xffffd98df65b63b0",
+      "start": "0x00007ff9a6d50000",
+      "end": "0x00007ff9a6e45fff",
+      "tag": "Vad",
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "vad_type": "VadImageMap"
+    },
+    {
+      "node": "0xffffd98df50fa5a0",
+      "start": "0x00007ff9a6400000",
+      "end": "0x00007ff9a6469fff",
+      "tag": "Vad",
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "vad_type": "VadImageMap"
+    },
+    {
+      "node": "0xffffd98df664f490",
+      "start": "0x00007ff9a7090000",
+      "end": "0x00007ff9a712cfff",
+      "tag": "Vad",
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "vad_type": "VadImageMap"
+    },
+    {
+      "node": "0xffffd98df6aec950",
+      "start": "0x00007ff9a7020000",
+      "end": "0x00007ff9a708bfff",
+      "tag": "Vad",
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "vad_type": "VadImageMap"
+    },
+    {
+      "node": "0xffffd98df6718c00",
+      "start": "0x00007ff9a9130000",
+      "end": "0x00007ff9a9428fff",
+      "tag": "Vad",
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "vad_type": "VadImageMap"
+    },
+    {
+      "node": "0xffffd98df65d9f70",
+      "start": "0x00007ff9a9070000",
+      "end": "0x00007ff9a90c8fff",
+      "tag": "Vad",
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "vad_type": "VadImageMap"
+    },
+    {
+      "node": "0xffffd98df65f1db0",
+      "start": "0x00007ff9a98f0000",
+      "end": "0x00007ff9a9acafff",
+      "tag": "Vad",
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "vad_type": "VadImageMap"
+    },
+    {
+      "node": "0xffffd98df6718b60",
+      "start": "0x00007ff9a9600000",
+      "end": "0x00007ff9a96a0fff",
+      "tag": "Vad",
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "vad_type": "VadImageMap"
+    }
+  ]
+}

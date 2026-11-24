@@ -1,0 +1,676 @@
+use anyhow::{Context, Result};
+use serde::Serialize;
+use std::collections::{HashMap, HashSet};
+use std::path::Path;
+
+use crate::image::MemoryImage;
+use crate::windows_processes::{WindowsProcessResult, scan_windows_processes};
+use crate::windows_registry::extract_windows_registry_from_hives;
+use crate::windows_registry_hives::{WindowsRegistryHiveResult, extract_windows_registry_hives};
+use crate::windows_symbols::read_windows_pdb_type_layouts;
+use crate::x86_paging::{read_virtual_range_windows_x86_64, translate_windows_x86_64};
+
+const MAX_GROUPS_PER_TOKEN: usize = 1024;
+const MAX_SID_SUBAUTHORITIES: usize = 15;
+
+#[derive(Clone, Debug, Serialize)]
+pub struct WindowsSid {
+    pub sid: String,
+    pub name: Option<String>,
+    pub attributes: u32,
+    pub attribute_flags: Vec<&'static str>,
+    pub source_file_offset: Option<u64>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct WindowsSidProcess {
+    pub pid: u64,
+    pub image_name: String,
+    pub process_kernel_address: Option<u64>,
+    pub active_list_member: Option<bool>,
+    pub token_kernel_address: Option<u64>,
+    pub token_reference_file_offset: Option<u64>,
+    pub token_reference_source: Option<&'static str>,
+    pub status: &'static str,
+    pub diagnostic: Option<String>,
+    pub sids: Vec<WindowsSid>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct WindowsSidsResult {
+    pub extractor: &'static str,
+    pub status: &'static str,
+    pub selected_layout: Option<&'static str>,
+    pub symbol_source: Option<String>,
+    pub processes: Vec<WindowsSidProcess>,
+    pub process_count: usize,
+    pub sid_count: usize,
+    pub profile_name_resolution_status: &'static str,
+    pub result_limit: usize,
+    pub truncated: bool,
+    pub completed_checks: Vec<String>,
+    pub limitations: Vec<&'static str>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct SidLayout {
+    eprocess_size: u64,
+    eprocess_token: u64,
+    token_size: u64,
+    token_group_count: u64,
+    token_groups: u64,
+    group_size: u64,
+    group_sid: u64,
+    group_attributes: u64,
+    sid_size: u64,
+    sid_revision: u64,
+    sid_count: u64,
+    sid_authority: u64,
+    sid_subauthority: u64,
+    fast_ref_count_mask: u64,
+}
+
+pub fn scan_windows_sids(
+    image: &MemoryImage,
+    pid: Option<u64>,
+    max_results: usize,
+) -> Result<WindowsSidsResult> {
+    let processes = scan_windows_processes(image, 100_000)?;
+    extract_windows_sids(image, &processes, pid, max_results)
+}
+
+pub fn extract_windows_sids(
+    image: &MemoryImage,
+    processes: &WindowsProcessResult,
+    pid: Option<u64>,
+    max_results: usize,
+) -> Result<WindowsSidsResult> {
+    extract_windows_sids_with_hives(image, processes, None, pid, max_results)
+}
+
+pub fn extract_windows_sids_with_hives(
+    image: &MemoryImage,
+    processes: &WindowsProcessResult,
+    registry_hives: Option<&WindowsRegistryHiveResult>,
+    pid: Option<u64>,
+    max_results: usize,
+) -> Result<WindowsSidsResult> {
+    let max_results = max_results.clamp(1, 100_000);
+    let mut result = base_result(processes, max_results);
+    let Some(pdb_path) = processes.symbol_source.as_deref() else {
+        result.status = "blocked";
+        result
+            .limitations
+            .push("Process SID extraction requires a matching AMD64 kernel PDB.");
+        return Ok(result);
+    };
+    let Some(layout) = read_sid_layout(Path::new(pdb_path))? else {
+        result.status = "blocked";
+        result.limitations.push("The verified kernel PDB does not expose the required token, SID, and fast-reference fields.");
+        return Ok(result);
+    };
+
+    let mut output = Vec::new();
+    let mut sid_count = 0usize;
+    let mut truncated = false;
+    for process in processes
+        .processes
+        .iter()
+        .filter(|p| pid.is_none_or(|wanted| p.pid == wanted))
+    {
+        if sid_count >= max_results {
+            truncated = true;
+            break;
+        }
+        let mut row = WindowsSidProcess {
+            pid: process.pid,
+            image_name: process.image_name.clone(),
+            process_kernel_address: process.kernel_virtual_address,
+            active_list_member: process.active_list_member,
+            token_kernel_address: None,
+            token_reference_file_offset: None,
+            token_reference_source: None,
+            status: "unavailable",
+            diagnostic: None,
+            sids: Vec::new(),
+        };
+        if layout.eprocess_token.saturating_add(8) > layout.eprocess_size {
+            row.diagnostic =
+                Some("The token field exceeds the PDB-derived EPROCESS layout.".into());
+            output.push(row);
+            continue;
+        }
+        let token_reference_file_offset = process
+            .file_offset
+            .checked_add(layout.eprocess_token)
+            .filter(|offset| offset.saturating_add(8) <= image.len());
+        let token_ref = process
+            .kernel_virtual_address
+            .and_then(|process_address| process_address.checked_add(layout.eprocess_token))
+            .and_then(|token_field| {
+                read_virtual_range_windows_x86_64(
+                    image,
+                    process.directory_table_base,
+                    token_field,
+                    8,
+                )
+                .ok()
+                .filter(|bytes| bytes.len() == 8)
+            });
+        let (token_ref, token_reference_source) = if let Some(bytes) = token_ref {
+            (bytes, "translated_eprocess_virtual_address")
+        } else if let Some(offset) = token_reference_file_offset {
+            match image.read_file_range(offset, 8) {
+                Ok(bytes) if bytes.len() == 8 => (bytes.to_vec(), "process_candidate_file_offset"),
+                Ok(_) => {
+                    row.diagnostic = Some(
+                        "The EPROCESS token fast-reference field was partially readable by file offset."
+                            .into(),
+                    );
+                    output.push(row);
+                    continue;
+                }
+                Err(error) => {
+                    row.diagnostic = Some(format!(
+                        "Cannot read the process token fast reference by file offset: {error:#}"
+                    ));
+                    output.push(row);
+                    continue;
+                }
+            }
+        } else {
+            row.diagnostic = Some("The EPROCESS token fast-reference field is unreadable by virtual address and its candidate file offset is outside the image.".into());
+            output.push(row);
+            continue;
+        };
+        let fast_ref = u64::from_le_bytes(token_ref.try_into().expect("checked width"));
+        row.token_reference_file_offset = token_reference_file_offset;
+        row.token_reference_source = Some(token_reference_source);
+        let token = fast_ref & !layout.fast_ref_count_mask;
+        if token < 0xffff_8000_0000_0000 || token & 0xf != 0 {
+            row.diagnostic = Some(
+                "The token fast reference does not contain an aligned kernel token address.".into(),
+            );
+            output.push(row);
+            continue;
+        }
+        row.token_kernel_address = Some(token);
+        if layout.token_group_count.saturating_add(4) > layout.token_size
+            || layout.token_groups.saturating_add(8) > layout.token_size
+        {
+            row.diagnostic =
+                Some("The user/group fields exceed the PDB-derived _TOKEN layout.".into());
+            output.push(row);
+            continue;
+        }
+        let token_fields = read_virtual_range_windows_x86_64(
+            image,
+            process.directory_table_base,
+            token,
+            layout.token_size as usize,
+        );
+        let token_fields = match token_fields {
+            Ok(bytes) if bytes.len() == layout.token_size as usize => bytes,
+            Ok(_) => {
+                row.diagnostic = Some("The token structure was partially readable.".into());
+                output.push(row);
+                continue;
+            }
+            Err(error) => {
+                row.diagnostic = Some(format!("Cannot read token fields: {error:#}"));
+                output.push(row);
+                continue;
+            }
+        };
+        let count = read_u32(&token_fields, layout.token_group_count as usize)
+            .context("PDB-derived token group count is out of range")? as usize;
+        let groups = read_u64(&token_fields, layout.token_groups as usize)
+            .context("PDB-derived token group pointer is out of range")?;
+        if count > MAX_GROUPS_PER_TOKEN {
+            row.diagnostic = Some(format!(
+                "Token reports {count} groups, exceeding the safety bound of {MAX_GROUPS_PER_TOKEN}."
+            ));
+            output.push(row);
+            continue;
+        }
+        if count > 0 && (groups < 0xffff_8000_0000_0000 || groups & 7 != 0) {
+            row.diagnostic = Some(
+                "The token user/group array pointer is not a canonical aligned kernel address."
+                    .into(),
+            );
+            output.push(row);
+            continue;
+        }
+        row.status = "read";
+        for index in 0..count {
+            if sid_count >= max_results {
+                truncated = true;
+                row.status = "partial";
+                row.diagnostic = Some("SID rows reached the configured result limit.".into());
+                break;
+            }
+            let group_address =
+                groups.saturating_add((index as u64).saturating_mul(layout.group_size));
+            let group_bytes = match read_virtual_range_windows_x86_64(
+                image,
+                process.directory_table_base,
+                group_address,
+                layout.group_size as usize,
+            ) {
+                Ok(bytes) if bytes.len() == layout.group_size as usize => bytes,
+                Ok(_) => {
+                    row.status = "partial";
+                    row.diagnostic = Some(format!("Token group {index} was partially readable."));
+                    break;
+                }
+                Err(error) => {
+                    row.status = "partial";
+                    row.diagnostic = Some(format!("Cannot read token group {index}: {error:#}"));
+                    break;
+                }
+            };
+            let sid_address = read_u64(&group_bytes, layout.group_sid as usize)
+                .context("PDB-derived group SID pointer is out of range")?;
+            let attributes = read_u32(&group_bytes, layout.group_attributes as usize)
+                .context("PDB-derived group attributes are out of range")?;
+            match read_sid(image, process.directory_table_base, sid_address, &layout) {
+                Ok((sid, file_offset)) => {
+                    row.sids.push(WindowsSid {
+                        name: known_sid_name(&sid).map(str::to_string),
+                        sid,
+                        attributes,
+                        attribute_flags: sid_attribute_flags(attributes),
+                        source_file_offset: file_offset,
+                    });
+                    sid_count = sid_count.saturating_add(1);
+                }
+                Err(error) => {
+                    row.status = "partial";
+                    row.diagnostic = Some(format!(
+                        "Cannot decode token SID at group {index}: {error:#}"
+                    ));
+                    break;
+                }
+            }
+        }
+        output.push(row);
+        if truncated {
+            break;
+        }
+    }
+    let (profile_name_resolution_status, profile_names) =
+        resolve_profile_names(image, processes, registry_hives, &output);
+    for process in &mut output {
+        for sid in &mut process.sids {
+            if sid.name.is_none() {
+                sid.name = profile_names.get(&sid.sid).cloned();
+            }
+        }
+    }
+    let process_count = output.len();
+    let partial = output.iter().any(|row| row.status != "read")
+        || processes.status != "found"
+        || processes.active_list_status != "complete";
+    result.processes = output;
+    result.process_count = process_count;
+    result.sid_count = sid_count;
+    result.profile_name_resolution_status = profile_name_resolution_status;
+    result.truncated = truncated;
+    result.status = if process_count == 0 {
+        if pid.is_some()
+            && processes.status == "found"
+            && processes.active_list_status == "complete"
+        {
+            "not_found"
+        } else {
+            "incomplete"
+        }
+    } else if partial || truncated {
+        "incomplete"
+    } else {
+        "found"
+    };
+    result.completed_checks.extend([
+        "Process candidates and active-list status came from the Windows process scanner.".into(),
+        "Primary-token user/group SIDs and attributes were decoded using matching PDB structure layouts.".into(),
+    ]);
+    Ok(result)
+}
+
+fn resolve_profile_names(
+    image: &MemoryImage,
+    processes: &WindowsProcessResult,
+    provided_hives: Option<&WindowsRegistryHiveResult>,
+    sid_processes: &[WindowsSidProcess],
+) -> (&'static str, HashMap<String, String>) {
+    let profile_sids = sid_processes
+        .iter()
+        .flat_map(|process| &process.sids)
+        .filter(|sid| sid.name.is_none() && is_profile_sid(&sid.sid))
+        .map(|sid| sid.sid.clone())
+        .collect::<HashSet<_>>();
+    if profile_sids.is_empty() {
+        return ("not_needed", HashMap::new());
+    }
+
+    let owned_hives = if provided_hives.is_none() {
+        extract_windows_registry_hives(image, processes, 10_000).ok()
+    } else {
+        None
+    };
+    let Some(hives) = provided_hives.or(owned_hives.as_ref()) else {
+        return ("unavailable", HashMap::new());
+    };
+    let Ok(registry) = extract_windows_registry_from_hives(
+        image,
+        processes,
+        hives,
+        Some("software"),
+        Some("Microsoft\\Windows NT\\CurrentVersion\\ProfileList"),
+        10_000,
+        1,
+    ) else {
+        return ("unavailable", HashMap::new());
+    };
+    let mut names = HashMap::new();
+    for key in &registry.keys {
+        let Some(sid) = key.path.rsplit('\\').next() else {
+            continue;
+        };
+        if !profile_sids.contains(sid) {
+            continue;
+        }
+        let Some(path) = key.values.iter().find_map(|value| {
+            (value.name.eq_ignore_ascii_case("ProfileImagePath")
+                && matches!(value.value_type, 1 | 2)
+                && value.data_status == "read")
+                .then_some(value.data_display.as_deref())
+                .flatten()
+        }) else {
+            continue;
+        };
+        let normalized = path.trim_matches(['\\', '/']);
+        let profile_name = normalized.rsplit(['\\', '/']).next().unwrap_or(normalized);
+        if !profile_name.is_empty() {
+            names.insert(sid.to_string(), profile_name.to_string());
+        }
+    }
+    let status = if names.is_empty() {
+        match registry.status {
+            "not_found" | "blocked" | "unsupported" => "unavailable",
+            _ => "partial",
+        }
+    } else if names.len() == profile_sids.len() && registry.status == "found" {
+        "found"
+    } else {
+        "partial"
+    };
+    (status, names)
+}
+
+fn is_profile_sid(sid: &str) -> bool {
+    let Some(rest) = sid.strip_prefix("S-1-5-21-") else {
+        return false;
+    };
+    let parts = rest.split('-').collect::<Vec<_>>();
+    parts.len() == 4 && parts.iter().all(|part| part.parse::<u32>().is_ok())
+}
+
+fn read_sid(
+    image: &MemoryImage,
+    dtb: u64,
+    address: u64,
+    layout: &SidLayout,
+) -> Result<(String, Option<u64>)> {
+    anyhow::ensure!(
+        address >= 0xffff_8000_0000_0000 && address & 3 == 0,
+        "SID pointer is not an aligned kernel address"
+    );
+    anyhow::ensure!(
+        layout.sid_revision < layout.sid_size
+            && layout.sid_count < layout.sid_size
+            && layout.sid_authority.saturating_add(6) <= layout.sid_size
+            && layout.sid_subauthority.saturating_add(4) <= layout.sid_size,
+        "SID fields exceed the PDB-derived _SID layout"
+    );
+    let header = read_virtual_range_windows_x86_64(image, dtb, address, layout.sid_size as usize)?;
+    anyhow::ensure!(
+        header.len() == layout.sid_size as usize,
+        "SID header is partially readable"
+    );
+    let revision = *header
+        .get(layout.sid_revision as usize)
+        .context("SID revision offset out of range")?;
+    let count = *header
+        .get(layout.sid_count as usize)
+        .context("SID count offset out of range")? as usize;
+    anyhow::ensure!(
+        count <= MAX_SID_SUBAUTHORITIES,
+        "SID has {count} subauthorities; maximum is {MAX_SID_SUBAUTHORITIES}"
+    );
+    let authority_bytes = header
+        .get(layout.sid_authority as usize..layout.sid_authority as usize + 6)
+        .context("SID authority offset out of range")?;
+    let authority = authority_bytes
+        .iter()
+        .fold(0u64, |value, byte| (value << 8) | u64::from(*byte));
+    let length = (layout.sid_subauthority as usize)
+        .checked_add(count.checked_mul(4).context("SID length overflow")?)
+        .context("SID length overflow")?;
+    let bytes = read_virtual_range_windows_x86_64(image, dtb, address, length)?;
+    anyhow::ensure!(bytes.len() == length, "SID body is partially readable");
+    let mut sid = format!("S-{revision}-{authority}");
+    for index in 0..count {
+        let offset = layout.sid_subauthority as usize + index * 4;
+        let value = read_u32(&bytes, offset).context("SID subauthority offset out of range")?;
+        sid.push_str(&format!("-{value}"));
+    }
+    let file_offset = translate_windows_x86_64(image, dtb, address)
+        .ok()
+        .flatten()
+        .and_then(|physical| image.physical_to_file_offset(physical));
+    Ok((sid, file_offset))
+}
+
+fn read_sid_layout(path: &Path) -> Result<Option<SidLayout>> {
+    let types = read_windows_pdb_type_layouts(
+        path,
+        &[
+            "_EPROCESS",
+            "_EX_FAST_REF",
+            "_TOKEN",
+            "_SID_AND_ATTRIBUTES",
+            "_SID",
+        ],
+    )?;
+    let (Some(eprocess), Some(fast_ref), Some(token), Some(group), Some(sid)) = (
+        types.get("_EPROCESS"),
+        types.get("_EX_FAST_REF"),
+        types.get("_TOKEN"),
+        types.get("_SID_AND_ATTRIBUTES"),
+        types.get("_SID"),
+    ) else {
+        return Ok(None);
+    };
+    let (
+        Some(&eprocess_token),
+        Some(&(ref_offset, ref_position, ref_width)),
+        Some(&token_group_count),
+        Some(&token_groups),
+        Some(&group_sid),
+        Some(&group_attributes),
+        Some(&sid_revision),
+        Some(&sid_count),
+        Some(&sid_authority),
+        Some(&sid_subauthority),
+    ) = (
+        eprocess.members.get("Token"),
+        fast_ref.bitfields.get("RefCnt"),
+        token.members.get("UserAndGroupCount"),
+        token.members.get("UserAndGroups"),
+        group.members.get("Sid"),
+        group.members.get("Attributes"),
+        sid.members.get("Revision"),
+        sid.members.get("SubAuthorityCount"),
+        sid.members.get("IdentifierAuthority"),
+        sid.members.get("SubAuthority"),
+    )
+    else {
+        return Ok(None);
+    };
+    if ref_offset != 0
+        || ref_position != 0
+        || !(1..=8).contains(&ref_width)
+        || eprocess_token.saturating_add(8) > eprocess.size
+        || group.size < 8
+        || group.size > 64
+        || sid.size < 12
+        || sid.size > 64
+        || token.size > 0x10000
+        || token_group_count.saturating_add(4) > token.size
+        || token_groups.saturating_add(8) > token.size
+        || group_sid.saturating_add(8) > group.size
+        || group_attributes.saturating_add(4) > group.size
+        || [sid_revision, sid_count]
+            .iter()
+            .any(|offset| *offset >= sid.size)
+        || sid_authority.saturating_add(6) > sid.size
+        || sid_subauthority.saturating_add(4) > sid.size
+    {
+        return Ok(None);
+    }
+    Ok(Some(SidLayout {
+        eprocess_size: eprocess.size,
+        eprocess_token,
+        token_size: token.size,
+        token_group_count,
+        token_groups,
+        group_size: group.size,
+        group_sid,
+        group_attributes,
+        sid_size: sid.size,
+        sid_revision,
+        sid_count,
+        sid_authority,
+        sid_subauthority,
+        fast_ref_count_mask: (1u64 << ref_width) - 1,
+    }))
+}
+
+fn read_u32(bytes: &[u8], offset: usize) -> Option<u32> {
+    Some(u32::from_le_bytes(
+        bytes.get(offset..offset.checked_add(4)?)?.try_into().ok()?,
+    ))
+}
+fn read_u64(bytes: &[u8], offset: usize) -> Option<u64> {
+    Some(u64::from_le_bytes(
+        bytes.get(offset..offset.checked_add(8)?)?.try_into().ok()?,
+    ))
+}
+fn sid_attribute_flags(value: u32) -> Vec<&'static str> {
+    [
+        (0x0000_0001, "Mandatory"),
+        (0x0000_0002, "EnabledByDefault"),
+        (0x0000_0004, "Enabled"),
+        (0x0000_0008, "Owner"),
+        (0x0000_0010, "UseForDenyOnly"),
+        (0x0000_0020, "Integrity"),
+        (0x0000_0040, "IntegrityEnabled"),
+        (0x2000_0000, "Resource"),
+        (0xC000_0000, "LogonId"),
+    ]
+    .into_iter()
+    .filter_map(|(mask, name)| (value & mask != 0).then_some(name))
+    .collect()
+}
+
+fn known_sid_name(sid: &str) -> Option<&'static str> {
+    Some(match sid {
+        "S-1-1-0" => "Everyone",
+        "S-1-5-4" => "Interactive",
+        "S-1-5-11" => "Authenticated Users",
+        "S-1-5-15" => "This Organization",
+        "S-1-5-18" => "Local System",
+        "S-1-5-32-544" => "Administrators",
+        "S-1-5-32-545" => "Users",
+        "S-1-5-113" => "Local Account",
+        "S-1-5-114" => "Local Account (Member of Administrators)",
+        "S-1-5-64-10" => "NTLM Authentication",
+        "S-1-16-0" => "Untrusted Mandatory Level",
+        "S-1-16-8192" => "Medium Mandatory Level",
+        "S-1-16-16384" => "System Mandatory Level",
+        "S-1-2-0" => "Local (Users with the ability to log in locally)",
+        "S-1-2-1" => "Console Logon (Users who are logged onto the physical console)",
+        value if value.starts_with("S-1-5-5-") => "Logon Session",
+        value if is_profile_sid(value) => match value.rsplit('-').next()? {
+            "500" => "Administrator",
+            "501" => "Guest",
+            "502" => "KRBTGT",
+            "512" => "Domain Admins",
+            "513" => "Domain Users",
+            "514" => "Domain Guests",
+            "515" => "Domain Computers",
+            "516" => "Domain Controllers",
+            "517" => "Cert Publishers",
+            "518" => "Schema Admins",
+            "519" => "Enterprise Admins",
+            "520" => "Group Policy Creator Owners",
+            _ => return None,
+        },
+        _ => return None,
+    })
+}
+
+fn base_result(processes: &WindowsProcessResult, max_results: usize) -> WindowsSidsResult {
+    WindowsSidsResult {
+        extractor: "windows_sids",
+        status: "incomplete",
+        selected_layout: processes.selected_layout,
+        symbol_source: processes.symbol_source.clone(),
+        processes: Vec::new(),
+        process_count: 0,
+        sid_count: 0,
+        profile_name_resolution_status: "not_attempted",
+        result_limit: max_results,
+        truncated: false,
+        completed_checks: processes
+            .completed_checks
+            .iter()
+            .map(|check| (*check).to_string())
+            .collect(),
+        limitations: vec![
+            "SIDs describe the process primary token; an impersonation token can give a thread a different identity.",
+            "Well-known SID and common domain RID names are resolved; ProfileList user names are added when SOFTWARE hive data is readable. Custom service and group names may remain unresolved.",
+            "Extraction requires a matching AMD64 kernel PDB and readable token memory.",
+            "Processes outside a complete active-process list may be stale; active-list membership is preserved per row.",
+        ],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::known_sid_name;
+
+    #[test]
+    fn labels_common_well_known_sids_and_leaves_custom_accounts_unresolved() {
+        assert_eq!(known_sid_name("S-1-5-18"), Some("Local System"));
+        assert_eq!(known_sid_name("S-1-5-32-544"), Some("Administrators"));
+        assert_eq!(
+            known_sid_name("S-1-16-8192"),
+            Some("Medium Mandatory Level")
+        );
+        assert_eq!(known_sid_name("S-1-5-5-0-266373"), Some("Logon Session"));
+        assert_eq!(
+            known_sid_name("S-1-5-21-1436863340-1643918414-1194066286-513"),
+            Some("Domain Users")
+        );
+        assert_eq!(
+            known_sid_name("S-1-16-0"),
+            Some("Untrusted Mandatory Level")
+        );
+        assert_eq!(
+            known_sid_name("S-1-5-21-1436863340-1643918414-1194066286-1000"),
+            None
+        );
+    }
+}

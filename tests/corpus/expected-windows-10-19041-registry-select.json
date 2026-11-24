@@ -1,0 +1,13 @@
+{
+  "build": "Windows 10 build 19041",
+  "image_sha256": "ef92b50aa2ba2f830e3f816eb55ed8d15b0658fdfff0ab7af8adb68f2c8da460",
+  "pdb_sha256": "13f0deaa9d58c4c58a4abe92ea27920115b9f6169def486194a0f742a0c3569e",
+  "hive_name": "\\REGISTRY\\MACHINE\\SYSTEM",
+  "key_path": "Select",
+  "values": {
+    "Current": 1,
+    "Default": 1,
+    "Failed": 0,
+    "LastKnownGood": 1
+  }
+}

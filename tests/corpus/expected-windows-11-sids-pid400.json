@@ -1,0 +1,12 @@
+{
+  "source": "Volatility 3 Framework 2.28.2 windows.getsids",
+  "build": "Windows 11 build 26100",
+  "image_sha256": "ed03fdeb9add7d56868777d31608c0be471f492a8dd63f22d48172b90e375543",
+  "pid": 400,
+  "process": "smss.exe",
+  "profile_name_resolution_status": "not_needed",
+  "token_reference_source": "translated_eprocess_virtual_address",
+  "sids": ["S-1-5-18", "S-1-5-32-544", "S-1-1-0", "S-1-5-11", "S-1-16-16384"],
+  "names": ["Local System", "Administrators", "Everyone", "Authenticated Users", "System Mandatory Level"],
+  "attributes": [0, 14, 7, 7, 96]
+}

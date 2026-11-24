@@ -1,0 +1,228 @@
+{
+  "key_path": "Microsoft\\Windows NT\\CurrentVersion",
+  "key_name": "CurrentVersion",
+  "subkeys": [
+    "Accessibility",
+    "AdaptiveDisplayBrightness",
+    "AeDebug",
+    "APITracing",
+    "AppCompatFlags",
+    "ASR",
+    "Audit",
+    "Compatibility32",
+    "Console",
+    "CorruptedFileRecovery",
+    "DefaultProductKey",
+    "DeviceDisplayObjects",
+    "DiskDiagnostics",
+    "drivers.desc",
+    "Drivers32",
+    "EFS",
+    "EMDMgmt",
+    "Event Viewer",
+    "Font Drivers",
+    "Font Management",
+    "FontDPI",
+    "FontLink",
+    "FontMapper",
+    "Fonts",
+    "FontSubstitutes",
+    "GRE_Initialize",
+    "ICM",
+    "Image File Execution Options",
+    "IniFileMapping",
+    "InstalledFeatures",
+    "KnownFunctionTableDlls",
+    "KnownManagedDebuggingDlls",
+    "LanguagePack",
+    "MCI Extensions",
+    "MCI32",
+    "MiniDumpAuxiliaryDlls",
+    "MsiCorruptedFileRecovery",
+    "Multimedia",
+    "NetworkCards",
+    "NetworkList",
+    "NtVdm64",
+    "NvCache",
+    "OpenGLDrivers",
+    "PeerDist",
+    "PeerNet",
+    "Perflib",
+    "PerHwIdStorage",
+    "Ports",
+    "Prefetcher",
+    "Print",
+    "ProfileList",
+    "ProfileLoader",
+    "ProfileNotification",
+    "related.desc",
+    "Schedule",
+    "SeCEdit",
+    "setup",
+    "SoftwareProtectionPlatform",
+    "SPP",
+    "Superfetch",
+    "Svchost",
+    "SystemRestore",
+    "Terminal Server",
+    "Time Zones",
+    "Tracing",
+    "UnattendSettings",
+    "Userinstallable.drivers",
+    "WbemPerf",
+    "Windows",
+    "Winlogon",
+    "Winsat",
+    "WinSATAPI",
+    "WUDF"
+  ],
+  "values": [
+    {
+      "name": "CurrentVersion",
+      "type": "REG_SZ",
+      "data_display": "6.1",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "CurrentBuild",
+      "type": "REG_SZ",
+      "data_display": "7601",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "SoftwareType",
+      "type": "REG_SZ",
+      "data_display": "System",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "CurrentType",
+      "type": "REG_SZ",
+      "data_display": "Multiprocessor Free",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "InstallDate",
+      "type": "REG_DWORD",
+      "data_display": "1565109970",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "RegisteredOrganization",
+      "type": "REG_SZ",
+      "data_display": "",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "RegisteredOwner",
+      "type": "REG_SZ",
+      "data_display": "Jaffa",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "SystemRoot",
+      "type": "REG_SZ",
+      "data_display": "C:\\Windows",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "InstallationType",
+      "type": "REG_SZ",
+      "data_display": "Client",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "EditionID",
+      "type": "REG_SZ",
+      "data_display": "Ultimate",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "ProductName",
+      "type": "REG_SZ",
+      "data_display": "Windows 7 Ultimate",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "ProductId",
+      "type": "REG_SZ",
+      "data_display": "00426-292-0000007-85782",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "DigitalProductId",
+      "type": "REG_BINARY",
+      "data_display": "",
+      "data_hex": "a40000000300000030303432362d3239322d303030303030372d383537383200aa0000005831352d333936343400000000000000cd50c78f86090f1d8e7cb3a303b800000000000095fa495d4eb953290000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000220fc3ee",
+      "data_length": 164
+    },
+    {
+      "name": "DigitalProductId4",
+      "type": "REG_BINARY",
+      "data_display": "",
+      "data_hex": "f804000004000000300030003400320036002d00300030003100370030002d003200390032002d003000300030003000300030002d00300030002d0031003000330033002d0037003600300031002e0030003000300030002d0032003100380032003000310039000000000000000000000000000000000000000000000000000000000000000000610063003900360065003100610038002d0036006300630034002d0034003300310030002d0061003400660066002d0033003300320063006500370037006600620035006200380000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000055006c00740069006d006100740065000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000cd50c78f86090f1d8e7cb3a303b8000003b23e7614eb811b11049e04a65a8fbd4052cddc0dd8d74945451f105535a59bb787a24bd8e0ab4f23320b09829fc178a3894cdde6221a19ad6a1afa66d562745800310035002d00330039003600340034000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000520065007400610069006c000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000520065007400610069006c000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "data_length": 1272
+    },
+    {
+      "name": "CurrentBuildNumber",
+      "type": "REG_SZ",
+      "data_display": "7601",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "BuildLab",
+      "type": "REG_SZ",
+      "data_display": "7601.win7sp1_rtm.101119-1850",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "BuildLabEx",
+      "type": "REG_SZ",
+      "data_display": "7601.17514.amd64fre.win7sp1_rtm.101119-1850",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "BuildGUID",
+      "type": "REG_SZ",
+      "data_display": "7b7c15f9-747a-455f-9ba5-f521dde4252d",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "CSDBuildNumber",
+      "type": "REG_SZ",
+      "data_display": "1130",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "PathName",
+      "type": "REG_SZ",
+      "data_display": "C:\\Windows",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "CSDVersion",
+      "type": "REG_SZ",
+      "data_display": "Service Pack 1",
+      "data_hex": null,
+      "data_length": null
+    }
+  ]
+}

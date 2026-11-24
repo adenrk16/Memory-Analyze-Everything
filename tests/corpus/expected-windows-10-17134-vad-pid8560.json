@@ -1,0 +1,1576 @@
+{
+  "reference": "Volatility 2.6.1 vadinfo --profile=Win10x64_17134 --pid=8560",
+  "pid": 8560,
+  "regions": [
+    {
+      "vad_node_virtual_address": 18446675957357883760,
+      "start_address": 140696068358144,
+      "end_address": 140696075771903,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\svchost.exe"
+    },
+    {
+      "vad_node_virtual_address": 18446675957317938496,
+      "start_address": 1828066951168,
+      "end_address": 1828067880959,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\Fonts\\segoeui.ttf"
+    },
+    {
+      "vad_node_virtual_address": 18446675957349010240,
+      "start_address": 1828007313408,
+      "end_address": 1828007317503,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957314421168,
+      "start_address": 214844833792,
+      "end_address": 214845882367,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957362480688,
+      "start_address": 214840639488,
+      "end_address": 214841688063,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957360440752,
+      "start_address": 2147381248,
+      "end_address": 2147385343,
+      "vad_tag": "VadS",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957341269952,
+      "start_address": 2147352576,
+      "end_address": 2147356671,
+      "vad_tag": "VadS",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957353983040,
+      "start_address": 214838542336,
+      "end_address": 214840639487,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957376523456,
+      "start_address": 214842736640,
+      "end_address": 214843785215,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957363682560,
+      "start_address": 2478837661696,
+      "end_address": 2478837678079,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957356931584,
+      "start_address": 2478837596160,
+      "end_address": 2478837612543,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957353400976,
+      "start_address": 2478837727232,
+      "end_address": 2478837768191,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957330551024,
+      "start_address": 214843785216,
+      "end_address": 214844833791,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957366665632,
+      "start_address": 1828006920192,
+      "end_address": 1828006985727,
+      "vad_tag": "Vad",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957351347968,
+      "start_address": 214847979520,
+      "end_address": 214849028095,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957367593856,
+      "start_address": 214846930944,
+      "end_address": 214847979519,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957349820752,
+      "start_address": 214845882368,
+      "end_address": 214846930943,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957350731952,
+      "start_address": 214851125248,
+      "end_address": 214852173823,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957370235552,
+      "start_address": 214849028096,
+      "end_address": 214850076671,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957317946816,
+      "start_address": 214852173824,
+      "end_address": 214853222399,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957316844992,
+      "start_address": 1828007051264,
+      "end_address": 1828007153663,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957360128016,
+      "start_address": 1828006985728,
+      "end_address": 1828007018495,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957350695328,
+      "start_address": 1828007182336,
+      "end_address": 1828007198719,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957343627280,
+      "start_address": 1828007247872,
+      "end_address": 1828007260159,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957335685968,
+      "start_address": 1828014391296,
+      "end_address": 1828035366911,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957305049344,
+      "start_address": 1828007706624,
+      "end_address": 1828009803775,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957372166384,
+      "start_address": 1828007444480,
+      "end_address": 1828007473151,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957382082976,
+      "start_address": 1828007378944,
+      "end_address": 1828007407615,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957333437552,
+      "start_address": 1828007575552,
+      "end_address": 1828007583743,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957354300672,
+      "start_address": 1828007510016,
+      "end_address": 1828007514111,
+      "vad_tag": "Vad",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957367927552,
+      "start_address": 1828007641088,
+      "end_address": 1828007669759,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957317914160,
+      "start_address": 1828010655744,
+      "end_address": 1828012752895,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957328591952,
+      "start_address": 1828009803776,
+      "end_address": 1828010610687,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\locale.nls"
+    },
+    {
+      "vad_node_virtual_address": 18446675957373791008,
+      "start_address": 1828012752896,
+      "end_address": 1828014329855,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957379240608,
+      "start_address": 1828039163904,
+      "end_address": 1828041261055,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957376835040,
+      "start_address": 1828038901760,
+      "end_address": 1828038967295,
+      "vad_tag": "Vad",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957364441760,
+      "start_address": 1828038836224,
+      "end_address": 1828038840319,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957379519888,
+      "start_address": 1828035428352,
+      "end_address": 1828038799359,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\Globalization\\Sorting\\SortDefault.nls"
+    },
+    {
+      "vad_node_virtual_address": 18446675957369400704,
+      "start_address": 1828039032832,
+      "end_address": 1828039098367,
+      "vad_tag": "Vad",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957349650848,
+      "start_address": 1828038967296,
+      "end_address": 1828039032831,
+      "vad_tag": "Vad",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957349841184,
+      "start_address": 1828039098368,
+      "end_address": 1828039163903,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957362050512,
+      "start_address": 1828041785344,
+      "end_address": 1828058562559,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\ServiceProfiles\\LocalService\\AppData\\Local\\FontCache\\~FontCache-FontFace.dat"
+    },
+    {
+      "vad_node_virtual_address": 18446675957318297776,
+      "start_address": 1828041326592,
+      "end_address": 1828041330687,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957334755040,
+      "start_address": 1828041261056,
+      "end_address": 1828041265151,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957319312432,
+      "start_address": 1828041392128,
+      "end_address": 1828041727999,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\ServiceProfiles\\LocalService\\AppData\\Local\\FontCache\\~FontCache-System.dat"
+    },
+    {
+      "vad_node_virtual_address": 18446675957370260960,
+      "start_address": 1828058562560,
+      "end_address": 1828066951167,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\ServiceProfiles\\LocalService\\AppData\\Local\\FontCache\\~FontCache-S-1-5-21-1436863340-1643918414-1194066286-1000.dat"
+    },
+    {
+      "vad_node_virtual_address": 18446675957359522208,
+      "start_address": 1828138385408,
+      "end_address": 1828138389503,
+      "vad_tag": "Vad",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957347343680,
+      "start_address": 1828076912640,
+      "end_address": 1828085301247,
+      "vad_tag": "VadS",
+      "protection_code": 24,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957370045296,
+      "start_address": 1828074094592,
+      "end_address": 1828074098687,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957312159200,
+      "start_address": 1828073111552,
+      "end_address": 1828073582591,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\Fonts\\consolai.ttf"
+    },
+    {
+      "vad_node_virtual_address": 18446675957329211408,
+      "start_address": 1828072128512,
+      "end_address": 1828072591359,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\Fonts\\consola.ttf"
+    },
+    {
+      "vad_node_virtual_address": 18446675957348035840,
+      "start_address": 1828067934208,
+      "end_address": 1828072128511,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957370859936,
+      "start_address": 1828072652800,
+      "end_address": 1828073054207,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\Fonts\\consolab.ttf"
+    },
+    {
+      "vad_node_virtual_address": 18446675957379839168,
+      "start_address": 1828073635840,
+      "end_address": 1828074045439,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\Fonts\\consolaz.ttf"
+    },
+    {
+      "vad_node_virtual_address": 18446675957379895888,
+      "start_address": 1828074356736,
+      "end_address": 1828074422271,
+      "vad_tag": "VadS",
+      "protection_code": 24,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957316865504,
+      "start_address": 1828074225664,
+      "end_address": 1828074229759,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957373720400,
+      "start_address": 1828074160128,
+      "end_address": 1828074164223,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957359626640,
+      "start_address": 1828074291200,
+      "end_address": 1828074319871,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\Registration\\R000000000006.clb"
+    },
+    {
+      "vad_node_virtual_address": 18446675957358216368,
+      "start_address": 1828076781568,
+      "end_address": 1828076802047,
+      "vad_tag": "Vad",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957375999536,
+      "start_address": 1828074422272,
+      "end_address": 1828075470847,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957338303040,
+      "start_address": 1828095066112,
+      "end_address": 1828114268159,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\Fonts\\StaticCache.dat"
+    },
+    {
+      "vad_node_virtual_address": 18446675957368916512,
+      "start_address": 1828086677504,
+      "end_address": 1828086681599,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957333686880,
+      "start_address": 1828086611968,
+      "end_address": 1828086624255,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957317928928,
+      "start_address": 1828086743040,
+      "end_address": 1828088160255,
+      "vad_tag": "Vad",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957376053664,
+      "start_address": 1828138254336,
+      "end_address": 1828138258431,
+      "vad_tag": "Vad",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957376230144,
+      "start_address": 1828137926656,
+      "end_address": 1828137930751,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\en-US\\imageres.dll.mui"
+    },
+    {
+      "vad_node_virtual_address": 18446675957351290768,
+      "start_address": 1828114268160,
+      "end_address": 1828137902079,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\imageres.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957363448640,
+      "start_address": 1828138319872,
+      "end_address": 1828138323967,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957361515888,
+      "start_address": 1828139827200,
+      "end_address": 1828141924351,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957374563936,
+      "start_address": 1828138647552,
+      "end_address": 1828138659839,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\en-US\\mswsock.dll.mui"
+    },
+    {
+      "vad_node_virtual_address": 18446675957371300576,
+      "start_address": 1828138516480,
+      "end_address": 1828138520575,
+      "vad_tag": "Vad",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957338388304,
+      "start_address": 1828138450944,
+      "end_address": 1828138516479,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957377082608,
+      "start_address": 1828138582016,
+      "end_address": 1828138586111,
+      "vad_tag": "Vad",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957362804512,
+      "start_address": 1828139106304,
+      "end_address": 1828139126783,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\winnlsres.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957363010640,
+      "start_address": 1828138778624,
+      "end_address": 1828138819583,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\en-US\\crypt32.dll.mui"
+    },
+    {
+      "vad_node_virtual_address": 18446675957318017600,
+      "start_address": 1828139171840,
+      "end_address": 1828139237375,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\en-US\\winnlsres.dll.mui"
+    },
+    {
+      "vad_node_virtual_address": 18446675957370045216,
+      "start_address": 140687031730176,
+      "end_address": 140691326828543,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957367407696,
+      "start_address": 140687030681600,
+      "end_address": 140687031730175,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957343933392,
+      "start_address": 140691360448512,
+      "end_address": 140691360591871,
+      "vad_tag": "Vad",
+      "protection_code": 1,
+      "vad_type": "VadNone",
+      "private_memory": false,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957315551440,
+      "start_address": 140691326828544,
+      "end_address": 140691360387071,
+      "vad_tag": "VadS",
+      "protection_code": 4,
+      "vad_type": "VadNone",
+      "private_memory": true,
+      "mapped_file_name": null
+    },
+    {
+      "vad_node_virtual_address": 18446675957317074960,
+      "start_address": 140714958848000,
+      "end_address": 140714958974975,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\profapi.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957328639616,
+      "start_address": 140714931847168,
+      "end_address": 140714932469759,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\uxtheme.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957369085408,
+      "start_address": 140714860806144,
+      "end_address": 140714860974079,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\dbgcore.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957346085728,
+      "start_address": 140714694868992,
+      "end_address": 140714695487487,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\TextInputFramework.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957351259056,
+      "start_address": 140714621337600,
+      "end_address": 140714624806911,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\wininet.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957371325152,
+      "start_address": 140714545905664,
+      "end_address": 140714545991679,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\OnDemandConnRouteHelper.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957318712064,
+      "start_address": 140714463264768,
+      "end_address": 140714463625215,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\DataExchange.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957352954896,
+      "start_address": 140714598596608,
+      "end_address": 140714601123839,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\WinSxS\\amd64_microsoft.windows.common-controls_6595b64144ccf1df_6.0.17134.191_none_fb3e94b130690543\\comctl32.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957365760416,
+      "start_address": 140714611376128,
+      "end_address": 140714611564543,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\cryptnet.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957382113968,
+      "start_address": 140714660855808,
+      "end_address": 140714664116223,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\DWrite.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957328265632,
+      "start_address": 140714691592192,
+      "end_address": 140714694860799,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\CoreUIComponents.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957372087776,
+      "start_address": 140714778427392,
+      "end_address": 140714780295167,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\urlmon.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957328085616,
+      "start_address": 140714742513664,
+      "end_address": 140714742595583,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\mskeyprotect.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957368799088,
+      "start_address": 140714741137408,
+      "end_address": 140714741272575,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\ncryptsslp.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957354775200,
+      "start_address": 140714775019520,
+      "end_address": 140714777780223,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\iertutil.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957359386080,
+      "start_address": 140714848550912,
+      "end_address": 140714848591871,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\rasadhlp.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957369113296,
+      "start_address": 140714815127552,
+      "end_address": 140714815733759,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\webio.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957374840848,
+      "start_address": 140714865393664,
+      "end_address": 140714867265535,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\dbghelp.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957367243888,
+      "start_address": 140714863951872,
+      "end_address": 140714864852991,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\winhttp.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957350055392,
+      "start_address": 140714864869376,
+      "end_address": 140714865336319,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\FWPUCLNT.DLL"
+    },
+    {
+      "vad_node_virtual_address": 18446675957326542816,
+      "start_address": 140714899341312,
+      "end_address": 140714902532095,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\d3d11.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957367206480,
+      "start_address": 140714874175488,
+      "end_address": 140714874265599,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\dhcpcsvc6.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957327676944,
+      "start_address": 140714872799232,
+      "end_address": 140714872905727,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\dhcpcsvc.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957311811040,
+      "start_address": 140714874437632,
+      "end_address": 140714874482687,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\winnsi.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957342189776,
+      "start_address": 140714904649728,
+      "end_address": 140714906337279,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\dcomp.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957355996096,
+      "start_address": 140714903273472,
+      "end_address": 140714904637439,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\WinTypes.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957377021776,
+      "start_address": 140714912514048,
+      "end_address": 140714913406975,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\CoreMessaging.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957360210336,
+      "start_address": 140714947444736,
+      "end_address": 140714947674111,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\IPHLPAPI.DLL"
+    },
+    {
+      "vad_node_virtual_address": 18446675957354456240,
+      "start_address": 140714938859520,
+      "end_address": 140714939625471,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\dxgi.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957375183632,
+      "start_address": 140714933616640,
+      "end_address": 140714935418879,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\twinapi.appcore.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957316020144,
+      "start_address": 140714932699136,
+      "end_address": 140714932834303,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\rmclient.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957363633088,
+      "start_address": 140714944954368,
+      "end_address": 140714945449983,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\schannel.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957329085296,
+      "start_address": 140714942332928,
+      "end_address": 140714942533631,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\ntmarta.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957358655936,
+      "start_address": 140714946002944,
+      "end_address": 140714946043903,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\dpapi.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957345228704,
+      "start_address": 140714945740800,
+      "end_address": 140714945949695,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\rsaenh.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957369471888,
+      "start_address": 140714952884224,
+      "end_address": 140714953039871,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\ncrypt.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957373960880,
+      "start_address": 140714951835648,
+      "end_address": 140714951880703,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\cryptbase.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957349817344,
+      "start_address": 140714950066176,
+      "end_address": 140714950483967,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\mswsock.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957328543200,
+      "start_address": 140714947706880,
+      "end_address": 140714948485119,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\dnsapi.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957356953056,
+      "start_address": 140714952622080,
+      "end_address": 140714952843263,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\ntasn1.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957349951312,
+      "start_address": 140714951901184,
+      "end_address": 140714951995391,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\cryptsp.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957340784544,
+      "start_address": 140714957471744,
+      "end_address": 140714957668351,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\sspicli.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957357569808,
+      "start_address": 140714953080832,
+      "end_address": 140714953232383,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\bcrypt.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957363923680,
+      "start_address": 140714958389248,
+      "end_address": 140714958700543,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\powrprof.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957315971568,
+      "start_address": 140714958323712,
+      "end_address": 140714958364671,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\fltLib.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957342839072,
+      "start_address": 140714958716928,
+      "end_address": 140714958790655,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\msasn1.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957369896816,
+      "start_address": 140714980737024,
+      "end_address": 140714982117375,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\ole32.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957326565392,
+      "start_address": 140714974969856,
+      "end_address": 140714975469567,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\bcryptprimitives.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957364190960,
+      "start_address": 140714960814080,
+      "end_address": 140714963382271,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\KernelBase.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957343688048,
+      "start_address": 140714959110144,
+      "end_address": 140714959761407,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\msvcp_win.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957369236192,
+      "start_address": 140714958979072,
+      "end_address": 140714959048703,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\kernel.appcore.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957368764640,
+      "start_address": 140714959765504,
+      "end_address": 140714960789503,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\ucrtbase.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957353141552,
+      "start_address": 140714965860352,
+      "end_address": 140714973253631,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\windows.storage.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957362154976,
+      "start_address": 140714963828736,
+      "end_address": 140714965803007,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\crypt32.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957328646784,
+      "start_address": 140714963435520,
+      "end_address": 140714963791871,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\wintrust.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957366715920,
+      "start_address": 140714973265920,
+      "end_address": 140714974912511,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\gdi32full.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957369109040,
+      "start_address": 140714978639872,
+      "end_address": 140714979610623,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\comdlg32.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957379399136,
+      "start_address": 140714976542720,
+      "end_address": 140714976673791,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\win32u.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957378391520,
+      "start_address": 140714976215040,
+      "end_address": 140714976514047,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\cfgmgr32.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957328430608,
+      "start_address": 140714977067008,
+      "end_address": 140714978594815,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\msctf.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957351142768,
+      "start_address": 140714979622912,
+      "end_address": 140714979995647,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\sechost.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957360809856,
+      "start_address": 140714980016128,
+      "end_address": 140714980675583,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\advapi32.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957316828272,
+      "start_address": 140714985062400,
+      "end_address": 140714985754623,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\SHCore.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957328227808,
+      "start_address": 140714983358464,
+      "end_address": 140714984005631,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\msvcrt.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957316738032,
+      "start_address": 140714983161856,
+      "end_address": 140714983325695,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\gdi32.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957371576656,
+      "start_address": 140714982178816,
+      "end_address": 140714982973439,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\oleaut32.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957328597008,
+      "start_address": 140714984144896,
+      "end_address": 140714984476671,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\shlwapi.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957364947648,
+      "start_address": 140715018944512,
+      "end_address": 140715019673599,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\kernel32.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957362277088,
+      "start_address": 140714987094016,
+      "end_address": 140715008327679,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\shell32.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957328590352,
+      "start_address": 140714985783296,
+      "end_address": 140714986979327,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\rpcrt4.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957367121776,
+      "start_address": 140714987028480,
+      "end_address": 140714987061247,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\nsi.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957376768544,
+      "start_address": 140715008327680,
+      "end_address": 140715011616767,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\combase.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957361621936,
+      "start_address": 140715016585216,
+      "end_address": 140715017240575,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\clbcatq.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957359035232,
+      "start_address": 140715021828096,
+      "end_address": 140715022012415,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\imm32.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957362402160,
+      "start_address": 140715020189696,
+      "end_address": 140715021828095,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\user32.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957359579792,
+      "start_address": 140715019730944,
+      "end_address": 140715020173311,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\ws2_32.dll"
+    },
+    {
+      "vad_node_virtual_address": 18446675957351148784,
+      "start_address": 140715022221312,
+      "end_address": 140715024191487,
+      "vad_tag": "Vad",
+      "protection_code": 7,
+      "vad_type": "VadImageMap",
+      "private_memory": false,
+      "mapped_file_name": "\\Device\\HarddiskVolume3\\Windows\\System32\\ntdll.dll"
+    }
+  ]
+}

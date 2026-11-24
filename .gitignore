@@ -1,0 +1,15 @@
+target/
+.codex/config.toml
+/PLAN.md
+*.core
+*.dmp
+*.mem
+*.vmem
+*.vmsn
+*.vmss
+*.raw
+*.img
+*.lime
+*.pdb
+analysis/
+symbols/cache/

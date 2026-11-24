@@ -1,0 +1,1389 @@
+{
+  "source": "Volatility 2.6.1 linux_psaux",
+  "records": [
+    {
+      "pid": 1,
+      "command_line": "/sbin/init splash"
+    },
+    {
+      "pid": 2,
+      "command_line": "[kthreadd]"
+    },
+    {
+      "pid": 3,
+      "command_line": "[rcu_gp]"
+    },
+    {
+      "pid": 4,
+      "command_line": "[rcu_par_gp]"
+    },
+    {
+      "pid": 5,
+      "command_line": "[slub_flushwq]"
+    },
+    {
+      "pid": 6,
+      "command_line": "[netns]"
+    },
+    {
+      "pid": 11,
+      "command_line": "[mm_percpu_wq]"
+    },
+    {
+      "pid": 12,
+      "command_line": "[rcu_tasks_kthre]"
+    },
+    {
+      "pid": 13,
+      "command_line": "[rcu_tasks_rude_]"
+    },
+    {
+      "pid": 14,
+      "command_line": "[rcu_tasks_trace]"
+    },
+    {
+      "pid": 15,
+      "command_line": "[ksoftirqd/0]"
+    },
+    {
+      "pid": 16,
+      "command_line": "[rcu_preempt]"
+    },
+    {
+      "pid": 17,
+      "command_line": "[migration/0]"
+    },
+    {
+      "pid": 18,
+      "command_line": "[idle_inject/0]"
+    },
+    {
+      "pid": 19,
+      "command_line": "[cpuhp/0]"
+    },
+    {
+      "pid": 20,
+      "command_line": "[cpuhp/1]"
+    },
+    {
+      "pid": 21,
+      "command_line": "[idle_inject/1]"
+    },
+    {
+      "pid": 22,
+      "command_line": "[migration/1]"
+    },
+    {
+      "pid": 23,
+      "command_line": "[ksoftirqd/1]"
+    },
+    {
+      "pid": 26,
+      "command_line": "[kdevtmpfs]"
+    },
+    {
+      "pid": 27,
+      "command_line": "[inet_frag_wq]"
+    },
+    {
+      "pid": 29,
+      "command_line": "[kauditd]"
+    },
+    {
+      "pid": 30,
+      "command_line": "[khungtaskd]"
+    },
+    {
+      "pid": 31,
+      "command_line": "[oom_reaper]"
+    },
+    {
+      "pid": 32,
+      "command_line": "[writeback]"
+    },
+    {
+      "pid": 33,
+      "command_line": "[kcompactd0]"
+    },
+    {
+      "pid": 34,
+      "command_line": "[ksmd]"
+    },
+    {
+      "pid": 35,
+      "command_line": "[khugepaged]"
+    },
+    {
+      "pid": 36,
+      "command_line": "[kintegrityd]"
+    },
+    {
+      "pid": 37,
+      "command_line": "[kblockd]"
+    },
+    {
+      "pid": 38,
+      "command_line": "[blkcg_punt_bio]"
+    },
+    {
+      "pid": 39,
+      "command_line": "[tpm_dev_wq]"
+    },
+    {
+      "pid": 40,
+      "command_line": "[ata_sff]"
+    },
+    {
+      "pid": 41,
+      "command_line": "[md]"
+    },
+    {
+      "pid": 42,
+      "command_line": "[md_bitmap]"
+    },
+    {
+      "pid": 43,
+      "command_line": "[edac-poller]"
+    },
+    {
+      "pid": 44,
+      "command_line": "[devfreq_wq]"
+    },
+    {
+      "pid": 45,
+      "command_line": "[watchdogd]"
+    },
+    {
+      "pid": 48,
+      "command_line": "[kswapd0]"
+    },
+    {
+      "pid": 49,
+      "command_line": "[ecryptfs-kthrea]"
+    },
+    {
+      "pid": 50,
+      "command_line": "[kthrotld]"
+    },
+    {
+      "pid": 51,
+      "command_line": "[irq/24-pciehp]"
+    },
+    {
+      "pid": 52,
+      "command_line": "[irq/25-pciehp]"
+    },
+    {
+      "pid": 53,
+      "command_line": "[irq/26-pciehp]"
+    },
+    {
+      "pid": 54,
+      "command_line": "[irq/27-pciehp]"
+    },
+    {
+      "pid": 55,
+      "command_line": "[irq/28-pciehp]"
+    },
+    {
+      "pid": 56,
+      "command_line": "[irq/29-pciehp]"
+    },
+    {
+      "pid": 57,
+      "command_line": "[irq/30-pciehp]"
+    },
+    {
+      "pid": 58,
+      "command_line": "[irq/31-pciehp]"
+    },
+    {
+      "pid": 59,
+      "command_line": "[irq/32-pciehp]"
+    },
+    {
+      "pid": 60,
+      "command_line": "[irq/33-pciehp]"
+    },
+    {
+      "pid": 61,
+      "command_line": "[irq/34-pciehp]"
+    },
+    {
+      "pid": 62,
+      "command_line": "[irq/35-pciehp]"
+    },
+    {
+      "pid": 63,
+      "command_line": "[irq/36-pciehp]"
+    },
+    {
+      "pid": 64,
+      "command_line": "[irq/37-pciehp]"
+    },
+    {
+      "pid": 65,
+      "command_line": "[irq/38-pciehp]"
+    },
+    {
+      "pid": 66,
+      "command_line": "[irq/39-pciehp]"
+    },
+    {
+      "pid": 67,
+      "command_line": "[irq/40-pciehp]"
+    },
+    {
+      "pid": 68,
+      "command_line": "[irq/41-pciehp]"
+    },
+    {
+      "pid": 69,
+      "command_line": "[irq/42-pciehp]"
+    },
+    {
+      "pid": 70,
+      "command_line": "[irq/43-pciehp]"
+    },
+    {
+      "pid": 71,
+      "command_line": "[irq/44-pciehp]"
+    },
+    {
+      "pid": 72,
+      "command_line": "[irq/45-pciehp]"
+    },
+    {
+      "pid": 73,
+      "command_line": "[irq/46-pciehp]"
+    },
+    {
+      "pid": 74,
+      "command_line": "[irq/47-pciehp]"
+    },
+    {
+      "pid": 75,
+      "command_line": "[irq/48-pciehp]"
+    },
+    {
+      "pid": 76,
+      "command_line": "[irq/49-pciehp]"
+    },
+    {
+      "pid": 77,
+      "command_line": "[irq/50-pciehp]"
+    },
+    {
+      "pid": 78,
+      "command_line": "[irq/51-pciehp]"
+    },
+    {
+      "pid": 79,
+      "command_line": "[irq/52-pciehp]"
+    },
+    {
+      "pid": 80,
+      "command_line": "[irq/53-pciehp]"
+    },
+    {
+      "pid": 81,
+      "command_line": "[irq/54-pciehp]"
+    },
+    {
+      "pid": 82,
+      "command_line": "[irq/55-pciehp]"
+    },
+    {
+      "pid": 83,
+      "command_line": "[acpi_thermal_pm]"
+    },
+    {
+      "pid": 85,
+      "command_line": "[scsi_eh_0]"
+    },
+    {
+      "pid": 86,
+      "command_line": "[scsi_tmf_0]"
+    },
+    {
+      "pid": 87,
+      "command_line": "[scsi_eh_1]"
+    },
+    {
+      "pid": 88,
+      "command_line": "[scsi_tmf_1]"
+    },
+    {
+      "pid": 92,
+      "command_line": "[mld]"
+    },
+    {
+      "pid": 93,
+      "command_line": "[ipv6_addrconf]"
+    },
+    {
+      "pid": 101,
+      "command_line": "[kstrp]"
+    },
+    {
+      "pid": 103,
+      "command_line": "[kworker/u5:0]"
+    },
+    {
+      "pid": 107,
+      "command_line": "[charger_manager]"
+    },
+    {
+      "pid": 153,
+      "command_line": "[scsi_eh_2]"
+    },
+    {
+      "pid": 154,
+      "command_line": "[scsi_tmf_2]"
+    },
+    {
+      "pid": 155,
+      "command_line": "[vmw_pvscsi_wq_2]"
+    },
+    {
+      "pid": 156,
+      "command_line": "[scsi_eh_3]"
+    },
+    {
+      "pid": 158,
+      "command_line": "[scsi_tmf_3]"
+    },
+    {
+      "pid": 159,
+      "command_line": "[scsi_eh_4]"
+    },
+    {
+      "pid": 160,
+      "command_line": "[scsi_tmf_4]"
+    },
+    {
+      "pid": 161,
+      "command_line": "[scsi_eh_5]"
+    },
+    {
+      "pid": 162,
+      "command_line": "[scsi_tmf_5]"
+    },
+    {
+      "pid": 163,
+      "command_line": "[scsi_eh_6]"
+    },
+    {
+      "pid": 164,
+      "command_line": "[scsi_tmf_6]"
+    },
+    {
+      "pid": 165,
+      "command_line": "[scsi_eh_7]"
+    },
+    {
+      "pid": 166,
+      "command_line": "[scsi_tmf_7]"
+    },
+    {
+      "pid": 167,
+      "command_line": "[scsi_eh_8]"
+    },
+    {
+      "pid": 168,
+      "command_line": "[scsi_tmf_8]"
+    },
+    {
+      "pid": 169,
+      "command_line": "[scsi_eh_9]"
+    },
+    {
+      "pid": 170,
+      "command_line": "[scsi_tmf_9]"
+    },
+    {
+      "pid": 171,
+      "command_line": "[scsi_eh_10]"
+    },
+    {
+      "pid": 172,
+      "command_line": "[scsi_tmf_10]"
+    },
+    {
+      "pid": 173,
+      "command_line": "[scsi_eh_11]"
+    },
+    {
+      "pid": 174,
+      "command_line": "[scsi_tmf_11]"
+    },
+    {
+      "pid": 175,
+      "command_line": "[scsi_eh_12]"
+    },
+    {
+      "pid": 176,
+      "command_line": "[scsi_tmf_12]"
+    },
+    {
+      "pid": 177,
+      "command_line": "[scsi_eh_13]"
+    },
+    {
+      "pid": 178,
+      "command_line": "[scsi_tmf_13]"
+    },
+    {
+      "pid": 179,
+      "command_line": "[scsi_eh_14]"
+    },
+    {
+      "pid": 180,
+      "command_line": "[scsi_tmf_14]"
+    },
+    {
+      "pid": 181,
+      "command_line": "[scsi_eh_15]"
+    },
+    {
+      "pid": 182,
+      "command_line": "[scsi_tmf_15]"
+    },
+    {
+      "pid": 183,
+      "command_line": "[scsi_eh_16]"
+    },
+    {
+      "pid": 184,
+      "command_line": "[scsi_tmf_16]"
+    },
+    {
+      "pid": 185,
+      "command_line": "[scsi_eh_17]"
+    },
+    {
+      "pid": 186,
+      "command_line": "[scsi_tmf_17]"
+    },
+    {
+      "pid": 187,
+      "command_line": "[scsi_eh_18]"
+    },
+    {
+      "pid": 188,
+      "command_line": "[scsi_tmf_18]"
+    },
+    {
+      "pid": 189,
+      "command_line": "[scsi_eh_19]"
+    },
+    {
+      "pid": 190,
+      "command_line": "[scsi_tmf_19]"
+    },
+    {
+      "pid": 191,
+      "command_line": "[scsi_eh_20]"
+    },
+    {
+      "pid": 192,
+      "command_line": "[scsi_tmf_20]"
+    },
+    {
+      "pid": 193,
+      "command_line": "[scsi_eh_21]"
+    },
+    {
+      "pid": 194,
+      "command_line": "[scsi_tmf_21]"
+    },
+    {
+      "pid": 195,
+      "command_line": "[scsi_eh_22]"
+    },
+    {
+      "pid": 196,
+      "command_line": "[scsi_tmf_22]"
+    },
+    {
+      "pid": 197,
+      "command_line": "[scsi_eh_23]"
+    },
+    {
+      "pid": 198,
+      "command_line": "[scsi_tmf_23]"
+    },
+    {
+      "pid": 199,
+      "command_line": "[scsi_eh_24]"
+    },
+    {
+      "pid": 200,
+      "command_line": "[scsi_tmf_24]"
+    },
+    {
+      "pid": 201,
+      "command_line": "[scsi_eh_25]"
+    },
+    {
+      "pid": 202,
+      "command_line": "[scsi_tmf_25]"
+    },
+    {
+      "pid": 203,
+      "command_line": "[scsi_eh_26]"
+    },
+    {
+      "pid": 204,
+      "command_line": "[scsi_tmf_26]"
+    },
+    {
+      "pid": 205,
+      "command_line": "[scsi_eh_27]"
+    },
+    {
+      "pid": 206,
+      "command_line": "[scsi_tmf_27]"
+    },
+    {
+      "pid": 207,
+      "command_line": "[scsi_eh_28]"
+    },
+    {
+      "pid": 208,
+      "command_line": "[scsi_tmf_28]"
+    },
+    {
+      "pid": 209,
+      "command_line": "[scsi_eh_29]"
+    },
+    {
+      "pid": 210,
+      "command_line": "[scsi_tmf_29]"
+    },
+    {
+      "pid": 211,
+      "command_line": "[scsi_eh_30]"
+    },
+    {
+      "pid": 212,
+      "command_line": "[scsi_tmf_30]"
+    },
+    {
+      "pid": 213,
+      "command_line": "[scsi_eh_31]"
+    },
+    {
+      "pid": 214,
+      "command_line": "[scsi_tmf_31]"
+    },
+    {
+      "pid": 215,
+      "command_line": "[scsi_eh_32]"
+    },
+    {
+      "pid": 216,
+      "command_line": "[scsi_tmf_32]"
+    },
+    {
+      "pid": 274,
+      "command_line": "[jbd2/sda3-8]"
+    },
+    {
+      "pid": 275,
+      "command_line": "[ext4-rsv-conver]"
+    },
+    {
+      "pid": 314,
+      "command_line": "/lib/systemd/systemd-journald"
+    },
+    {
+      "pid": 344,
+      "command_line": "vmware-vmblock-fuse /run/vmblock-fuse -o rw,subtype=vmware-vmblock,default_permissions,allow_other,dev,suid"
+    },
+    {
+      "pid": 347,
+      "command_line": "/lib/systemd/systemd-udevd"
+    },
+    {
+      "pid": 348,
+      "command_line": "[irq/16-vmwgfx]"
+    },
+    {
+      "pid": 349,
+      "command_line": "[ttm]"
+    },
+    {
+      "pid": 450,
+      "command_line": "[irq/61-vmw_vmci]"
+    },
+    {
+      "pid": 454,
+      "command_line": "[irq/62-vmw_vmci]"
+    },
+    {
+      "pid": 503,
+      "command_line": "[cryptd]"
+    },
+    {
+      "pid": 605,
+      "command_line": "/lib/systemd/systemd-oomd"
+    },
+    {
+      "pid": 611,
+      "command_line": "/lib/systemd/systemd-resolved"
+    },
+    {
+      "pid": 614,
+      "command_line": "/lib/systemd/systemd-timesyncd"
+    },
+    {
+      "pid": 701,
+      "command_line": "/usr/bin/VGAuthService"
+    },
+    {
+      "pid": 703,
+      "command_line": "/usr/bin/vmtoolsd"
+    },
+    {
+      "pid": 852,
+      "command_line": "/usr/libexec/accounts-daemon"
+    },
+    {
+      "pid": 853,
+      "command_line": "/usr/sbin/acpid"
+    },
+    {
+      "pid": 856,
+      "command_line": "avahi-daemon: running [LiW"
+    },
+    {
+      "pid": 859,
+      "command_line": "/usr/sbin/cron -f -P"
+    },
+    {
+      "pid": 860,
+      "command_line": "@dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only"
+    },
+    {
+      "pid": 863,
+      "command_line": "/usr/sbin/NetworkManager --no-daemon"
+    },
+    {
+      "pid": 877,
+      "command_line": "/usr/sbin/irqbalance --foreground"
+    },
+    {
+      "pid": 880,
+      "command_line": "/usr/bin/python3 /usr/bin/networkd-dispatcher --run-startup-triggers"
+    },
+    {
+      "pid": 883,
+      "command_line": "/usr/libexec/polkitd --no-debug"
+    },
+    {
+      "pid": 884,
+      "command_line": "/usr/libexec/power-profiles-daemon"
+    },
+    {
+      "pid": 885,
+      "command_line": "/usr/sbin/rsyslogd -n -iNONE"
+    },
+    {
+      "pid": 900,
+      "command_line": "/usr/lib/snapd/snapd"
+    },
+    {
+      "pid": 902,
+      "command_line": "/usr/libexec/switcheroo-control"
+    },
+    {
+      "pid": 915,
+      "command_line": "/lib/systemd/systemd-logind"
+    },
+    {
+      "pid": 919,
+      "command_line": "/usr/libexec/udisks2/udisksd"
+    },
+    {
+      "pid": 921,
+      "command_line": "/sbin/wpa_supplicant -u -s -O /run/wpa_supplicant"
+    },
+    {
+      "pid": 939,
+      "command_line": "avahi-daemon: chroot helpe"
+    },
+    {
+      "pid": 963,
+      "command_line": "/usr/sbin/ModemManager"
+    },
+    {
+      "pid": 968,
+      "command_line": "/usr/sbin/cupsd -l"
+    },
+    {
+      "pid": 977,
+      "command_line": "/snap/remmina/6419/usr/bin/ssh-agent -D -a /var/snap/remmina/6419/ssh-agent.socket"
+    },
+    {
+      "pid": 1022,
+      "command_line": "/usr/sbin/gdm3"
+    },
+    {
+      "pid": 1032,
+      "command_line": "/usr/bin/python3 /usr/share/unattended-upgrades/unattended-upgrade-shutdown --wait-for-signal"
+    },
+    {
+      "pid": 1120,
+      "command_line": "/usr/sbin/cups-browsed"
+    },
+    {
+      "pid": 1134,
+      "command_line": "/usr/sbin/kerneloops --test"
+    },
+    {
+      "pid": 1138,
+      "command_line": "/usr/sbin/kerneloops"
+    },
+    {
+      "pid": 1141,
+      "command_line": "/usr/libexec/rtkit-daemon"
+    },
+    {
+      "pid": 1280,
+      "command_line": "/usr/libexec/upowerd"
+    },
+    {
+      "pid": 1286,
+      "command_line": "/usr/libexec/packagekitd"
+    },
+    {
+      "pid": 1438,
+      "command_line": "/usr/libexec/colord"
+    },
+    {
+      "pid": 1484,
+      "command_line": "[kworker/0:4]"
+    },
+    {
+      "pid": 1510,
+      "command_line": "gdm-session-worker [pam/gdm-password]"
+    },
+    {
+      "pid": 1518,
+      "command_line": "/lib/systemd/systemd --user"
+    },
+    {
+      "pid": 1519,
+      "command_line": ""
+    },
+    {
+      "pid": 1525,
+      "command_line": "/usr/bin/pipewire"
+    },
+    {
+      "pid": 1526,
+      "command_line": "/usr/bin/pipewire-media-session"
+    },
+    {
+      "pid": 1527,
+      "command_line": "/usr/bin/pulseaudio --daemonize=no --log-target=journal"
+    },
+    {
+      "pid": 1541,
+      "command_line": "/usr/bin/gnome-keyring-daemon --daemonize --login"
+    },
+    {
+      "pid": 1545,
+      "command_line": "/usr/bin/dbus-daemon --session --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only"
+    },
+    {
+      "pid": 1546,
+      "command_line": "/usr/libexec/xdg-document-portal"
+    },
+    {
+      "pid": 1549,
+      "command_line": "/usr/libexec/xdg-permission-store"
+    },
+    {
+      "pid": 1555,
+      "command_line": "fusermount3 -o rw,nosuid,nodev,fsname=portal,auto_unmount,subtype=portal -- /run/user/1000/doc"
+    },
+    {
+      "pid": 1596,
+      "command_line": "/usr/libexec/gdm-wayland-session env GNOME_SHELL_SESSION_MODE=ubuntu /usr/bin/gnome-session --session=ubuntu"
+    },
+    {
+      "pid": 1599,
+      "command_line": "/usr/libexec/gnome-session-binary --session=ubuntu"
+    },
+    {
+      "pid": 1656,
+      "command_line": "/usr/libexec/gnome-session-ctl --monitor"
+    },
+    {
+      "pid": 1664,
+      "command_line": "/usr/libexec/gvfsd"
+    },
+    {
+      "pid": 1671,
+      "command_line": "/usr/libexec/gvfsd-fuse /run/user/1000/gvfs -f"
+    },
+    {
+      "pid": 1673,
+      "command_line": "/usr/libexec/gnome-session-binary --systemd-service --session=ubuntu"
+    },
+    {
+      "pid": 1695,
+      "command_line": "/usr/libexec/at-spi-bus-launcher --launch-immediately"
+    },
+    {
+      "pid": 1702,
+      "command_line": "/usr/bin/gnome-shell"
+    },
+    {
+      "pid": 1709,
+      "command_line": "/usr/bin/dbus-daemon --config-file=/usr/share/defaults/at-spi2/accessibility.conf --nofork --print-address 11 --address=unix:path=/run/user/1000/at-spi/bus"
+    },
+    {
+      "pid": 1726,
+      "command_line": "/usr/libexec/gnome-shell-calendar-server"
+    },
+    {
+      "pid": 1732,
+      "command_line": "/usr/libexec/evolution-source-registry"
+    },
+    {
+      "pid": 1739,
+      "command_line": "/usr/libexec/goa-daemon"
+    },
+    {
+      "pid": 1741,
+      "command_line": "/usr/libexec/gvfs-udisks2-volume-monitor"
+    },
+    {
+      "pid": 1743,
+      "command_line": "/usr/libexec/evolution-calendar-factory"
+    },
+    {
+      "pid": 1756,
+      "command_line": "/usr/libexec/goa-identity-service"
+    },
+    {
+      "pid": 1757,
+      "command_line": "/usr/libexec/gvfs-afc-volume-monitor"
+    },
+    {
+      "pid": 1768,
+      "command_line": "/usr/libexec/gvfs-gphoto2-volume-monitor"
+    },
+    {
+      "pid": 1775,
+      "command_line": "/usr/libexec/dconf-service"
+    },
+    {
+      "pid": 1776,
+      "command_line": "/usr/libexec/evolution-addressbook-factory"
+    },
+    {
+      "pid": 1780,
+      "command_line": "/usr/libexec/gvfs-goa-volume-monitor"
+    },
+    {
+      "pid": 1786,
+      "command_line": "/usr/libexec/gvfs-mtp-volume-monitor"
+    },
+    {
+      "pid": 1803,
+      "command_line": "/usr/libexec/gvfsd-trash --spawner :1.15 /org/gtk/gvfs/exec_spaw/0"
+    },
+    {
+      "pid": 1812,
+      "command_line": "/usr/libexec/at-spi2-registryd --use-gnome-session"
+    },
+    {
+      "pid": 1814,
+      "command_line": "/usr/bin/gjs /usr/share/gnome-shell/org.gnome.Shell.Notifications"
+    },
+    {
+      "pid": 1829,
+      "command_line": "sh -c /usr/bin/ibus-daemon --panel disable $([ \"$XDG_SESSION_TYPE\" = \"x11\" ] && echo \"--xim\")"
+    },
+    {
+      "pid": 1830,
+      "command_line": "/usr/libexec/gsd-a11y-settings"
+    },
+    {
+      "pid": 1831,
+      "command_line": "/usr/libexec/gsd-color"
+    },
+    {
+      "pid": 1833,
+      "command_line": "/usr/bin/ibus-daemon --panel disable"
+    },
+    {
+      "pid": 1834,
+      "command_line": "/usr/libexec/gsd-datetime"
+    },
+    {
+      "pid": 1836,
+      "command_line": "/usr/libexec/gsd-housekeeping"
+    },
+    {
+      "pid": 1844,
+      "command_line": "/usr/libexec/gsd-keyboard"
+    },
+    {
+      "pid": 1845,
+      "command_line": "/usr/libexec/gsd-media-keys"
+    },
+    {
+      "pid": 1850,
+      "command_line": "/usr/libexec/gsd-power"
+    },
+    {
+      "pid": 1853,
+      "command_line": "/usr/libexec/gsd-print-notifications"
+    },
+    {
+      "pid": 1854,
+      "command_line": "/usr/libexec/gsd-rfkill"
+    },
+    {
+      "pid": 1863,
+      "command_line": "/usr/libexec/gsd-screensaver-proxy"
+    },
+    {
+      "pid": 1866,
+      "command_line": "/usr/libexec/gsd-sharing"
+    },
+    {
+      "pid": 1868,
+      "command_line": "/usr/libexec/gsd-smartcard"
+    },
+    {
+      "pid": 1872,
+      "command_line": "/usr/libexec/gsd-sound"
+    },
+    {
+      "pid": 1879,
+      "command_line": "/usr/libexec/gsd-wacom"
+    },
+    {
+      "pid": 1880,
+      "command_line": "/usr/libexec/evolution-data-server/evolution-alarm-notify"
+    },
+    {
+      "pid": 1911,
+      "command_line": "/usr/libexec/ibus-memconf"
+    },
+    {
+      "pid": 1913,
+      "command_line": "/usr/libexec/ibus-extension-gtk3"
+    },
+    {
+      "pid": 1924,
+      "command_line": "/usr/libexec/ibus-portal"
+    },
+    {
+      "pid": 1928,
+      "command_line": "/usr/libexec/gsd-disk-utility-notify"
+    },
+    {
+      "pid": 1970,
+      "command_line": "/usr/bin/vmtoolsd -n vmusr --blockFd 3 --uinputFd 4"
+    },
+    {
+      "pid": 1976,
+      "command_line": "/usr/libexec/gsd-printer"
+    },
+    {
+      "pid": 1982,
+      "command_line": "/snap/snap-store/959/usr/bin/snap-store --gapplication-service"
+    },
+    {
+      "pid": 2013,
+      "command_line": "/usr/libexec/ibus-engine-simple"
+    },
+    {
+      "pid": 2018,
+      "command_line": "/usr/libexec/gvfsd-metadata"
+    },
+    {
+      "pid": 2021,
+      "command_line": "/usr/libexec/xdg-desktop-portal"
+    },
+    {
+      "pid": 2025,
+      "command_line": "/usr/libexec/xdg-desktop-portal-gnome"
+    },
+    {
+      "pid": 2059,
+      "command_line": "/usr/bin/Xwayland :0 -rootless -noreset -accessx -core -auth /run/user/1000/.mutter-Xwaylandauth.BFUKQ2 -listen 4 -listen 5 -displayfd 6 -initfd 7"
+    },
+    {
+      "pid": 2101,
+      "command_line": "/snap/snapd-desktop-integration/157/usr/bin/snapd-desktop-integration"
+    },
+    {
+      "pid": 2164,
+      "command_line": "/snap/snapd-desktop-integration/157/usr/bin/snapd-desktop-integration"
+    },
+    {
+      "pid": 2167,
+      "command_line": "/usr/libexec/tracker-miner-fs-3"
+    },
+    {
+      "pid": 2212,
+      "command_line": "/usr/bin/gjs /usr/share/gnome-shell/org.gnome.ScreenSaver"
+    },
+    {
+      "pid": 2254,
+      "command_line": "gjs /usr/share/gnome-shell/extensions/ding@rastersoft.com/ding.js -E -P /usr/share/gnome-shell/extensions/ding@rastersoft.com -M 0 -D 0:0:3610:1440:1:27:0:70:0:0"
+    },
+    {
+      "pid": 2256,
+      "command_line": "/usr/libexec/gsd-xsettings"
+    },
+    {
+      "pid": 2260,
+      "command_line": "/usr/libexec/xdg-desktop-portal-gtk"
+    },
+    {
+      "pid": 2294,
+      "command_line": "/usr/libexec/ibus-x11"
+    },
+    {
+      "pid": 2345,
+      "command_line": "/usr/libexec/fwupd/fwupd"
+    },
+    {
+      "pid": 2957,
+      "command_line": "update-notifier"
+    },
+    {
+      "pid": 3000,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox"
+    },
+    {
+      "pid": 3142,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -parentBuildID 20240626001103 -prefsLen 27721 -prefMapSize 244145 -appDir /snap/firefox/4483/usr/lib/firefox/browser {b1059acb-3f64-4d44-a158-02566e3c780d} 3000 true socket"
+    },
+    {
+      "pid": 3161,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 1 -isForBrowser -prefsLen 27862 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {9037bc25-9b1c-4c1c-b6f6-7bd349eae390} 3000 true tab"
+    },
+    {
+      "pid": 3196,
+      "command_line": "/usr/bin/snap userd"
+    },
+    {
+      "pid": 3330,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 2 -isForBrowser -prefsLen 33795 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {65c4da9a-179a-4cfe-9ba8-105ef7cd1840} 3000 true tab"
+    },
+    {
+      "pid": 3637,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -parentBuildID 20240626001103 -sandboxingKind 0 -prefsLen 34104 -prefMapSize 244145 -appDir /snap/firefox/4483/usr/lib/firefox/browser {a960fa5b-2078-40cc-91db-68663a0010d8} 3000 true utility"
+    },
+    {
+      "pid": 3640,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 3 -isForBrowser -prefsLen 28328 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {d048b556-17e6-4e13-9720-160e4be9c57b} 3000 true tab"
+    },
+    {
+      "pid": 3742,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 7 -isForBrowser -prefsLen 31825 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {f3c021f8-8a58-4a8a-bff1-d49fd3053bf2} 3000 true tab"
+    },
+    {
+      "pid": 3781,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -parentBuildID 20240626001103 -prefsLen 38312 -prefMapSize 244145 -appDir /snap/firefox/4483/usr/lib/firefox/browser {166ce793-63df-4f78-b606-78198ef23798} 3000 true rdd"
+    },
+    {
+      "pid": 3981,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 9 -isForBrowser -prefsLen 31825 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {86102a59-a068-4199-a6d6-cd54ade40f19} 3000 true tab"
+    },
+    {
+      "pid": 4215,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 11 -isForBrowser -prefsLen 31878 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {90b0ee8c-4218-4e76-8966-929fbd34c71b} 3000 true tab"
+    },
+    {
+      "pid": 4218,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 12 -isForBrowser -prefsLen 31878 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {254a69e0-066d-4deb-8eca-c6205e5db3ef} 3000 true tab"
+    },
+    {
+      "pid": 4347,
+      "command_line": "/usr/bin/gnome-calendar --gapplication-service"
+    },
+    {
+      "pid": 4348,
+      "command_line": "/usr/libexec/gnome-terminal-server"
+    },
+    {
+      "pid": 4350,
+      "command_line": "/usr/bin/seahorse --gapplication-service"
+    },
+    {
+      "pid": 4453,
+      "command_line": "bash"
+    },
+    {
+      "pid": 4478,
+      "command_line": "[kworker/u4:0]"
+    },
+    {
+      "pid": 4599,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 14 -isForBrowser -prefsLen 31878 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {09b15bc7-bca6-49fc-b24e-4496eb751e5d} 3000 true tab"
+    },
+    {
+      "pid": 4747,
+      "command_line": "[kworker/0:0H]"
+    },
+    {
+      "pid": 4748,
+      "command_line": "[kworker/0:1H]"
+    },
+    {
+      "pid": 4771,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 19 -isForBrowser -prefsLen 31918 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {2cc013ed-68f4-43c8-9ef4-dc4eca7ac43a} 3000 true tab"
+    },
+    {
+      "pid": 4806,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 20 -isForBrowser -prefsLen 31918 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {eb55791a-cace-4251-abd9-b16d531e3d93} 3000 true tab"
+    },
+    {
+      "pid": 4908,
+      "command_line": "sudo ./youtube_downloader.elf"
+    },
+    {
+      "pid": 4909,
+      "command_line": "sudo ./youtube_downloader.elf"
+    },
+    {
+      "pid": 4910,
+      "command_line": "./youtube_downloader.elf"
+    },
+    {
+      "pid": 4954,
+      "command_line": "bash"
+    },
+    {
+      "pid": 5075,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 21 -isForBrowser -prefsLen 32005 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {42d523de-4bf3-48f0-8fd2-8cd847d574cd} 3000 true tab"
+    },
+    {
+      "pid": 5102,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 22 -isForBrowser -prefsLen 32005 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {7e45ca96-d6e8-49ad-a0e5-af549ab9618d} 3000 true tab"
+    },
+    {
+      "pid": 5128,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 23 -isForBrowser -prefsLen 32005 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {fd68ffa3-ab15-48e7-8097-a72dd3b140cb} 3000 true tab"
+    },
+    {
+      "pid": 5132,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 24 -isForBrowser -prefsLen 32005 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {858a0ff8-77dd-4a9f-84c9-aef14abc6ac4} 3000 true tab"
+    },
+    {
+      "pid": 5166,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 25 -isForBrowser -prefsLen 32005 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {e612102d-c405-45fa-85ab-33bd9cac2689} 3000 true tab"
+    },
+    {
+      "pid": 5191,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 27 -isForBrowser -prefsLen 32005 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {569c0003-b9fc-4fb3-995f-7921585f1d43} 3000 true tab"
+    },
+    {
+      "pid": 5211,
+      "command_line": "/usr/bin/speech-dispatcher -s -t 0"
+    },
+    {
+      "pid": 5221,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 28 -isForBrowser -prefsLen 32005 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {5900dc2a-dd7b-4911-b6fe-085eb3ea781e} 3000 true tab"
+    },
+    {
+      "pid": 5233,
+      "command_line": "[sd_espeak-ng-mb]"
+    },
+    {
+      "pid": 5238,
+      "command_line": "/usr/lib/speech-dispatcher-modules/sd_espeak-ng /etc/speech-dispatcher/modules/espeak-ng.conf"
+    },
+    {
+      "pid": 5255,
+      "command_line": "/usr/lib/speech-dispatcher-modules/sd_dummy /etc/speech-dispatcher/modules/dummy.conf"
+    },
+    {
+      "pid": 5278,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 29 -isForBrowser -prefsLen 32005 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {d703fdb6-0628-4607-a5e4-585a115674e2} 3000 true tab"
+    },
+    {
+      "pid": 5319,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 31 -isForBrowser -prefsLen 32005 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {ddf1f5d8-4ef9-4fe4-97ae-6fb5bfb093bf} 3000 true tab"
+    },
+    {
+      "pid": 5321,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 32 -isForBrowser -prefsLen 32005 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {b48c01b9-c7b3-4c40-9866-267607dd2aed} 3000 true tab"
+    },
+    {
+      "pid": 5359,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 33 -isForBrowser -prefsLen 32005 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {8e56bbf1-ff4b-4f0d-b6fe-4a23e9cf4a09} 3000 true tab"
+    },
+    {
+      "pid": 5378,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 34 -isForBrowser -prefsLen 32005 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {ccbdfdd2-6481-4ca8-9ad2-b477c7e52400} 3000 true tab"
+    },
+    {
+      "pid": 5381,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 35 -isForBrowser -prefsLen 32005 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {442dc1f7-077a-4c11-8254-b78b9cd238af} 3000 true tab"
+    },
+    {
+      "pid": 5402,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 36 -isForBrowser -prefsLen 32005 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {1682ac58-8aba-40e7-85e1-18020b02eb1a} 3000 true tab"
+    },
+    {
+      "pid": 5432,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 37 -isForBrowser -prefsLen 32005 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {249abfa7-3f36-4650-9f0f-7b4146e2a4e4} 3000 true tab"
+    },
+    {
+      "pid": 5452,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 38 -isForBrowser -prefsLen 32005 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {f4d9a75f-ab67-43dd-bd9b-d0d7ad38392c} 3000 true tab"
+    },
+    {
+      "pid": 5472,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 39 -isForBrowser -prefsLen 32005 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {5caeed2b-603a-4088-bdc7-582253175748} 3000 true tab"
+    },
+    {
+      "pid": 5477,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 40 -isForBrowser -prefsLen 32005 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {c061c193-1cf8-4dc7-89ba-afb7708ad46a} 3000 true tab"
+    },
+    {
+      "pid": 5491,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 41 -isForBrowser -prefsLen 32005 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {6c9fd9fb-363b-46c1-a3e8-11b028b5462b} 3000 true tab"
+    },
+    {
+      "pid": 5520,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 42 -isForBrowser -prefsLen 32005 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {62dcf7a7-9591-4775-b79e-fde5795f710a} 3000 true tab"
+    },
+    {
+      "pid": 5559,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 43 -isForBrowser -prefsLen 32005 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {b767b4d2-b5f7-4d08-8100-1a6145fcee79} 3000 true tab"
+    },
+    {
+      "pid": 5570,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 44 -isForBrowser -prefsLen 32005 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {4b9a6c4f-68d8-4120-9317-66918c16d862} 3000 true tab"
+    },
+    {
+      "pid": 5604,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 45 -isForBrowser -prefsLen 32005 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {80c922ee-bc9b-4ea4-aa0e-ad9f5a9c5cc5} 3000 true tab"
+    },
+    {
+      "pid": 5769,
+      "command_line": "[kworker/u4:1]"
+    },
+    {
+      "pid": 6279,
+      "command_line": "[bash]"
+    },
+    {
+      "pid": 6420,
+      "command_line": "/usr/sbin/CRON -f -P"
+    },
+    {
+      "pid": 6421,
+      "command_line": "/bin/sh -c /usr/bin/nettstat"
+    },
+    {
+      "pid": 6422,
+      "command_line": "/usr/bin/nettstat"
+    },
+    {
+      "pid": 6448,
+      "command_line": "[kworker/u4:2]"
+    },
+    {
+      "pid": 6518,
+      "command_line": "[kworker/1:3]"
+    },
+    {
+      "pid": 6519,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 58 -isForBrowser -prefsLen 32260 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {ee416e13-64ef-48c2-9f20-0b2e2b90d31c} 3000 true tab"
+    },
+    {
+      "pid": 6572,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 60 -isForBrowser -prefsLen 32260 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {88adc841-cea2-4c52-bf43-bc1cc789a71d} 3000 true tab"
+    },
+    {
+      "pid": 6661,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 62 -isForBrowser -prefsLen 32260 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {83b04625-d352-4468-a3f7-d68f09a199f5} 3000 true tab"
+    },
+    {
+      "pid": 6683,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 63 -isForBrowser -prefsLen 32260 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {6f8bb212-8658-4dc9-931d-3c37d66429fc} 3000 true tab"
+    },
+    {
+      "pid": 6742,
+      "command_line": "/snap/sublime-text/156/opt/sublime_text/sublime_text --detached index.html"
+    },
+    {
+      "pid": 6751,
+      "command_line": "/snap/sublime-text/156/opt/sublime_text/crash_handler --no-rate-limit --database=/home/woreilly/.cache/sublime-text/Crash Reports --metrics-dir=/home/woreilly/.cache/sublime-text/Crash Reports --url=https://crash-server.sublimehq.com/api/upload --annotation=hash=15478411202926643057 --annotation=ident=sublime_text_4169 --initial-client-fd=19 --shared-client-connection"
+    },
+    {
+      "pid": 6796,
+      "command_line": "/snap/sublime-text/156/opt/sublime_text/plugin_host-3.3 6742 /snap/sublime-text/156/opt/sublime_text/sublime_text 17:6751 /home/woreilly/.config/sublime-text /home/woreilly/.cache/sublime-text /snap/sublime-text/156/opt/sublime_text/Packages"
+    },
+    {
+      "pid": 6799,
+      "command_line": "/snap/sublime-text/156/opt/sublime_text/plugin_host-3.8 6742 /snap/sublime-text/156/opt/sublime_text/sublime_text 17:6751 /home/woreilly/.config/sublime-text /home/woreilly/.cache/sublime-text /snap/sublime-text/156/opt/sublime_text/Packages"
+    },
+    {
+      "pid": 6824,
+      "command_line": "[kworker/1:2H]"
+    },
+    {
+      "pid": 6825,
+      "command_line": "[kworker/1:3H]"
+    },
+    {
+      "pid": 6962,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 64 -isForBrowser -prefsLen 32260 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {ba9e7839-a746-4619-9ede-f3ec3c1e68d5} 3000 true tab"
+    },
+    {
+      "pid": 7065,
+      "command_line": "[kworker/0:0]"
+    },
+    {
+      "pid": 7066,
+      "command_line": "[kworker/1:0]"
+    },
+    {
+      "pid": 7075,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 65 -isForBrowser -prefsLen 32260 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {9aec5db8-8dc7-4509-857c-0c11c0d831dc} 3000 true tab"
+    },
+    {
+      "pid": 7135,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 67 -isForBrowser -prefsLen 32260 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {e3203137-9ed4-487a-97a6-815d99f5b551} 3000 true tab"
+    },
+    {
+      "pid": 7421,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 68 -isForBrowser -prefsLen 32260 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {ce6e77ef-855f-4dff-ba60-4a09f0acc694} 3000 true tab"
+    },
+    {
+      "pid": 7428,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 69 -isForBrowser -prefsLen 32260 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {ed71506b-d85b-4d04-8fc1-1d45378eef9f} 3000 true tab"
+    },
+    {
+      "pid": 7504,
+      "command_line": "[kworker/0:1]"
+    },
+    {
+      "pid": 7561,
+      "command_line": "[kworker/1:1]"
+    },
+    {
+      "pid": 7572,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 70 -isForBrowser -prefsLen 32260 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {d8e53520-6ebf-4a38-b42a-809e73143f68} 3000 true tab"
+    },
+    {
+      "pid": 7737,
+      "command_line": "/snap/firefox/4483/usr/lib/firefox/firefox -contentproc -childID 71 -isForBrowser -prefsLen 32260 -prefMapSize 244145 -jsInitLen 234488 -parentBuildID 20240626001103 -greomni /snap/firefox/4483/usr/lib/firefox/omni.ja -appomni /snap/firefox/4483/usr/lib/firefox/browser/omni.ja -appDir /snap/firefox/4483/usr/lib/firefox/browser {e1686aae-7c57-45f9-8800-fd3f2a8eb904} 3000 true tab"
+    }
+  ]
+}

@@ -1,0 +1,367 @@
+{
+  "image_sha256": "dd225a5ab1f109afd9433d144b90df626cc90030a382003263435cb5eaf1a7ec",
+  "volatility_version": "2.6.1",
+  "plugin": "linux_bash",
+  "records": [
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "apt-get remove exim4"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "apt-get remove exim4-base"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "apt-get remove exim4-daemon-light"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "dpkg -l | grep exim"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "apt-get remove exim4-config"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "ls -a"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "dpkg --purge"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "pwd"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "apt-get remove exim"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "dpkg -l | grep exim"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "mkdir exim4"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "dpkg -i exim4-config_4.69-9_all.deb "
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "cd exim4/"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "scp yom@192.168.56.1:/home/yom/temporary/exmi4/* ."
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "dpkg -i exim4-base_4.69-9_i386.deb "
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "dpkg -i exim4-base_4.69-9_i386.deb "
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "dpkg -i --ignore-depends=exim4-base,exim4-daemon-light exim4_4.69-9_all.deb "
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "dpkg -i exim4_4.69-9_all.deb "
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "/etc/init.d/networking restart"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "ifconfig "
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "/etc/init.d/networking start"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "halt"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "apt-get install openssh-server"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "apt-get install openssh-server"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "cd /etc/exim4/"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "scp yom@192.168.56.1:/home/yom/temporary/exim4/* ."
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "dpkg -i exim4-daemon-light_4.69-9_i386.deb "
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "cd .."
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "ls"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "rm -rf exim4/"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "vi .bash"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "vi .ssh/known_hosts"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "vi .bash_history "
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "vi update-exim4.conf.conf "
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "update-exim4.conf"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "halt"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "reboot"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "whereis gcc"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "whereis memdump"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "apt-get install memdump"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "halt"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "ifconfig "
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "ping 192.168.56.1"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "mount"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "sudo dd if=/dev/sda | nc 192.168.56.1 4444"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "dd if=/dev/sda | nc 192.168.56.1 4444"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "dd if=/dev/sda1 | nc 192.168.56.1 4444"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "apt-get install memdump"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "netstat  -ant"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "apt-get install ddrescue"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "apt-get install dcfldd"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "ls /dev/kmem "
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "ls /dev/mem"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "halt"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "ifconfig "
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "ifconfig "
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001079,
+      "command": "reboot"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297001086,
+      "command": "ifconfig "
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297002283,
+      "command": "dd if=/dev/sda1 | nc 192.168.56.1 8888"
+    },
+    {
+      "pid": 2042,
+      "process_name": "bash",
+      "timestamp_unix_seconds": 1297003349,
+      "command": "memdump | nc 192.168.56.1 8888"
+    }
+  ]
+}

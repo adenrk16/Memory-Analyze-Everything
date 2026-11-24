@@ -1,0 +1,594 @@
+{
+  "columns": [
+    "Path",
+    "LastWrite",
+    "Value",
+    "ID",
+    "Count",
+    "FocusCount",
+    "TimeFocused",
+    "LastUpdated"
+  ],
+  "rows": [
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "Microsoft.Windows.GettingStarted",
+      -1,
+      14,
+      21,
+      "0:07:00.500000",
+      "2019-08-06 16:45:11 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "UEME_CTLSESSION",
+      -1,
+      206,
+      349,
+      "3:54:47.164000",
+      "1970-01-01 00:00:00 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "Microsoft.Windows.MediaCenter",
+      -1,
+      13,
+      19,
+      "0:06:20.500000",
+      "2019-08-06 16:45:11 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "%windir%\\system32\\calc.exe",
+      -1,
+      13,
+      20,
+      "0:06:23.561000",
+      "2019-08-07 13:06:59 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "Microsoft.Windows.StickyNotes",
+      -1,
+      12,
+      19,
+      "0:05:11.048000",
+      "2019-08-08 16:25:07 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "%windir%\\system32\\SnippingTool.exe",
+      -1,
+      10,
+      13,
+      "0:04:20.500000",
+      "2019-08-06 16:45:11 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "%windir%\\system32\\mspaint.exe",
+      -1,
+      9,
+      11,
+      "0:03:40.500000",
+      "2019-08-06 16:45:11 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "Microsoft.Windows.RemoteDesktop",
+      -1,
+      8,
+      9,
+      "0:03:00.500000",
+      "2019-08-06 16:45:11 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "%windir%\\system32\\magnify.exe",
+      -1,
+      7,
+      7,
+      "0:02:20.500000",
+      "2019-08-06 16:45:11 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "{6D809377-6AF0-444B-8957-A3773F02200E}\\Microsoft Games\\Solitaire\\solitaire.exe",
+      -1,
+      6,
+      5,
+      "0:01:40.500000",
+      "2019-08-06 16:45:11 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "UEME_CTLCUACount:ctor",
+      -1,
+      0,
+      0,
+      "0:00:00.500000",
+      "1970-01-01 00:00:00 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "%windir%\\explorer.exe",
+      -1,
+      30,
+      57,
+      "0:48:04.359000",
+      "2019-08-19 14:35:29 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "Microsoft.InternetExplorer.Default",
+      -1,
+      6,
+      16,
+      "0:06:07.970000",
+      "2019-08-07 15:01:32 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "%windir%\\system32\\msdt.exe",
+      -1,
+      0,
+      0,
+      "0:00:21.875000",
+      "1970-01-01 00:00:00 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "Microsoft.Windows.ControlPanel",
+      -1,
+      0,
+      5,
+      "0:02:26.205000",
+      "1970-01-01 00:00:00 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "%windir%\\system32\\UserAccountControlSettings.exe",
+      -1,
+      1,
+      0,
+      "0:00:00.500000",
+      "2019-08-07 12:06:16 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "%windir%\\system32\\SystemPropertiesComputerName.exe",
+      -1,
+      2,
+      0,
+      "0:00:15.672000",
+      "2019-08-07 12:09:07 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "D:\\VBoxWindowsAdditions.exe",
+      -1,
+      1,
+      0,
+      "0:00:00.500000",
+      "2019-08-07 12:22:37 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "D:\\VBOXWINDOWSADDITIONS-AMD64.EXE",
+      -1,
+      0,
+      4,
+      "0:00:46.532000",
+      "1970-01-01 00:00:00 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "{6D809377-6AF0-444B-8957-A3773F02200E}\\Oracle\\VirtualBox Guest Additions\\VBoxDrvInst.exe",
+      -1,
+      0,
+      0,
+      "0:00:00.578000",
+      "1970-01-01 00:00:00 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "%windir%\\system32\\taskhost.exe",
+      -1,
+      0,
+      1,
+      "0:00:03.312000",
+      "1970-01-01 00:00:00 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "C:\\Users\\Jaffa\\AppData\\Local\\Microsoft\\Windows\\Temporary Internet Files\\Content.IE5\\Y8W79YBO\\Firefox%20Installer[1].exe",
+      -1,
+      0,
+      0,
+      "0:00:00.531000",
+      "1970-01-01 00:00:00 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "C:\\Users\\Jaffa\\AppData\\Local\\Temp\\7zS47A3F671\\setup-stub.exe",
+      -1,
+      0,
+      3,
+      "0:04:03.767000",
+      "1970-01-01 00:00:00 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "C:\\Users\\Jaffa\\Desktop\\DumpIt.exe",
+      -1,
+      25,
+      7,
+      "0:20:10.768000",
+      "2019-08-19 14:41:55 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "E7CF176E110C211B",
+      -1,
+      15,
+      69,
+      "1:05:27.719000",
+      "2019-08-19 14:41:07 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "Microsoft.Windows.PhotoViewer",
+      -1,
+      0,
+      7,
+      "0:01:57.844000",
+      "1970-01-01 00:00:00 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "%windir%\\system32\\rundll32.exe",
+      -1,
+      6,
+      0,
+      "0:00:00.500000",
+      "2019-08-19 14:18:42 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "%windir%\\system32\\notepad.exe",
+      -1,
+      2,
+      5,
+      "0:03:12",
+      "2019-08-07 14:33:18 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "Microsoft.Windows.Shell.RunDialog",
+      -1,
+      0,
+      0,
+      "0:00:03.328000",
+      "1970-01-01 00:00:00 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "%windir%\\system32\\cmd.exe",
+      -1,
+      7,
+      12,
+      "0:07:14.626000",
+      "2019-08-19 14:40:26 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "%windir%\\system32\\WindowsPowerShell\\v1.0\\powershell.exe",
+      -1,
+      1,
+      0,
+      "0:00:10.172000",
+      "2019-08-07 14:49:28 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "%ProgramFiles%\\GUM25D8.tmp\\GoogleUpdate.exe",
+      -1,
+      0,
+      2,
+      "0:00:02.345000",
+      "1970-01-01 00:00:00 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "%ProgramFiles%\\Google\\Update\\GoogleUpdate.exe",
+      -1,
+      0,
+      1,
+      "0:04:13.593000",
+      "1970-01-01 00:00:00 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "Chrome",
+      -1,
+      10,
+      27,
+      "0:29:17.594000",
+      "2019-08-19 14:40:46 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "C:\\Users\\Jaffa\\Downloads\\winrar-x64-571.exe",
+      -1,
+      1,
+      0,
+      "0:00:02.015000",
+      "2019-08-18 11:37:35 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "{6D809377-6AF0-444B-8957-A3773F02200E}\\WinRAR\\Uninstall.exe",
+      -1,
+      0,
+      0,
+      "0:00:05.078000",
+      "1970-01-01 00:00:00 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "{6D809377-6AF0-444B-8957-A3773F02200E}\\WinRAR\\WinRAR.exe",
+      -1,
+      5,
+      9,
+      "0:00:54.390000",
+      "2019-08-19 14:41:44 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "%windir%\\system32\\SystemPropertiesAdvanced.exe",
+      -1,
+      0,
+      0,
+      "0:00:02.782000",
+      "1970-01-01 00:00:00 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\\Count",
+      "2019-08-19 14:41:55 UTC+0000",
+      "%windir%\\system32\\clip.exe",
+      -1,
+      2,
+      0,
+      "0:00:00.500000",
+      "2019-08-19 11:48:04 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{F4E57C4B-2036-45F0-A9AB-443BCFE33D9F}\\Count",
+      "2019-08-19 14:41:07 UTC+0000",
+      "%ALLUSERSPROFILE%\\Microsoft\\Windows\\Start Menu\\Programs\\Accessories\\Welcome Center.lnk",
+      -1,
+      14,
+      0,
+      "0:00:00.514000",
+      "2019-08-06 16:45:11 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{F4E57C4B-2036-45F0-A9AB-443BCFE33D9F}\\Count",
+      "2019-08-19 14:41:07 UTC+0000",
+      "UEME_CTLSESSION",
+      -1,
+      156,
+      0,
+      "0:00:00.656000",
+      "1970-01-01 00:00:00 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{F4E57C4B-2036-45F0-A9AB-443BCFE33D9F}\\Count",
+      "2019-08-19 14:41:07 UTC+0000",
+      "%ALLUSERSPROFILE%\\Microsoft\\Windows\\Start Menu\\Programs\\Media Center.lnk",
+      -1,
+      13,
+      0,
+      "0:00:00.513000",
+      "2019-08-06 16:45:11 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{F4E57C4B-2036-45F0-A9AB-443BCFE33D9F}\\Count",
+      "2019-08-19 14:41:07 UTC+0000",
+      "%ALLUSERSPROFILE%\\Microsoft\\Windows\\Start Menu\\Programs\\Accessories\\Calculator.lnk",
+      -1,
+      13,
+      0,
+      "0:00:00.513000",
+      "2019-08-07 13:06:59 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{F4E57C4B-2036-45F0-A9AB-443BCFE33D9F}\\Count",
+      "2019-08-19 14:41:07 UTC+0000",
+      "%ALLUSERSPROFILE%\\Microsoft\\Windows\\Start Menu\\Programs\\Accessories\\Sticky Notes.lnk",
+      -1,
+      12,
+      0,
+      "0:00:00.512000",
+      "2019-08-08 16:25:07 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{F4E57C4B-2036-45F0-A9AB-443BCFE33D9F}\\Count",
+      "2019-08-19 14:41:07 UTC+0000",
+      "%ALLUSERSPROFILE%\\Microsoft\\Windows\\Start Menu\\Programs\\Accessories\\Snipping Tool.lnk",
+      -1,
+      10,
+      0,
+      "0:00:00.510000",
+      "2019-08-06 16:45:11 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{F4E57C4B-2036-45F0-A9AB-443BCFE33D9F}\\Count",
+      "2019-08-19 14:41:07 UTC+0000",
+      "%ALLUSERSPROFILE%\\Microsoft\\Windows\\Start Menu\\Programs\\Accessories\\Paint.lnk",
+      -1,
+      9,
+      0,
+      "0:00:00.509000",
+      "2019-08-06 16:45:11 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{F4E57C4B-2036-45F0-A9AB-443BCFE33D9F}\\Count",
+      "2019-08-19 14:41:07 UTC+0000",
+      "%ALLUSERSPROFILE%\\Microsoft\\Windows\\Start Menu\\Programs\\Accessories\\Remote Desktop Connection.lnk",
+      -1,
+      8,
+      0,
+      "0:00:00.508000",
+      "2019-08-06 16:45:11 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{F4E57C4B-2036-45F0-A9AB-443BCFE33D9F}\\Count",
+      "2019-08-19 14:41:07 UTC+0000",
+      "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Accessories\\Accessibility\\Magnify.lnk",
+      -1,
+      7,
+      0,
+      "0:00:00.507000",
+      "2019-08-06 16:45:11 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{F4E57C4B-2036-45F0-A9AB-443BCFE33D9F}\\Count",
+      "2019-08-19 14:41:07 UTC+0000",
+      "::{ED228FDF-9EA8-4870-83B1-96B02CFE0D52}\\{00D8862B-6453-4957-A821-3D98D74C76BE}",
+      -1,
+      6,
+      0,
+      "0:00:00.506000",
+      "2019-08-06 16:45:11 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{F4E57C4B-2036-45F0-A9AB-443BCFE33D9F}\\Count",
+      "2019-08-19 14:41:07 UTC+0000",
+      "UEME_CTLCUACount:ctor",
+      -1,
+      0,
+      0,
+      "0:00:00.500000",
+      "1970-01-01 00:00:00 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{F4E57C4B-2036-45F0-A9AB-443BCFE33D9F}\\Count",
+      "2019-08-19 14:41:07 UTC+0000",
+      "%APPDATA%\\Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar\\Windows Explorer.lnk",
+      -1,
+      30,
+      0,
+      "0:00:00.530000",
+      "2019-08-19 14:35:29 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{F4E57C4B-2036-45F0-A9AB-443BCFE33D9F}\\Count",
+      "2019-08-19 14:41:07 UTC+0000",
+      "%APPDATA%\\Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar\\Internet Explorer.lnk",
+      -1,
+      6,
+      0,
+      "0:00:00.506000",
+      "2019-08-07 15:01:32 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{F4E57C4B-2036-45F0-A9AB-443BCFE33D9F}\\Count",
+      "2019-08-19 14:41:07 UTC+0000",
+      "%ALLUSERSPROFILE%\\Microsoft\\Windows\\Start Menu\\Programs\\Accessories\\Windows PowerShell\\Windows PowerShell.lnk",
+      -1,
+      1,
+      0,
+      "0:00:00.501000",
+      "2019-08-07 14:49:28 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{F4E57C4B-2036-45F0-A9AB-443BCFE33D9F}\\Count",
+      "2019-08-19 14:41:07 UTC+0000",
+      "%APPDATA%\\Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar\\Firefox.lnk",
+      -1,
+      14,
+      0,
+      "0:00:00.514000",
+      "2019-08-19 14:41:07 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{F4E57C4B-2036-45F0-A9AB-443BCFE33D9F}\\Count",
+      "2019-08-19 14:41:07 UTC+0000",
+      "%APPDATA%\\Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar\\Google Chrome.lnk",
+      -1,
+      9,
+      0,
+      "0:00:00.509000",
+      "2019-08-19 14:40:46 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{F4E57C4B-2036-45F0-A9AB-443BCFE33D9F}\\Count",
+      "2019-08-19 14:41:07 UTC+0000",
+      "C:\\Users\\Public\\Desktop\\Firefox.lnk",
+      -1,
+      1,
+      0,
+      "0:00:00.501000",
+      "2019-08-18 09:29:38 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{F4E57C4B-2036-45F0-A9AB-443BCFE33D9F}\\Count",
+      "2019-08-19 14:41:07 UTC+0000",
+      "C:\\Users\\Public\\Desktop\\Google Chrome.lnk",
+      -1,
+      1,
+      0,
+      "0:00:00.501000",
+      "2019-08-18 09:29:40 UTC+0000"
+    ],
+    [
+      "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\{F4E57C4B-2036-45F0-A9AB-443BCFE33D9F}\\Count",
+      "2019-08-19 14:41:07 UTC+0000",
+      "%APPDATA%\\Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\StartMenu\\Clip - copies the data into clipboard.lnk",
+      -1,
+      2,
+      0,
+      "0:00:00.502000",
+      "2019-08-19 11:48:04 UTC+0000"
+    ]
+  ]
+}

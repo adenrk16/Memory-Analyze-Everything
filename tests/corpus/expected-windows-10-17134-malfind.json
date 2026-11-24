@@ -1,0 +1,17 @@
+{
+  "reference": "Volatility 2.6.1 malfind --profile=Win10x64_17134",
+  "candidates": [
+    {
+      "process_image_name": "smartscreen.ex",
+      "pid": 7624,
+      "start_address": 1700098539520,
+      "sample_prefix_hex": "488954241048894c24084c894424184c894c2420488b4130488b4808488b5148"
+    },
+    {
+      "process_image_name": "smartscreen.ex",
+      "pid": 7624,
+      "start_address": 1700376805376,
+      "sample_prefix_hex": "488954241048894c24084c894424184c894c2420488b4130488b4808488b5148"
+    }
+  ]
+}

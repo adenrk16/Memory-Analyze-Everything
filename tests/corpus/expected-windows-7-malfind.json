@@ -1,0 +1,36 @@
+{
+  "candidates": [
+    {
+      "process": "explorer.exe",
+      "pid": 1944,
+      "address": 63832064,
+      "tag": "VadS",
+      "protection": "PAGE_EXECUTE_READWRITE",
+      "sample_hex": "00000000000000000000000000000000000000000000000000000000000000000000ce0300000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "process": "explorer.exe",
+      "pid": 1944,
+      "address": 70385664,
+      "tag": "VadS",
+      "protection": "PAGE_EXECUTE_READWRITE",
+      "sample_hex": "41ba8000000048b838a186fffe07000048ff209041ba8100000048b838a186fffe07000048ff209041ba8200000048b838a186fffe07000048ff209041ba8300"
+    },
+    {
+      "process": "chrome.exe",
+      "pid": 2124,
+      "address": 75694080,
+      "tag": "VadS",
+      "protection": "PAGE_EXECUTE_READWRITE",
+      "sample_hex": "00000000000000000000000000000000000000000000000000000000000000000000830400000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "process": "WmiPrvSE.exe",
+      "pid": 2292,
+      "address": 29163520,
+      "tag": "VadS",
+      "protection": "PAGE_EXECUTE_READWRITE",
+      "sample_hex": "0000000000000000af3a72cb08c60001eeffeeff000000002801bd01000000002801bd01000000000000bd01000000000000bd01000000008000000000000000"
+    }
+  ]
+}

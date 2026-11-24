@@ -1,0 +1,13 @@
+{
+  "source": "MAE PDB-derived Windows registry reader; Volatility 3 Framework 2.28.3 printkey returned the target key without value rows",
+  "image": "13Cubed Windows 11 24H2 build 26100 public challenge image",
+  "hive": "\\REGISTRY\\MACHINE\\SYSTEM",
+  "hive_offset": "0x8485822be000",
+  "control_set": "ControlSet001",
+  "key_path": "ControlSet001\\Control\\Windows",
+  "value_name": "ShutdownTime",
+  "value_type": "REG_BINARY",
+  "raw_data_hex": "99f5e1ff978fdb01",
+  "filetime": 133858496933393817,
+  "timestamp": "2025-03-07 19:34:53 UTC+0000"
+}

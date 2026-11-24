@@ -1,0 +1,2178 @@
+{
+  "source": "Volatility 3 Framework 2.28.3 windows.shimcachemem",
+  "image": "13Cubed Windows 11 24H2 build 26100 public challenge image",
+  "rows": [
+    {
+      "index": 0,
+      "path": "C:\\Users\\Robert Paulson\\Desktop\\DumpIt.exe",
+      "last_modified": "2025-01-22 03:44:13 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 1,
+      "path": "00000009\t000b096c00100000\t0000000000000000\t8664\tMicrosoft.WindowsNotepad\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 2,
+      "path": "C:\\Program Files\\WindowsApps\\Microsoft.WindowsNotepad_11.2412.16.0_x64__8wekyb3d8bbwe\\Notepad\\Notepad.exe",
+      "last_modified": "2025-03-07 19:00:47 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 3,
+      "path": "C:\\Program Files\\WindowsApps\\Microsoft.WindowsTerminal_1.21.10351.0_x64__8wekyb3d8bbwe\\WindowsTerminal.exe",
+      "last_modified": "2025-03-07 18:56:49 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 4,
+      "path": "00000009\t00010015286f0000\t0000000000000000\t8664\tMicrosoft.WindowsTerminal\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 5,
+      "path": "C:\\Program Files\\WindowsApps\\Microsoft.WindowsTerminal_1.21.10351.0_x64__8wekyb3d8bbwe\\OpenConsole.exe",
+      "last_modified": "2025-03-07 18:56:47 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 6,
+      "path": "C:\\Windows\\System32\\conhost.exe",
+      "last_modified": "2025-03-07 18:53:28 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 7,
+      "path": "C:\\Users\\Robert Paulson\\Downloads\\backup.exe",
+      "last_modified": "2025-03-07 19:40:43 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 8,
+      "path": "C:\\Windows\\System32\\PickerHost.exe",
+      "last_modified": "2025-03-07 18:54:21 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 9,
+      "path": "C:\\Program Files\\WindowsApps\\Microsoft.SecHealthUI_1000.27703.1006.0_x64__8wekyb3d8bbwe\\Application",
+      "last_modified": "2025-03-07 18:42:19 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 10,
+      "path": "00000009\t03e86c3703ee0000\t0000000000000000\t8664\tMicrosoft.SecHealthUI\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 11,
+      "path": "C:\\Program Files\\WindowsApps\\Microsoft.OutlookForWindows_1.2025.219.400_x64__8wekyb3d8bbwe\\olkFullTrustExecutor.exe",
+      "last_modified": "2025-03-07 19:37:39 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 12,
+      "path": "C:\\Program Files\\WindowsApps\\Microsoft.OutlookForWindows_1.2025.219.400_x64__8wekyb3d8bbwe\\Application",
+      "last_modified": "2025-03-07 19:37:39 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 13,
+      "path": "00000009\t000107e900db0190\t0000000000000000\t8664\tMicrosoft.OutlookForWindows\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 14,
+      "path": "00000009\t000107e900db0190\t000a0000585d08eb\t8664\tMicrosoft.OutlookForWindows\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 15,
+      "path": "C:\\WINDOWS\\system32\\verclsid.exe",
+      "last_modified": "2024-04-01 07:22:11 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 16,
+      "path": "0000000b\t008600000c340033\t0000000000000000\t8664\tMicrosoft.MicrosoftEdge.Stable\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 17,
+      "path": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\134.0.3124.51\\cookie_exporter.exe",
+      "last_modified": "2025-03-05 19:00:58 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 18,
+      "path": "0000000b\t008600000c340033\t000a000055f00000\t8664\tMicrosoft.MicrosoftEdge.Stable\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 19,
+      "path": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\134.0.3124.51\\identity_helper.exe",
+      "last_modified": "2025-03-05 19:00:58 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 20,
+      "path": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\134.0.3124.51\\elevation_service.exe",
+      "last_modified": "2025-03-05 19:00:46 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 21,
+      "path": "00000009\t0001000600020000\t0000000000000000\t8664\tMicrosoft.WidgetsPlatformRuntime\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 22,
+      "path": "C:\\Program Files\\WindowsApps\\Microsoft.WidgetsPlatformRuntime_1.6.2.0_x64__8wekyb3d8bbwe\\WidgetService\\WidgetService.exe",
+      "last_modified": "2025-03-07 19:10:53 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 23,
+      "path": "C:\\ProgramData\\Microsoft\\Windows Defender Advanced Threat Protection\\Task\\SenseTask.exe",
+      "last_modified": "2025-03-07 18:55:06 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 24,
+      "path": "00000009\t0001000600020000\t000a0000585d0000\t8664\tMicrosoft.WidgetsPlatformRuntime\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 25,
+      "path": "C:\\WINDOWS\\system32\\taskmgr.exe",
+      "last_modified": "2025-03-07 18:53:31 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 26,
+      "path": "00000009\t020d0515001e0000\t0000000000000000\t8664\tMicrosoftWindows.Client.WebExperience\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 27,
+      "path": "C:\\Program Files\\WindowsApps\\MicrosoftWindows.Client.WebExperience_525.1301.30.0_x64__cw5n1h2txyewy\\Dashboard\\Widgets.exe",
+      "last_modified": "2025-03-07 18:58:37 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 28,
+      "path": "00000009\t03e865f40c7a0000\t000a00007fff0000\t8664\tMicrosoftWindows.LKG.TwinSxS\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 29,
+      "path": "00000009\t03e865f40c7a0000\t000a00007fff0000\t8664\tMicrosoftWindows.LKG.SpeechRuntime\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 30,
+      "path": "00000009\t03e865f40c7a0000\t000a00007fff0000\t8664\tMicrosoftWindows.LKG.RulesEngine\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 31,
+      "path": "00000009\t03e865f40c7a0000\t000a00007fff0000\t8664\tMicrosoftWindows.LKG.IrisService\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 32,
+      "path": "00000009\t03e865f40c7a0000\t000a00007fff0000\t8664\tMicrosoftWindows.LKG.DesktopSpotlight\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 33,
+      "path": "00000009\t03e865f40c7a0000\t000a00007fff0000\t8664\tMicrosoftWindows.LKG.AccountsService\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 34,
+      "path": "00000009\t03e865f400080000\t000a00007fff0000\t8664\tMicrosoftWindows.Client.Photon\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 35,
+      "path": "00000009\t03e865f400230000\t000a00007fff0000\t8664\tMicrosoftWindows.Client.Core\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 36,
+      "path": "00000009\t03e865f400300000\t000a00007fff0000\t8664\tMicrosoftWindows.Client.CBS\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 37,
+      "path": "00000009\t1389013707f70000\t000c000000000000\t8664\tMicrosoft.WindowsAppRuntime.CBS\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 38,
+      "path": "00000009\t1770014a07090000\t000c000000000000\t8664\tMicrosoft.WindowsAppRuntime.CBS.1.6\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 39,
+      "path": "0000000b\t000a000065f4075a\t000a000065f4075a\t8664\tMicrosoft.Windows.StartMenuExperienceHost\tcw5n1h2txyewy\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 40,
+      "path": "0000000b\t000a000065f40bdd\t000a000065f40bdd\t8664\tMicrosoft.Windows.ShellExperienceHost\tcw5n1h2txyewy\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 41,
+      "path": "00000009\t000103ec08b20000\t000c000000000000\t8664\tMicrosoft.Windows.AugLoop.CBS\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 42,
+      "path": "00000009\t000b09c500010000\t000a000055f00000\t8664\tMicrosoft.WindowsCalculator\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 43,
+      "path": "00000009\t07e92b0c2af90000\t000a0000585d0000\t8664\tMicrosoft.Windows.Photos\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 44,
+      "path": "00000009\t09c603e900060000\t000a00004a610000\t8664\tMicrosoft.GamingApp\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 45,
+      "path": "C:\\Program Files\\WindowsApps\\Microsoft.WindowsStore_22501.1401.7.0_x64__8wekyb3d8bbwe\\Application",
+      "last_modified": "2025-03-07 19:02:47 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 46,
+      "path": "00000009\t57e5057900070000\t0000000000000000\t8664\tMicrosoft.WindowsStore\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 47,
+      "path": "00000009\t57e5057900070000\t000a000065f40000\t8664\tMicrosoft.WindowsStore\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 48,
+      "path": "00000009\t0001000000d30000\t000a0000585d0000\t8664\tMicrosoft.WindowsAlarms\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 49,
+      "path": "00000009\t000b096c00100000\t000a0000585d0000\t8664\tMicrosoft.WindowsNotepad\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 50,
+      "path": "C:\\Program Files\\WindowsApps\\MicrosoftWindows.CrossDevice_0.25012.50.0_x64__cw5n1h2txyewy\\Application",
+      "last_modified": "2025-03-07 18:59:24 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 51,
+      "path": "00000009\t000061b400320000\t0000000000000000\t8664\tMicrosoftWindows.CrossDevice\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 52,
+      "path": "00000009\t000061b400320000\t000a0000585d0000\t8664\tMicrosoftWindows.CrossDevice\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 53,
+      "path": "00000009\t1770019109300000\t000c000000000000\t8664\tMicrosoft.WindowsAppRuntime.1.6\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 54,
+      "path": "00000000\t1770019109300000\t000c000000000000\t8664\tMicrosoft.WindowsAppRuntime.1.6\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 55,
+      "path": "00000009\t020d0515001e0000\t000a00007fff0000\t8664\tMicrosoftWindows.Client.WebExperience\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 56,
+      "path": "C:\\WINDOWS\\winsxs\\amd64_microsoft-windows-servicingstack_31bf3856ad364e35_10.0.26100.3189_none_a548e96177328fe3\\TiWorker.exe",
+      "last_modified": "2025-02-06 00:20:40 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 57,
+      "path": "00000009\t1389017506c80000\t000c000000000000\t8664\tMicrosoft.WindowsAppRuntime.1.5\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 58,
+      "path": "00000000\t1389017506c80000\t000c000000000000\t8664\tMicrosoft.WindowsAppRuntime.1.5\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 59,
+      "path": "00000009\t00010015286f0000\t000a0000585d0000\t8664\tMicrosoft.WindowsTerminal\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 60,
+      "path": "C:\\WINDOWS\\system32\\AppHostRegistrationVerifier.exe",
+      "last_modified": "2024-09-06 04:03:38 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 61,
+      "path": "00000009\t578b057900010000\t000a000065f40000\t8664\tMicrosoft.StorePurchaseApp\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 62,
+      "path": "C:\\$WinREAgent\\Scratch\\876F2E33-0C68-4020-BE31-E3856FB299A6\\dismhost.exe",
+      "last_modified": "2024-04-01 07:38:59 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 63,
+      "path": "C:\\WINDOWS\\SYSTEM32\\wimserv.exe",
+      "last_modified": "2024-09-06 04:03:30 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 64,
+      "path": "00000009\t000000721bd20000\t000a00004a610000\t8664\tMicrosoft.Todos\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 65,
+      "path": "00000000\t000a000059e40000\t000a000028000000\t8664\tMicrosoft.Services.Store.Engagement\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 66,
+      "path": "00000009\t000a000059e40000\t000a000028000000\t8664\tMicrosoft.Services.Store.Engagement\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 67,
+      "path": "00000009\t000400152f4e0000\t000a00004a610000\t8664\tMicrosoft.MicrosoftSolitaireCollection\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 68,
+      "path": "00000009\t00040036f61f0000\t000a00004a610000\t8664\tMicrosoft.BingWeather\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 69,
+      "path": "00000009\t0001000000500000\t000a000055f00000\t8664\tMicrosoft.WindowsSoundRecorder\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 70,
+      "path": "00000009\t000700e02bcb0000\t000a000055f00000\t8664\tMicrosoft.XboxGamingOverlay\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 71,
+      "path": "00000009\t0007096923290000\t000a000047ba0000\t8664\tMicrosoft.UI.Xaml.2.7\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 72,
+      "path": "00000000\t0007096923290000\t000a000047ba0000\t8664\tMicrosoft.UI.Xaml.2.7\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 73,
+      "path": "C:\\Program Files\\WindowsApps\\Microsoft.WindowsFeedbackHub_1.2411.17101.0_x64__8wekyb3d8bbwe\\Application",
+      "last_modified": "2025-03-07 18:49:28 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 74,
+      "path": "00000009\t0001096b42cd0000\t0000000000000000\t8664\tMicrosoft.WindowsFeedbackHub\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 75,
+      "path": "00000000\t000809c579190000\t000a000047ba0000\t8664\tMicrosoft.UI.Xaml.2.8\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 76,
+      "path": "00000009\t000809c579190000\t000a000047ba0000\t8664\tMicrosoft.UI.Xaml.2.8\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 77,
+      "path": "00000009\t0001096b42cd0000\t000a000055f00000\t8664\tMicrosoft.WindowsFeedbackHub\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 78,
+      "path": "00000009\t0004000017d80000\t000a00004a430000\t8664\tMicrosoft.MicrosoftStickyNotes\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 79,
+      "path": "00000009\t000a096959a70000\t000a0000585d0000\t8664\tMicrosoft.GetHelp\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 80,
+      "path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\133.0.3065.92\\msedgewebview2.exe",
+      "last_modified": "2025-02-27 06:50:41 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 81,
+      "path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\133.0.3065.92\\Installer\\setup.exe",
+      "last_modified": "2025-03-07 18:47:31 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 82,
+      "path": "C:\\Program Files (x86)\\Microsoft\\EdgeUpdate\\Install\\{1E363C84-6EB9-4B92-ACC2-441A1911729E}\\EDGEMITMP_DDE88.tmp\\setup.exe",
+      "last_modified": "2025-03-07 18:47:31 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 83,
+      "path": "C:\\Program Files (x86)\\Microsoft\\EdgeUpdate\\Install\\{1E363C84-6EB9-4B92-ACC2-441A1911729E}\\MicrosoftEdge_X64_133.0.3065.92.exe",
+      "last_modified": "2025-03-07 18:47:19 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 84,
+      "path": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\134.0.3124.51\\Installer\\setup.exe",
+      "last_modified": "2025-03-07 18:45:57 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 85,
+      "path": "C:\\Program Files (x86)\\Microsoft\\EdgeUpdate\\Install\\{AD9A30CD-C639-4D03-B8E2-38561FB9211D}\\EDGEMITMP_0271D.tmp\\setup.exe",
+      "last_modified": "2025-03-07 18:45:57 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 86,
+      "path": "C:\\Program Files (x86)\\Microsoft\\EdgeUpdate\\Install\\{AD9A30CD-C639-4D03-B8E2-38561FB9211D}\\MicrosoftEdge_X64_134.0.3124.51.exe",
+      "last_modified": "2025-03-07 18:45:44 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 87,
+      "path": "00000000\t0fa0051d08080000\t000c000000000000\t8664\tMicrosoft.WindowsAppRuntime.1.4\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 88,
+      "path": "00000009\t0fa0051d08080000\t000c000000000000\t8664\tMicrosoft.WindowsAppRuntime.1.4\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 89,
+      "path": "C:\\Users\\Robert Paulson\\AppData\\Local\\Microsoft\\OneDrive\\23.081.0416.0001\\FileCoAuth.exe",
+      "last_modified": "2025-03-03 22:33:07 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 90,
+      "path": "C:\\WINDOWS\\system32\\backgroundTaskHost.exe",
+      "last_modified": "2024-04-01 07:22:11 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 91,
+      "path": "00000000\t000e000083c00000\t000a0000273a0000\t8664\tMicrosoft.VCLibs.140.00.UWPDesktop\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 92,
+      "path": "00000009\t000e000083c00000\t000a0000273a0000\t8664\tMicrosoft.VCLibs.140.00.UWPDesktop\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 93,
+      "path": "00000009\t0001001827110000\t000a00003fab0000\t8664\tMicrosoft.Xbox.TCUI\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 94,
+      "path": "C:\\WINDOWS\\SoftwareDistribution\\Download\\Install\\AM_Delta.exe",
+      "last_modified": "2025-03-07 18:40:59 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 95,
+      "path": "C:\\WINDOWS\\SoftwareDistribution\\Download\\Install\\AM_Base.exe",
+      "last_modified": "2025-03-07 18:42:31 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 96,
+      "path": "00000000\t0002000273480000\t000a000027410000\t8664\tMicrosoft.NET.Native.Framework.2.2\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 97,
+      "path": "C:\\WINDOWS\\system32\\MpSigStub.exe",
+      "last_modified": "2025-03-07 18:40:33 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 98,
+      "path": "C:\\WINDOWS\\SoftwareDistribution\\Download\\Install\\AM_Engine.exe",
+      "last_modified": "2025-03-07 18:40:33 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 99,
+      "path": "C:\\WINDOWS\\SoftwareDistribution\\Download\\Install\\MpSigStub.exe",
+      "last_modified": "2025-03-07 18:40:33 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 100,
+      "path": "00000000\t000200026fbc0000\t000a000027410000\t8664\tMicrosoft.NET.Native.Runtime.2.2\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 101,
+      "path": "00000000\t000e000082ef0000\t000a0000273a0000\t8664\tMicrosoft.VCLibs.140.00\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 102,
+      "path": "00000009\t03e86c3703ee0000\t000a000055f00001\t8664\tMicrosoft.SecHealthUI\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 103,
+      "path": "00000009\t000e000082ef0000\t000a0000273a0000\t8664\tMicrosoft.VCLibs.140.00\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 104,
+      "path": "C:\\WINDOWS\\system32\\MRT.exe",
+      "last_modified": "2025-03-07 18:41:33 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 105,
+      "path": "C:\\WINDOWS\\SoftwareDistribution\\Download\\Install\\Windows-KB890830-x64-V5.132.exe",
+      "last_modified": "2025-03-07 18:41:21 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 106,
+      "path": "\\\\?\\C:\\Windows\\System32\\SecurityHealth\\10.0.27703.1006-0\\SecurityHealthHost.exe",
+      "last_modified": "2025-03-07 18:40:47 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 107,
+      "path": "\\\\?\\C:\\Windows\\System32\\SecurityHealth\\SecurityHealthSetup.exe",
+      "last_modified": "2025-03-07 18:40:35 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 108,
+      "path": "C:\\WINDOWS\\SoftwareDistribution\\Download\\Install\\SecurityHealthSetup.exe",
+      "last_modified": "2025-03-07 18:40:35 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 109,
+      "path": "C:\\WINDOWS\\uus\\AMD64\\wuaucltcore.exe",
+      "last_modified": "2024-09-06 04:03:31 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 110,
+      "path": "C:\\WINDOWS\\System32\\sihclient.exe",
+      "last_modified": "2024-09-06 04:03:33 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 111,
+      "path": "C:\\Program Files (x86)\\Microsoft\\EdgeUpdate\\1.3.195.43\\MicrosoftEdgeUpdateComRegisterShell64.exe",
+      "last_modified": "2025-03-07 18:39:42 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 112,
+      "path": "C:\\Program Files (x86)\\Microsoft\\Temp\\EU3BD6.tmp\\MicrosoftEdgeUpdate.exe",
+      "last_modified": "2025-03-07 18:39:42 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 113,
+      "path": "C:\\Program Files (x86)\\Microsoft\\EdgeUpdate\\Install\\{B5F30730-1B8F-4F35-B3D9-89FEF59AE7AD}\\MicrosoftEdgeUpdateSetup_X86_1.3.195.43.exe",
+      "last_modified": "2025-03-07 18:39:40 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 114,
+      "path": "C:\\Users\\Robert Paulson\\AppData\\Local\\Microsoft\\OneDrive\\OneDriveStandaloneUpdater.exe",
+      "last_modified": "2025-03-03 22:33:10 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 115,
+      "path": "C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+      "last_modified": "2024-04-01 07:22:31 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 116,
+      "path": "00000009\t0001001527880000\t0000000000000000\t8664\tMicrosoft.DesktopAppInstaller\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 117,
+      "path": "C:\\Program Files\\WindowsApps\\Microsoft.DesktopAppInstaller_1.21.10120.0_x64__8wekyb3d8bbwe\\WindowsPackageManagerServer.exe",
+      "last_modified": "2024-04-01 08:34:22 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 118,
+      "path": "C:\\WINDOWS\\system32\\compattelrunner.exe",
+      "last_modified": "2024-09-06 04:02:34 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 119,
+      "path": "C:\\WINDOWS\\System32\\wsqmcons.exe",
+      "last_modified": "2024-04-01 07:22:10 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 120,
+      "path": "C:\\WINDOWS\\system32\\sc.exe",
+      "last_modified": "2025-03-07 18:54:35 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 121,
+      "path": "C:\\Windows\\SystemApps\\Microsoft.LockApp_cw5n1h2txyewy\\Application",
+      "last_modified": "2025-03-03 22:23:15 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 122,
+      "path": "C:\\WINDOWS\\system32\\SystemSettingsAdminFlows.exe",
+      "last_modified": "2024-09-06 04:03:25 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 123,
+      "path": "C:\\WINDOWS\\system32\\ApplicationFrameHost.exe",
+      "last_modified": "2025-03-07 18:54:36 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 124,
+      "path": "0000000b\t000a0000000803e8\t000a000065f40000\t8664\twindows.immersivecontrolpanel\tcw5n1h2txyewy\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 125,
+      "path": "C:\\Windows\\ImmersiveControlPanel\\SystemSettings.exe",
+      "last_modified": "2024-09-06 04:02:48 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 126,
+      "path": "00000009\t000b090800120000\t0000000000000000\t8664\tMicrosoft.WindowsNotepad\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 127,
+      "path": "C:\\WINDOWS\\system32\\HOSTNAME.EXE",
+      "last_modified": "2024-09-06 04:03:26 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 128,
+      "path": "C:\\Program Files\\WindowsApps\\Microsoft.WindowsTerminal_1.18.10301.0_x64__8wekyb3d8bbwe\\WindowsTerminal.exe",
+      "last_modified": "2024-04-01 08:32:51 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 129,
+      "path": "00000009\t00010012283d0000\t0000000000000000\t8664\tMicrosoft.WindowsTerminal\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 130,
+      "path": "C:\\Program Files\\WindowsApps\\Microsoft.WindowsTerminal_1.18.10301.0_x64__8wekyb3d8bbwe\\OpenConsole.exe",
+      "last_modified": "2024-04-01 08:32:51 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 131,
+      "path": "C:\\WINDOWS\\system32\\ipconfig.exe",
+      "last_modified": "2024-04-01 07:22:16 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 132,
+      "path": "C:\\Windows\\Microsoft.NET\\Framework\\v4.0.30319\\mscorsvw.exe",
+      "last_modified": "2024-09-06 03:57:25 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 133,
+      "path": "\\\\?\\C:\\Windows\\System32\\SecurityHealthHost.exe",
+      "last_modified": "2024-09-06 04:03:39 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 134,
+      "path": "C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\mscorsvw.exe",
+      "last_modified": "2024-09-06 03:57:25 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 135,
+      "path": "C:\\Windows\\Microsoft.NET\\Framework\\v4.0.30319\\ngen.exe",
+      "last_modified": "2024-09-06 03:57:25 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 136,
+      "path": "C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\ngen.exe",
+      "last_modified": "2024-09-06 03:57:25 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 137,
+      "path": "C:\\WINDOWS\\system32\\defrag.exe",
+      "last_modified": "2024-09-06 04:02:36 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 138,
+      "path": "C:\\Windows\\Microsoft.NET\\Framework\\v4.0.30319\\NGenTask.exe",
+      "last_modified": "2024-04-01 07:22:31 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 139,
+      "path": "C:\\Windows\\Microsoft.NET\\Framework64\\v4.0.30319\\NGenTask.exe",
+      "last_modified": "2024-04-01 07:22:28 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 140,
+      "path": "C:\\WINDOWS\\system32\\UCPDMgr.exe",
+      "last_modified": "2024-09-06 04:03:29 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 141,
+      "path": "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\122.0.2365.106\\msedgewebview2.exe",
+      "last_modified": "2024-03-21 07:19:15 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 142,
+      "path": "C:\\Program Files\\WindowsApps\\MicrosoftWindows.Client.WebExperience_424.1301.270.9_x64__cw5n1h2txyewy\\Dashboard\\widgetservice.exe",
+      "last_modified": "2024-04-01 08:35:37 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 143,
+      "path": "C:\\Program Files\\WindowsApps\\Microsoft.MicrosoftOfficeHub_18.2308.1034.0_x64__8wekyb3d8bbwe\\Application",
+      "last_modified": "2025-03-03 22:23:45 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 144,
+      "path": "00000009\t00120904040a0000\t0000000000000000\t8664\tMicrosoft.MicrosoftOfficeHub\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 145,
+      "path": "C:\\Program Files\\WindowsApps\\Microsoft.YourPhone_0.24012.105.0_x64__8wekyb3d8bbwe\\Application",
+      "last_modified": "2025-03-03 22:24:12 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 146,
+      "path": "00000009\t00005dcc00690000\t0000000000000000\t8664\tMicrosoft.YourPhone\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 147,
+      "path": "C:\\Program Files\\WindowsApps\\MicrosoftWindows.CrossDevice_0.23101.22.0_x64__cw5n1h2txyewy\\Application",
+      "last_modified": "2025-03-03 22:24:32 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 148,
+      "path": "00000009\t00005a3d00160000\t0000000000000000\t8664\tMicrosoftWindows.CrossDevice\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 149,
+      "path": "C:\\WINDOWS\\system32\\vssvc.exe",
+      "last_modified": "2025-03-07 18:54:51 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 150,
+      "path": "C:\\WINDOWS\\system32\\wbem\\WmiApSrv.exe",
+      "last_modified": "2025-03-07 18:54:54 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 151,
+      "path": "C:\\WINDOWS\\System32\\msdtc.exe",
+      "last_modified": "2024-09-06 04:02:34 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 152,
+      "path": "C:\\Program Files\\VMware\\VMware Tools\\VMwareResolutionSet.exe",
+      "last_modified": "2024-05-02 11:08:38 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 153,
+      "path": "C:\\Program Files\\Common Files\\VMware\\Drivers\\vss\\comreg.exe",
+      "last_modified": "2024-05-02 11:13:02 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 154,
+      "path": "C:\\Program Files\\VMware\\VMware Tools\\vmtoolsd.exe",
+      "last_modified": "2024-05-02 11:07:06 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 155,
+      "path": "C:\\WINDOWS\\system32\\WerFault.exe",
+      "last_modified": "2024-09-06 04:02:43 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 156,
+      "path": "C:\\WINDOWS\\system32\\vm3dservice.exe",
+      "last_modified": "2024-05-02 11:14:14 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 157,
+      "path": "C:\\WINDOWS\\syswow64\\WOWReg32.exe",
+      "last_modified": "2024-09-06 04:03:21 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 158,
+      "path": "C:\\Program Files\\VMware\\VMware Tools\\VMware VGAuth\\VGAuthService.exe",
+      "last_modified": "2024-05-02 10:29:06 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 159,
+      "path": "C:\\Windows\\syswow64\\MsiExec.exe",
+      "last_modified": "2024-09-06 04:02:49 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 160,
+      "path": "C:\\Windows\\Temp\\{1D03B2F4-CC9D-4010-A19F-BBFFB3B11665}\\.be\\VC_redist.x64.exe",
+      "last_modified": "2025-03-03 22:33:56 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 161,
+      "path": "C:\\Windows\\Temp\\{F26AFE60-88C0-4F8C-946E-8EC6A328BD90}\\.cr\\vcredist_x64.exe",
+      "last_modified": "2025-03-03 22:33:56 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 162,
+      "path": "C:\\Users\\ROBERT~1\\AppData\\Local\\Temp\\{6070BE95-B84D-40FE-8ABD-C70B59F5A164}~setup\\vcredist_x64.exe",
+      "last_modified": "2025-03-03 22:33:51 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 163,
+      "path": "C:\\Users\\Robert Paulson\\AppData\\Local\\Temp\\{6070BE95-B84D-40FE-8ABD-C70B59F5A164}~setup\\vcredist_x64.exe",
+      "last_modified": "2025-03-03 22:33:51 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 164,
+      "path": "C:\\WINDOWS\\system32\\msiexec.exe",
+      "last_modified": "2024-09-06 04:02:49 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 165,
+      "path": "C:\\Windows\\Temp\\{BF9A5FEF-3863-4689-BC0C-36277499682F}\\.be\\VC_redist.x86.exe",
+      "last_modified": "2025-03-03 22:33:53 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 166,
+      "path": "C:\\Windows\\Temp\\{7DF6E08A-8F2B-417B-8521-39AF6985EB05}\\.cr\\vcredist_x86.exe",
+      "last_modified": "2025-03-03 22:33:52 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 167,
+      "path": "C:\\Users\\ROBERT~1\\AppData\\Local\\Temp\\{6070BE95-B84D-40FE-8ABD-C70B59F5A164}~setup\\vcredist_x86.exe",
+      "last_modified": "2025-03-03 22:33:51 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 168,
+      "path": "C:\\Users\\Robert Paulson\\AppData\\Local\\Temp\\{6070BE95-B84D-40FE-8ABD-C70B59F5A164}~setup\\vcredist_x86.exe",
+      "last_modified": "2025-03-03 22:33:51 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 169,
+      "path": "C:\\WINDOWS\\system32\\appidcertstorecheck.exe",
+      "last_modified": "2025-03-07 18:53:31 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 170,
+      "path": "SIGN.MEDIA=35EA298 setup64.exe",
+      "last_modified": "2024-05-02 10:35:42 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 171,
+      "path": "C:\\Windows\\SystemApps\\ShellExperienceHost_cw5n1h2txyewy\\Application",
+      "last_modified": "2025-03-07 19:09:20 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 172,
+      "path": "C:\\Users\\Robert Paulson\\AppData\\Local\\Microsoft\\OneDrive\\23.081.0416.0001\\Microsoft.SharePoint.exe",
+      "last_modified": "2025-03-03 22:33:09 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 173,
+      "path": "C:\\Users\\Robert Paulson\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe",
+      "last_modified": "2025-03-03 22:33:09 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 174,
+      "path": "C:\\Users\\Robert Paulson\\AppData\\Local\\Microsoft\\OneDrive\\23.081.0416.0001\\FileSyncConfig.exe",
+      "last_modified": "2025-03-03 22:33:08 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 175,
+      "path": "C:\\Windows\\System32\\OneDriveSetup.exe",
+      "last_modified": "2024-04-01 08:03:46 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 176,
+      "path": "C:\\WINDOWS\\system32\\SecurityHealthService.exe",
+      "last_modified": "2025-03-07 18:55:07 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 177,
+      "path": "C:\\Windows\\System32\\SecurityHealthSystray.exe",
+      "last_modified": "2025-03-07 18:55:06 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 178,
+      "path": "0000000b\t007a0000093d006a\t0000000000000000\t8664\tMicrosoft.MicrosoftEdge.Stable\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 179,
+      "path": "0000000b\t007a0000093d006a\t000a000055f00000\t8664\tMicrosoft.MicrosoftEdge.Stable\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 180,
+      "path": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\122.0.2365.106\\identity_helper.exe",
+      "last_modified": "2024-03-21 07:19:30 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 181,
+      "path": "C:\\Windows\\System32\\Dism\\dismhost.exe",
+      "last_modified": "2024-09-06 04:02:36 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 182,
+      "path": "C:\\Program Files\\WindowsApps\\Microsoft.WindowsStore_22401.1400.6.0_x64__8wekyb3d8bbwe\\Application",
+      "last_modified": "2025-03-03 22:24:06 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 183,
+      "path": "00000009\t5781057800060000\t0000000000000000\t8664\tMicrosoft.WindowsStore\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 184,
+      "path": "C:\\WINDOWS\\System32\\mobsync.exe",
+      "last_modified": "2024-09-06 04:02:55 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 185,
+      "path": "C:\\WINDOWS\\system32\\SecureBootEncodeUEFI.exe",
+      "last_modified": "2024-09-06 04:02:25 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 186,
+      "path": "C:\\WINDOWS\\system32\\ClipRenew.exe",
+      "last_modified": "2025-03-07 18:53:19 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 187,
+      "path": "C:\\Windows\\SystemApps\\NcsiUwpApp_8wekyb3d8bbwe\\Application",
+      "last_modified": "2025-03-03 22:23:24 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 188,
+      "path": "C:\\Windows\\System32\\fsquirt.exe",
+      "last_modified": "2025-03-07 18:53:39 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 189,
+      "path": "C:\\Windows\\SystemApps\\MicrosoftWindows.Client.OOBE_cw5n1h2txyewy\\Application",
+      "last_modified": "2025-03-03 22:23:23 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 190,
+      "path": "C:\\WINDOWS\\system32\\OOBEFodSetup.exe",
+      "last_modified": "2024-09-06 04:03:00 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 191,
+      "path": "\\\\?\\C:\\WINDOWS\\system32\\wbem\\WMIADAP.EXE",
+      "last_modified": "2025-03-07 18:54:54 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 192,
+      "path": "0000000b\t0000000400020000\t000a00004a610000\t8664\tMicrosoft.Copilot\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 193,
+      "path": "C:\\Windows\\SystemApps\\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\\Application",
+      "last_modified": "2025-03-07 19:09:20 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 194,
+      "path": "C:\\Windows\\SystemApps\\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\\Application",
+      "last_modified": "2025-03-07 19:09:22 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 195,
+      "path": "C:\\Windows\\System32\\ie4uinit.exe",
+      "last_modified": "2025-03-07 18:54:00 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 196,
+      "path": "C:\\Windows\\System32\\tzsync.exe",
+      "last_modified": "2024-09-06 04:03:27 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 197,
+      "path": "C:\\Windows\\System32\\unregmp2.exe",
+      "last_modified": "2024-03-31 21:39:00 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 198,
+      "path": "C:\\Windows\\System32\\smartscreen.exe",
+      "last_modified": "2025-03-07 18:54:38 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 199,
+      "path": "C:\\WINDOWS\\system32\\runonce.exe",
+      "last_modified": "2025-03-07 18:54:25 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 200,
+      "path": "C:\\WINDOWS\\system32\\wermgr.exe",
+      "last_modified": "2025-03-07 18:53:53 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 201,
+      "path": "C:\\Windows\\System32\\oobe\\UserOOBEBroker.exe",
+      "last_modified": "2025-03-07 18:54:19 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 202,
+      "path": "C:\\WINDOWS\\System32\\SLUI.exe",
+      "last_modified": "2025-03-07 18:54:34 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 203,
+      "path": "C:\\WINDOWS\\system32\\SppExtComObj.exe",
+      "last_modified": "2025-03-07 18:54:34 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 204,
+      "path": "C:\\WINDOWS\\SysWOW64\\regsvr32.exe",
+      "last_modified": "2025-03-07 18:54:24 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 205,
+      "path": "C:\\WINDOWS\\system32\\regsvr32.exe",
+      "last_modified": "2025-03-07 18:54:24 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 206,
+      "path": "C:\\WINDOWS\\system32\\appidpolicyconverter.exe",
+      "last_modified": "2025-03-07 18:53:31 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 207,
+      "path": "C:\\WINDOWS\\System32\\BdeUISrv.exe",
+      "last_modified": "2025-03-07 18:54:28 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 208,
+      "path": "C:\\WINDOWS\\System32\\SearchFilterHost.exe",
+      "last_modified": "2025-03-07 18:55:07 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 209,
+      "path": "C:\\WINDOWS\\System32\\SearchProtocolHost.exe",
+      "last_modified": "2025-03-07 18:55:07 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 210,
+      "path": "00000009\t01a80515010e0009\t0000000000000000\t8664\tMicrosoftWindows.Client.WebExperience\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 211,
+      "path": "C:\\Program Files\\WindowsApps\\MicrosoftWindows.Client.WebExperience_424.1301.270.9_x64__cw5n1h2txyewy\\Dashboard\\Widgets.exe",
+      "last_modified": "2024-04-01 08:35:37 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 212,
+      "path": "C:\\Windows\\System32\\shutdown.exe",
+      "last_modified": "2024-04-01 07:22:13 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 213,
+      "path": "C:\\Windows\\System32\\reg.exe",
+      "last_modified": "2024-04-01 07:22:16 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 214,
+      "path": "C:\\WINDOWS\\system32\\cmd.exe",
+      "last_modified": "2025-03-07 18:53:41 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 215,
+      "path": "C:\\WINDOWS\\system32\\consent.exe",
+      "last_modified": "2025-03-07 18:54:07 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 216,
+      "path": "C:\\WINDOWS\\system32\\wlrmdr.exe",
+      "last_modified": "2025-03-07 18:54:54 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 217,
+      "path": "C:\\Windows\\SystemApps\\Microsoft.Windows.OOBENetworkConnectionFlow_cw5n1h2txyewy\\Application",
+      "last_modified": "2025-03-03 22:23:18 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 218,
+      "path": "C:\\WINDOWS\\system32\\lpremove.exe",
+      "last_modified": "2024-09-06 04:02:50 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 219,
+      "path": "C:\\WINDOWS\\uus\\AMD64\\MoNotificationUx.exe",
+      "last_modified": "2025-03-07 18:54:49 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 220,
+      "path": "C:\\WINDOWS\\uus\\AMD64\\MoUsoCoreWorker.exe",
+      "last_modified": "2025-03-07 18:54:49 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 221,
+      "path": "C:\\WINDOWS\\system32\\usoclient.exe",
+      "last_modified": "2025-03-07 18:54:49 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 222,
+      "path": "C:\\WINDOWS\\system32\\AUDIODG.EXE",
+      "last_modified": "2025-03-07 18:53:34 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 223,
+      "path": "0000000b\t000a000065f40001\t000a000065f40000\t8664\tMicrosoft.Windows.CloudExperienceHost\tcw5n1h2txyewy\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 224,
+      "path": "C:\\Windows\\SystemApps\\Microsoft.Windows.CloudExperienceHost_cw5n1h2txyewy\\Application",
+      "last_modified": "2025-03-03 22:23:17 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 225,
+      "path": "C:\\Windows\\SystemApps\\Microsoft.Windows.ContentDeliveryManager_cw5n1h2txyewy\\Application",
+      "last_modified": "2025-03-07 19:07:24 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 226,
+      "path": "C:\\Windows\\System32\\RuntimeBroker.exe",
+      "last_modified": "2025-03-07 18:53:41 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 227,
+      "path": "C:\\WINDOWS\\system32\\rundll32.exe",
+      "last_modified": "2025-03-07 18:54:25 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 228,
+      "path": "C:\\Windows\\SystemApps\\Microsoft.AAD.BrokerPlugin_cw5n1h2txyewy\\Application",
+      "last_modified": "2025-03-07 19:07:24 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 229,
+      "path": "C:\\Windows\\System32\\CloudExperienceHostBroker.exe",
+      "last_modified": "2024-09-06 04:02:25 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 230,
+      "path": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+      "last_modified": "2025-03-05 19:00:46 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 231,
+      "path": "C:\\WINDOWS\\Explorer.EXE",
+      "last_modified": "2025-03-07 18:53:53 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 232,
+      "path": "C:\\Windows\\System32\\ShellHost.exe",
+      "last_modified": "2025-03-07 18:54:36 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 233,
+      "path": "C:\\WINDOWS\\system32\\userinit.exe",
+      "last_modified": "2025-03-07 18:54:50 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 234,
+      "path": "C:\\WINDOWS\\system32\\MDMAgent.exe",
+      "last_modified": "2024-09-06 04:02:51 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 235,
+      "path": "C:\\WINDOWS\\system32\\sihost.exe",
+      "last_modified": "2025-03-07 18:54:38 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 236,
+      "path": "C:\\WINDOWS\\system32\\LogonUI.exe",
+      "last_modified": "2025-03-07 18:53:35 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 237,
+      "path": "C:\\WINDOWS\\system32\\dxgiadaptercache.exe",
+      "last_modified": "2025-03-07 18:53:51 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 238,
+      "path": "C:\\WINDOWS\\system32\\MdmDiagnosticsTool.exe",
+      "last_modified": "2024-09-06 04:02:43 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 239,
+      "path": "C:\\WINDOWS\\system32\\devicecensus.exe",
+      "last_modified": "2024-09-06 04:02:37 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 240,
+      "path": "C:\\WINDOWS\\system32\\sdbinst.exe",
+      "last_modified": "2025-03-07 18:53:32 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 241,
+      "path": "C:\\$Windows.~BT\\Sources\\SetupHost.exe",
+      "last_modified": "2024-09-06 05:27:35 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 242,
+      "path": "C:\\WINDOWS\\winsxs\\amd64_microsoft-windows-servicingstack_31bf3856ad364e35_10.0.26100.1738_none_a5031b637767a4e7\\TiWorker.exe",
+      "last_modified": "2024-08-31 04:49:14 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 243,
+      "path": "C:\\WINDOWS\\system32\\SearchIndexer.exe",
+      "last_modified": "2025-03-07 18:55:07 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 244,
+      "path": "C:\\WINDOWS\\system32\\utilman.exe",
+      "last_modified": "2024-09-06 04:03:29 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 245,
+      "path": "C:\\WINDOWS\\system32\\ctfmon.exe",
+      "last_modified": "2025-03-07 18:54:45 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 246,
+      "path": "C:\\WINDOWS\\system32\\oobe\\FirstLogonAnim.exe",
+      "last_modified": "2024-04-01 07:22:12 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 247,
+      "path": "C:\\WINDOWS\\system32\\DllHost.exe",
+      "last_modified": "2024-09-06 04:02:34 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 248,
+      "path": "C:\\WINDOWS\\system32\\mcbuilder.exe",
+      "last_modified": "2024-09-06 04:02:55 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 249,
+      "path": "C:\\WINDOWS\\system32\\oobe\\msoobe.exe",
+      "last_modified": "2024-09-06 04:03:00 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 250,
+      "path": "C:\\WINDOWS\\system32\\oobe\\oobeldr.exe",
+      "last_modified": "2024-09-06 04:02:25 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 251,
+      "path": "C:\\WINDOWS\\system32\\provtool.exe",
+      "last_modified": "2024-04-01 07:22:08 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 252,
+      "path": "00000009\t00005a3d00160000\t000a0000585d0000\t8664\tMicrosoftWindows.CrossDevice\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 253,
+      "path": "00000009\t01a80515010e0009\t000a00007fff0000\t8664\tMicrosoftWindows.Client.WebExperience\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 254,
+      "path": "00000009\t000b090800080000\t000a000055f0015a\t8664\tMicrosoft.ZuneMusic\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 255,
+      "path": "00000009\t00005dcc00690000\t000a0000585d0000\t8664\tMicrosoft.YourPhone\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 256,
+      "path": "00000009\t000c006e3a9a0000\t000a000045630000\t8664\tMicrosoft.XboxIdentityProvider\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 257,
+      "path": "00000009\t00010012283d0000\t000a0000585d0000\t8664\tMicrosoft.WindowsTerminal\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 258,
+      "path": "00000009\t5781057800060000\t000a0000585d0000\t8664\tMicrosoft.WindowsStore\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 259,
+      "path": "00000009\t00010000004c0000\t000a000055f00000\t8664\tMicrosoft.WindowsSoundRecorder\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 260,
+      "path": "00000009\t000b090800120000\t000a000055f00000\t8664\tMicrosoft.WindowsNotepad\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 261,
+      "path": "00000009\t000109614f1d0000\t000a000055f00000\t8664\tMicrosoft.WindowsFeedbackHub\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 262,
+      "path": "00000009\t07e7090800030000\t000a000055f00000\t8664\tMicrosoft.WindowsCamera\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 263,
+      "path": "00000009\t000b090700000000\t000a000055f00000\t8664\tMicrosoft.WindowsCalculator\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 264,
+      "path": "00000009\t0001000000bc0000\t000a0000585d0000\t8664\tMicrosoft.WindowsAlarms\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 265,
+      "path": "00000009\t00185dca714b0000\t000a0000585d0000\t8664\tMicrosoft.Windows.Photos\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 266,
+      "path": "00000009\t00010000f5d30000\t000a0000585d0000\t8664\tMicrosoft.WebMediaExtensions\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 267,
+      "path": "00000009\t00000068f3d50000\t000a00004a610000\t8664\tMicrosoft.Todos\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 268,
+      "path": "00000009\t5728057800060000\t000a000047ba0000\t8664\tMicrosoft.StorePurchaseApp\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 269,
+      "path": "00000009\t03e865f400010000\t000a000055f00001\t8664\tMicrosoft.SecHealthUI\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 270,
+      "path": "00000009\t000b090300340000\t000a000055f00000\t8664\tMicrosoft.ScreenSketch\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 271,
+      "path": "00000009\t000b08fe00140000\t000a000055f00000\t8664\tMicrosoft.Paint\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 272,
+      "path": "00000009\t0004000011fa0000\t000a00004a430000\t8664\tMicrosoft.MicrosoftStickyNotes\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 273,
+      "path": "00000009\t000400130c760000\t000a00004a610000\t8664\tMicrosoft.MicrosoftSolitaireCollection\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 274,
+      "path": "C:\\WINDOWS\\system32\\ByteCodeGenerator.exe",
+      "last_modified": "2024-09-06 04:02:29 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 275,
+      "path": "00000009\t00120904040a0000\t000a00004a610000\t8664\tMicrosoft.MicrosoftOfficeHub\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 276,
+      "path": "00000009\t000a08fe29690000\t000a000055f00000\t8664\tMicrosoft.GetHelp\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 277,
+      "path": "00000009\t09620384001c0000\t000a00004a430000\t8664\tMicrosoft.GamingApp\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 278,
+      "path": "00000009\t0001001527880000\t000a000062200000\t8664\tMicrosoft.DesktopAppInstaller\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 279,
+      "path": "00000009\t0003000200090000\t000a00004a430000\t8664\tMicrosoft.BingWeather\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 280,
+      "path": "00000009\t0001000000020000\t000a00004a430000\t8664\tMicrosoft.BingNews\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 281,
+      "path": "00000009\t000e000077f00000\t000a0000273a0000\t8664\tMicrosoft.VCLibs.140.00\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 282,
+      "path": "00000009\t0008090675310000\t000a000047ba0000\t8664\tMicrosoft.UI.Xaml.2.8\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 283,
+      "path": "00000009\t000e000077f00000\t000a0000273a0000\t8664\tMicrosoft.VCLibs.140.00.UWPDesktop\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 284,
+      "path": "00000009\t0002000273480000\t000a000027410000\t8664\tMicrosoft.NET.Native.Framework.2.2\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 285,
+      "path": "00000009\t000200026fbc0000\t000a000027410000\t8664\tMicrosoft.NET.Native.Runtime.2.2\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 286,
+      "path": "00000009\t0bb803a607700000\t000c000000000000\t8664\tMicrosoft.WindowsAppRuntime.1.3\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 287,
+      "path": "0000000b\t0006000200030000\t000c000000000000\t8664\tWindows.PrintDialog\tcw5n1h2txyewy\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 288,
+      "path": "0000000b\t000a0000000803e8\t000a000065f40001\t8664\twindows.immersivecontrolpanel\tcw5n1h2txyewy\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 289,
+      "path": "0000000b\t000a00004c7c03e8\t000a000042990000\t8664\tWindows.CBSPreview\tcw5n1h2txyewy\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 290,
+      "path": "0000000b\t03e8622803e80000\t03e865f400010000\t8664\tNcsiUwpApp\t8wekyb3d8bbwe\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 291,
+      "path": "0000000b\t000a000065f40001\t000a000065f40001\t8664\tMicrosoftWindows.UndockedDevKit\tcw5n1h2txyewy\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 292,
+      "path": "00000009\t03e865f406ce0000\t000a00007fff0000\t8664\tMicrosoftWindows.LKG.Search\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 293,
+      "path": "00000009\t03e865f406ce0000\t000a00007fff0000\t8664\tMicrosoftWindows.LKG.IrisService\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 294,
+      "path": "00000009\t03e865f406ce0000\t000a00007fff0000\t8664\tMicrosoftWindows.LKG.AccountsService\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 295,
+      "path": "00000009\t03e865f400040000\t000a00007fff0000\t8664\tMicrosoftWindows.Client.Photon\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 296,
+      "path": "00000009\t03e865f400020000\t000a00007fff0000\t8664\tMicrosoftWindows.Client.OOBE\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 297,
+      "path": "00000009\t03e865f400030000\t000a00007fff0000\t8664\tMicrosoftWindows.Client.FileExp\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 298,
+      "path": "00000009\t03e865f400130000\t000a00007fff0000\t8664\tMicrosoftWindows.Client.Core\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 299,
+      "path": "00000009\t03e865f400120000\t000a00007fff0000\t8664\tMicrosoftWindows.Client.CBS\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 300,
+      "path": "00000009\t03e865f4001d0000\t000a00007fff0000\t8664\tMicrosoftWindows.Client.AIX\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 301,
+      "path": "0000000b\t03e8622803e80000\t000a000000000000\t8664\tMicrosoft.XboxGameCallableUI\tcw5n1h2txyewy\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 302,
+      "path": "00000009\t138900b806470000\t000c000000000000\t8664\tMicrosoft.WindowsAppRuntime.CBS\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 303,
+      "path": "0000000b\t000a000065f40001\t000a000065f40001\t8664\tMicrosoft.Windows.XGpuEjectDialog\tcw5n1h2txyewy\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 304,
+      "path": "0000000b\t000a000065f40515\t000a000065f40515\t8664\tMicrosoft.Windows.StartMenuExperienceHost\tcw5n1h2txyewy\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 305,
+      "path": "0000000b\t000a000065f40515\t000a000065f40515\t8664\tMicrosoft.Windows.ShellExperienceHost\tcw5n1h2txyewy\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 306,
+      "path": "0000000b\t000a000065f40001\t000c000000000000\t8664\tMicrosoft.Windows.SecureAssessmentBrowser\tcw5n1h2txyewy\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 307,
+      "path": "0000000b\t0001000000020000\t000c000000000000\t8664\tMicrosoft.Windows.PrintQueueActionCenter\tcw5n1h2txyewy\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 308,
+      "path": "0000000b\t03e8623403e90000\t000a000000000000\t8664\tMicrosoft.Windows.PinningConfirmationDialog\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 309,
+      "path": "0000000b\t000a000065f40001\t000a000065f40001\t8664\tMicrosoft.Windows.PeopleExperienceHost\tcw5n1h2txyewy\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 310,
+      "path": "0000000b\t03e8622803e80000\t000a000000000000\t8664\tMicrosoft.Windows.ParentalControls\tcw5n1h2txyewy\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 311,
+      "path": "0000000b\t000a0000533603e8\t000c000000000000\t8664\tMicrosoft.Windows.OOBENetworkConnectionFlow\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 312,
+      "path": "0000000b\t000a0000533603e8\t000c000000000000\t8664\tMicrosoft.Windows.OOBENetworkCaptivePortal\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 313,
+      "path": "0000000b\t000a000065f40001\t000a0000452b0000\t8664\tMicrosoft.Windows.NarratorQuickStart\t8wekyb3d8bbwe\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 314,
+      "path": "0000000b\t000a000065f40001\t000a000000000000\t8664\tMicrosoft.Windows.ContentDeliveryManager\tcw5n1h2txyewy\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 315,
+      "path": "0000000b\t000a000065f40001\t000b000000000000\t8664\tMicrosoft.Windows.CloudExperienceHost\tcw5n1h2txyewy\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 316,
+      "path": "0000000b\t000a00004c7c03e8\t000c000000000000\t8664\tMicrosoft.Windows.CapturePicker\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 317,
+      "path": "00000009\t0001023c08ce0000\t000c000000000000\t8664\tMicrosoft.Windows.AugLoop.CBS\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 318,
+      "path": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\122.0.2365.106\\Installer\\setup.exe",
+      "last_modified": "2024-03-25 22:23:17 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 319,
+      "path": "0000000b\t03e8622803e80000\t000a000000000000\t8664\tMicrosoft.Windows.AssignedAccessLockApp\tcw5n1h2txyewy\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 320,
+      "path": "0000000b\t03e8622803e80000\t000a000000000000\t8664\tMicrosoft.Windows.Apprep.ChxApp\tcw5n1h2txyewy\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 321,
+      "path": "0000000b\t000a000065f40001\t000b000000000000\t8664\tMicrosoft.Win32WebViewHost\tcw5n1h2txyewy\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 322,
+      "path": "C:\\Program Files (x86)\\Microsoft\\EdgeUpdate\\1.3.185.27\\MicrosoftEdgeUpdateComRegisterShell64.exe",
+      "last_modified": "2024-03-25 22:23:04 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 323,
+      "path": "C:\\Program Files\\Windows Defender\\NisSrv.exe",
+      "last_modified": "2024-04-01 07:22:07 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 324,
+      "path": "00000009\t0009090727120000\t000a000047ba0000\t8664\tMicrosoft.UI.Xaml.CBS\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 325,
+      "path": "0000000b\t03e8622803e80000\t000c000000000000\t8664\tMicrosoft.MicrosoftEdgeDevToolsClient\t8wekyb3d8bbwe\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 326,
+      "path": "C:\\Program Files\\Windows Defender\\MpCmdRun.exe",
+      "last_modified": "2024-04-01 07:22:42 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 327,
+      "path": "0000000b\t000a000065f40515\t000a000000000000\t8664\tMicrosoft.LockApp\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 328,
+      "path": "0000000b\t000a000065f4047e\t000a000038390000\t8664\tMicrosoft.ECApp\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 329,
+      "path": "0000000b\t000a00004c8b03e9\t000c000000000000\t8664\tMicrosoft.CredDialogHost\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 330,
+      "path": "0000000b\t000a00004c8303e8\t000c000000000000\t8664\tMicrosoft.BioEnrollment\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 331,
+      "path": "0000000b\t000a000065f40001\t000a000038390000\t8664\tMicrosoft.AsyncTextService\t8wekyb3d8bbwe\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 332,
+      "path": "0000000b\t000a000065f40001\t000a000065f40001\t8664\tMicrosoft.AccountsControl\tcw5n1h2txyewy\t",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 333,
+      "path": "0000000b\t03e84c7c03e80000\t000a0000295b0000\t8664\tMicrosoft.AAD.BrokerPlugin\tcw5n1h2txyewy\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 334,
+      "path": "0000000b\t000a000065f40001\t000a000065f40001\t8664\tF46D4000-FD22-4DB4-AC8E-4E1DDDE828FE\tcw5n1h2txyewy\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 335,
+      "path": "0000000b\t000a00004cb803e8\t000c000000000000\t8664\tE2A4F912-2574-4A75-9BB0-0D023378592B\tcw5n1h2txyewy\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 336,
+      "path": "0000000b\t000a000065f40001\t000a000042ee0000\t8664\tc5e2524a-ea46-4f67-841f-6a9465d9d515\tcw5n1h2txyewy\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 337,
+      "path": "0000000b\t000a00004cb803e8\t000c000000000000\t8664\t1527c705-839a-4832-9118-54d4Bd6a0c89\tcw5n1h2txyewy\tneutral",
+      "last_modified": null,
+      "status": "partial"
+    },
+    {
+      "index": 338,
+      "path": "C:\\WINDOWS\\system32\\DrvInst.exe",
+      "last_modified": "2025-03-07 18:53:29 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 339,
+      "path": "C:\\WINDOWS\\system32\\taskhostw.exe",
+      "last_modified": "2025-03-07 18:54:43 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 340,
+      "path": "C:\\WINDOWS\\System32\\AggregatorHost.exe",
+      "last_modified": "2025-03-07 18:54:48 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 341,
+      "path": "C:\\Program Files (x86)\\Microsoft\\EdgeUpdate\\MicrosoftEdgeUpdate.exe",
+      "last_modified": "2024-03-25 22:23:04 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 342,
+      "path": "C:\\WINDOWS\\system32\\wevtutil.exe",
+      "last_modified": "2024-09-06 04:02:43 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 343,
+      "path": "C:\\WINDOWS\\system32\\taskkill.exe",
+      "last_modified": "2024-04-01 07:22:17 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 344,
+      "path": "C:\\WINDOWS\\system32\\wbem\\mofcomp.exe",
+      "last_modified": "2024-09-06 04:03:31 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 345,
+      "path": "C:\\Program Files\\Windows Defender\\MsMpEng.exe",
+      "last_modified": "2024-04-01 07:22:48 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 346,
+      "path": "C:\\WINDOWS\\System32\\spoolsv.exe",
+      "last_modified": "2025-03-07 18:54:22 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 347,
+      "path": "C:\\WINDOWS\\servicing\\TrustedInstaller.exe",
+      "last_modified": "2025-03-07 18:54:46 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 348,
+      "path": "C:\\WINDOWS\\System32\\Upfc.exe",
+      "last_modified": "2025-03-07 18:54:49 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 349,
+      "path": "C:\\WINDOWS\\system32\\secinit.exe",
+      "last_modified": "2024-04-01 07:22:14 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 350,
+      "path": "C:\\WINDOWS\\system32\\oobe\\setup.exe",
+      "last_modified": "2024-09-06 04:03:21 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 351,
+      "path": "C:\\WINDOWS\\system32\\wbem\\wmiprvse.exe",
+      "last_modified": "2025-03-07 18:54:54 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 352,
+      "path": "C:\\WINDOWS\\System32\\vds.exe",
+      "last_modified": "2025-03-07 18:54:51 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 353,
+      "path": "C:\\WINDOWS\\System32\\vdsldr.exe",
+      "last_modified": "2025-03-07 18:54:51 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 354,
+      "path": "C:\\$Windows.~BT\\Sources\\SetupPlatform.exe",
+      "last_modified": "2024-09-06 05:27:35 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 355,
+      "path": "C:\\WINDOWS\\system32\\oobe\\windeploy.exe",
+      "last_modified": "2024-09-06 04:02:25 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 356,
+      "path": "C:\\WINDOWS\\system32\\sppsvc.exe",
+      "last_modified": "2025-03-07 18:54:29 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 357,
+      "path": "C:\\WINDOWS\\system32\\dwm.exe",
+      "last_modified": "2025-03-07 18:53:46 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 358,
+      "path": "C:\\WINDOWS\\system32\\fontdrvhost.exe",
+      "last_modified": "2025-03-07 18:53:56 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 359,
+      "path": "C:\\WINDOWS\\system32\\svchost.exe",
+      "last_modified": "2024-09-06 04:03:21 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 360,
+      "path": "C:\\WINDOWS\\system32\\lsass.exe",
+      "last_modified": "2025-03-07 18:54:07 UTC+0000",
+      "status": "decoded"
+    },
+    {
+      "index": 361,
+      "path": "C:\\WINDOWS\\system32\\services.exe",
+      "last_modified": "2025-03-07 18:54:35 UTC+0000",
+      "status": "decoded"
+    }
+  ]
+}

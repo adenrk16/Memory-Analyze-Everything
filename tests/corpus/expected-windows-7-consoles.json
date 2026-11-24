@@ -1,0 +1,130 @@
+{
+  "consoles": [
+    {
+      "pid": 916,
+      "process_name": "conhost.exe",
+      "address": 4278739456,
+      "command_history_size": 50,
+      "history_buffer_count": 2,
+      "history_buffer_max": 4,
+      "original_title": "%SystemRoot%\\system32\\cmd.exe",
+      "title": "%SystemRoot%\\system32\\cmd.exe",
+      "histories": [
+        {
+          "address": 2092480,
+          "application": "whoami.exe",
+          "flags": "",
+          "count": 0,
+          "last_added": -1,
+          "last_displayed": -1,
+          "first_command": 0,
+          "count_max": 50,
+          "process_handle": 0,
+          "commands": []
+        },
+        {
+          "address": 2091696,
+          "application": "cmd.exe",
+          "flags": "Allocated, Reset",
+          "count": 2,
+          "last_added": 1,
+          "last_displayed": 1,
+          "first_command": 0,
+          "count_max": 50,
+          "process_handle": 96,
+          "commands": [
+            [
+              0,
+              2086192,
+              "whoami"
+            ],
+            [
+              1,
+              2088416,
+              "env"
+            ]
+          ]
+        }
+      ],
+      "screens": [
+        {
+          "address": 1970048,
+          "width": 80,
+          "height": 300,
+          "rows": [
+            "Microsoft Windows [Version 6.1.7601]                                            ",
+            "Copyright (c) 2009 Microsoft Corporation.  All rights reserved.                 ",
+            "                                                                                ",
+            "C:\\Users\\Jaffa>whoami                                                           ",
+            "virus-pc\\jaffa                                                                  ",
+            "                                                                                ",
+            "C:\\Users\\Jaffa>env                                                              ",
+            "'env' is not recognized as an internal or external command,                     ",
+            "operable program or batch file.                                                 ",
+            "                                                                                ",
+            "C:\\Users\\Jaffa>                                                                 "
+          ]
+        }
+      ],
+      "attached_processes": [
+        {
+          "handle_value": 96,
+          "pid": 880,
+          "process_name": "cmd.exe"
+        }
+      ]
+    },
+    {
+      "pid": 4092,
+      "process_name": "conhost.exe",
+      "address": 4278739456,
+      "command_history_size": 50,
+      "history_buffer_count": 1,
+      "history_buffer_max": 4,
+      "original_title": "C:\\Users\\Jaffa\\Desktop\\DumpIt.exe",
+      "title": "C:\\Users\\Jaffa\\Desktop\\DumpIt.exe",
+      "histories": [
+        {
+          "address": 3205808,
+          "application": "DumpIt.exe",
+          "flags": "Allocated",
+          "count": 0,
+          "last_added": -1,
+          "last_displayed": -1,
+          "first_command": 0,
+          "count_max": 50,
+          "process_handle": 96,
+          "commands": []
+        }
+      ],
+      "screens": [
+        {
+          "address": 3084160,
+          "width": 80,
+          "height": 300,
+          "rows": [
+            "  DumpIt - v1.3.2.20110401 - One click memory memory dumper                     ",
+            "  Copyright (c) 2007 - 2011, Matthieu Suiche <http://www.msuiche.net>           ",
+            "  Copyright (c) 2010 - 2011, MoonSols <http://www.moonsols.com>                 ",
+            "                                                                                ",
+            "                                                                                ",
+            "    Address space size:        1610547200 bytes (   1535 Mb)                    ",
+            "    Free space size:           9889345536 bytes (   9431 Mb)                    ",
+            "                                                                                ",
+            "    * Destination = \\??\\C:\\Users\\Jaffa\\Desktop\\VIRUS-PC-20190819-144155.raw     ",
+            "                                                                                ",
+            "    --> Are you sure you want to continue? [y/n] y                              ",
+            "    + Processing...                                                             "
+          ]
+        }
+      ],
+      "attached_processes": [
+        {
+          "handle_value": 96,
+          "pid": 4084,
+          "process_name": "DumpIt.exe"
+        }
+      ]
+    }
+  ]
+}

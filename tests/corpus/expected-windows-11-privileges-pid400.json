@@ -1,0 +1,254 @@
+{
+  "source": "Volatility 3 Framework 2.28.2 windows.privileges",
+  "build": "Windows 11 build 26100",
+  "image_sha256": "ed03fdeb9add7d56868777d31608c0be471f492a8dd63f22d48172b90e375543",
+  "pid": 400,
+  "process": "smss.exe",
+  "rows": [
+    {
+      "value": 2,
+      "name": "SeCreateTokenPrivilege",
+      "present": true,
+      "enabled": false,
+      "enabled_by_default": false
+    },
+    {
+      "value": 3,
+      "name": "SeAssignPrimaryTokenPrivilege",
+      "present": true,
+      "enabled": false,
+      "enabled_by_default": false
+    },
+    {
+      "value": 4,
+      "name": "SeLockMemoryPrivilege",
+      "present": true,
+      "enabled": true,
+      "enabled_by_default": true
+    },
+    {
+      "value": 5,
+      "name": "SeIncreaseQuotaPrivilege",
+      "present": true,
+      "enabled": false,
+      "enabled_by_default": false
+    },
+    {
+      "value": 6,
+      "name": "SeMachineAccountPrivilege",
+      "present": false,
+      "enabled": false,
+      "enabled_by_default": false
+    },
+    {
+      "value": 7,
+      "name": "SeTcbPrivilege",
+      "present": true,
+      "enabled": true,
+      "enabled_by_default": true
+    },
+    {
+      "value": 8,
+      "name": "SeSecurityPrivilege",
+      "present": true,
+      "enabled": false,
+      "enabled_by_default": false
+    },
+    {
+      "value": 9,
+      "name": "SeTakeOwnershipPrivilege",
+      "present": true,
+      "enabled": false,
+      "enabled_by_default": false
+    },
+    {
+      "value": 10,
+      "name": "SeLoadDriverPrivilege",
+      "present": true,
+      "enabled": false,
+      "enabled_by_default": false
+    },
+    {
+      "value": 11,
+      "name": "SeSystemProfilePrivilege",
+      "present": true,
+      "enabled": true,
+      "enabled_by_default": true
+    },
+    {
+      "value": 12,
+      "name": "SeSystemtimePrivilege",
+      "present": true,
+      "enabled": false,
+      "enabled_by_default": false
+    },
+    {
+      "value": 13,
+      "name": "SeProfileSingleProcessPrivilege",
+      "present": true,
+      "enabled": true,
+      "enabled_by_default": true
+    },
+    {
+      "value": 14,
+      "name": "SeIncreaseBasePriorityPrivilege",
+      "present": true,
+      "enabled": true,
+      "enabled_by_default": true
+    },
+    {
+      "value": 15,
+      "name": "SeCreatePagefilePrivilege",
+      "present": true,
+      "enabled": true,
+      "enabled_by_default": true
+    },
+    {
+      "value": 16,
+      "name": "SeCreatePermanentPrivilege",
+      "present": true,
+      "enabled": true,
+      "enabled_by_default": true
+    },
+    {
+      "value": 17,
+      "name": "SeBackupPrivilege",
+      "present": true,
+      "enabled": false,
+      "enabled_by_default": false
+    },
+    {
+      "value": 18,
+      "name": "SeRestorePrivilege",
+      "present": true,
+      "enabled": false,
+      "enabled_by_default": false
+    },
+    {
+      "value": 19,
+      "name": "SeShutdownPrivilege",
+      "present": true,
+      "enabled": false,
+      "enabled_by_default": false
+    },
+    {
+      "value": 20,
+      "name": "SeDebugPrivilege",
+      "present": true,
+      "enabled": true,
+      "enabled_by_default": true
+    },
+    {
+      "value": 21,
+      "name": "SeAuditPrivilege",
+      "present": true,
+      "enabled": true,
+      "enabled_by_default": true
+    },
+    {
+      "value": 22,
+      "name": "SeSystemEnvironmentPrivilege",
+      "present": true,
+      "enabled": false,
+      "enabled_by_default": false
+    },
+    {
+      "value": 23,
+      "name": "SeChangeNotifyPrivilege",
+      "present": true,
+      "enabled": true,
+      "enabled_by_default": true
+    },
+    {
+      "value": 24,
+      "name": "SeRemoteShutdownPrivilege",
+      "present": false,
+      "enabled": false,
+      "enabled_by_default": false
+    },
+    {
+      "value": 25,
+      "name": "SeUndockPrivilege",
+      "present": true,
+      "enabled": false,
+      "enabled_by_default": false
+    },
+    {
+      "value": 26,
+      "name": "SeSyncAgentPrivilege",
+      "present": false,
+      "enabled": false,
+      "enabled_by_default": false
+    },
+    {
+      "value": 27,
+      "name": "SeEnableDelegationPrivilege",
+      "present": false,
+      "enabled": false,
+      "enabled_by_default": false
+    },
+    {
+      "value": 28,
+      "name": "SeManageVolumePrivilege",
+      "present": true,
+      "enabled": false,
+      "enabled_by_default": false
+    },
+    {
+      "value": 29,
+      "name": "SeImpersonatePrivilege",
+      "present": true,
+      "enabled": true,
+      "enabled_by_default": true
+    },
+    {
+      "value": 30,
+      "name": "SeCreateGlobalPrivilege",
+      "present": true,
+      "enabled": true,
+      "enabled_by_default": true
+    },
+    {
+      "value": 31,
+      "name": "SeTrustedCredManAccessPrivilege",
+      "present": true,
+      "enabled": false,
+      "enabled_by_default": false
+    },
+    {
+      "value": 32,
+      "name": "SeRelabelPrivilege",
+      "present": true,
+      "enabled": false,
+      "enabled_by_default": false
+    },
+    {
+      "value": 33,
+      "name": "SeIncreaseWorkingSetPrivilege",
+      "present": true,
+      "enabled": true,
+      "enabled_by_default": true
+    },
+    {
+      "value": 34,
+      "name": "SeTimeZonePrivilege",
+      "present": true,
+      "enabled": true,
+      "enabled_by_default": true
+    },
+    {
+      "value": 35,
+      "name": "SeCreateSymbolicLinkPrivilege",
+      "present": true,
+      "enabled": true,
+      "enabled_by_default": true
+    },
+    {
+      "value": 36,
+      "name": "SeDelegateSessionUserImpersonatePrivilege",
+      "present": true,
+      "enabled": true,
+      "enabled_by_default": true
+    }
+  ]
+}

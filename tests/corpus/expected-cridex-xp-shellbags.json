@@ -1,0 +1,70 @@
+{
+  "columns": [
+    "Registry",
+    "Key",
+    "LastWrite",
+    "FileName",
+    "Create",
+    "Access",
+    "Attributes",
+    "Unicode",
+    "Path"
+  ],
+  "rows": [
+    [
+      "\\Device\\HarddiskVolume1\\Documents and Settings\\Robert\\NTUSER.DAT ",
+      "Software\\Microsoft\\Windows\\Shell\\Bags\\1\\Desktop",
+      "2012-07-22 02:28:37 UTC+0000",
+      "ACROBA~1.LNK",
+      "2012-02-18 20:12:24 UTC+0000",
+      "2012-07-22 02:25:36 UTC+0000",
+      "ARC",
+      "Acrobat.com.lnk",
+      "Acrobat.com.lnk"
+    ],
+    [
+      "\\Device\\HarddiskVolume1\\Documents and Settings\\Robert\\NTUSER.DAT ",
+      "Software\\Microsoft\\Windows\\Shell\\Bags\\1\\Desktop",
+      "2012-07-22 02:28:37 UTC+0000",
+      "ADOBER~1.LNK",
+      "2012-02-18 20:09:32 UTC+0000",
+      "2012-07-22 02:25:36 UTC+0000",
+      "ARC",
+      "Adobe Reader 9.lnk",
+      "Adobe Reader 9.lnk"
+    ],
+    [
+      "\\Device\\HarddiskVolume1\\Documents and Settings\\Robert\\NTUSER.DAT ",
+      "Software\\Microsoft\\Windows\\Shell\\Bags\\1\\Desktop",
+      "2012-07-22 02:28:37 UTC+0000",
+      "WINDOW~1.LNK",
+      "2012-02-18 20:01:12 UTC+0000",
+      "2012-07-22 02:25:34 UTC+0000",
+      "ARC",
+      "Windows Explorer.lnk",
+      "Windows Explorer.lnk"
+    ],
+    [
+      "\\Device\\HarddiskVolume1\\Documents and Settings\\Robert\\NTUSER.DAT ",
+      "Software\\Microsoft\\Windows\\Shell\\Bags\\1\\Desktop",
+      "2012-07-22 02:28:37 UTC+0000",
+      "WinSCP.lnk",
+      "2011-04-13 00:59:00 UTC+0000",
+      "2012-07-22 02:25:34 UTC+0000",
+      "ARC",
+      "WinSCP.lnk",
+      "WinSCP.lnk"
+    ],
+    [
+      "\\Device\\HarddiskVolume1\\Documents and Settings\\Robert\\NTUSER.DAT ",
+      "Software\\Microsoft\\Windows\\ShellNoRoam\\BagMRU\\0\\1",
+      "2012-07-22 02:28:25 UTC+0000",
+      "WINDOWS",
+      "2011-04-12 20:26:54 UTC+0000",
+      "2012-07-22 02:24:58 UTC+0000",
+      "DIR",
+      "",
+      "C:\\WINDOWS"
+    ]
+  ]
+}

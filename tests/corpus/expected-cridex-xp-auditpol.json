@@ -1,0 +1,16 @@
+{
+  "reference": "Volatility 2.6.1 auditpol on cridex.vmem",
+  "layout": "Windows XP SP3 x86",
+  "enabled": false,
+  "settings": {
+    "System": 0,
+    "Logons": 0,
+    "Files": 0,
+    "UserRights": 0,
+    "Process": 0,
+    "PolicyChange": 0,
+    "AccountManagement": 0,
+    "DirectoryAccess": 0,
+    "AccountLogon": 0
+  }
+}

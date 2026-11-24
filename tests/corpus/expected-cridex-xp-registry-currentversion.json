@@ -1,0 +1,196 @@
+{
+  "key_path": "Microsoft\\Windows NT\\CurrentVersion",
+  "key_name": "CurrentVersion",
+  "subkeys": [
+    "Accessibility",
+    "AeDebug",
+    "Asr",
+    "Classes",
+    "Compatibility",
+    "Compatibility32",
+    "Console",
+    "Drivers",
+    "drivers.desc",
+    "Drivers32",
+    "EFS",
+    "Embedding",
+    "Event Viewer",
+    "File Manager",
+    "Font Drivers",
+    "FontDPI",
+    "FontMapper",
+    "Fonts",
+    "FontSubstitutes",
+    "GRE_Initialize",
+    "HotFix",
+    "ICM",
+    "Image File Execution Options",
+    "IME Compatibility",
+    "IMM",
+    "IniFileMapping",
+    "LanguagePack",
+    "LastFontSweep",
+    "MCI",
+    "MCI Extensions",
+    "MCI32",
+    "Midimap",
+    "ModuleCompatibility",
+    "Network",
+    "NetworkCards",
+    "Perflib",
+    "PerHwIdStorage",
+    "Ports",
+    "Prefetcher",
+    "Print",
+    "ProfileList",
+    "related.desc",
+    "SeCEdit",
+    "Setup",
+    "SvcHost",
+    "SystemRestore",
+    "Terminal Server",
+    "Time Zones",
+    "Tracing",
+    "Type 1 Installer",
+    "Userinstallable.drivers",
+    "Windows",
+    "Winlogon",
+    "WOW",
+    "WPAEvents"
+  ],
+  "values": [
+    {
+      "name": "SubVersionNumber",
+      "type": "REG_SZ",
+      "data_display": "",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "CurrentBuild",
+      "type": "REG_SZ",
+      "data_display": "1.511.1 () (Obsolete data - do not use)",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "InstallDate",
+      "type": "REG_DWORD",
+      "data_display": "1302655716",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "ProductName",
+      "type": "REG_SZ",
+      "data_display": "Microsoft Windows XP",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "RegDone",
+      "type": "REG_SZ",
+      "data_display": "",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "RegisteredOrganization",
+      "type": "REG_SZ",
+      "data_display": "The Soraino Group ",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "RegisteredOwner",
+      "type": "REG_SZ",
+      "data_display": "Accounting_12",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "SoftwareType",
+      "type": "REG_SZ",
+      "data_display": "SYSTEM",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "CurrentVersion",
+      "type": "REG_SZ",
+      "data_display": "5.1",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "CurrentBuildNumber",
+      "type": "REG_SZ",
+      "data_display": "2600",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "BuildLab",
+      "type": "REG_SZ",
+      "data_display": "2600.xpsp.080413-2111",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "CurrentType",
+      "type": "REG_SZ",
+      "data_display": "Uniprocessor Free",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "CSDVersion",
+      "type": "REG_SZ",
+      "data_display": "Service Pack 3",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "SystemRoot",
+      "type": "REG_SZ",
+      "data_display": "C:\\WINDOWS",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "SourcePath",
+      "type": "REG_SZ",
+      "data_display": "D:\\I386",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "PathName",
+      "type": "REG_SZ",
+      "data_display": "C:\\WINDOWS",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "ProductId",
+      "type": "REG_SZ",
+      "data_display": "76487-340-8411095-22992",
+      "data_hex": null,
+      "data_length": null
+    },
+    {
+      "name": "DigitalProductId",
+      "type": "REG_BINARY",
+      "data_display": "",
+      "data_hex": "a40000000300000037363438372d3334302d383431313039352d3232393932002c0000004132322d3030303031000000000000002aa5a12811243f5ef4670cd02e70030000000000ffb7a44d21f30500000000000000000000000000000000000000000000000000363238323000000000000000e00d00000566f21c00020000000000000000000000000000000000000000000000000000000000000000000077918c9d",
+      "data_length": 164
+    },
+    {
+      "name": "LicenseInfo",
+      "type": "REG_BINARY",
+      "data_display": "",
+      "data_hex": "e75a9bd4924712f607abbd09c0766e0a2d62a3acbf7bb37bdab9f5de2666806f757fc87be60bbb9ebb1de594d3b6b8a3199a90c0b199d79d",
+      "data_length": 56
+    }
+  ]
+}

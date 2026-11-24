@@ -1,0 +1,99 @@
+{
+  "source": "Volatility 3 Framework 2.28.2 windows.registry.hivelist",
+  "build": "Windows 10 build 17134",
+  "image_sha256": "a18fff858422bc3957a71d242bb1776fff6d177281ff4bc6f86be5fb798e411b",
+  "rows": [
+    {
+      "offset": 232587599749120,
+      "name": null
+    },
+    {
+      "offset": 232587599794176,
+      "name": "\\REGISTRY\\MACHINE\\SYSTEM"
+    },
+    {
+      "offset": 232587599962112,
+      "name": "\\REGISTRY\\MACHINE\\HARDWARE"
+    },
+    {
+      "offset": 232587610398720,
+      "name": "\\Device\\HarddiskVolume1\\EFI\\Microsoft\\Boot\\BCD"
+    },
+    {
+      "offset": 232587610763264,
+      "name": "\\SystemRoot\\System32\\Config\\SOFTWARE"
+    },
+    {
+      "offset": 232587623227392,
+      "name": "\\SystemRoot\\System32\\Config\\DEFAULT"
+    },
+    {
+      "offset": 232587624423424,
+      "name": "\\SystemRoot\\System32\\Config\\SECURITY"
+    },
+    {
+      "offset": 232587624464384,
+      "name": "\\SystemRoot\\System32\\Config\\SAM"
+    },
+    {
+      "offset": 232587625562112,
+      "name": "\\??\\C:\\Windows\\ServiceProfiles\\NetworkService\\NTUSER.DAT"
+    },
+    {
+      "offset": 232587626569728,
+      "name": "\\SystemRoot\\System32\\Config\\BBI"
+    },
+    {
+      "offset": 232587626717184,
+      "name": "\\??\\C:\\Windows\\ServiceProfiles\\LocalService\\NTUSER.DAT"
+    },
+    {
+      "offset": 232587641839616,
+      "name": "\\??\\C:\\Windows\\AppCompat\\Programs\\Amcache.hve"
+    },
+    {
+      "offset": 232587632840704,
+      "name": "\\??\\C:\\Users\\CTF\\ntuser.dat"
+    },
+    {
+      "offset": 232587633078272,
+      "name": "\\??\\C:\\Users\\CTF\\AppData\\Local\\Microsoft\\Windows\\UsrClass.dat"
+    },
+    {
+      "offset": 232587665481728,
+      "name": "\\??\\C:\\ProgramData\\Microsoft\\Windows\\AppRepository\\Packages\\Microsoft.Windows.ShellExperienceHost_10.0.17134.112_neutral_neutral_cw5n1h2txyewy\\ActivationStore.dat"
+    },
+    {
+      "offset": 232587666538496,
+      "name": "\\??\\C:\\ProgramData\\Microsoft\\Windows\\AppRepository\\Packages\\Microsoft.Windows.Cortana_1.10.7.17134_neutral_neutral_cw5n1h2txyewy\\ActivationStore.dat"
+    },
+    {
+      "offset": 232587667243008,
+      "name": "\\??\\C:\\Users\\CTF\\AppData\\Local\\Packages\\Microsoft.Windows.ShellExperienceHost_cw5n1h2txyewy\\Settings\\settings.dat"
+    },
+    {
+      "offset": 232587667308544,
+      "name": "\\??\\C:\\Users\\CTF\\AppData\\Local\\Packages\\Microsoft.Windows.Cortana_cw5n1h2txyewy\\Settings\\settings.dat"
+    },
+    {
+      "offset": 232587686469632,
+      "name": "\\??\\C:\\Windows\\ServiceProfiles\\NetworkService\\AppData\\Local\\Microsoft\\Windows\\DeliveryOptimization\\State\\dosvcState.dat"
+    },
+    {
+      "offset": 232587718381568,
+      "name": "\\??\\C:\\Users\\CTF\\AppData\\Local\\Packages\\Microsoft.MicrosoftOfficeHub_8wekyb3d8bbwe\\Settings\\settings.dat"
+    },
+    {
+      "offset": 232587723378688,
+      "name": "\\??\\C:\\ProgramData\\Microsoft\\Windows\\AppRepository\\Packages\\Microsoft.MicrosoftOfficeHub_17.10314.31700.0_x64__8wekyb3d8bbwe\\ActivationStore.dat"
+    },
+    {
+      "offset": 232587749257216,
+      "name": "\\??\\C:\\ProgramData\\Microsoft\\Windows\\AppRepository\\Packages\\Microsoft.SkypeApp_12.1815.210.0_x64__kzf8qxf38zg5c\\ActivationStore.dat"
+    },
+    {
+      "offset": 232587749711872,
+      "name": "\\??\\C:\\Users\\CTF\\AppData\\Local\\Packages\\Microsoft.SkypeApp_kzf8qxf38zg5c\\Settings\\settings.dat"
+    }
+  ]
+}

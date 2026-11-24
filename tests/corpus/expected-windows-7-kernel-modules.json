@@ -1,0 +1,968 @@
+[
+  {
+    "list_entry_virtual_address": 18446738026414696592,
+    "base_name": "ntoskrnl.exe",
+    "dll_base": 18446735277656412160,
+    "size_of_image": 6201344,
+    "full_name": "\\SystemRoot\\system32\\ntoskrnl.exe"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414670032,
+    "base_name": "hal.dll",
+    "dll_base": 18446735277662613504,
+    "size_of_image": 299008,
+    "full_name": "\\SystemRoot\\system32\\hal.dll"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414696368,
+    "base_name": "kdcom.dll",
+    "dll_base": 18446735277628817408,
+    "size_of_image": 40960,
+    "full_name": "\\SystemRoot\\system32\\kdcom.dll"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414696128,
+    "base_name": "mcupdate.dll",
+    "dll_base": 18446735827385970688,
+    "size_of_image": 323584,
+    "full_name": "\\SystemRoot\\system32\\mcupdate_GenuineIntel.dll"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414698512,
+    "base_name": "PSHED.dll",
+    "dll_base": 18446735827386294272,
+    "size_of_image": 81920,
+    "full_name": "\\SystemRoot\\system32\\PSHED.dll"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414702368,
+    "base_name": "CLFS.SYS",
+    "dll_base": 18446735827386376192,
+    "size_of_image": 385024,
+    "full_name": "\\SystemRoot\\system32\\CLFS.SYS"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414702128,
+    "base_name": "CI.dll",
+    "dll_base": 18446735827384926208,
+    "size_of_image": 786432,
+    "full_name": "\\SystemRoot\\system32\\CI.dll"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414701872,
+    "base_name": "Wdf01000.sys",
+    "dll_base": 18446735827387625472,
+    "size_of_image": 671744,
+    "full_name": "\\SystemRoot\\system32\\drivers\\Wdf01000.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414701648,
+    "base_name": "WDFLDR.SYS",
+    "dll_base": 18446735827388297216,
+    "size_of_image": 61440,
+    "full_name": "\\SystemRoot\\system32\\drivers\\WDFLDR.SYS"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414701408,
+    "base_name": "ACPI.sys",
+    "dll_base": 18446735827388358656,
+    "size_of_image": 356352,
+    "full_name": "\\SystemRoot\\system32\\drivers\\ACPI.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414701184,
+    "base_name": "WMILIB.SYS",
+    "dll_base": 18446735827388715008,
+    "size_of_image": 36864,
+    "full_name": "\\SystemRoot\\system32\\drivers\\WMILIB.SYS"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414700944,
+    "base_name": "msisadrv.sys",
+    "dll_base": 18446735827388751872,
+    "size_of_image": 40960,
+    "full_name": "\\SystemRoot\\system32\\drivers\\msisadrv.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414700720,
+    "base_name": "pci.sys",
+    "dll_base": 18446735827388792832,
+    "size_of_image": 208896,
+    "full_name": "\\SystemRoot\\system32\\drivers\\pci.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414700480,
+    "base_name": "vdrvroot.sys",
+    "dll_base": 18446735827389001728,
+    "size_of_image": 53248,
+    "full_name": "\\SystemRoot\\system32\\drivers\\vdrvroot.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414700240,
+    "base_name": "partmgr.sys",
+    "dll_base": 18446735827387023360,
+    "size_of_image": 86016,
+    "full_name": "\\SystemRoot\\System32\\drivers\\partmgr.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414700000,
+    "base_name": "compbatt.sys",
+    "dll_base": 18446735827387109376,
+    "size_of_image": 36864,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\compbatt.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414699776,
+    "base_name": "BATTC.SYS",
+    "dll_base": 18446735827387146240,
+    "size_of_image": 49152,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\BATTC.SYS"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414699552,
+    "base_name": "volmgr.sys",
+    "dll_base": 18446735827387195392,
+    "size_of_image": 86016,
+    "full_name": "\\SystemRoot\\system32\\drivers\\volmgr.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414699312,
+    "base_name": "volmgrx.sys",
+    "dll_base": 18446735827389997056,
+    "size_of_image": 376832,
+    "full_name": "\\SystemRoot\\System32\\drivers\\volmgrx.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414699072,
+    "base_name": "mountmgr.sys",
+    "dll_base": 18446735827390373888,
+    "size_of_image": 106496,
+    "full_name": "\\SystemRoot\\System32\\drivers\\mountmgr.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414698848,
+    "base_name": "atapi.sys",
+    "dll_base": 18446735827390480384,
+    "size_of_image": 36864,
+    "full_name": "\\SystemRoot\\system32\\drivers\\atapi.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414702608,
+    "base_name": "ataport.SYS",
+    "dll_base": 18446735827390517248,
+    "size_of_image": 172032,
+    "full_name": "\\SystemRoot\\system32\\drivers\\ataport.SYS"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414706480,
+    "base_name": "msahci.sys",
+    "dll_base": 18446735827390689280,
+    "size_of_image": 45056,
+    "full_name": "\\SystemRoot\\system32\\drivers\\msahci.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414706240,
+    "base_name": "PCIIDEX.SYS",
+    "dll_base": 18446735827390734336,
+    "size_of_image": 65536,
+    "full_name": "\\SystemRoot\\system32\\drivers\\PCIIDEX.SYS"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414706000,
+    "base_name": "amdxata.sys",
+    "dll_base": 18446735827390799872,
+    "size_of_image": 45056,
+    "full_name": "\\SystemRoot\\system32\\drivers\\amdxata.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414705760,
+    "base_name": "fltmgr.sys",
+    "dll_base": 18446735827390844928,
+    "size_of_image": 311296,
+    "full_name": "\\SystemRoot\\system32\\drivers\\fltmgr.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414705520,
+    "base_name": "fileinfo.sys",
+    "dll_base": 18446735827389120512,
+    "size_of_image": 81920,
+    "full_name": "\\SystemRoot\\system32\\drivers\\fileinfo.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414705248,
+    "base_name": "Ntfs.sys",
+    "dll_base": 18446735827391246336,
+    "size_of_image": 1716224,
+    "full_name": "\\SystemRoot\\System32\\Drivers\\Ntfs.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414705008,
+    "base_name": "msrpc.sys",
+    "dll_base": 18446735827389202432,
+    "size_of_image": 385024,
+    "full_name": "\\SystemRoot\\System32\\Drivers\\msrpc.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414704784,
+    "base_name": "ksecdd.sys",
+    "dll_base": 18446735827392962560,
+    "size_of_image": 110592,
+    "full_name": "\\SystemRoot\\System32\\Drivers\\ksecdd.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414704544,
+    "base_name": "cng.sys",
+    "dll_base": 18446735827394052096,
+    "size_of_image": 466944,
+    "full_name": "\\SystemRoot\\System32\\Drivers\\cng.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414704304,
+    "base_name": "VBoxGuest.sys",
+    "dll_base": 18446735827394519040,
+    "size_of_image": 307200,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\VBoxGuest.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414704080,
+    "base_name": "pcw.sys",
+    "dll_base": 18446735827394826240,
+    "size_of_image": 69632,
+    "full_name": "\\SystemRoot\\System32\\drivers\\pcw.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414703856,
+    "base_name": "Fs_Rec.sys",
+    "dll_base": 18446735827394895872,
+    "size_of_image": 40960,
+    "full_name": "\\SystemRoot\\System32\\Drivers\\Fs_Rec.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414703600,
+    "base_name": "ndis.sys",
+    "dll_base": 18446735827396292608,
+    "size_of_image": 995328,
+    "full_name": "\\SystemRoot\\system32\\drivers\\ndis.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414703360,
+    "base_name": "NETIO.SYS",
+    "dll_base": 18446735827395411968,
+    "size_of_image": 393216,
+    "full_name": "\\SystemRoot\\system32\\drivers\\NETIO.SYS"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414703120,
+    "base_name": "ksecpkg.sys",
+    "dll_base": 18446735827395805184,
+    "size_of_image": 176128,
+    "full_name": "\\SystemRoot\\System32\\Drivers\\ksecpkg.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414706704,
+    "base_name": "tcpip.sys",
+    "dll_base": 18446735827397885952,
+    "size_of_image": 2113536,
+    "full_name": "\\SystemRoot\\System32\\drivers\\tcpip.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414702880,
+    "base_name": "fwpkclnt.sys",
+    "dll_base": 18446735827399999488,
+    "size_of_image": 303104,
+    "full_name": "\\SystemRoot\\System32\\drivers\\fwpkclnt.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414710560,
+    "base_name": "vmstorfl.sys",
+    "dll_base": 18446735827400302592,
+    "size_of_image": 65536,
+    "full_name": "\\SystemRoot\\system32\\drivers\\vmstorfl.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414710320,
+    "base_name": "volsnap.sys",
+    "dll_base": 18446735827400368128,
+    "size_of_image": 311296,
+    "full_name": "\\SystemRoot\\system32\\drivers\\volsnap.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414710096,
+    "base_name": "spldr.sys",
+    "dll_base": 18446735827400679424,
+    "size_of_image": 32768,
+    "full_name": "\\SystemRoot\\System32\\Drivers\\spldr.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414709856,
+    "base_name": "rdyboost.sys",
+    "dll_base": 18446735827400712192,
+    "size_of_image": 237568,
+    "full_name": "\\SystemRoot\\System32\\drivers\\rdyboost.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414709632,
+    "base_name": "mup.sys",
+    "dll_base": 18446735827400949760,
+    "size_of_image": 73728,
+    "full_name": "\\SystemRoot\\System32\\Drivers\\mup.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414709392,
+    "base_name": "hwpolicy.sys",
+    "dll_base": 18446735827401023488,
+    "size_of_image": 36864,
+    "full_name": "\\SystemRoot\\System32\\drivers\\hwpolicy.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414709168,
+    "base_name": "fvevol.sys",
+    "dll_base": 18446735827401060352,
+    "size_of_image": 237568,
+    "full_name": "\\SystemRoot\\System32\\DRIVERS\\fvevol.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414708944,
+    "base_name": "disk.sys",
+    "dll_base": 18446735827401297920,
+    "size_of_image": 90112,
+    "full_name": "\\SystemRoot\\system32\\drivers\\disk.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026414708704,
+    "base_name": "CLASSPNP.SYS",
+    "dll_base": 18446735827401388032,
+    "size_of_image": 196608,
+    "full_name": "\\SystemRoot\\system32\\drivers\\CLASSPNP.SYS"
+  },
+  {
+    "list_entry_virtual_address": 18446738026432016400,
+    "base_name": "cdrom.sys",
+    "dll_base": 18446735827397632000,
+    "size_of_image": 172032,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\cdrom.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026431745840,
+    "base_name": "Null.SYS",
+    "dll_base": 18446735827397804032,
+    "size_of_image": 36864,
+    "full_name": "\\SystemRoot\\System32\\Drivers\\Null.SYS"
+  },
+  {
+    "list_entry_virtual_address": 18446738026431686672,
+    "base_name": "Beep.SYS",
+    "dll_base": 18446735827397840896,
+    "size_of_image": 28672,
+    "full_name": "\\SystemRoot\\System32\\Drivers\\Beep.SYS"
+  },
+  {
+    "list_entry_virtual_address": 18446738026432007280,
+    "base_name": "vga.sys",
+    "dll_base": 18446735827395981312,
+    "size_of_image": 57344,
+    "full_name": "\\SystemRoot\\System32\\drivers\\vga.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026431964624,
+    "base_name": "VIDEOPRT.SYS",
+    "dll_base": 18446735827396038656,
+    "size_of_image": 151552,
+    "full_name": "\\SystemRoot\\System32\\drivers\\VIDEOPRT.SYS"
+  },
+  {
+    "list_entry_virtual_address": 18446738026432014848,
+    "base_name": "watchdog.sys",
+    "dll_base": 18446735827396190208,
+    "size_of_image": 65536,
+    "full_name": "\\SystemRoot\\System32\\drivers\\watchdog.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026431157296,
+    "base_name": "RDPCDD.sys",
+    "dll_base": 18446735827396255744,
+    "size_of_image": 36864,
+    "full_name": "\\SystemRoot\\System32\\DRIVERS\\RDPCDD.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026431727744,
+    "base_name": "rdpencdd.sys",
+    "dll_base": 18446735827397287936,
+    "size_of_image": 36864,
+    "full_name": "\\SystemRoot\\system32\\drivers\\rdpencdd.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026431921104,
+    "base_name": "rdprefmp.sys",
+    "dll_base": 18446735827397324800,
+    "size_of_image": 36864,
+    "full_name": "\\SystemRoot\\system32\\drivers\\rdprefmp.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026431922528,
+    "base_name": "Msfs.SYS",
+    "dll_base": 18446735827397361664,
+    "size_of_image": 45056,
+    "full_name": "\\SystemRoot\\System32\\Drivers\\Msfs.SYS"
+  },
+  {
+    "list_entry_virtual_address": 18446738026431669792,
+    "base_name": "Npfs.SYS",
+    "dll_base": 18446735827397406720,
+    "size_of_image": 69632,
+    "full_name": "\\SystemRoot\\System32\\Drivers\\Npfs.SYS"
+  },
+  {
+    "list_entry_virtual_address": 18446738026432255936,
+    "base_name": "tdx.sys",
+    "dll_base": 18446735827394936832,
+    "size_of_image": 139264,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\tdx.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026431922192,
+    "base_name": "TDI.SYS",
+    "dll_base": 18446735827395076096,
+    "size_of_image": 53248,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\TDI.SYS"
+  },
+  {
+    "list_entry_virtual_address": 18446738026431707680,
+    "base_name": "afd.sys",
+    "dll_base": 18446735827393314816,
+    "size_of_image": 561152,
+    "full_name": "\\SystemRoot\\system32\\drivers\\afd.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026431703552,
+    "base_name": "netbt.sys",
+    "dll_base": 18446735827395129344,
+    "size_of_image": 282624,
+    "full_name": "\\SystemRoot\\System32\\DRIVERS\\netbt.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026431762688,
+    "base_name": "wfplwf.sys",
+    "dll_base": 18446735827393875968,
+    "size_of_image": 36864,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\wfplwf.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026431718080,
+    "base_name": "pacer.sys",
+    "dll_base": 18446735827393073152,
+    "size_of_image": 155648,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\pacer.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026431553616,
+    "base_name": "netbios.sys",
+    "dll_base": 18446735827393912832,
+    "size_of_image": 61440,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\netbios.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026432785200,
+    "base_name": "VBoxSF.sys",
+    "dll_base": 18446735827389587456,
+    "size_of_image": 397312,
+    "full_name": "\\SystemRoot\\System32\\drivers\\VBoxSF.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026431946768,
+    "base_name": "wanarp.sys",
+    "dll_base": 18446735827387281408,
+    "size_of_image": 110592,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\wanarp.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026431732832,
+    "base_name": "termdd.sys",
+    "dll_base": 18446735827393228800,
+    "size_of_image": 81920,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\termdd.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026431703824,
+    "base_name": "rdbss.sys",
+    "dll_base": 18446735827431153664,
+    "size_of_image": 331776,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\rdbss.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026432886400,
+    "base_name": "nsiproxy.sys",
+    "dll_base": 18446735827431485440,
+    "size_of_image": 49152,
+    "full_name": "\\SystemRoot\\system32\\drivers\\nsiproxy.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026432869920,
+    "base_name": "mssmbios.sys",
+    "dll_base": 18446735827431534592,
+    "size_of_image": 45056,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\mssmbios.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026432952720,
+    "base_name": "discache.sys",
+    "dll_base": 18446735827431579648,
+    "size_of_image": 61440,
+    "full_name": "\\SystemRoot\\System32\\drivers\\discache.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026432953440,
+    "base_name": "csc.sys",
+    "dll_base": 18446735827431641088,
+    "size_of_image": 536576,
+    "full_name": "\\SystemRoot\\system32\\drivers\\csc.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026432953168,
+    "base_name": "dfsc.sys",
+    "dll_base": 18446735827432177664,
+    "size_of_image": 122880,
+    "full_name": "\\SystemRoot\\System32\\Drivers\\dfsc.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026432916656,
+    "base_name": "blbdrive.sys",
+    "dll_base": 18446735827432300544,
+    "size_of_image": 69632,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\blbdrive.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026432971552,
+    "base_name": "tunnel.sys",
+    "dll_base": 18446735827432370176,
+    "size_of_image": 155648,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\tunnel.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026433002240,
+    "base_name": "i8042prt.sys",
+    "dll_base": 18446735827432525824,
+    "size_of_image": 122880,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\i8042prt.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026433002640,
+    "base_name": "kbdclass.sys",
+    "dll_base": 18446735827432648704,
+    "size_of_image": 61440,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\kbdclass.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026433090608,
+    "base_name": "VBoxMouse.sys",
+    "dll_base": 18446735827432710144,
+    "size_of_image": 245760,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\VBoxMouse.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026433091456,
+    "base_name": "mouclass.sys",
+    "dll_base": 18446735827432955904,
+    "size_of_image": 61440,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\mouclass.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026433105616,
+    "base_name": "VBoxVideo.sys",
+    "dll_base": 18446735827421229056,
+    "size_of_image": 278528,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\VBoxVideo.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026433103744,
+    "base_name": "E1G6032E.sys",
+    "dll_base": 18446735827421507584,
+    "size_of_image": 147456,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\E1G6032E.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026433280096,
+    "base_name": "HDAudBus.sys",
+    "dll_base": 18446735827421655040,
+    "size_of_image": 147456,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\HDAudBus.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026433289056,
+    "base_name": "usbohci.sys",
+    "dll_base": 18446735827421802496,
+    "size_of_image": 45056,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\usbohci.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026433289552,
+    "base_name": "USBPORT.SYS",
+    "dll_base": 18446735827421847552,
+    "size_of_image": 352256,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\USBPORT.SYS"
+  },
+  {
+    "list_entry_virtual_address": 18446738026433333216,
+    "base_name": "CmBatt.sys",
+    "dll_base": 18446735827422199808,
+    "size_of_image": 20480,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\CmBatt.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026433343264,
+    "base_name": "intelppm.sys",
+    "dll_base": 18446735827422220288,
+    "size_of_image": 90112,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\intelppm.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026433358464,
+    "base_name": "CompositeBus.sys",
+    "dll_base": 18446735827422310400,
+    "size_of_image": 65536,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\CompositeBus.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026433373744,
+    "base_name": "AgileVpn.sys",
+    "dll_base": 18446735827422375936,
+    "size_of_image": 90112,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\AgileVpn.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026433382128,
+    "base_name": "rasl2tp.sys",
+    "dll_base": 18446735827422466048,
+    "size_of_image": 147456,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\rasl2tp.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026433388032,
+    "base_name": "ndistapi.sys",
+    "dll_base": 18446735827422613504,
+    "size_of_image": 49152,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\ndistapi.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026433385888,
+    "base_name": "ndiswan.sys",
+    "dll_base": 18446735827420577792,
+    "size_of_image": 192512,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\ndiswan.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026433414640,
+    "base_name": "raspppoe.sys",
+    "dll_base": 18446735827420770304,
+    "size_of_image": 110592,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\raspppoe.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026433453104,
+    "base_name": "raspptp.sys",
+    "dll_base": 18446735827420880896,
+    "size_of_image": 135168,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\raspptp.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026433503024,
+    "base_name": "rassstp.sys",
+    "dll_base": 18446735827421016064,
+    "size_of_image": 106496,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\rassstp.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026433489184,
+    "base_name": "rdpbus.sys",
+    "dll_base": 18446735827421122560,
+    "size_of_image": 45056,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\rdpbus.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026433516592,
+    "base_name": "swenum.sys",
+    "dll_base": 18446735827421167616,
+    "size_of_image": 8192,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\swenum.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026433534864,
+    "base_name": "ks.sys",
+    "dll_base": 18446735827442126848,
+    "size_of_image": 274432,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\ks.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026433536992,
+    "base_name": "umbus.sys",
+    "dll_base": 18446735827442401280,
+    "size_of_image": 73728,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\umbus.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026438914592,
+    "base_name": "usbhub.sys",
+    "dll_base": 18446735827442475008,
+    "size_of_image": 368640,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\usbhub.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026433161472,
+    "base_name": "NDProxy.SYS",
+    "dll_base": 18446735827442843648,
+    "size_of_image": 86016,
+    "full_name": "\\SystemRoot\\System32\\Drivers\\NDProxy.SYS"
+  },
+  {
+    "list_entry_virtual_address": 18446738026439233072,
+    "base_name": "HdAudio.sys",
+    "dll_base": 18446735827442929664,
+    "size_of_image": 376832,
+    "full_name": "\\SystemRoot\\system32\\drivers\\HdAudio.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026439226576,
+    "base_name": "portcls.sys",
+    "dll_base": 18446735827443306496,
+    "size_of_image": 249856,
+    "full_name": "\\SystemRoot\\system32\\drivers\\portcls.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026433171968,
+    "base_name": "drmk.sys",
+    "dll_base": 18446735827441549312,
+    "size_of_image": 139264,
+    "full_name": "\\SystemRoot\\system32\\drivers\\drmk.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026439243712,
+    "base_name": "ksthunk.sys",
+    "dll_base": 18446735827441688576,
+    "size_of_image": 24576,
+    "full_name": "\\SystemRoot\\system32\\drivers\\ksthunk.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026439935152,
+    "base_name": "cdfs.sys",
+    "dll_base": 18446735827441713152,
+    "size_of_image": 118784,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\cdfs.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026432062000,
+    "base_name": "hidusb.sys",
+    "dll_base": 18446735827441831936,
+    "size_of_image": 57344,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\hidusb.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026432057888,
+    "base_name": "HIDCLASS.SYS",
+    "dll_base": 18446735827441889280,
+    "size_of_image": 102400,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\HIDCLASS.SYS"
+  },
+  {
+    "list_entry_virtual_address": 18446738026432070176,
+    "base_name": "HIDPARSE.SYS",
+    "dll_base": 18446735827441991680,
+    "size_of_image": 36864,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\HIDPARSE.SYS"
+  },
+  {
+    "list_entry_virtual_address": 18446738026432090672,
+    "base_name": "USBD.SYS",
+    "dll_base": 18446735827442028544,
+    "size_of_image": 8192,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\USBD.SYS"
+  },
+  {
+    "list_entry_virtual_address": 18446738026432094768,
+    "base_name": "mouhid.sys",
+    "dll_base": 18446735827442036736,
+    "size_of_image": 53248,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\mouhid.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026439696160,
+    "base_name": "crashdmp.sys",
+    "dll_base": 18446735827443556352,
+    "size_of_image": 57344,
+    "full_name": "\\SystemRoot\\System32\\Drivers\\crashdmp.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026439672192,
+    "base_name": "dump_pciidex.sys",
+    "dll_base": 18446735827421175808,
+    "size_of_image": 49152,
+    "full_name": "\\SystemRoot\\System32\\Drivers\\dump_dumpata.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026439618336,
+    "base_name": "dump_msahci.sys",
+    "dll_base": 18446735827433017344,
+    "size_of_image": 45056,
+    "full_name": "\\SystemRoot\\System32\\Drivers\\dump_msahci.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026432201248,
+    "base_name": "dump_dumpfve.sys",
+    "dll_base": 18446735827433062400,
+    "size_of_image": 77824,
+    "full_name": "\\SystemRoot\\System32\\Drivers\\dump_dumpfve.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026439703376,
+    "base_name": "win32k.sys",
+    "dll_base": 18446736789445869568,
+    "size_of_image": 3211264,
+    "full_name": "\\SystemRoot\\System32\\win32k.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026432594480,
+    "base_name": "Dxapi.sys",
+    "dll_base": 18446735827431063552,
+    "size_of_image": 49152,
+    "full_name": "\\SystemRoot\\System32\\drivers\\Dxapi.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026432264400,
+    "base_name": "dxg.sys",
+    "dll_base": 18446736789450522624,
+    "size_of_image": 122880,
+    "full_name": "\\SystemRoot\\System32\\drivers\\dxg.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026415444416,
+    "base_name": "monitor.sys",
+    "dll_base": 18446735827401584640,
+    "size_of_image": 57344,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\monitor.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026415418560,
+    "base_name": "TSDDD.dll",
+    "dll_base": 18446736789453275136,
+    "size_of_image": 40960,
+    "full_name": "\\SystemRoot\\System32\\TSDDD.dll"
+  },
+  {
+    "list_entry_virtual_address": 18446738026441100720,
+    "base_name": "VBoxDisp.dll",
+    "dll_base": 18446736789455306752,
+    "size_of_image": 106496,
+    "full_name": "\\SystemRoot\\System32\\VBoxDisp.dll"
+  },
+  {
+    "list_entry_virtual_address": 18446738026442753584,
+    "base_name": "luafv.sys",
+    "dll_base": 18446735827387392000,
+    "size_of_image": 143360,
+    "full_name": "\\SystemRoot\\system32\\drivers\\luafv.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026444434480,
+    "base_name": "lltdio.sys",
+    "dll_base": 18446735827397509120,
+    "size_of_image": 86016,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\lltdio.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026444438544,
+    "base_name": "rspndr.sys",
+    "dll_base": 18446735827385712640,
+    "size_of_image": 98304,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\rspndr.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026444633184,
+    "base_name": "HTTP.sys",
+    "dll_base": 18446735827412295680,
+    "size_of_image": 823296,
+    "full_name": "\\SystemRoot\\system32\\drivers\\HTTP.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026445297632,
+    "base_name": "bowser.sys",
+    "dll_base": 18446735827413118976,
+    "size_of_image": 122880,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\bowser.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026445274928,
+    "base_name": "mpsdrv.sys",
+    "dll_base": 18446735827413241856,
+    "size_of_image": 98304,
+    "full_name": "\\SystemRoot\\System32\\drivers\\mpsdrv.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026444865328,
+    "base_name": "mrxsmb.sys",
+    "dll_base": 18446735827413340160,
+    "size_of_image": 184320,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\mrxsmb.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026444865088,
+    "base_name": "mrxsmb10.sys",
+    "dll_base": 18446735827413524480,
+    "size_of_image": 315392,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\mrxsmb10.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026445360016,
+    "base_name": "mrxsmb20.sys",
+    "dll_base": 18446735827413839872,
+    "size_of_image": 147456,
+    "full_name": "\\SystemRoot\\system32\\DRIVERS\\mrxsmb20.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026445997728,
+    "base_name": "peauth.sys",
+    "dll_base": 18446735827416465408,
+    "size_of_image": 679936,
+    "full_name": "\\SystemRoot\\system32\\drivers\\peauth.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026446070912,
+    "base_name": "secdrv.SYS",
+    "dll_base": 18446735827417145344,
+    "size_of_image": 45056,
+    "full_name": "\\SystemRoot\\System32\\Drivers\\secdrv.SYS"
+  },
+  {
+    "list_entry_virtual_address": 18446738026446129680,
+    "base_name": "srvnet.sys",
+    "dll_base": 18446735827417190400,
+    "size_of_image": 200704,
+    "full_name": "\\SystemRoot\\System32\\DRIVERS\\srvnet.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026446139728,
+    "base_name": "tcpipreg.sys",
+    "dll_base": 18446735827417391104,
+    "size_of_image": 73728,
+    "full_name": "\\SystemRoot\\System32\\drivers\\tcpipreg.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026445255424,
+    "base_name": "srv2.sys",
+    "dll_base": 18446735827417464832,
+    "size_of_image": 438272,
+    "full_name": "\\SystemRoot\\System32\\DRIVERS\\srv2.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026446153888,
+    "base_name": "srv.sys",
+    "dll_base": 18446735827418615808,
+    "size_of_image": 626688,
+    "full_name": "\\SystemRoot\\System32\\DRIVERS\\srv.sys"
+  },
+  {
+    "list_entry_virtual_address": 18446738026446230768,
+    "base_name": "DumpIt.sys",
+    "dll_base": 18446735827419242496,
+    "size_of_image": 69632,
+    "full_name": "\\??\\C:\\Windows\\SysWOW64\\Drivers\\DumpIt.sys"
+  }
+]

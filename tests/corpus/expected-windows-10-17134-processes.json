@@ -1,0 +1,948 @@
+{
+  "reference": "Volatility 2.6.1 pslist --profile=Win10x64_17134",
+  "image_sha256": "a18fff858422bc3957a71d242bb1776fff6d177281ff4bc6f86be5fb798e411b",
+  "rows": [
+    {
+      "offset": 18446675957302903424,
+      "name": "System",
+      "pid": 4,
+      "ppid": 0
+    },
+    {
+      "offset": 18446675957303812160,
+      "name": "Registry",
+      "pid": 68,
+      "ppid": 4
+    },
+    {
+      "offset": 18446675957308792896,
+      "name": "smss.exe",
+      "pid": 500,
+      "ppid": 4
+    },
+    {
+      "offset": 18446675957320959360,
+      "name": "csrss.exe",
+      "pid": 612,
+      "ppid": 604
+    },
+    {
+      "offset": 18446675957332759936,
+      "name": "csrss.exe",
+      "pid": 680,
+      "ppid": 672
+    },
+    {
+      "offset": 18446675957332914304,
+      "name": "wininit.exe",
+      "pid": 696,
+      "ppid": 604
+    },
+    {
+      "offset": 18446675957332902016,
+      "name": "winlogon.exe",
+      "pid": 732,
+      "ppid": 672
+    },
+    {
+      "offset": 18446675957333090432,
+      "name": "services.exe",
+      "pid": 804,
+      "ppid": 696
+    },
+    {
+      "offset": 18446675957333418112,
+      "name": "lsass.exe",
+      "pid": 816,
+      "ppid": 696
+    },
+    {
+      "offset": 18446675957332702592,
+      "name": "svchost.exe",
+      "pid": 904,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957332694400,
+      "name": "svchost.exe",
+      "pid": 924,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957332686208,
+      "name": "fontdrvhost.ex",
+      "pid": 940,
+      "ppid": 696
+    },
+    {
+      "offset": 18446675957332678016,
+      "name": "fontdrvhost.ex",
+      "pid": 948,
+      "ppid": 732
+    },
+    {
+      "offset": 18446675957334119808,
+      "name": "svchost.exe",
+      "pid": 1020,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957333980544,
+      "name": "svchost.exe",
+      "pid": 628,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957334840704,
+      "name": "svchost.exe",
+      "pid": 800,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957334536320,
+      "name": "svchost.exe",
+      "pid": 476,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957334824320,
+      "name": "svchost.exe",
+      "pid": 1040,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957334816128,
+      "name": "svchost.exe",
+      "pid": 1056,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957334807936,
+      "name": "svchost.exe",
+      "pid": 1072,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957334978688,
+      "name": "dwm.exe",
+      "pid": 1144,
+      "ppid": 732
+    },
+    {
+      "offset": 18446675957334775168,
+      "name": "svchost.exe",
+      "pid": 1196,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957335516544,
+      "name": "svchost.exe",
+      "pid": 1296,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957335806848,
+      "name": "vmacthlp.exe",
+      "pid": 1336,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957335573888,
+      "name": "svchost.exe",
+      "pid": 1384,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957335565696,
+      "name": "svchost.exe",
+      "pid": 1392,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957335934336,
+      "name": "svchost.exe",
+      "pid": 1472,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957335926144,
+      "name": "svchost.exe",
+      "pid": 1480,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957336249728,
+      "name": "svchost.exe",
+      "pid": 1568,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957336241536,
+      "name": "svchost.exe",
+      "pid": 1576,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957336233344,
+      "name": "svchost.exe",
+      "pid": 1592,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957336225152,
+      "name": "svchost.exe",
+      "pid": 1600,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957336658624,
+      "name": "svchost.exe",
+      "pid": 1608,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957336200576,
+      "name": "svchost.exe",
+      "pid": 1632,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957336806784,
+      "name": "svchost.exe",
+      "pid": 1692,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957337195904,
+      "name": "svchost.exe",
+      "pid": 1768,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957337007488,
+      "name": "svchost.exe",
+      "pid": 1856,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957336991104,
+      "name": "svchost.exe",
+      "pid": 1884,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957337932608,
+      "name": "svchost.exe",
+      "pid": 1936,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957336958336,
+      "name": "svchost.exe",
+      "pid": 1944,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957338084736,
+      "name": "svchost.exe",
+      "pid": 1964,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957338484800,
+      "name": "MemCompression",
+      "pid": 1096,
+      "ppid": 4
+    },
+    {
+      "offset": 18446675957338158464,
+      "name": "svchost.exe",
+      "pid": 2128,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957339858304,
+      "name": "svchost.exe",
+      "pid": 2164,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957340024960,
+      "name": "svchost.exe",
+      "pid": 2224,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957339841920,
+      "name": "svchost.exe",
+      "pid": 2232,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957339809152,
+      "name": "svchost.exe",
+      "pid": 2276,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957341533568,
+      "name": "spoolsv.exe",
+      "pid": 2332,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957340333440,
+      "name": "svchost.exe",
+      "pid": 2400,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957340382592,
+      "name": "svchost.exe",
+      "pid": 2420,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957340710272,
+      "name": "svchost.exe",
+      "pid": 2476,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957341435264,
+      "name": "svchost.exe",
+      "pid": 2620,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957341427072,
+      "name": "svchost.exe",
+      "pid": 2628,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957341418880,
+      "name": "svchost.exe",
+      "pid": 2636,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957341402496,
+      "name": "svchost.exe",
+      "pid": 2644,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957341377920,
+      "name": "SecurityHealth",
+      "pid": 2680,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957341369728,
+      "name": "svchost.exe",
+      "pid": 2692,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957341361536,
+      "name": "VGAuthService.",
+      "pid": 2704,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957341353344,
+      "name": "vmtoolsd.exe",
+      "pid": 2712,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957341877632,
+      "name": "svchost.exe",
+      "pid": 2724,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957342147968,
+      "name": "svchost.exe",
+      "pid": 2736,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957342123392,
+      "name": "MsMpEng.exe",
+      "pid": 2756,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957341910400,
+      "name": "svchost.exe",
+      "pid": 2892,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957341902208,
+      "name": "svchost.exe",
+      "pid": 2908,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957345424768,
+      "name": "TPAutoConnSvc.",
+      "pid": 3452,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957305079168,
+      "name": "WmiPrvSE.exe",
+      "pid": 3460,
+      "ppid": 924
+    },
+    {
+      "offset": 18446675957345480832,
+      "name": "dllhost.exe",
+      "pid": 3472,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957347247488,
+      "name": "msdtc.exe",
+      "pid": 3796,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957303436672,
+      "name": "sihost.exe",
+      "pid": 2060,
+      "ppid": 1884
+    },
+    {
+      "offset": 18446675957330367872,
+      "name": "svchost.exe",
+      "pid": 2020,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957330490752,
+      "name": "svchost.exe",
+      "pid": 4132,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957330669696,
+      "name": "taskhostw.exe",
+      "pid": 4260,
+      "ppid": 1768
+    },
+    {
+      "offset": 18446675957330433408,
+      "name": "svchost.exe",
+      "pid": 4304,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957347934336,
+      "name": "svchost.exe",
+      "pid": 4400,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957348181376,
+      "name": "ctfmon.exe",
+      "pid": 4488,
+      "ppid": 4400
+    },
+    {
+      "offset": 18446675957327754624,
+      "name": "NisSrv.exe",
+      "pid": 4668,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957303477632,
+      "name": "userinit.exe",
+      "pid": 4756,
+      "ppid": 732
+    },
+    {
+      "offset": 18446675957303469440,
+      "name": "explorer.exe",
+      "pid": 4824,
+      "ppid": 4756
+    },
+    {
+      "offset": 18446675957330208128,
+      "name": "TPAutoConnect.",
+      "pid": 4960,
+      "ppid": 3452
+    },
+    {
+      "offset": 18446675957328074112,
+      "name": "conhost.exe",
+      "pid": 4976,
+      "ppid": 4960
+    },
+    {
+      "offset": 18446675957328404608,
+      "name": "svchost.exe",
+      "pid": 5048,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957329388928,
+      "name": "svchost.exe",
+      "pid": 4040,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957349303680,
+      "name": "svchost.exe",
+      "pid": 3648,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957328721280,
+      "name": "svchost.exe",
+      "pid": 5264,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957347299456,
+      "name": "svchost.exe",
+      "pid": 5304,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957329200512,
+      "name": "ie4uinit.exe",
+      "pid": 5716,
+      "ppid": 4824
+    },
+    {
+      "offset": 18446675957351855488,
+      "name": "dllhost.exe",
+      "pid": 5872,
+      "ppid": 924
+    },
+    {
+      "offset": 18446675957352281472,
+      "name": "SearchIndexer.",
+      "pid": 6028,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957352456320,
+      "name": "ShellExperienc",
+      "pid": 6108,
+      "ppid": 924
+    },
+    {
+      "offset": 18446675957353424256,
+      "name": "RuntimeBroker.",
+      "pid": 4768,
+      "ppid": 924
+    },
+    {
+      "offset": 18446675957353633152,
+      "name": "SearchUI.exe",
+      "pid": 5420,
+      "ppid": 924
+    },
+    {
+      "offset": 18446675957354116480,
+      "name": "RuntimeBroker.",
+      "pid": 1116,
+      "ppid": 924
+    },
+    {
+      "offset": 18446675957356291456,
+      "name": "ApplicationFra",
+      "pid": 6236,
+      "ppid": 924
+    },
+    {
+      "offset": 18446675957357204864,
+      "name": "RuntimeBroker.",
+      "pid": 6488,
+      "ppid": 924
+    },
+    {
+      "offset": 18446675957357265024,
+      "name": "MicrosoftEdge.",
+      "pid": 6524,
+      "ppid": 924
+    },
+    {
+      "offset": 18446675957357884800,
+      "name": "RuntimeBroker.",
+      "pid": 6640,
+      "ppid": 924
+    },
+    {
+      "offset": 18446675957340788096,
+      "name": "MSASCuiL.exe",
+      "pid": 6268,
+      "ppid": 4824
+    },
+    {
+      "offset": 18446675957356701056,
+      "name": "vmtoolsd.exe",
+      "pid": 3372,
+      "ppid": 4824
+    },
+    {
+      "offset": 18446675957356631424,
+      "name": "OneDrive.exe",
+      "pid": 2200,
+      "ppid": 4824
+    },
+    {
+      "offset": 18446675957359509632,
+      "name": "svchost.exe",
+      "pid": 5024,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957323542656,
+      "name": "SgrmBroker.exe",
+      "pid": 4244,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957360182656,
+      "name": "svchost.exe",
+      "pid": 5940,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957360113024,
+      "name": "svchost.exe",
+      "pid": 6744,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957336839168,
+      "name": "svchost.exe",
+      "pid": 2888,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957316927616,
+      "name": "SystemSettings",
+      "pid": 2660,
+      "ppid": 924
+    },
+    {
+      "offset": 18446675957364000128,
+      "name": "dllhost.exe",
+      "pid": 7384,
+      "ppid": 924
+    },
+    {
+      "offset": 18446675957359322496,
+      "name": "svchost.exe",
+      "pid": 7328,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957371311488,
+      "name": "svchost.exe",
+      "pid": 10024,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957316564352,
+      "name": "taskhostw.exe",
+      "pid": 9408,
+      "ppid": 1768
+    },
+    {
+      "offset": 18446675957372408832,
+      "name": "MicrosoftEdge.",
+      "pid": 6552,
+      "ppid": 924
+    },
+    {
+      "offset": 18446675957365780608,
+      "name": "cmd.exe",
+      "pid": 3884,
+      "ppid": 4824
+    },
+    {
+      "offset": 18446675957355655296,
+      "name": "conhost.exe",
+      "pid": 9912,
+      "ppid": 3884
+    },
+    {
+      "offset": 18446675957378535552,
+      "name": "cmd.exe",
+      "pid": 8868,
+      "ppid": 4824
+    },
+    {
+      "offset": 18446675957374690688,
+      "name": "svchost.exe",
+      "pid": 7136,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957362593920,
+      "name": "dllhost.exe",
+      "pid": 6884,
+      "ppid": 924
+    },
+    {
+      "offset": 18446675957329188224,
+      "name": "svchost.exe",
+      "pid": 3224,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957364278656,
+      "name": "svchost.exe",
+      "pid": 10012,
+      "ppid": 4824
+    },
+    {
+      "offset": 18446675957369295680,
+      "name": "svchost.exe",
+      "pid": 7852,
+      "ppid": 4824
+    },
+    {
+      "offset": 18446675957364856192,
+      "name": "Bubbles.scr",
+      "pid": 6948,
+      "ppid": 4824
+    },
+    {
+      "offset": 18446675957357813888,
+      "name": "Bubbles.scr",
+      "pid": 10204,
+      "ppid": 4824
+    },
+    {
+      "offset": 18446675957318755712,
+      "name": "ByteCodeGenera",
+      "pid": 6532,
+      "ppid": 4824
+    },
+    {
+      "offset": 18446675957362008192,
+      "name": "dxdiag.exe",
+      "pid": 6324,
+      "ppid": 4824
+    },
+    {
+      "offset": 18446675957376152960,
+      "name": "xwizard.exe",
+      "pid": 252,
+      "ppid": 4824
+    },
+    {
+      "offset": 18446675957367027072,
+      "name": "svchost.exe.ex",
+      "pid": 8140,
+      "ppid": 4824
+    },
+    {
+      "offset": 18446675957318333824,
+      "name": "svchost.exe.ex",
+      "pid": 6176,
+      "ppid": 4824
+    },
+    {
+      "offset": 18446675957362901824,
+      "name": "svchost.exe.ex",
+      "pid": 5528,
+      "ppid": 4824
+    },
+    {
+      "offset": 18446675957374514560,
+      "name": "scvhost.exe.ex",
+      "pid": 3016,
+      "ppid": 4824
+    },
+    {
+      "offset": 18446675957360541824,
+      "name": "scvhost.exe.ex",
+      "pid": 336,
+      "ppid": 4824
+    },
+    {
+      "offset": 18446675957365530752,
+      "name": "svchost.exe",
+      "pid": 1404,
+      "ppid": 4824
+    },
+    {
+      "offset": 18446675957354808704,
+      "name": "scvhost.exe",
+      "pid": 360,
+      "ppid": 4824
+    },
+    {
+      "offset": 18446675957368460672,
+      "name": "notepad.exe",
+      "pid": 7968,
+      "ppid": 4824
+    },
+    {
+      "offset": 18446675957318615168,
+      "name": "svchost.exe",
+      "pid": 8852,
+      "ppid": 4824
+    },
+    {
+      "offset": 18446675957361680512,
+      "name": "OfficeHubTaskH",
+      "pid": 400,
+      "ppid": 924
+    },
+    {
+      "offset": 18446675957368996352,
+      "name": "RuntimeBroker.",
+      "pid": 2744,
+      "ppid": 924
+    },
+    {
+      "offset": 18446675957364498560,
+      "name": "notepad.exe",
+      "pid": 9128,
+      "ppid": 4824
+    },
+    {
+      "offset": 18446675957364043904,
+      "name": "smartscreen.ex",
+      "pid": 7624,
+      "ppid": 924
+    },
+    {
+      "offset": 18446675957379801600,
+      "name": "notepad.exe",
+      "pid": 8800,
+      "ppid": 4824
+    },
+    {
+      "offset": 18446675957362262144,
+      "name": "notepad - Copy",
+      "pid": 6372,
+      "ppid": 4824
+    },
+    {
+      "offset": 18446675957316466048,
+      "name": "audiodg.exe",
+      "pid": 2356,
+      "ppid": 2164
+    },
+    {
+      "offset": 18446675957363851392,
+      "name": "notepad - Copy",
+      "pid": 3504,
+      "ppid": 4824
+    },
+    {
+      "offset": 18446675957363340672,
+      "name": "SkypeHost.exe",
+      "pid": 2296,
+      "ppid": 924
+    },
+    {
+      "offset": 18446675957368651904,
+      "name": "RuntimeBroker.",
+      "pid": 3948,
+      "ppid": 924
+    },
+    {
+      "offset": 18446675957355287744,
+      "name": "svchost.exe",
+      "pid": 7260,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957371295104,
+      "name": "svchost.exe",
+      "pid": 8560,
+      "ppid": 4824
+    },
+    {
+      "offset": 18446675957349172608,
+      "name": "svchost.exe",
+      "pid": 5028,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957363499136,
+      "name": "svchost.exe",
+      "pid": 9388,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957362143360,
+      "name": "svchost.exe",
+      "pid": 8108,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957355671680,
+      "name": "svchost.exe",
+      "pid": 6848,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957368115328,
+      "name": "WmiPrvSE.exe",
+      "pid": 5632,
+      "ppid": 924
+    },
+    {
+      "offset": 18446675957318127744,
+      "name": "svchost.exe",
+      "pid": 1992,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957361983616,
+      "name": "svchost.exe",
+      "pid": 8708,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957312197824,
+      "name": "svchost.exe",
+      "pid": 8808,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957369540736,
+      "name": "svchost.exe",
+      "pid": 5712,
+      "ppid": 804
+    },
+    {
+      "offset": 18446675957319120256,
+      "name": "notepad.exe",
+      "pid": 1412,
+      "ppid": 4824
+    },
+    {
+      "offset": 18446675957363799424,
+      "name": "SearchProtocol",
+      "pid": 6376,
+      "ppid": 6028
+    },
+    {
+      "offset": 18446675957348738432,
+      "name": "SearchFilterHo",
+      "pid": 3316,
+      "ppid": 6028
+    },
+    {
+      "offset": 18446675957364647296,
+      "name": "",
+      "pid": 2416,
+      "ppid": 4096
+    }
+  ]
+}

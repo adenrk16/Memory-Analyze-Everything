@@ -1,0 +1,1071 @@
+use anyhow::Result;
+use serde::Serialize;
+
+use crate::image::MemoryImage;
+use crate::linux_banner::extract_linux_banners;
+use crate::linux_network::{
+    dwarf_member_offset, dwarf_structure_size, isf_member_offset, isf_structure_size,
+};
+use crate::linux_process_memory::{infer_direct_map_base, read_pointer};
+use crate::linux_processes::{
+    LinuxProfile, LinuxTask, linux_symbol_address, linux_symbol_runtime_matches,
+    scan_linux_processes, visit_linux_profiles_with,
+};
+use crate::x86_paging::{
+    map_kernel_physical_addresses_x86_64, map_kernel_physical_addresses_x86_64_la57,
+    read_virtual_range_x86_64, read_virtual_range_x86_64_la57, translate_x86_64,
+    translate_x86_64_la57,
+};
+
+const MAX_LOG_BYTES: usize = 16 * 1024 * 1024;
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxDmesgResult {
+    pub extractor: &'static str,
+    pub status: &'static str,
+    pub kernel_release: Option<String>,
+    pub profile_source: Option<String>,
+    pub format: Option<&'static str>,
+    pub buffer_virtual_address: Option<u64>,
+    pub buffer_physical_address: Option<u64>,
+    pub buffer_length: Option<usize>,
+    pub message_count: Option<usize>,
+    pub text: Option<String>,
+    pub completed_checks: Vec<String>,
+    pub limitations: Vec<&'static str>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct DmesgLayout {
+    pointer_width: usize,
+    modern_printk: bool,
+    log_record: Option<LogRecordLayout>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct LogRecordLayout {
+    size: usize,
+    len: usize,
+    text_len: usize,
+    timestamp: usize,
+}
+
+/// Recover the kernel printk buffer through an exact-release Linux profile.
+/// Legacy character buffers, Linux 3.x `struct log` records, and modern
+/// `printk_ringbuffer` profiles are supported when the exact profile exposes
+/// their layouts.
+pub fn scan_linux_dmesg(image: &MemoryImage) -> Result<LinuxDmesgResult> {
+    let tasks = scan_linux_processes(image, 100_000)?;
+    scan_linux_dmesg_with_tasks(image, &tasks)
+}
+
+pub(crate) fn scan_linux_dmesg_with_tasks(
+    image: &MemoryImage,
+    tasks: &crate::linux_processes::LinuxProcessResult,
+) -> Result<LinuxDmesgResult> {
+    let banner = extract_linux_banners(image, 100)?
+        .banners
+        .into_iter()
+        .next();
+    let Some(banner) = banner else {
+        return Ok(blocked(
+            None,
+            None,
+            "Linux kernel version banner was not recovered",
+        ));
+    };
+    let release = banner
+        .banner
+        .split_whitespace()
+        .nth(2)
+        .unwrap_or_default()
+        .to_string();
+    if release.is_empty() {
+        return Ok(blocked(
+            None,
+            None,
+            "Linux banner did not include a parseable kernel release",
+        ));
+    }
+
+    let direct_map = infer_direct_map_base(&tasks.tasks);
+    let mut result = None;
+    visit_linux_profiles_with(&release, &banner.banner, parse_layout, |profile, layout| {
+        let candidate =
+            extract_with_profile(image, &profile, &layout, &tasks.tasks, direct_map, &release);
+        let try_another_profile = candidate.status == "unsupported";
+        result = Some(candidate);
+        Ok(!try_another_profile)
+    })?;
+    Ok(result.unwrap_or_else(|| {
+        blocked(
+            Some(release),
+            tasks.profile_source.clone(),
+            "no exact-release profile provided the required printk symbols and layouts",
+        )
+    }))
+}
+
+fn parse_layout(profile: &LinuxProfile) -> Option<DmesgLayout> {
+    let pointer_width = profile
+        .isf
+        .as_ref()
+        .and_then(crate::linux_processes::isf_pointer_width)
+        .or_else(|| {
+            let lines = profile.dwarf.lines().collect::<Vec<_>>();
+            let type_id = lines.iter().find_map(|line| {
+                (line.starts_with("<1>")
+                    && line.contains("DW_TAG_base_type")
+                    && crate::linux_processes::attribute_text(line, "DW_AT_name")
+                        == Some("long unsigned int"))
+                .then(|| crate::linux_processes::attribute_usize(line, "DW_AT_byte_size"))
+                .flatten()
+            })?;
+            Some(type_id)
+        })?;
+    let modern_printk = linux_symbol_address(profile, "prb").is_some();
+    let legacy_buffer = linux_symbol_address(profile, "log_buf").is_some()
+        && linux_symbol_address(profile, "log_buf_len").is_some();
+    if !matches!(pointer_width, 4 | 8) || (!modern_printk && !legacy_buffer) {
+        return None;
+    }
+
+    let member_offset = |member| {
+        profile
+            .isf
+            .as_ref()
+            .and_then(|isf| isf_member_offset(isf, "log", member))
+            .or_else(|| dwarf_member_offset(&profile.dwarf, "log", member))
+    };
+    let log_record = match (
+        member_offset("len"),
+        member_offset("text_len"),
+        member_offset("ts_nsec"),
+        profile
+            .isf
+            .as_ref()
+            .and_then(|isf| crate::linux_network::isf_structure_size(isf, "log"))
+            .or_else(|| crate::linux_network::dwarf_structure_size(&profile.dwarf, "log")),
+    ) {
+        (Some(len), Some(text_len), Some(timestamp), Some(size))
+            if size > 0
+                && size <= 4096
+                && len + 2 <= size
+                && text_len + 2 <= size
+                && timestamp + 8 <= size =>
+        {
+            Some(LogRecordLayout {
+                size,
+                len,
+                text_len,
+                timestamp,
+            })
+        }
+        _ => None,
+    };
+    Some(DmesgLayout {
+        pointer_width,
+        modern_printk,
+        log_record,
+    })
+}
+
+fn extract_with_profile(
+    image: &MemoryImage,
+    profile: &LinuxProfile,
+    layout: &DmesgLayout,
+    tasks: &[LinuxTask],
+    direct_map: Option<u64>,
+    release: &str,
+) -> LinuxDmesgResult {
+    if layout.modern_printk {
+        if !profile_has_modern_printk_layout(profile) {
+            return LinuxDmesgResult {
+                extractor: "linux_dmesg",
+                status: "unsupported",
+                kernel_release: Some(release.to_string()),
+                profile_source: Some(profile.source.clone()),
+                format: Some("modern_printk_ringbuffer"),
+                buffer_virtual_address: None,
+                buffer_physical_address: None,
+                buffer_length: None,
+                message_count: None,
+                text: None,
+                completed_checks: vec![
+                    "exact-release profile identifies the modern printk ring-buffer layout".into(),
+                ],
+                limitations: vec!["Profile lacks the modern printk ring-buffer type definitions."],
+            };
+        }
+        return extract_modern_printk(image, profile, layout, tasks, direct_map, release);
+    }
+
+    let Some(log_buf_symbol) = linux_symbol_address(profile, "log_buf") else {
+        return incomplete(profile, release, "profile has no log_buf symbol", None);
+    };
+    let Some(log_buf_len_symbol) = linux_symbol_address(profile, "log_buf_len") else {
+        return incomplete(profile, release, "profile has no log_buf_len symbol", None);
+    };
+    let Some(symbol_physical) = symbol_to_physical(
+        log_buf_symbol,
+        profile,
+        tasks,
+        direct_map,
+        layout.pointer_width,
+    ) else {
+        return incomplete(
+            profile,
+            release,
+            "could not validate the profile symbol's runtime-to-physical mapping",
+            None,
+        );
+    };
+    let Some(len_symbol_physical) = symbol_to_physical(
+        log_buf_len_symbol,
+        profile,
+        tasks,
+        direct_map,
+        layout.pointer_width,
+    ) else {
+        return incomplete(
+            profile,
+            release,
+            "could not map log_buf_len through the exact profile",
+            None,
+        );
+    };
+    let Ok(symbol_bytes) = image.read_physical_range(symbol_physical, layout.pointer_width) else {
+        return incomplete(profile, release, "log_buf pointer is not readable", None);
+    };
+    let Some(buffer_virtual) = read_pointer(&symbol_bytes, 0, layout.pointer_width) else {
+        return incomplete(profile, release, "log_buf pointer is truncated", None);
+    };
+    let Ok(length_bytes) = image.read_physical_range(len_symbol_physical, 4) else {
+        return incomplete(
+            profile,
+            release,
+            "log_buf_len is not readable",
+            Some(buffer_virtual),
+        );
+    };
+    let length = i32::from_le_bytes(length_bytes.try_into().unwrap_or_default());
+    if length <= 0 || length as usize > MAX_LOG_BYTES {
+        return incomplete(
+            profile,
+            release,
+            "log_buf_len is zero, negative, or exceeds the 16 MiB extraction bound",
+            Some(buffer_virtual),
+        );
+    }
+    let Some(buffer_physical) =
+        pointer_to_physical(image, buffer_virtual, profile, tasks, direct_map)
+    else {
+        return incomplete(
+            profile,
+            release,
+            "log_buf pointer could not be mapped to captured physical memory",
+            Some(buffer_virtual),
+        );
+    };
+    let Ok(bytes) = image.read_physical_range(buffer_physical, length as usize) else {
+        return incomplete(
+            profile,
+            release,
+            "printk buffer extends into uncaptured physical memory",
+            Some(buffer_virtual),
+        );
+    };
+    if let Some(record) = &layout.log_record {
+        let (text, count, complete) = decode_legacy_records(&bytes, record);
+        LinuxDmesgResult {
+            extractor: "linux_dmesg",
+            status: if complete { "complete" } else { "incomplete" },
+            kernel_release: Some(release.to_string()),
+            profile_source: Some(profile.source.clone()),
+            format: Some("legacy_struct_log"),
+            buffer_virtual_address: Some(buffer_virtual),
+            buffer_physical_address: Some(buffer_physical),
+            buffer_length: Some(length as usize),
+            message_count: Some(count),
+            text: Some(text),
+            completed_checks: vec![
+                "exact-release profile supplied log_buf symbols and struct log layout".into(),
+                "log_buf and log_buf_len were mapped through the validated kernel mapping".into(),
+                format!("read {} bytes from the captured printk buffer", bytes.len()),
+            ],
+            limitations: if complete {
+                vec![
+                    "Only finalized records represented in the captured legacy log buffer are returned.",
+                ]
+            } else {
+                vec![
+                    "The legacy record walk stopped at a malformed or incomplete record; the validated prefix is returned.",
+                ]
+            },
+        }
+    } else {
+        let text = String::from_utf8_lossy(&bytes)
+            .trim_matches(char::from(0))
+            .to_string();
+        let count = text.lines().count();
+        LinuxDmesgResult {
+            extractor: "linux_dmesg",
+            status: "complete",
+            kernel_release: Some(release.to_string()),
+            profile_source: Some(profile.source.clone()),
+            format: Some("legacy_char_buffer"),
+            buffer_virtual_address: Some(buffer_virtual),
+            buffer_physical_address: Some(buffer_physical),
+            buffer_length: Some(length as usize),
+            message_count: Some(count),
+            text: Some(text),
+            completed_checks: vec![
+                "exact-release profile supplied log_buf and log_buf_len symbols".into(),
+                "symbol addresses and buffer pointer were mapped through validated kernel evidence"
+                    .into(),
+                format!("read {} bytes from the captured printk buffer", bytes.len()),
+            ],
+            limitations: vec![
+                "The legacy character buffer is returned in captured order; overwritten circular-buffer history is unavailable.",
+            ],
+        }
+    }
+}
+
+fn symbol_to_physical(
+    symbol: u64,
+    profile: &LinuxProfile,
+    tasks: &[LinuxTask],
+    direct_map: Option<u64>,
+    pointer_width: usize,
+) -> Option<u64> {
+    if pointer_width == 4 {
+        let base = direct_map?;
+        return symbol.checked_sub(base);
+    }
+    let init_symbol = linux_symbol_address(profile, "init_task")?;
+    let (_, physical) = init_task_runtime_anchor(profile, tasks).or_else(|| {
+        let task = tasks
+            .iter()
+            .find(|task| task.pid == 0 && task.tgid == 0 && task.comm == "swapper/0")?;
+        Some((0, task.physical_address?))
+    })?;
+    relocated_physical(symbol, init_symbol, physical)
+}
+
+fn pointer_to_physical(
+    image: &MemoryImage,
+    pointer: u64,
+    profile: &LinuxProfile,
+    tasks: &[LinuxTask],
+    direct_map: Option<u64>,
+) -> Option<u64> {
+    if let Some(physical) = direct_map_physical(image, pointer, direct_map)
+        && physical < u64::MAX / 2
+    {
+        return Some(physical);
+    }
+    let init_symbol = linux_symbol_address(profile, "init_task")?;
+    let task = tasks
+        .iter()
+        .find(|task| task.pid == 0 && task.tgid == 0 && task.comm == "swapper/0")?;
+    let relocated = relocated_physical(pointer, init_symbol, task.physical_address?)?;
+    image.read_physical_range(relocated, 1).ok()?;
+    Some(relocated)
+}
+
+fn relocated_physical(address: u64, symbol_anchor: u64, physical_anchor: u64) -> Option<u64> {
+    let delta = address.abs_diff(symbol_anchor);
+    if delta > 512 * 1024 * 1024 {
+        return None;
+    }
+    if address >= symbol_anchor {
+        physical_anchor.checked_add(delta)
+    } else {
+        physical_anchor.checked_sub(delta)
+    }
+}
+
+fn infer_kernel_slide(profile: &LinuxProfile, kernel_pointer: u64) -> Option<u64> {
+    let prb_symbol = linux_symbol_address(profile, "prb")?;
+    let difference = kernel_pointer.checked_sub(prb_symbol)?;
+    let slide = difference & !((2 * 1024 * 1024) - 1);
+    (slide != 0 && difference - slide < 2 * 1024 * 1024).then_some(slide)
+}
+
+fn kernel_page_table_root(
+    image: &MemoryImage,
+    profile: &LinuxProfile,
+    tasks: &[LinuxTask],
+    direct_map: Option<u64>,
+) -> Option<u64> {
+    let init_mm = linux_symbol_address(profile, "init_mm")?;
+    let init_mm_physical = symbol_to_physical(init_mm, profile, tasks, direct_map, 8)?;
+    let pgd_offset = profile
+        .isf
+        .as_ref()
+        .and_then(|isf| isf_member_offset(isf, "mm_struct", "pgd"))
+        .or_else(|| dwarf_member_offset(&profile.dwarf, "mm_struct", "pgd"))?;
+    let mm = read_bytes(image, init_mm_physical, pgd_offset.checked_add(8)?)?;
+    let pgd_virtual = read_pointer(&mm, pgd_offset, 8)?;
+    if let Some(root) = direct_map_physical(image, pgd_virtual, direct_map) {
+        return Some(root);
+    }
+    process_kernel_page_table_root(image, profile, tasks, direct_map, pgd_virtual)
+}
+
+fn process_kernel_page_table_root(
+    image: &MemoryImage,
+    profile: &LinuxProfile,
+    tasks: &[LinuxTask],
+    direct_map: Option<u64>,
+    init_mm_pgd_virtual: u64,
+) -> Option<u64> {
+    let task_mm_offset = profile
+        .isf
+        .as_ref()
+        .and_then(|isf| isf_member_offset(isf, "task_struct", "mm"))
+        .or_else(|| dwarf_member_offset(&profile.dwarf, "task_struct", "mm"))?;
+    let mm_pgd_offset = profile
+        .isf
+        .as_ref()
+        .and_then(|isf| isf_member_offset(isf, "mm_struct", "pgd"))
+        .or_else(|| dwarf_member_offset(&profile.dwarf, "mm_struct", "pgd"))?;
+    for task in tasks.iter().filter(|task| task.pid > 0) {
+        let Some(task_physical) = task.physical_address else {
+            continue;
+        };
+        let Some(task_bytes) = read_bytes(image, task_physical, task_mm_offset.saturating_add(8))
+        else {
+            continue;
+        };
+        let Some(mm_virtual) = read_pointer(&task_bytes, task_mm_offset, 8).filter(|p| *p != 0)
+        else {
+            continue;
+        };
+        let Some(mm_physical) = direct_map_physical(image, mm_virtual, direct_map) else {
+            continue;
+        };
+        let Some(mm_bytes) = read_bytes(image, mm_physical, mm_pgd_offset.saturating_add(8)) else {
+            continue;
+        };
+        let Some(pgd_virtual) = read_pointer(&mm_bytes, mm_pgd_offset, 8) else {
+            continue;
+        };
+        let Some(root) = direct_map_physical(image, pgd_virtual, direct_map) else {
+            continue;
+        };
+        if translate_kernel_pointer(image, root, direct_map, init_mm_pgd_virtual).is_some() {
+            return Some(root);
+        }
+    }
+    None
+}
+
+fn direct_map_physical(image: &MemoryImage, pointer: u64, direct_map: Option<u64>) -> Option<u64> {
+    let base = direct_map?;
+    let limit = if is_la57_direct_map(base) {
+        0xff80_0000_0000_0000
+    } else {
+        0xffff_c000_0000_0000
+    };
+    if pointer < base || pointer >= limit {
+        return None;
+    }
+    let physical = pointer.checked_sub(base)?;
+    image.read_physical_range(physical, 1).ok()?;
+    Some(physical)
+}
+
+fn kernel_slide_from_page_tables(
+    image: &MemoryImage,
+    profile: &LinuxProfile,
+    tasks: &[LinuxTask],
+    root: u64,
+    direct_map: Option<u64>,
+) -> Option<u64> {
+    let init_symbol = linux_symbol_address(profile, "init_task")?;
+    let init_task = tasks
+        .iter()
+        .find(|task| task.pid == 0 && task.tgid == 0 && task.comm == "swapper/0")?;
+    let physical = init_task.physical_address?;
+    let mappings = if direct_map.is_some_and(is_la57_direct_map) {
+        map_kernel_physical_addresses_x86_64_la57(image, root, &[physical]).ok()?
+    } else {
+        map_kernel_physical_addresses_x86_64(image, root, &[physical]).ok()?
+    };
+    let runtime = mappings.get(&physical)?.iter().copied().find(|address| {
+        linux_symbol_runtime_matches(init_symbol, *address)
+            && translate_kernel_pointer(image, root, direct_map, *address) == Some(physical)
+    })?;
+    runtime.checked_sub(init_symbol)
+}
+
+fn is_la57_direct_map(base: u64) -> bool {
+    (0xff00_0000_0000_0000..0xff80_0000_0000_0000).contains(&base)
+}
+
+fn translate_kernel_pointer(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: Option<u64>,
+    address: u64,
+) -> Option<u64> {
+    if direct_map.is_some_and(is_la57_direct_map) {
+        translate_x86_64_la57(image, root, address).ok().flatten()
+    } else {
+        translate_x86_64(image, root, address).ok().flatten()
+    }
+}
+
+fn read_kernel_virtual_range(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: Option<u64>,
+    address: u64,
+    length: usize,
+) -> Option<Vec<u8>> {
+    if direct_map.is_some_and(is_la57_direct_map) {
+        read_virtual_range_x86_64_la57(image, root, address, length).ok()
+    } else {
+        read_virtual_range_x86_64(image, root, address, length).ok()
+    }
+}
+
+fn modern_pointer_to_physical(
+    image: &MemoryImage,
+    pointer: u64,
+    profile: &LinuxProfile,
+    tasks: &[LinuxTask],
+    direct_map: Option<u64>,
+    slide: u64,
+    kernel_root: Option<u64>,
+) -> Option<u64> {
+    if let Some(root) = kernel_root
+        && let Some(physical) = translate_kernel_pointer(image, root, direct_map, pointer)
+        && image.read_physical_range(physical, 1).is_ok()
+    {
+        return Some(physical);
+    }
+    if let Some(physical) = direct_map_physical(image, pointer, direct_map) {
+        return Some(physical);
+    }
+    let init_symbol = linux_symbol_address(profile, "init_task")?;
+    let init_task = tasks
+        .iter()
+        .find(|task| task.pid == 0 && task.tgid == 0 && task.comm == "swapper/0")?;
+    let normalized_pointer = pointer.checked_sub(slide)?;
+    let physical =
+        relocated_physical(normalized_pointer, init_symbol, init_task.physical_address?)?;
+    image.read_physical_range(physical, 1).ok()?;
+    Some(physical)
+}
+
+fn init_task_runtime_anchor(profile: &LinuxProfile, tasks: &[LinuxTask]) -> Option<(u64, u64)> {
+    let init_task = tasks
+        .iter()
+        .find(|task| task.pid == 0 && task.tgid == 0 && task.comm == "swapper/0")?;
+    let physical = init_task.physical_address?;
+    let runtime = if let Some(runtime) = init_task.kernel_virtual_address {
+        runtime
+    } else {
+        let init_symbol = linux_symbol_address(profile, "init_task")?;
+        let tasks_offset = profile
+            .isf
+            .as_ref()
+            .and_then(|isf| isf_member_offset(isf, "task_struct", "tasks"))
+            .or_else(|| dwarf_member_offset(&profile.dwarf, "task_struct", "tasks"))?;
+        init_task
+            .task_links
+            .iter()
+            .filter_map(|link| link.checked_sub(tasks_offset as u64))
+            .find(|candidate| linux_symbol_runtime_matches(init_symbol, *candidate))?
+    };
+    Some((runtime, physical))
+}
+
+fn extract_modern_printk(
+    image: &MemoryImage,
+    profile: &LinuxProfile,
+    layout: &DmesgLayout,
+    tasks: &[LinuxTask],
+    direct_map: Option<u64>,
+    release: &str,
+) -> LinuxDmesgResult {
+    let fail = |reason| incomplete(profile, release, reason, None);
+    let kernel_root = kernel_page_table_root(image, profile, tasks, direct_map);
+    let slide_from_tables = kernel_root
+        .and_then(|root| kernel_slide_from_page_tables(image, profile, tasks, root, direct_map));
+    let Some(prb_symbol) = linux_symbol_address(profile, "prb") else {
+        return fail("modern printk profile has no prb symbol");
+    };
+    let prb_bytes = if let (Some(root), Some(slide)) = (kernel_root, slide_from_tables) {
+        prb_symbol.checked_add(slide).and_then(|runtime| {
+            read_kernel_virtual_range(image, root, direct_map, runtime, layout.pointer_width)
+        })
+    } else {
+        symbol_to_physical(prb_symbol, profile, tasks, direct_map, layout.pointer_width)
+            .and_then(|physical| read_bytes(image, physical, layout.pointer_width))
+    };
+    let Some(prb_bytes) = prb_bytes else {
+        return fail("modern printk ring pointer is unreadable");
+    };
+    let Some(ring_virtual) =
+        read_pointer(&prb_bytes, 0, layout.pointer_width).filter(|value| *value != 0)
+    else {
+        return fail("modern printk ring pointer is null or truncated");
+    };
+    let kernel_slide = slide_from_tables.or_else(|| infer_kernel_slide(profile, ring_virtual));
+    let Some(kernel_slide) = kernel_slide else {
+        return fail("could not resolve the kernel relocation from page tables or printk symbols");
+    };
+    let Some(ring_physical) = modern_pointer_to_physical(
+        image,
+        ring_virtual,
+        profile,
+        tasks,
+        direct_map,
+        kernel_slide,
+        kernel_root,
+    ) else {
+        return incomplete(
+            profile,
+            release,
+            "modern printk ring pointer is outside captured physical memory",
+            Some(ring_virtual),
+        );
+    };
+
+    let member_offset = |structure: &str, member: &str| {
+        profile
+            .isf
+            .as_ref()
+            .and_then(|isf| isf_member_offset(isf, structure, member))
+            .or_else(|| dwarf_member_offset(&profile.dwarf, structure, member))
+    };
+    let structure_size = |structure| {
+        profile
+            .isf
+            .as_ref()
+            .and_then(|isf| isf_structure_size(isf, structure))
+            .or_else(|| dwarf_structure_size(&profile.dwarf, structure))
+    };
+    let Some(ring_size) = structure_size("printk_ringbuffer") else {
+        return fail("modern printk_ringbuffer size is absent from the exact profile");
+    };
+    let ring_bytes = if let Some(root) = kernel_root {
+        read_kernel_virtual_range(image, root, direct_map, ring_virtual, ring_size)
+    } else {
+        read_bytes(image, ring_physical, ring_size)
+    };
+    let Some(ring_bytes) = ring_bytes else {
+        return incomplete(
+            profile,
+            release,
+            "modern printk ring header is truncated",
+            Some(ring_virtual),
+        );
+    };
+    let (Some(desc_ring_offset), Some(data_ring_offset)) = (
+        member_offset("printk_ringbuffer", "desc_ring"),
+        member_offset("printk_ringbuffer", "text_data_ring"),
+    ) else {
+        return fail(
+            "modern printk descriptor/data ring offsets are absent from the exact profile",
+        );
+    };
+    let field_u32 = |base: usize, structure: &str, field: &str| {
+        let offset = base.checked_add(member_offset(structure, field)?)?;
+        read_u32(&ring_bytes, offset)
+    };
+    let field_ptr = |base: usize, structure: &str, field: &str| {
+        let offset = base.checked_add(member_offset(structure, field)?)?;
+        read_pointer(&ring_bytes, offset, layout.pointer_width)
+    };
+    let field_u64 = |base: usize, structure: &str, field: &str| {
+        let offset = base.checked_add(member_offset(structure, field)?)?;
+        read_u64(&ring_bytes, offset)
+    };
+    let desc_bits = field_u32(desc_ring_offset, "prb_desc_ring", "count_bits")
+        .and_then(|value| usize::try_from(value).ok());
+    let data_bits = field_u32(data_ring_offset, "prb_data_ring", "size_bits")
+        .and_then(|value| usize::try_from(value).ok());
+    let (Some(desc_bits), Some(data_bits)) = (desc_bits, data_bits) else {
+        return fail("modern printk ring capacity fields are unreadable");
+    };
+    if !(1..=20).contains(&desc_bits) || !(4..layout.pointer_width * 8).contains(&data_bits) {
+        return fail("modern printk ring capacities are outside safe extraction bounds");
+    }
+    let word_size = layout.pointer_width;
+    let ulong_mask = if word_size == 8 {
+        u64::MAX
+    } else {
+        u32::MAX as u64
+    };
+    let id_mask = (1u64 << (word_size * 8 - 2)) - 1;
+    let desc_count = 1usize << desc_bits;
+    let data_size = 1usize << data_bits;
+    let data_index_mask = data_size - 1;
+    let atomic_counter = member_offset("atomic64_t", "counter").unwrap_or(0);
+    let Some(head_id) = field_u64(desc_ring_offset, "prb_desc_ring", "head_id") else {
+        return fail("modern printk head descriptor ID is unreadable");
+    };
+    let Some(tail_raw) = field_u64(desc_ring_offset, "prb_desc_ring", "tail_id") else {
+        return fail("modern printk tail descriptor ID is unreadable");
+    };
+    let Some(tail_id) = read_u64(
+        &ring_bytes,
+        desc_ring_offset + member_offset("prb_desc_ring", "tail_id").unwrap_or(0) + atomic_counter,
+    ) else {
+        return fail("modern printk tail descriptor counter is truncated");
+    };
+    let _ = tail_raw;
+    let head_id = head_id & id_mask;
+    let tail_id = tail_id & id_mask;
+    let record_count = (head_id.wrapping_sub(tail_id) & id_mask).saturating_add(1);
+    if record_count == 0 || record_count > desc_count as u64 {
+        return fail("modern printk head/tail range exceeds the descriptor ring");
+    }
+    let (Some(descs_virtual), Some(infos_virtual), Some(data_virtual)) = (
+        field_ptr(desc_ring_offset, "prb_desc_ring", "descs"),
+        field_ptr(desc_ring_offset, "prb_desc_ring", "infos"),
+        field_ptr(data_ring_offset, "prb_data_ring", "data"),
+    ) else {
+        return fail("modern printk ring array pointers are unreadable");
+    };
+    let mapped = |address| {
+        modern_pointer_to_physical(
+            image,
+            address,
+            profile,
+            tasks,
+            direct_map,
+            kernel_slide,
+            kernel_root,
+        )
+    };
+    let (Some(descs_physical), Some(infos_physical), Some(data_physical)) = (
+        mapped(descs_virtual),
+        mapped(infos_virtual),
+        mapped(data_virtual),
+    ) else {
+        return fail("modern printk descriptor/data arrays are outside captured memory");
+    };
+    let (Some(desc_stride), Some(info_stride), Some(desc_size), Some(info_size)) = (
+        structure_size("prb_desc"),
+        structure_size("printk_info"),
+        structure_size("prb_desc"),
+        structure_size("printk_info"),
+    ) else {
+        return fail("modern printk descriptor/info layouts are incomplete");
+    };
+    if desc_stride == 0 || info_stride == 0 || desc_stride > 4096 || info_stride > 4096 {
+        return fail("modern printk descriptor/info strides are invalid");
+    }
+    let Some(state_offset) = member_offset("prb_desc", "state_var") else {
+        return fail("modern printk descriptor state offset is absent");
+    };
+    let Some(block_offset) = member_offset("prb_desc", "text_blk_lpos") else {
+        return fail("modern printk text block offset is absent");
+    };
+    let (Some(begin_offset), Some(next_offset)) = (
+        member_offset("prb_data_blk_lpos", "begin"),
+        member_offset("prb_data_blk_lpos", "next"),
+    ) else {
+        return fail("modern printk text block position layout is absent");
+    };
+    let (Some(seq_offset), Some(timestamp_offset), Some(text_len_offset)) = (
+        member_offset("printk_info", "seq"),
+        member_offset("printk_info", "ts_nsec"),
+        member_offset("printk_info", "text_len"),
+    ) else {
+        return fail("modern printk message metadata layout is absent");
+    };
+    let mut records = Vec::new();
+    let mut total_data = 0usize;
+    for i in 0..record_count as usize {
+        let id = tail_id.wrapping_add(i as u64) & id_mask;
+        let index = id as usize & (desc_count - 1);
+        let Some(desc_address) = descs_physical.checked_add((index * desc_stride) as u64) else {
+            break;
+        };
+        let Some(info_address) = infos_physical.checked_add((index * info_stride) as u64) else {
+            break;
+        };
+        let (Some(desc), Some(info)) = (
+            read_bytes(image, desc_address, desc_size),
+            read_bytes(image, info_address, info_size),
+        ) else {
+            break;
+        };
+        let Some(state_value) = read_u64(&desc, state_offset + atomic_counter) else {
+            break;
+        };
+        if state_value & id_mask != id || state_value >> (word_size * 8 - 2) != 2 {
+            continue;
+        }
+        let (Some(sequence), Some(timestamp), Some(text_length)) = (
+            read_u64(&info, seq_offset),
+            read_u64(&info, timestamp_offset),
+            read_u16(&info, text_len_offset).map(usize::from),
+        ) else {
+            break;
+        };
+        let (Some(begin), Some(next)) = (
+            read_u64(&desc, block_offset + begin_offset),
+            read_u64(&desc, block_offset + next_offset),
+        ) else {
+            break;
+        };
+        let block_size = next.wrapping_sub(begin) & ulong_mask;
+        if block_size < word_size as u64 || block_size > data_size as u64 + word_size as u64 {
+            continue;
+        }
+        let begin_index = begin as usize & data_index_mask;
+        let next_index = next as usize & data_index_mask;
+        let (block_index, text_index, available) =
+            if begin_index as u64 + block_size <= data_size as u64 {
+                (
+                    begin_index,
+                    begin_index + word_size,
+                    block_size as usize - word_size,
+                )
+            } else {
+                (0, word_size, next_index.saturating_sub(word_size))
+            };
+        if available < text_length
+            || text_index
+                .checked_add(text_length)
+                .is_none_or(|end| end > data_size)
+        {
+            continue;
+        }
+        total_data = total_data.saturating_add(word_size + text_length);
+        if total_data > MAX_LOG_BYTES {
+            break;
+        }
+        let Some(block_address) = data_physical.checked_add(block_index as u64) else {
+            break;
+        };
+        let Some(block) = read_bytes(image, block_address, word_size + text_length) else {
+            break;
+        };
+        let Some(stored_id) = read_word(&block, 0, word_size) else {
+            break;
+        };
+        if stored_id != id {
+            continue;
+        }
+        let message = String::from_utf8_lossy(&block[word_size..]);
+        records.push((sequence, timestamp, message.into_owned()));
+    }
+    records.sort_by_key(|record| record.0);
+    let text = records
+        .iter()
+        .map(|(_, timestamp, message)| {
+            format!("[{timestamp}.{}] {message}\n", timestamp / 1_000_000_000)
+        })
+        .collect::<String>();
+    let status = if records.is_empty() {
+        "incomplete"
+    } else {
+        "complete"
+    };
+    LinuxDmesgResult {
+        extractor: "linux_dmesg",
+        status,
+        kernel_release: Some(release.to_string()),
+        profile_source: Some(profile.source.clone()),
+        format: Some("modern_printk_ringbuffer"),
+        buffer_virtual_address: Some(ring_virtual),
+        buffer_physical_address: Some(ring_physical),
+        buffer_length: Some(total_data),
+        message_count: Some(records.len()),
+        text: Some(text),
+        completed_checks: vec![
+            "exact-release profile supplied modern printk ring layouts".into(),
+            if slide_from_tables.is_some() {
+                "kernel relocation validated through the profile init_mm.pgd and init_task physical mapping".into()
+            } else {
+                "kernel relocation inferred from the printk ring pointer; page-table relocation evidence was unavailable".into()
+            },
+            format!("decoded {} finalized printk descriptors", records.len()),
+        ],
+        limitations: vec![
+            "Only finalized records in the captured descriptor tail-to-head window are returned.",
+        ],
+    }
+}
+
+fn read_bytes(image: &MemoryImage, address: u64, length: usize) -> Option<Vec<u8>> {
+    (length <= MAX_LOG_BYTES).then_some(())?;
+    image.read_physical_range(address, length).ok()
+}
+
+fn read_word(bytes: &[u8], offset: usize, width: usize) -> Option<u64> {
+    let raw = bytes.get(offset..offset.checked_add(width)?)?;
+    match width {
+        4 => Some(u32::from_le_bytes(raw.try_into().ok()?) as u64),
+        8 => Some(u64::from_le_bytes(raw.try_into().ok()?)),
+        _ => None,
+    }
+}
+
+fn profile_has_modern_printk_layout(profile: &LinuxProfile) -> bool {
+    let has = |name: &str| {
+        profile
+            .isf
+            .as_ref()
+            .is_some_and(|isf| isf.pointer(&format!("/user_types/{name}")).is_some())
+            || profile.dwarf.lines().any(|line| {
+                line.starts_with("<1>")
+                    && line.contains("DW_TAG_structure_type")
+                    && crate::linux_processes::attribute_text(line, "DW_AT_name") == Some(name)
+            })
+    };
+    has("printk_ringbuffer") && has("prb_desc") && has("printk_info")
+}
+
+fn decode_legacy_records(bytes: &[u8], layout: &LogRecordLayout) -> (String, usize, bool) {
+    let mut position = 0usize;
+    let mut count = 0usize;
+    let mut output = String::new();
+    while position + layout.size <= bytes.len() {
+        let Some(record_len) = read_u16(bytes, position + layout.len).map(usize::from) else {
+            return (output, count, false);
+        };
+        if record_len == 0 {
+            return (output, count, true);
+        }
+        let Some(text_len) = read_u16(bytes, position + layout.text_len).map(usize::from) else {
+            return (output, count, false);
+        };
+        if record_len < layout.size || record_len > 4096 || text_len > record_len - layout.size {
+            return (output, count, false);
+        }
+        let Some(end) = position.checked_add(record_len) else {
+            return (output, count, false);
+        };
+        let Some(record) = bytes.get(position..end) else {
+            return (output, count, false);
+        };
+        let Some(timestamp) = read_u64(record, layout.timestamp) else {
+            return (output, count, false);
+        };
+        let message = String::from_utf8_lossy(&record[layout.size..layout.size + text_len]);
+        output.push_str(&format!(
+            "[{timestamp}.{}] {message}\n",
+            timestamp / 1_000_000_000
+        ));
+        count += 1;
+        position = end;
+    }
+    (output, count, position == bytes.len())
+}
+
+fn read_u16(bytes: &[u8], offset: usize) -> Option<u16> {
+    Some(u16::from_le_bytes(
+        bytes.get(offset..offset.checked_add(2)?)?.try_into().ok()?,
+    ))
+}
+
+fn read_u64(bytes: &[u8], offset: usize) -> Option<u64> {
+    Some(u64::from_le_bytes(
+        bytes.get(offset..offset.checked_add(8)?)?.try_into().ok()?,
+    ))
+}
+
+fn read_u32(bytes: &[u8], offset: usize) -> Option<u32> {
+    Some(u32::from_le_bytes(
+        bytes.get(offset..offset.checked_add(4)?)?.try_into().ok()?,
+    ))
+}
+
+fn incomplete(
+    profile: &LinuxProfile,
+    release: &str,
+    reason: &'static str,
+    buffer_virtual_address: Option<u64>,
+) -> LinuxDmesgResult {
+    LinuxDmesgResult {
+        extractor: "linux_dmesg",
+        status: "incomplete",
+        kernel_release: Some(release.to_string()),
+        profile_source: Some(profile.source.clone()),
+        format: None,
+        buffer_virtual_address,
+        buffer_physical_address: None,
+        buffer_length: None,
+        message_count: None,
+        text: None,
+        completed_checks: vec![format!(
+            "exact-release profile selected: {}",
+            profile.source
+        )],
+        limitations: vec![reason],
+    }
+}
+
+fn blocked(
+    kernel_release: Option<String>,
+    profile_source: Option<String>,
+    reason: &'static str,
+) -> LinuxDmesgResult {
+    LinuxDmesgResult {
+        extractor: "linux_dmesg",
+        status: "blocked",
+        kernel_release,
+        profile_source,
+        format: None,
+        buffer_virtual_address: None,
+        buffer_physical_address: None,
+        buffer_length: None,
+        message_count: None,
+        text: None,
+        completed_checks: Vec::new(),
+        limitations: vec![reason],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn decodes_multiple_legacy_log_records() {
+        let layout = LogRecordLayout {
+            size: 16,
+            len: 0,
+            text_len: 2,
+            timestamp: 8,
+        };
+        let mut bytes = Vec::new();
+        for (timestamp, text) in [
+            (1_500_000_000u64, b"one".as_slice()),
+            (2_500_000_000, b"two"),
+        ] {
+            bytes.extend_from_slice(&((16 + text.len()) as u16).to_le_bytes());
+            bytes.extend_from_slice(&(text.len() as u16).to_le_bytes());
+            bytes.extend_from_slice(&[0; 4]);
+            bytes.extend_from_slice(&timestamp.to_le_bytes());
+            bytes.extend_from_slice(text);
+        }
+        let (text, count, complete) = decode_legacy_records(&bytes, &layout);
+        assert_eq!(count, 2);
+        assert!(complete);
+        assert_eq!(text, "[1500000000.1] one\n[2500000000.2] two\n");
+    }
+
+    #[test]
+    fn rejects_malformed_legacy_record() {
+        let layout = LogRecordLayout {
+            size: 16,
+            len: 0,
+            text_len: 2,
+            timestamp: 8,
+        };
+        let mut bytes = vec![0; 16];
+        bytes[0..2].copy_from_slice(&u16::MAX.to_le_bytes());
+        assert!(!decode_legacy_records(&bytes, &layout).2);
+    }
+}

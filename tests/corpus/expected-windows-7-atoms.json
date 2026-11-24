@@ -1,0 +1,6622 @@
+{
+  "reference": "Volatility 2.6.1 atoms on Challenge.raw",
+  "table_count": 14,
+  "atoms": [
+    {
+      "table_file_offset": 938460560,
+      "atom_id": 49164,
+      "reference_count": 1,
+      "handle_index": 12,
+      "pinned": true,
+      "name": "Protocols"
+    },
+    {
+      "table_file_offset": 938460560,
+      "atom_id": 49165,
+      "reference_count": 1,
+      "handle_index": 13,
+      "pinned": true,
+      "name": "Topics"
+    },
+    {
+      "table_file_offset": 938460560,
+      "atom_id": 49166,
+      "reference_count": 1,
+      "handle_index": 14,
+      "pinned": true,
+      "name": "Formats"
+    },
+    {
+      "table_file_offset": 938460560,
+      "atom_id": 49176,
+      "reference_count": 1,
+      "handle_index": 24,
+      "pinned": true,
+      "name": "UxSubclassInfo"
+    },
+    {
+      "table_file_offset": 938460560,
+      "atom_id": 49159,
+      "reference_count": 1,
+      "handle_index": 7,
+      "pinned": true,
+      "name": "StdShowItem"
+    },
+    {
+      "table_file_offset": 938460560,
+      "atom_id": 49169,
+      "reference_count": 1,
+      "handle_index": 17,
+      "pinned": true,
+      "name": "True"
+    },
+    {
+      "table_file_offset": 938460560,
+      "atom_id": 49168,
+      "reference_count": 1,
+      "handle_index": 16,
+      "pinned": true,
+      "name": "EditEnvItems"
+    },
+    {
+      "table_file_offset": 938460560,
+      "atom_id": 49170,
+      "reference_count": 1,
+      "handle_index": 18,
+      "pinned": true,
+      "name": "False"
+    },
+    {
+      "table_file_offset": 938460560,
+      "atom_id": 49173,
+      "reference_count": 1,
+      "handle_index": 21,
+      "pinned": true,
+      "name": "Close"
+    },
+    {
+      "table_file_offset": 938460560,
+      "atom_id": 49156,
+      "reference_count": 1,
+      "handle_index": 4,
+      "pinned": true,
+      "name": "StdEditDocument"
+    },
+    {
+      "table_file_offset": 938460560,
+      "atom_id": 49160,
+      "reference_count": 1,
+      "handle_index": 8,
+      "pinned": true,
+      "name": "StdDoVerbItem"
+    },
+    {
+      "table_file_offset": 938460560,
+      "atom_id": 49155,
+      "reference_count": 1,
+      "handle_index": 3,
+      "pinned": true,
+      "name": "StdOpenDocument"
+    },
+    {
+      "table_file_offset": 938460560,
+      "atom_id": 49157,
+      "reference_count": 1,
+      "handle_index": 5,
+      "pinned": true,
+      "name": "StdNewfromTemplate"
+    },
+    {
+      "table_file_offset": 938460560,
+      "atom_id": 49172,
+      "reference_count": 1,
+      "handle_index": 20,
+      "pinned": true,
+      "name": "Save"
+    },
+    {
+      "table_file_offset": 938460560,
+      "atom_id": 49174,
+      "reference_count": 1,
+      "handle_index": 22,
+      "pinned": true,
+      "name": "MSDraw"
+    },
+    {
+      "table_file_offset": 938460560,
+      "atom_id": 49154,
+      "reference_count": 1,
+      "handle_index": 2,
+      "pinned": true,
+      "name": "StdNewDocument"
+    },
+    {
+      "table_file_offset": 938460560,
+      "atom_id": 49167,
+      "reference_count": 1,
+      "handle_index": 15,
+      "pinned": true,
+      "name": "Status"
+    },
+    {
+      "table_file_offset": 938460560,
+      "atom_id": 49161,
+      "reference_count": 1,
+      "handle_index": 9,
+      "pinned": true,
+      "name": "System"
+    },
+    {
+      "table_file_offset": 938460560,
+      "atom_id": 49163,
+      "reference_count": 1,
+      "handle_index": 11,
+      "pinned": true,
+      "name": "StdDocumentName"
+    },
+    {
+      "table_file_offset": 938460560,
+      "atom_id": 49171,
+      "reference_count": 1,
+      "handle_index": 19,
+      "pinned": true,
+      "name": "Change"
+    },
+    {
+      "table_file_offset": 938460560,
+      "atom_id": 49153,
+      "reference_count": 1,
+      "handle_index": 1,
+      "pinned": true,
+      "name": "StdExit"
+    },
+    {
+      "table_file_offset": 938460560,
+      "atom_id": 49158,
+      "reference_count": 1,
+      "handle_index": 6,
+      "pinned": true,
+      "name": "StdCloseDocument"
+    },
+    {
+      "table_file_offset": 938460560,
+      "atom_id": 49162,
+      "reference_count": 1,
+      "handle_index": 10,
+      "pinned": true,
+      "name": "OLEsystem"
+    },
+    {
+      "table_file_offset": 938460560,
+      "atom_id": 49175,
+      "reference_count": 1,
+      "handle_index": 23,
+      "pinned": true,
+      "name": "CC32SubclassInfo"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49164,
+      "reference_count": 1,
+      "handle_index": 12,
+      "pinned": true,
+      "name": "Protocols"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49165,
+      "reference_count": 1,
+      "handle_index": 13,
+      "pinned": true,
+      "name": "Topics"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49166,
+      "reference_count": 1,
+      "handle_index": 14,
+      "pinned": true,
+      "name": "Formats"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49179,
+      "reference_count": 1,
+      "handle_index": 27,
+      "pinned": false,
+      "name": "RASDLG"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49176,
+      "reference_count": 1,
+      "handle_index": 24,
+      "pinned": true,
+      "name": "UxSubclassInfo"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49159,
+      "reference_count": 1,
+      "handle_index": 7,
+      "pinned": true,
+      "name": "StdShowItem"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49169,
+      "reference_count": 1,
+      "handle_index": 17,
+      "pinned": true,
+      "name": "True"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49168,
+      "reference_count": 1,
+      "handle_index": 16,
+      "pinned": true,
+      "name": "EditEnvItems"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49170,
+      "reference_count": 1,
+      "handle_index": 18,
+      "pinned": true,
+      "name": "False"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49173,
+      "reference_count": 1,
+      "handle_index": 21,
+      "pinned": true,
+      "name": "Close"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49156,
+      "reference_count": 1,
+      "handle_index": 4,
+      "pinned": true,
+      "name": "StdEditDocument"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49160,
+      "reference_count": 1,
+      "handle_index": 8,
+      "pinned": true,
+      "name": "StdDoVerbItem"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49155,
+      "reference_count": 1,
+      "handle_index": 3,
+      "pinned": true,
+      "name": "StdOpenDocument"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49157,
+      "reference_count": 1,
+      "handle_index": 5,
+      "pinned": true,
+      "name": "StdNewfromTemplate"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49181,
+      "reference_count": 1,
+      "handle_index": 29,
+      "pinned": false,
+      "name": "RASSRVUI_PAGE_ID"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49172,
+      "reference_count": 1,
+      "handle_index": 20,
+      "pinned": true,
+      "name": "Save"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49174,
+      "reference_count": 1,
+      "handle_index": 22,
+      "pinned": true,
+      "name": "MSDraw"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49154,
+      "reference_count": 1,
+      "handle_index": 2,
+      "pinned": true,
+      "name": "StdNewDocument"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49167,
+      "reference_count": 1,
+      "handle_index": 15,
+      "pinned": true,
+      "name": "Status"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49177,
+      "reference_count": 6,
+      "handle_index": 25,
+      "pinned": false,
+      "name": "ThemePropScrollBarCtl"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49161,
+      "reference_count": 1,
+      "handle_index": 9,
+      "pinned": true,
+      "name": "System"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49163,
+      "reference_count": 1,
+      "handle_index": 11,
+      "pinned": true,
+      "name": "StdDocumentName"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49171,
+      "reference_count": 1,
+      "handle_index": 19,
+      "pinned": true,
+      "name": "Change"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49153,
+      "reference_count": 1,
+      "handle_index": 1,
+      "pinned": true,
+      "name": "StdExit"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49158,
+      "reference_count": 1,
+      "handle_index": 6,
+      "pinned": true,
+      "name": "StdCloseDocument"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49180,
+      "reference_count": 1,
+      "handle_index": 28,
+      "pinned": false,
+      "name": "RASSRVUI_PAGE_DATA"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49178,
+      "reference_count": 6,
+      "handle_index": 26,
+      "pinned": false,
+      "name": "MicrosoftTabletPenServiceProperty"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49162,
+      "reference_count": 1,
+      "handle_index": 10,
+      "pinned": true,
+      "name": "OLEsystem"
+    },
+    {
+      "table_file_offset": 185244560,
+      "atom_id": 49175,
+      "reference_count": 1,
+      "handle_index": 23,
+      "pinned": true,
+      "name": "CC32SubclassInfo"
+    },
+    {
+      "table_file_offset": 480034848,
+      "atom_id": 49164,
+      "reference_count": 1,
+      "handle_index": 12,
+      "pinned": true,
+      "name": "Protocols"
+    },
+    {
+      "table_file_offset": 480034848,
+      "atom_id": 49165,
+      "reference_count": 1,
+      "handle_index": 13,
+      "pinned": true,
+      "name": "Topics"
+    },
+    {
+      "table_file_offset": 480034848,
+      "atom_id": 49166,
+      "reference_count": 1,
+      "handle_index": 14,
+      "pinned": true,
+      "name": "Formats"
+    },
+    {
+      "table_file_offset": 480034848,
+      "atom_id": 49176,
+      "reference_count": 1,
+      "handle_index": 24,
+      "pinned": true,
+      "name": "UxSubclassInfo"
+    },
+    {
+      "table_file_offset": 480034848,
+      "atom_id": 49159,
+      "reference_count": 1,
+      "handle_index": 7,
+      "pinned": true,
+      "name": "StdShowItem"
+    },
+    {
+      "table_file_offset": 480034848,
+      "atom_id": 49169,
+      "reference_count": 1,
+      "handle_index": 17,
+      "pinned": true,
+      "name": "True"
+    },
+    {
+      "table_file_offset": 480034848,
+      "atom_id": 49168,
+      "reference_count": 1,
+      "handle_index": 16,
+      "pinned": true,
+      "name": "EditEnvItems"
+    },
+    {
+      "table_file_offset": 480034848,
+      "atom_id": 49170,
+      "reference_count": 1,
+      "handle_index": 18,
+      "pinned": true,
+      "name": "False"
+    },
+    {
+      "table_file_offset": 480034848,
+      "atom_id": 49173,
+      "reference_count": 1,
+      "handle_index": 21,
+      "pinned": true,
+      "name": "Close"
+    },
+    {
+      "table_file_offset": 480034848,
+      "atom_id": 49156,
+      "reference_count": 1,
+      "handle_index": 4,
+      "pinned": true,
+      "name": "StdEditDocument"
+    },
+    {
+      "table_file_offset": 480034848,
+      "atom_id": 49160,
+      "reference_count": 1,
+      "handle_index": 8,
+      "pinned": true,
+      "name": "StdDoVerbItem"
+    },
+    {
+      "table_file_offset": 480034848,
+      "atom_id": 49155,
+      "reference_count": 1,
+      "handle_index": 3,
+      "pinned": true,
+      "name": "StdOpenDocument"
+    },
+    {
+      "table_file_offset": 480034848,
+      "atom_id": 49157,
+      "reference_count": 1,
+      "handle_index": 5,
+      "pinned": true,
+      "name": "StdNewfromTemplate"
+    },
+    {
+      "table_file_offset": 480034848,
+      "atom_id": 49172,
+      "reference_count": 1,
+      "handle_index": 20,
+      "pinned": true,
+      "name": "Save"
+    },
+    {
+      "table_file_offset": 480034848,
+      "atom_id": 49174,
+      "reference_count": 1,
+      "handle_index": 22,
+      "pinned": true,
+      "name": "MSDraw"
+    },
+    {
+      "table_file_offset": 480034848,
+      "atom_id": 49154,
+      "reference_count": 1,
+      "handle_index": 2,
+      "pinned": true,
+      "name": "StdNewDocument"
+    },
+    {
+      "table_file_offset": 480034848,
+      "atom_id": 49167,
+      "reference_count": 1,
+      "handle_index": 15,
+      "pinned": true,
+      "name": "Status"
+    },
+    {
+      "table_file_offset": 480034848,
+      "atom_id": 49161,
+      "reference_count": 1,
+      "handle_index": 9,
+      "pinned": true,
+      "name": "System"
+    },
+    {
+      "table_file_offset": 480034848,
+      "atom_id": 49163,
+      "reference_count": 1,
+      "handle_index": 11,
+      "pinned": true,
+      "name": "StdDocumentName"
+    },
+    {
+      "table_file_offset": 480034848,
+      "atom_id": 49171,
+      "reference_count": 1,
+      "handle_index": 19,
+      "pinned": true,
+      "name": "Change"
+    },
+    {
+      "table_file_offset": 480034848,
+      "atom_id": 49153,
+      "reference_count": 1,
+      "handle_index": 1,
+      "pinned": true,
+      "name": "StdExit"
+    },
+    {
+      "table_file_offset": 480034848,
+      "atom_id": 49158,
+      "reference_count": 1,
+      "handle_index": 6,
+      "pinned": true,
+      "name": "StdCloseDocument"
+    },
+    {
+      "table_file_offset": 480034848,
+      "atom_id": 49162,
+      "reference_count": 1,
+      "handle_index": 10,
+      "pinned": true,
+      "name": "OLEsystem"
+    },
+    {
+      "table_file_offset": 480034848,
+      "atom_id": 49175,
+      "reference_count": 1,
+      "handle_index": 23,
+      "pinned": true,
+      "name": "CC32SubclassInfo"
+    },
+    {
+      "table_file_offset": 1391745296,
+      "atom_id": 49164,
+      "reference_count": 1,
+      "handle_index": 12,
+      "pinned": true,
+      "name": "Protocols"
+    },
+    {
+      "table_file_offset": 1391745296,
+      "atom_id": 49165,
+      "reference_count": 1,
+      "handle_index": 13,
+      "pinned": true,
+      "name": "Topics"
+    },
+    {
+      "table_file_offset": 1391745296,
+      "atom_id": 49166,
+      "reference_count": 1,
+      "handle_index": 14,
+      "pinned": true,
+      "name": "Formats"
+    },
+    {
+      "table_file_offset": 1391745296,
+      "atom_id": 49176,
+      "reference_count": 1,
+      "handle_index": 24,
+      "pinned": true,
+      "name": "UxSubclassInfo"
+    },
+    {
+      "table_file_offset": 1391745296,
+      "atom_id": 49159,
+      "reference_count": 1,
+      "handle_index": 7,
+      "pinned": true,
+      "name": "StdShowItem"
+    },
+    {
+      "table_file_offset": 1391745296,
+      "atom_id": 49169,
+      "reference_count": 1,
+      "handle_index": 17,
+      "pinned": true,
+      "name": "True"
+    },
+    {
+      "table_file_offset": 1391745296,
+      "atom_id": 49168,
+      "reference_count": 1,
+      "handle_index": 16,
+      "pinned": true,
+      "name": "EditEnvItems"
+    },
+    {
+      "table_file_offset": 1391745296,
+      "atom_id": 49170,
+      "reference_count": 1,
+      "handle_index": 18,
+      "pinned": true,
+      "name": "False"
+    },
+    {
+      "table_file_offset": 1391745296,
+      "atom_id": 49173,
+      "reference_count": 1,
+      "handle_index": 21,
+      "pinned": true,
+      "name": "Close"
+    },
+    {
+      "table_file_offset": 1391745296,
+      "atom_id": 49156,
+      "reference_count": 1,
+      "handle_index": 4,
+      "pinned": true,
+      "name": "StdEditDocument"
+    },
+    {
+      "table_file_offset": 1391745296,
+      "atom_id": 49160,
+      "reference_count": 1,
+      "handle_index": 8,
+      "pinned": true,
+      "name": "StdDoVerbItem"
+    },
+    {
+      "table_file_offset": 1391745296,
+      "atom_id": 49155,
+      "reference_count": 1,
+      "handle_index": 3,
+      "pinned": true,
+      "name": "StdOpenDocument"
+    },
+    {
+      "table_file_offset": 1391745296,
+      "atom_id": 49157,
+      "reference_count": 1,
+      "handle_index": 5,
+      "pinned": true,
+      "name": "StdNewfromTemplate"
+    },
+    {
+      "table_file_offset": 1391745296,
+      "atom_id": 49172,
+      "reference_count": 1,
+      "handle_index": 20,
+      "pinned": true,
+      "name": "Save"
+    },
+    {
+      "table_file_offset": 1391745296,
+      "atom_id": 49174,
+      "reference_count": 1,
+      "handle_index": 22,
+      "pinned": true,
+      "name": "MSDraw"
+    },
+    {
+      "table_file_offset": 1391745296,
+      "atom_id": 49154,
+      "reference_count": 1,
+      "handle_index": 2,
+      "pinned": true,
+      "name": "StdNewDocument"
+    },
+    {
+      "table_file_offset": 1391745296,
+      "atom_id": 49167,
+      "reference_count": 1,
+      "handle_index": 15,
+      "pinned": true,
+      "name": "Status"
+    },
+    {
+      "table_file_offset": 1391745296,
+      "atom_id": 49161,
+      "reference_count": 1,
+      "handle_index": 9,
+      "pinned": true,
+      "name": "System"
+    },
+    {
+      "table_file_offset": 1391745296,
+      "atom_id": 49163,
+      "reference_count": 1,
+      "handle_index": 11,
+      "pinned": true,
+      "name": "StdDocumentName"
+    },
+    {
+      "table_file_offset": 1391745296,
+      "atom_id": 49171,
+      "reference_count": 1,
+      "handle_index": 19,
+      "pinned": true,
+      "name": "Change"
+    },
+    {
+      "table_file_offset": 1391745296,
+      "atom_id": 49153,
+      "reference_count": 1,
+      "handle_index": 1,
+      "pinned": true,
+      "name": "StdExit"
+    },
+    {
+      "table_file_offset": 1391745296,
+      "atom_id": 49158,
+      "reference_count": 1,
+      "handle_index": 6,
+      "pinned": true,
+      "name": "StdCloseDocument"
+    },
+    {
+      "table_file_offset": 1391745296,
+      "atom_id": 49162,
+      "reference_count": 1,
+      "handle_index": 10,
+      "pinned": true,
+      "name": "OLEsystem"
+    },
+    {
+      "table_file_offset": 1391745296,
+      "atom_id": 49175,
+      "reference_count": 1,
+      "handle_index": 23,
+      "pinned": true,
+      "name": "CC32SubclassInfo"
+    },
+    {
+      "table_file_offset": 1446218624,
+      "atom_id": 49164,
+      "reference_count": 1,
+      "handle_index": 12,
+      "pinned": true,
+      "name": "Protocols"
+    },
+    {
+      "table_file_offset": 1446218624,
+      "atom_id": 49165,
+      "reference_count": 1,
+      "handle_index": 13,
+      "pinned": true,
+      "name": "Topics"
+    },
+    {
+      "table_file_offset": 1446218624,
+      "atom_id": 49166,
+      "reference_count": 1,
+      "handle_index": 14,
+      "pinned": true,
+      "name": "Formats"
+    },
+    {
+      "table_file_offset": 1446218624,
+      "atom_id": 49176,
+      "reference_count": 1,
+      "handle_index": 24,
+      "pinned": true,
+      "name": "UxSubclassInfo"
+    },
+    {
+      "table_file_offset": 1446218624,
+      "atom_id": 49159,
+      "reference_count": 1,
+      "handle_index": 7,
+      "pinned": true,
+      "name": "StdShowItem"
+    },
+    {
+      "table_file_offset": 1446218624,
+      "atom_id": 49169,
+      "reference_count": 1,
+      "handle_index": 17,
+      "pinned": true,
+      "name": "True"
+    },
+    {
+      "table_file_offset": 1446218624,
+      "atom_id": 49168,
+      "reference_count": 1,
+      "handle_index": 16,
+      "pinned": true,
+      "name": "EditEnvItems"
+    },
+    {
+      "table_file_offset": 1446218624,
+      "atom_id": 49170,
+      "reference_count": 1,
+      "handle_index": 18,
+      "pinned": true,
+      "name": "False"
+    },
+    {
+      "table_file_offset": 1446218624,
+      "atom_id": 49173,
+      "reference_count": 1,
+      "handle_index": 21,
+      "pinned": true,
+      "name": "Close"
+    },
+    {
+      "table_file_offset": 1446218624,
+      "atom_id": 49156,
+      "reference_count": 1,
+      "handle_index": 4,
+      "pinned": true,
+      "name": "StdEditDocument"
+    },
+    {
+      "table_file_offset": 1446218624,
+      "atom_id": 49160,
+      "reference_count": 1,
+      "handle_index": 8,
+      "pinned": true,
+      "name": "StdDoVerbItem"
+    },
+    {
+      "table_file_offset": 1446218624,
+      "atom_id": 49155,
+      "reference_count": 1,
+      "handle_index": 3,
+      "pinned": true,
+      "name": "StdOpenDocument"
+    },
+    {
+      "table_file_offset": 1446218624,
+      "atom_id": 49157,
+      "reference_count": 1,
+      "handle_index": 5,
+      "pinned": true,
+      "name": "StdNewfromTemplate"
+    },
+    {
+      "table_file_offset": 1446218624,
+      "atom_id": 49172,
+      "reference_count": 1,
+      "handle_index": 20,
+      "pinned": true,
+      "name": "Save"
+    },
+    {
+      "table_file_offset": 1446218624,
+      "atom_id": 49174,
+      "reference_count": 1,
+      "handle_index": 22,
+      "pinned": true,
+      "name": "MSDraw"
+    },
+    {
+      "table_file_offset": 1446218624,
+      "atom_id": 49154,
+      "reference_count": 1,
+      "handle_index": 2,
+      "pinned": true,
+      "name": "StdNewDocument"
+    },
+    {
+      "table_file_offset": 1446218624,
+      "atom_id": 49167,
+      "reference_count": 1,
+      "handle_index": 15,
+      "pinned": true,
+      "name": "Status"
+    },
+    {
+      "table_file_offset": 1446218624,
+      "atom_id": 49161,
+      "reference_count": 1,
+      "handle_index": 9,
+      "pinned": true,
+      "name": "System"
+    },
+    {
+      "table_file_offset": 1446218624,
+      "atom_id": 49163,
+      "reference_count": 1,
+      "handle_index": 11,
+      "pinned": true,
+      "name": "StdDocumentName"
+    },
+    {
+      "table_file_offset": 1446218624,
+      "atom_id": 49171,
+      "reference_count": 1,
+      "handle_index": 19,
+      "pinned": true,
+      "name": "Change"
+    },
+    {
+      "table_file_offset": 1446218624,
+      "atom_id": 49153,
+      "reference_count": 1,
+      "handle_index": 1,
+      "pinned": true,
+      "name": "StdExit"
+    },
+    {
+      "table_file_offset": 1446218624,
+      "atom_id": 49158,
+      "reference_count": 1,
+      "handle_index": 6,
+      "pinned": true,
+      "name": "StdCloseDocument"
+    },
+    {
+      "table_file_offset": 1446218624,
+      "atom_id": 49162,
+      "reference_count": 1,
+      "handle_index": 10,
+      "pinned": true,
+      "name": "OLEsystem"
+    },
+    {
+      "table_file_offset": 1446218624,
+      "atom_id": 49175,
+      "reference_count": 1,
+      "handle_index": 23,
+      "pinned": true,
+      "name": "CC32SubclassInfo"
+    },
+    {
+      "table_file_offset": 1527513984,
+      "atom_id": 49164,
+      "reference_count": 1,
+      "handle_index": 12,
+      "pinned": true,
+      "name": "Protocols"
+    },
+    {
+      "table_file_offset": 1527513984,
+      "atom_id": 49165,
+      "reference_count": 1,
+      "handle_index": 13,
+      "pinned": true,
+      "name": "Topics"
+    },
+    {
+      "table_file_offset": 1527513984,
+      "atom_id": 49166,
+      "reference_count": 1,
+      "handle_index": 14,
+      "pinned": true,
+      "name": "Formats"
+    },
+    {
+      "table_file_offset": 1527513984,
+      "atom_id": 49176,
+      "reference_count": 1,
+      "handle_index": 24,
+      "pinned": true,
+      "name": "UxSubclassInfo"
+    },
+    {
+      "table_file_offset": 1527513984,
+      "atom_id": 49159,
+      "reference_count": 1,
+      "handle_index": 7,
+      "pinned": true,
+      "name": "StdShowItem"
+    },
+    {
+      "table_file_offset": 1527513984,
+      "atom_id": 49169,
+      "reference_count": 1,
+      "handle_index": 17,
+      "pinned": true,
+      "name": "True"
+    },
+    {
+      "table_file_offset": 1527513984,
+      "atom_id": 49168,
+      "reference_count": 1,
+      "handle_index": 16,
+      "pinned": true,
+      "name": "EditEnvItems"
+    },
+    {
+      "table_file_offset": 1527513984,
+      "atom_id": 49170,
+      "reference_count": 1,
+      "handle_index": 18,
+      "pinned": true,
+      "name": "False"
+    },
+    {
+      "table_file_offset": 1527513984,
+      "atom_id": 49173,
+      "reference_count": 1,
+      "handle_index": 21,
+      "pinned": true,
+      "name": "Close"
+    },
+    {
+      "table_file_offset": 1527513984,
+      "atom_id": 49156,
+      "reference_count": 1,
+      "handle_index": 4,
+      "pinned": true,
+      "name": "StdEditDocument"
+    },
+    {
+      "table_file_offset": 1527513984,
+      "atom_id": 49160,
+      "reference_count": 1,
+      "handle_index": 8,
+      "pinned": true,
+      "name": "StdDoVerbItem"
+    },
+    {
+      "table_file_offset": 1527513984,
+      "atom_id": 49155,
+      "reference_count": 1,
+      "handle_index": 3,
+      "pinned": true,
+      "name": "StdOpenDocument"
+    },
+    {
+      "table_file_offset": 1527513984,
+      "atom_id": 49157,
+      "reference_count": 1,
+      "handle_index": 5,
+      "pinned": true,
+      "name": "StdNewfromTemplate"
+    },
+    {
+      "table_file_offset": 1527513984,
+      "atom_id": 49172,
+      "reference_count": 1,
+      "handle_index": 20,
+      "pinned": true,
+      "name": "Save"
+    },
+    {
+      "table_file_offset": 1527513984,
+      "atom_id": 49174,
+      "reference_count": 1,
+      "handle_index": 22,
+      "pinned": true,
+      "name": "MSDraw"
+    },
+    {
+      "table_file_offset": 1527513984,
+      "atom_id": 49154,
+      "reference_count": 1,
+      "handle_index": 2,
+      "pinned": true,
+      "name": "StdNewDocument"
+    },
+    {
+      "table_file_offset": 1527513984,
+      "atom_id": 49167,
+      "reference_count": 1,
+      "handle_index": 15,
+      "pinned": true,
+      "name": "Status"
+    },
+    {
+      "table_file_offset": 1527513984,
+      "atom_id": 49161,
+      "reference_count": 1,
+      "handle_index": 9,
+      "pinned": true,
+      "name": "System"
+    },
+    {
+      "table_file_offset": 1527513984,
+      "atom_id": 49163,
+      "reference_count": 1,
+      "handle_index": 11,
+      "pinned": true,
+      "name": "StdDocumentName"
+    },
+    {
+      "table_file_offset": 1527513984,
+      "atom_id": 49171,
+      "reference_count": 1,
+      "handle_index": 19,
+      "pinned": true,
+      "name": "Change"
+    },
+    {
+      "table_file_offset": 1527513984,
+      "atom_id": 49153,
+      "reference_count": 1,
+      "handle_index": 1,
+      "pinned": true,
+      "name": "StdExit"
+    },
+    {
+      "table_file_offset": 1527513984,
+      "atom_id": 49158,
+      "reference_count": 1,
+      "handle_index": 6,
+      "pinned": true,
+      "name": "StdCloseDocument"
+    },
+    {
+      "table_file_offset": 1527513984,
+      "atom_id": 49162,
+      "reference_count": 1,
+      "handle_index": 10,
+      "pinned": true,
+      "name": "OLEsystem"
+    },
+    {
+      "table_file_offset": 1527513984,
+      "atom_id": 49175,
+      "reference_count": 1,
+      "handle_index": 23,
+      "pinned": true,
+      "name": "CC32SubclassInfo"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49164,
+      "reference_count": 1,
+      "handle_index": 12,
+      "pinned": true,
+      "name": "Protocols"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49207,
+      "reference_count": 2,
+      "handle_index": 55,
+      "pinned": false,
+      "name": "Button"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49224,
+      "reference_count": 2,
+      "handle_index": 72,
+      "pinned": false,
+      "name": "msctls_updown32"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49165,
+      "reference_count": 1,
+      "handle_index": 13,
+      "pinned": true,
+      "name": "Topics"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49166,
+      "reference_count": 1,
+      "handle_index": 14,
+      "pinned": true,
+      "name": "Formats"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49188,
+      "reference_count": 1,
+      "handle_index": 36,
+      "pinned": false,
+      "name": "TaskbandHWND"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49233,
+      "reference_count": 2,
+      "handle_index": 81,
+      "pinned": false,
+      "name": "SysIPAddress32"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49187,
+      "reference_count": 25,
+      "handle_index": 35,
+      "pinned": false,
+      "name": "OleEndPointID"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49232,
+      "reference_count": 2,
+      "handle_index": 80,
+      "pinned": false,
+      "name": "RichEdit20W"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49235,
+      "reference_count": 12,
+      "handle_index": 83,
+      "pinned": false,
+      "name": "ManageWindowInfoProperty"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49195,
+      "reference_count": 3,
+      "handle_index": 43,
+      "pinned": false,
+      "name": "_IDH_ALTTAB_STICKY_PREV"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49208,
+      "reference_count": 2,
+      "handle_index": 56,
+      "pinned": false,
+      "name": "Static"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49197,
+      "reference_count": 3,
+      "handle_index": 45,
+      "pinned": false,
+      "name": "_IDH_WINALTTAB_PREV"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49227,
+      "reference_count": 2,
+      "handle_index": 75,
+      "pinned": false,
+      "name": "SysTreeView32"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49176,
+      "reference_count": 1,
+      "handle_index": 24,
+      "pinned": true,
+      "name": "UxSubclassInfo"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49198,
+      "reference_count": 1,
+      "handle_index": 46,
+      "pinned": false,
+      "name": "Chrome"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49218,
+      "reference_count": 2,
+      "handle_index": 66,
+      "pinned": false,
+      "name": "msctls_hotkey32"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49226,
+      "reference_count": 2,
+      "handle_index": 74,
+      "pinned": false,
+      "name": "tooltips_class32"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49228,
+      "reference_count": 2,
+      "handle_index": 76,
+      "pinned": false,
+      "name": "SysMonthCal32"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49229,
+      "reference_count": 2,
+      "handle_index": 77,
+      "pinned": false,
+      "name": "SysDateTimePick32"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49237,
+      "reference_count": 1,
+      "handle_index": 85,
+      "pinned": false,
+      "name": "CAutoComplete_This"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49159,
+      "reference_count": 1,
+      "handle_index": 7,
+      "pinned": true,
+      "name": "StdShowItem"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49204,
+      "reference_count": 1,
+      "handle_index": 52,
+      "pinned": false,
+      "name": "Google Chrome"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49169,
+      "reference_count": 1,
+      "handle_index": 17,
+      "pinned": true,
+      "name": "True"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49190,
+      "reference_count": 3,
+      "handle_index": 38,
+      "pinned": false,
+      "name": "Microsoft AutoComplete Field Window"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49202,
+      "reference_count": 1,
+      "handle_index": 50,
+      "pinned": false,
+      "name": "\"C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe\" --profile-directory=Default"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49221,
+      "reference_count": 2,
+      "handle_index": 69,
+      "pinned": false,
+      "name": "SysListView32"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49168,
+      "reference_count": 1,
+      "handle_index": 16,
+      "pinned": true,
+      "name": "EditEnvItems"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49180,
+      "reference_count": 1,
+      "handle_index": 28,
+      "pinned": false,
+      "name": "PROGMAN"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49194,
+      "reference_count": 3,
+      "handle_index": 42,
+      "pinned": false,
+      "name": "_IDH_ALTTAB_STICKY_NEXT"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49170,
+      "reference_count": 1,
+      "handle_index": 18,
+      "pinned": true,
+      "name": "False"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49196,
+      "reference_count": 3,
+      "handle_index": 44,
+      "pinned": false,
+      "name": "_IDH_WINALTTAB_NEXT"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49220,
+      "reference_count": 2,
+      "handle_index": 68,
+      "pinned": false,
+      "name": "msctls_trackbar32"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49173,
+      "reference_count": 1,
+      "handle_index": 21,
+      "pinned": true,
+      "name": "Close"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49185,
+      "reference_count": 4,
+      "handle_index": 33,
+      "pinned": false,
+      "name": "AllowConsentToStealFocus"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49214,
+      "reference_count": 2,
+      "handle_index": 62,
+      "pinned": false,
+      "name": "ToolbarWindow32"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49156,
+      "reference_count": 1,
+      "handle_index": 4,
+      "pinned": true,
+      "name": "StdEditDocument"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49184,
+      "reference_count": 5,
+      "handle_index": 32,
+      "pinned": false,
+      "name": "OleDropTargetMarshalHwnd"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49215,
+      "reference_count": 2,
+      "handle_index": 63,
+      "pinned": false,
+      "name": "msctls_progress32"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49160,
+      "reference_count": 1,
+      "handle_index": 8,
+      "pinned": true,
+      "name": "StdDoVerbItem"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49186,
+      "reference_count": 1,
+      "handle_index": 34,
+      "pinned": false,
+      "name": "StartButtonTag"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49203,
+      "reference_count": 1,
+      "handle_index": 51,
+      "pinned": false,
+      "name": "{9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3} 2"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49183,
+      "reference_count": 5,
+      "handle_index": 31,
+      "pinned": false,
+      "name": "OleDropTargetInterface"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49192,
+      "reference_count": 1,
+      "handle_index": 40,
+      "pinned": false,
+      "name": "pszDesktopTitleW"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49200,
+      "reference_count": 1,
+      "handle_index": 48,
+      "pinned": false,
+      "name": "C:\\Users\\Jaffa\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Google Profile.ico,0"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49217,
+      "reference_count": 2,
+      "handle_index": 65,
+      "pinned": false,
+      "name": "SysTabControl32"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49223,
+      "reference_count": 2,
+      "handle_index": 71,
+      "pinned": false,
+      "name": "msctls_updown"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49155,
+      "reference_count": 1,
+      "handle_index": 3,
+      "pinned": true,
+      "name": "StdOpenDocument"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49179,
+      "reference_count": 5,
+      "handle_index": 27,
+      "pinned": false,
+      "name": "D3D9_IdHot_Ctrl_SnapDesktop"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49201,
+      "reference_count": 1,
+      "handle_index": 49,
+      "pinned": false,
+      "name": "{9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3} 3"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49157,
+      "reference_count": 1,
+      "handle_index": 5,
+      "pinned": true,
+      "name": "StdNewfromTemplate"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49222,
+      "reference_count": 2,
+      "handle_index": 70,
+      "pinned": false,
+      "name": "OpenListView"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49230,
+      "reference_count": 2,
+      "handle_index": 78,
+      "pinned": false,
+      "name": "RICHEDIT"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49191,
+      "reference_count": 1,
+      "handle_index": 39,
+      "pinned": false,
+      "name": "StartMenuTag"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49205,
+      "reference_count": 1,
+      "handle_index": 53,
+      "pinned": false,
+      "name": "{9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3} 4"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49225,
+      "reference_count": 2,
+      "handle_index": 73,
+      "pinned": false,
+      "name": "tooltips_class"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49172,
+      "reference_count": 1,
+      "handle_index": 20,
+      "pinned": true,
+      "name": "Save"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49181,
+      "reference_count": 3,
+      "handle_index": 29,
+      "pinned": false,
+      "name": "_IDH_ALTTAB_PREV"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49174,
+      "reference_count": 1,
+      "handle_index": 22,
+      "pinned": true,
+      "name": "MSDraw"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49154,
+      "reference_count": 1,
+      "handle_index": 2,
+      "pinned": true,
+      "name": "StdNewDocument"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49199,
+      "reference_count": 1,
+      "handle_index": 47,
+      "pinned": false,
+      "name": "{9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3} 5"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49167,
+      "reference_count": 1,
+      "handle_index": 15,
+      "pinned": true,
+      "name": "Status"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49177,
+      "reference_count": 10,
+      "handle_index": 25,
+      "pinned": false,
+      "name": "ThemePropScrollBarCtl"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49209,
+      "reference_count": 2,
+      "handle_index": 57,
+      "pinned": false,
+      "name": "Edit"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49210,
+      "reference_count": 2,
+      "handle_index": 58,
+      "pinned": false,
+      "name": "ComboBox"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49213,
+      "reference_count": 2,
+      "handle_index": 61,
+      "pinned": false,
+      "name": "msctls_statusbar32"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49219,
+      "reference_count": 2,
+      "handle_index": 67,
+      "pinned": false,
+      "name": "SysHeader32"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49161,
+      "reference_count": 1,
+      "handle_index": 9,
+      "pinned": true,
+      "name": "System"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49182,
+      "reference_count": 3,
+      "handle_index": 30,
+      "pinned": false,
+      "name": "_IDH_ALTTAB_NEXT"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49211,
+      "reference_count": 2,
+      "handle_index": 59,
+      "pinned": false,
+      "name": "MDIClient"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49234,
+      "reference_count": 4,
+      "handle_index": 82,
+      "pinned": false,
+      "name": "MozillansIWidgetPtr2080"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49163,
+      "reference_count": 1,
+      "handle_index": 11,
+      "pinned": true,
+      "name": "StdDocumentName"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49171,
+      "reference_count": 1,
+      "handle_index": 19,
+      "pinned": true,
+      "name": "Change"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49193,
+      "reference_count": 1,
+      "handle_index": 41,
+      "pinned": false,
+      "name": "ShellChangeRouter"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49153,
+      "reference_count": 1,
+      "handle_index": 1,
+      "pinned": true,
+      "name": "StdExit"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49158,
+      "reference_count": 1,
+      "handle_index": 6,
+      "pinned": true,
+      "name": "StdCloseDocument"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49206,
+      "reference_count": 2,
+      "handle_index": 54,
+      "pinned": false,
+      "name": "ListBox"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49212,
+      "reference_count": 2,
+      "handle_index": 60,
+      "pinned": false,
+      "name": "ScrollBar"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49216,
+      "reference_count": 2,
+      "handle_index": 64,
+      "pinned": false,
+      "name": "SysAnimate32"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49238,
+      "reference_count": 1,
+      "handle_index": 86,
+      "pinned": false,
+      "name": "TwoFootCriticalNotification"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49236,
+      "reference_count": 1,
+      "handle_index": 84,
+      "pinned": false,
+      "name": "CAddressBand_This"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49178,
+      "reference_count": 12,
+      "handle_index": 26,
+      "pinned": false,
+      "name": "MicrosoftTabletPenServiceProperty"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49189,
+      "reference_count": 2,
+      "handle_index": 37,
+      "pinned": false,
+      "name": "Microsoft TIP No Insert Option"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49162,
+      "reference_count": 1,
+      "handle_index": 10,
+      "pinned": true,
+      "name": "OLEsystem"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49175,
+      "reference_count": 1,
+      "handle_index": 23,
+      "pinned": true,
+      "name": "CC32SubclassInfo"
+    },
+    {
+      "table_file_offset": 165681712,
+      "atom_id": 49231,
+      "reference_count": 2,
+      "handle_index": 79,
+      "pinned": false,
+      "name": "RichEdit20A"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49156,
+      "reference_count": 1,
+      "handle_index": 4,
+      "pinned": true,
+      "name": "Native"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49166,
+      "reference_count": 1,
+      "handle_index": 14,
+      "pinned": true,
+      "name": "Object Descriptor"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49167,
+      "reference_count": 1,
+      "handle_index": 15,
+      "pinned": true,
+      "name": "Link Source Descriptor"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49175,
+      "reference_count": 1,
+      "handle_index": 23,
+      "pinned": true,
+      "name": "Button"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49205,
+      "reference_count": 1,
+      "handle_index": 53,
+      "pinned": true,
+      "name": "SysDWM"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49219,
+      "reference_count": 15,
+      "handle_index": 67,
+      "pinned": false,
+      "name": "MSUIM.Msg.StubCleanUp"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49254,
+      "reference_count": 15,
+      "handle_index": 102,
+      "pinned": false,
+      "name": "MSIMEMouseOperation"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49277,
+      "reference_count": 2,
+      "handle_index": 125,
+      "pinned": false,
+      "name": "WorkerW"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49307,
+      "reference_count": 2,
+      "handle_index": 155,
+      "pinned": false,
+      "name": "Desktop More Programs Pane"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49350,
+      "reference_count": 5,
+      "handle_index": 198,
+      "pinned": false,
+      "name": "FileContents"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49371,
+      "reference_count": 2,
+      "handle_index": 219,
+      "pinned": false,
+      "name": "DisableDragText"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49406,
+      "reference_count": 1,
+      "handle_index": 254,
+      "pinned": false,
+      "name": "Microsoft.Webcheck.Dialmon.IEXPLORER_EXITING"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49414,
+      "reference_count": 3,
+      "handle_index": 262,
+      "pinned": false,
+      "name": "msctls_updown32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49473,
+      "reference_count": 1,
+      "handle_index": 321,
+      "pinned": false,
+      "name": "CMBExecute"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49496,
+      "reference_count": 2,
+      "handle_index": 344,
+      "pinned": false,
+      "name": "RarViewWindow"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49154,
+      "reference_count": 1,
+      "handle_index": 2,
+      "pinned": true,
+      "name": "ObjectLink"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49199,
+      "reference_count": 1,
+      "handle_index": 47,
+      "pinned": true,
+      "name": "SysQOS"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49326,
+      "reference_count": 2,
+      "handle_index": 174,
+      "pinned": false,
+      "name": "SearchEditBoxWrapperClass"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49450,
+      "reference_count": 2,
+      "handle_index": 298,
+      "pinned": false,
+      "name": "MozillaHiddenWindowClass"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49453,
+      "reference_count": 1,
+      "handle_index": 301,
+      "pinned": false,
+      "name": "SysIPAddress32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49463,
+      "reference_count": 2,
+      "handle_index": 311,
+      "pinned": false,
+      "name": "Breadcrumb Parent"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49226,
+      "reference_count": 13,
+      "handle_index": 74,
+      "pinned": false,
+      "name": "AeroWizardInternalFrameButtonClicked"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49229,
+      "reference_count": 19,
+      "handle_index": 77,
+      "pinned": false,
+      "name": "XElementUnhandledSyschar"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49275,
+      "reference_count": 5,
+      "handle_index": 123,
+      "pinned": false,
+      "name": "OLE_MESSAHE"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49313,
+      "reference_count": 2,
+      "handle_index": 161,
+      "pinned": false,
+      "name": "Desktop User Picture"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49339,
+      "reference_count": 2,
+      "handle_index": 187,
+      "pinned": false,
+      "name": "TipChangeLanguage"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49349,
+      "reference_count": 2,
+      "handle_index": 197,
+      "pinned": false,
+      "name": "Net Resource"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49398,
+      "reference_count": 3,
+      "handle_index": 246,
+      "pinned": false,
+      "name": "C:\\Windows\\System32\\pnidui.dll"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49405,
+      "reference_count": 1,
+      "handle_index": 253,
+      "pinned": false,
+      "name": "Microsoft.Webcheck.Dialmon.SET_CONNECTOID_NAME"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49438,
+      "reference_count": 2,
+      "handle_index": 286,
+      "pinned": false,
+      "name": "Chrome_RenderWidgetHostHWND"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49498,
+      "reference_count": 2,
+      "handle_index": 346,
+      "pinned": false,
+      "name": "RichEdit20W"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49177,
+      "reference_count": 1,
+      "handle_index": 25,
+      "pinned": true,
+      "name": "Static"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49203,
+      "reference_count": 1,
+      "handle_index": 51,
+      "pinned": true,
+      "name": "SysLayer"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49332,
+      "reference_count": 1,
+      "handle_index": 180,
+      "pinned": false,
+      "name": "RTF As Text"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49368,
+      "reference_count": 2,
+      "handle_index": 216,
+      "pinned": false,
+      "name": "UniformResourceLocatorW"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49381,
+      "reference_count": 4,
+      "handle_index": 229,
+      "pinned": false,
+      "name": "ConsoleWindowClass"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49411,
+      "reference_count": 3,
+      "handle_index": 259,
+      "pinned": false,
+      "name": "6.0.7601.17514!SysTabControl32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49439,
+      "reference_count": 1,
+      "handle_index": 287,
+      "pinned": false,
+      "name": "QueryCancelAutoPlay"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49507,
+      "reference_count": 1,
+      "handle_index": 355,
+      "pinned": false,
+      "name": "AC_ItemActivate"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49187,
+      "reference_count": 1,
+      "handle_index": 35,
+      "pinned": true,
+      "name": "DDEMLUnicodeClient"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49305,
+      "reference_count": 2,
+      "handle_index": 153,
+      "pinned": false,
+      "name": "DesktopSpecialFolders"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49322,
+      "reference_count": 3,
+      "handle_index": 170,
+      "pinned": false,
+      "name": "SysTreeView32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49337,
+      "reference_count": 2,
+      "handle_index": 185,
+      "pinned": false,
+      "name": "_SearchEditBoxFakeWindow"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49235,
+      "reference_count": 2,
+      "handle_index": 83,
+      "pinned": false,
+      "name": "CtrlNotifySink"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49437,
+      "reference_count": 2,
+      "handle_index": 285,
+      "pinned": false,
+      "name": "DataObjectAttributesRequiringElevation"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49508,
+      "reference_count": 2,
+      "handle_index": 356,
+      "pinned": false,
+      "name": "Auto-Suggest Dropdown"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49161,
+      "reference_count": 1,
+      "handle_index": 9,
+      "pinned": true,
+      "name": "DataObject"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49193,
+      "reference_count": 1,
+      "handle_index": 41,
+      "pinned": true,
+      "name": "SysICS"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49213,
+      "reference_count": 1,
+      "handle_index": 61,
+      "pinned": true,
+      "name": "SysTouchFlags"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49265,
+      "reference_count": 3,
+      "handle_index": 113,
+      "pinned": false,
+      "name": "tooltips_class32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49238,
+      "reference_count": 2,
+      "handle_index": 86,
+      "pinned": false,
+      "name": "C:\\Windows\\system32\\stobject.dll"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49386,
+      "reference_count": 1,
+      "handle_index": 234,
+      "pinned": false,
+      "name": "\u00010000000005cf0001"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49418,
+      "reference_count": 3,
+      "handle_index": 266,
+      "pinned": false,
+      "name": "msctls_hotkey32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49500,
+      "reference_count": 1,
+      "handle_index": 348,
+      "pinned": false,
+      "name": "SysMonthCal32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49502,
+      "reference_count": 1,
+      "handle_index": 350,
+      "pinned": false,
+      "name": "SysDateTimePick32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49206,
+      "reference_count": 1,
+      "handle_index": 54,
+      "pinned": true,
+      "name": "ACTIVATESHELLWINDOW"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49273,
+      "reference_count": 1,
+      "handle_index": 121,
+      "pinned": false,
+      "name": "WerHangRepMessage"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49284,
+      "reference_count": 2,
+      "handle_index": 132,
+      "pinned": false,
+      "name": "TrayClockWClass"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49294,
+      "reference_count": 2,
+      "handle_index": 142,
+      "pinned": false,
+      "name": "6.0.7601.17514!ReBarWindow32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49422,
+      "reference_count": 2,
+      "handle_index": 270,
+      "pinned": false,
+      "name": "ComboBoxEx32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49440,
+      "reference_count": 10,
+      "handle_index": 288,
+      "pinned": false,
+      "name": "SysCredential"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49461,
+      "reference_count": 2,
+      "handle_index": 309,
+      "pinned": false,
+      "name": "BrowserFrameGripperClass"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49486,
+      "reference_count": 2,
+      "handle_index": 334,
+      "pinned": false,
+      "name": "commdlg_ShareViolation"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49495,
+      "reference_count": 2,
+      "handle_index": 343,
+      "pinned": false,
+      "name": "RarReminder"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49212,
+      "reference_count": 1,
+      "handle_index": 60,
+      "pinned": true,
+      "name": "FlashWState"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49245,
+      "reference_count": 20,
+      "handle_index": 93,
+      "pinned": false,
+      "name": "MSCTFIME Composition"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49338,
+      "reference_count": 2,
+      "handle_index": 186,
+      "pinned": false,
+      "name": "Language Switch Notification"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49377,
+      "reference_count": 1,
+      "handle_index": 225,
+      "pinned": false,
+      "name": "ForwardMessage"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49267,
+      "reference_count": 1,
+      "handle_index": 115,
+      "pinned": false,
+      "name": "BatteryMeterTest"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49429,
+      "reference_count": 2,
+      "handle_index": 277,
+      "pinned": false,
+      "name": "Chrome_BrowserWatcherWindow"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49192,
+      "reference_count": 1,
+      "handle_index": 40,
+      "pinned": true,
+      "name": "SysCH"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49250,
+      "reference_count": 14,
+      "handle_index": 98,
+      "pinned": false,
+      "name": "MSIMEDocumentFeed"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49268,
+      "reference_count": 66,
+      "handle_index": 116,
+      "pinned": false,
+      "name": "DUserUnSubClassMessage"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49274,
+      "reference_count": 5,
+      "handle_index": 122,
+      "pinned": false,
+      "name": "OM_POST_WM_COMMAND"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49282,
+      "reference_count": 1,
+      "handle_index": 130,
+      "pinned": false,
+      "name": "Logoff User"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49319,
+      "reference_count": 3,
+      "handle_index": 167,
+      "pinned": false,
+      "name": "DropDescription"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49320,
+      "reference_count": 6,
+      "handle_index": 168,
+      "pinned": false,
+      "name": "Preferred DropEffect"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49351,
+      "reference_count": 4,
+      "handle_index": 199,
+      "pinned": false,
+      "name": "FileGroupDescriptor"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49385,
+      "reference_count": 10,
+      "handle_index": 233,
+      "pinned": false,
+      "name": "MMDEVAPI"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49169,
+      "reference_count": 1,
+      "handle_index": 17,
+      "pinned": true,
+      "name": "PBrush"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49196,
+      "reference_count": 1,
+      "handle_index": 44,
+      "pinned": true,
+      "name": "SysFrostedWindow"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49231,
+      "reference_count": 16,
+      "handle_index": 79,
+      "pinned": false,
+      "name": "ShellGetDragImage"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49240,
+      "reference_count": 1,
+      "handle_index": 88,
+      "pinned": false,
+      "name": "6.0.7601.17514!SysLink"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49303,
+      "reference_count": 2,
+      "handle_index": 151,
+      "pinned": false,
+      "name": "DesktopProgramsMFU"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49315,
+      "reference_count": 3,
+      "handle_index": 163,
+      "pinned": false,
+      "name": "SysListView32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49324,
+      "reference_count": 3,
+      "handle_index": 172,
+      "pinned": false,
+      "name": "C:\\Windows\\system32\\EXPLORERFRAME.dll"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49259,
+      "reference_count": 3,
+      "handle_index": 107,
+      "pinned": false,
+      "name": "WPD Double-Click Files"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49396,
+      "reference_count": 2,
+      "handle_index": 244,
+      "pinned": false,
+      "name": "ATL:000007FEF5D352C0"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49404,
+      "reference_count": 1,
+      "handle_index": 252,
+      "pinned": false,
+      "name": "Microsoft.Webcheck.Dialmon.WINSOCK_ACTIVITY"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49459,
+      "reference_count": 2,
+      "handle_index": 307,
+      "pinned": false,
+      "name": "ReaderModeCtl"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49218,
+      "reference_count": 15,
+      "handle_index": 66,
+      "pinned": false,
+      "name": "MSUIM.Msg.RpcSendReceive"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49263,
+      "reference_count": 1,
+      "handle_index": 111,
+      "pinned": false,
+      "name": "C:\\Windows\\system32\\uxtheme.dll"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49345,
+      "reference_count": 2,
+      "handle_index": 193,
+      "pinned": false,
+      "name": "AUTHUI.DLL: Shutdown Choices Message Window"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49347,
+      "reference_count": 2,
+      "handle_index": 195,
+      "pinned": false,
+      "name": "Progman"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49376,
+      "reference_count": 3,
+      "handle_index": 224,
+      "pinned": false,
+      "name": "WPD NSE StoragePUID"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49403,
+      "reference_count": 2,
+      "handle_index": 251,
+      "pinned": false,
+      "name": "MS_WebcheckMonitor"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49194,
+      "reference_count": 1,
+      "handle_index": 42,
+      "pinned": true,
+      "name": "SysIC"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49355,
+      "reference_count": 2,
+      "handle_index": 203,
+      "pinned": false,
+      "name": "PrinterFriendlyName"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49395,
+      "reference_count": 1,
+      "handle_index": 243,
+      "pinned": false,
+      "name": "PNITooltip"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49412,
+      "reference_count": 3,
+      "handle_index": 260,
+      "pinned": false,
+      "name": "msctls_trackbar32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49469,
+      "reference_count": 1,
+      "handle_index": 317,
+      "pinned": false,
+      "name": "GetAutomationObject"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49491,
+      "reference_count": 1,
+      "handle_index": 339,
+      "pinned": false,
+      "name": "WMUser_DisplayError"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49183,
+      "reference_count": 1,
+      "handle_index": 31,
+      "pinned": true,
+      "name": "DDEMLEvent"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49186,
+      "reference_count": 1,
+      "handle_index": 34,
+      "pinned": true,
+      "name": "DDEMLAnsiClient"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49291,
+      "reference_count": 3,
+      "handle_index": 139,
+      "pinned": false,
+      "name": "ToolbarWindow32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49328,
+      "reference_count": 2,
+      "handle_index": 176,
+      "pinned": false,
+      "name": "RICHEDIT50W"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49336,
+      "reference_count": 4,
+      "handle_index": 184,
+      "pinned": false,
+      "name": "C:\\Windows\\system32\\MsftEdit.dll"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49343,
+      "reference_count": 2,
+      "handle_index": 191,
+      "pinned": false,
+      "name": "CaretTrackingUpdateIPInfo"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49373,
+      "reference_count": 2,
+      "handle_index": 221,
+      "pinned": false,
+      "name": "UIDisplayed"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49391,
+      "reference_count": 2,
+      "handle_index": 239,
+      "pinned": false,
+      "name": "TaskSwitcherWnd"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49392,
+      "reference_count": 2,
+      "handle_index": 240,
+      "pinned": false,
+      "name": "WPDShServiceObject"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49394,
+      "reference_count": 2,
+      "handle_index": 242,
+      "pinned": false,
+      "name": "PNIHiddenWnd"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49402,
+      "reference_count": 1,
+      "handle_index": 250,
+      "pinned": false,
+      "name": "C:\\Windows\\System32\\bthprops.cpl"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49432,
+      "reference_count": 2,
+      "handle_index": 280,
+      "pinned": false,
+      "name": "Chrome_SystemMessageWindow"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49443,
+      "reference_count": 2,
+      "handle_index": 291,
+      "pinned": false,
+      "name": "nsAppShell:EventID"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49474,
+      "reference_count": 1,
+      "handle_index": 322,
+      "pinned": false,
+      "name": "CMBOpenChevronMenu"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49505,
+      "reference_count": 1,
+      "handle_index": 353,
+      "pinned": false,
+      "name": "6.0.7601.17514!DropDown"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49195,
+      "reference_count": 1,
+      "handle_index": 43,
+      "pinned": true,
+      "name": "SHELLHOOK"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49200,
+      "reference_count": 1,
+      "handle_index": 48,
+      "pinned": true,
+      "name": "SysDDEI"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49312,
+      "reference_count": 2,
+      "handle_index": 160,
+      "pinned": false,
+      "name": "Desktop top match"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49416,
+      "reference_count": 3,
+      "handle_index": 264,
+      "pinned": false,
+      "name": "msctls_progress32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49488,
+      "reference_count": 2,
+      "handle_index": 336,
+      "pinned": false,
+      "name": "commdlg_ColorOK"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49164,
+      "reference_count": 1,
+      "handle_index": 12,
+      "pinned": true,
+      "name": "Custom Link Source"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49172,
+      "reference_count": 1,
+      "handle_index": 20,
+      "pinned": true,
+      "name": "Screen Picture"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49189,
+      "reference_count": 1,
+      "handle_index": 37,
+      "pinned": true,
+      "name": "DDEMLUnicodeServer"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49208,
+      "reference_count": 1,
+      "handle_index": 56,
+      "pinned": true,
+      "name": "OTHERWINDOWDESTROYED"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49286,
+      "reference_count": 2,
+      "handle_index": 134,
+      "pinned": false,
+      "name": "CicLoaderWndClass"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49290,
+      "reference_count": 1,
+      "handle_index": 138,
+      "pinned": false,
+      "name": "6.0.7601.17514!SysPager"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49296,
+      "reference_count": 1,
+      "handle_index": 144,
+      "pinned": false,
+      "name": "HardError"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49314,
+      "reference_count": 3,
+      "handle_index": 162,
+      "pinned": false,
+      "name": "\u00010000000003950001"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49364,
+      "reference_count": 5,
+      "handle_index": 212,
+      "pinned": false,
+      "name": "NotRecyclable"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49436,
+      "reference_count": 2,
+      "handle_index": 284,
+      "pinned": false,
+      "name": "DataObjectAttributes"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49449,
+      "reference_count": 2,
+      "handle_index": 297,
+      "pinned": false,
+      "name": "Mozilla_firefox_default-release_RemoteWindow"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49318,
+      "reference_count": 3,
+      "handle_index": 166,
+      "pinned": false,
+      "name": "6.0.7601.17514!SysHeader32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49389,
+      "reference_count": 2,
+      "handle_index": 237,
+      "pinned": false,
+      "name": "AltTab_KeyHookWnd"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49409,
+      "reference_count": 3,
+      "handle_index": 257,
+      "pinned": false,
+      "name": "6.0.7601.17514!msctls_statusbar32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49455,
+      "reference_count": 2,
+      "handle_index": 303,
+      "pinned": false,
+      "name": "6.0.7601.17514!Edit"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49457,
+      "reference_count": 2,
+      "handle_index": 305,
+      "pinned": false,
+      "name": "6.0.7601.17514!Combobox"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49325,
+      "reference_count": 2,
+      "handle_index": 173,
+      "pinned": false,
+      "name": "Search Box"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49334,
+      "reference_count": 1,
+      "handle_index": 182,
+      "pinned": false,
+      "name": "Rich Text Format Without Objects"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49342,
+      "reference_count": 2,
+      "handle_index": 190,
+      "pinned": false,
+      "name": "CaretTrackingUpdateIPHidden"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49346,
+      "reference_count": 2,
+      "handle_index": 194,
+      "pinned": false,
+      "name": "\u00010000000003b70001"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49352,
+      "reference_count": 7,
+      "handle_index": 200,
+      "pinned": false,
+      "name": "FileGroupDescriptorW"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49356,
+      "reference_count": 7,
+      "handle_index": 204,
+      "pinned": false,
+      "name": "HTML Format"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49384,
+      "reference_count": 1,
+      "handle_index": 232,
+      "pinned": false,
+      "name": "C:\\Windows\\system32\\SndVolSSO.DLL"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49393,
+      "reference_count": 2,
+      "handle_index": 241,
+      "pinned": false,
+      "name": "Cancel the stream copy"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49401,
+      "reference_count": 2,
+      "handle_index": 249,
+      "pinned": false,
+      "name": "BluetoothNotificationAreaIconWindowClass"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49425,
+      "reference_count": 11,
+      "handle_index": 273,
+      "pinned": false,
+      "name": "C:\\Windows\\system32\\fxsst.dll"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49442,
+      "reference_count": 5,
+      "handle_index": 290,
+      "pinned": false,
+      "name": "WebrtcWindowsUIThreadEvent"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49465,
+      "reference_count": 2,
+      "handle_index": 313,
+      "pinned": false,
+      "name": "UniversalSearchBand"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49510,
+      "reference_count": 2,
+      "handle_index": 358,
+      "pinned": false,
+      "name": "DeviceInfoDS"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49198,
+      "reference_count": 1,
+      "handle_index": 46,
+      "pinned": true,
+      "name": "SysDT"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49220,
+      "reference_count": 15,
+      "handle_index": 68,
+      "pinned": false,
+      "name": "MSUIM.Msg.ShowFloating"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49309,
+      "reference_count": 2,
+      "handle_index": 157,
+      "pinned": false,
+      "name": "Desktop NSCHost"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49341,
+      "reference_count": 2,
+      "handle_index": 189,
+      "pinned": false,
+      "name": "TabletInputPanelOpening"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49387,
+      "reference_count": 2,
+      "handle_index": 235,
+      "pinned": false,
+      "name": "MS:SyncNotificationWindow"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49410,
+      "reference_count": 3,
+      "handle_index": 258,
+      "pinned": false,
+      "name": "SysTabControl32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49424,
+      "reference_count": 2,
+      "handle_index": 272,
+      "pinned": false,
+      "name": "IMAPI2 Notification Window"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49165,
+      "reference_count": 1,
+      "handle_index": 13,
+      "pinned": true,
+      "name": "Link Source"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49280,
+      "reference_count": 1,
+      "handle_index": 128,
+      "pinned": false,
+      "name": "Enable Balloon Tip"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49299,
+      "reference_count": 2,
+      "handle_index": 147,
+      "pinned": false,
+      "name": "TaskListOverlayWnd"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49308,
+      "reference_count": 2,
+      "handle_index": 156,
+      "pinned": false,
+      "name": "DesktopLogoffPane"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49400,
+      "reference_count": 1,
+      "handle_index": 248,
+      "pinned": false,
+      "name": "6.0.7601.17514!NativeFontCtl"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49472,
+      "reference_count": 1,
+      "handle_index": 320,
+      "pinned": false,
+      "name": "CMBAutomation"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49479,
+      "reference_count": 2,
+      "handle_index": 327,
+      "pinned": false,
+      "name": "Shell Preview Extension Host Foreground Msg"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49158,
+      "reference_count": 1,
+      "handle_index": 6,
+      "pinned": true,
+      "name": "FileName"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49298,
+      "reference_count": 2,
+      "handle_index": 146,
+      "pinned": false,
+      "name": "MSTaskListWClass"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49304,
+      "reference_count": 2,
+      "handle_index": 152,
+      "pinned": false,
+      "name": "DesktopDestinationList"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49361,
+      "reference_count": 2,
+      "handle_index": 209,
+      "pinned": false,
+      "name": "InShellDragLoop"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49236,
+      "reference_count": 2,
+      "handle_index": 84,
+      "pinned": false,
+      "name": "6.0.7601.17514!ScrollBar"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49421,
+      "reference_count": 3,
+      "handle_index": 269,
+      "pinned": false,
+      "name": "6.0.7601.17514!SysAnimate32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49428,
+      "reference_count": 4,
+      "handle_index": 276,
+      "pinned": false,
+      "name": "Chrome_MessageWindow"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49456,
+      "reference_count": 1,
+      "handle_index": 304,
+      "pinned": false,
+      "name": "6.0.7601.17514!Listbox"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49478,
+      "reference_count": 2,
+      "handle_index": 326,
+      "pinned": false,
+      "name": "Shell Preview Extension Host"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49243,
+      "reference_count": 4,
+      "handle_index": 91,
+      "pinned": false,
+      "name": "GDI+ Accessibility"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49293,
+      "reference_count": 2,
+      "handle_index": 141,
+      "pinned": false,
+      "name": "ReBarWindow32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49330,
+      "reference_count": 1,
+      "handle_index": 178,
+      "pinned": false,
+      "name": "RTF in UTF8"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49476,
+      "reference_count": 2,
+      "handle_index": 324,
+      "pinned": false,
+      "name": "SysFader"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49201,
+      "reference_count": 1,
+      "handle_index": 49,
+      "pinned": true,
+      "name": "SysWNDO"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49249,
+      "reference_count": 12,
+      "handle_index": 97,
+      "pinned": false,
+      "name": "MSIMEReconvert"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49251,
+      "reference_count": 14,
+      "handle_index": 99,
+      "pinned": false,
+      "name": "MSIMEQueryPosition"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49252,
+      "reference_count": 12,
+      "handle_index": 100,
+      "pinned": false,
+      "name": "MSIMEModeBias"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49333,
+      "reference_count": 1,
+      "handle_index": 181,
+      "pinned": false,
+      "name": "RICHEDIT"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49446,
+      "reference_count": 2,
+      "handle_index": 294,
+      "pinned": false,
+      "name": "MozillaWindowClass"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49482,
+      "reference_count": 1,
+      "handle_index": 330,
+      "pinned": false,
+      "name": "WOWLFChange"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49188,
+      "reference_count": 1,
+      "handle_index": 36,
+      "pinned": true,
+      "name": "DDEMLAnsiServer"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49358,
+      "reference_count": 5,
+      "handle_index": 206,
+      "pinned": false,
+      "name": "Logical Performed DropEffect"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49365,
+      "reference_count": 4,
+      "handle_index": 213,
+      "pinned": false,
+      "name": "Briefcase File Object"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49366,
+      "reference_count": 2,
+      "handle_index": 214,
+      "pinned": false,
+      "name": "DropEffectFolderList"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49458,
+      "reference_count": 2,
+      "handle_index": 306,
+      "pinned": false,
+      "name": "6.0.7601.17514!ComboLBox"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49484,
+      "reference_count": 1,
+      "handle_index": 332,
+      "pinned": false,
+      "name": "WOWCHOOSEFONT_GETLOGFONT"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49485,
+      "reference_count": 2,
+      "handle_index": 333,
+      "pinned": false,
+      "name": "commdlg_LBSelChangedNotify"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49506,
+      "reference_count": 1,
+      "handle_index": 354,
+      "pinned": false,
+      "name": "AC_SearchComplete"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49232,
+      "reference_count": 1,
+      "handle_index": 80,
+      "pinned": false,
+      "name": "6.0.7601.17514!Button"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49239,
+      "reference_count": 1,
+      "handle_index": 87,
+      "pinned": false,
+      "name": "SysLink"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49244,
+      "reference_count": 20,
+      "handle_index": 92,
+      "pinned": false,
+      "name": "MSCTFIME UI"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49258,
+      "reference_count": 2,
+      "handle_index": 106,
+      "pinned": false,
+      "name": "DirectUIHWND"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49306,
+      "reference_count": 2,
+      "handle_index": 154,
+      "pinned": false,
+      "name": "Desktop User Pane"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49344,
+      "reference_count": 2,
+      "handle_index": 192,
+      "pinned": false,
+      "name": "ProgrammabilityCaretVisibility"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49370,
+      "reference_count": 2,
+      "handle_index": 218,
+      "pinned": false,
+      "name": "MountedVolume"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49415,
+      "reference_count": 3,
+      "handle_index": 263,
+      "pinned": false,
+      "name": "6.0.7601.17514!msctls_updown32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49430,
+      "reference_count": 2,
+      "handle_index": 278,
+      "pinned": false,
+      "name": "Base_PowerMessageWindow"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49480,
+      "reference_count": 2,
+      "handle_index": 328,
+      "pinned": false,
+      "name": "ShellFileOpened"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49492,
+      "reference_count": 2,
+      "handle_index": 340,
+      "pinned": false,
+      "name": "C:\\Program Files\\WinRAR\\WinRAR.exe"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49160,
+      "reference_count": 1,
+      "handle_index": 8,
+      "pinned": true,
+      "name": "NetworkName"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49170,
+      "reference_count": 1,
+      "handle_index": 18,
+      "pinned": true,
+      "name": "MSDraw"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49281,
+      "reference_count": 1,
+      "handle_index": 129,
+      "pinned": false,
+      "name": "ShowOnlyQuickLaunchDeskBand"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49335,
+      "reference_count": 1,
+      "handle_index": 183,
+      "pinned": false,
+      "name": "RichEdit Text and Objects"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49374,
+      "reference_count": 2,
+      "handle_index": 222,
+      "pinned": false,
+      "name": "SHELLDLL_DefView"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49234,
+      "reference_count": 2,
+      "handle_index": 82,
+      "pinned": false,
+      "name": "ANIMATION_TIMER_HWND"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49383,
+      "reference_count": 2,
+      "handle_index": 231,
+      "pinned": false,
+      "name": "ATL:000007FEFB7641F0"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49454,
+      "reference_count": 1,
+      "handle_index": 302,
+      "pinned": false,
+      "name": "6.0.7601.17514!SysIPAddress32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49153,
+      "reference_count": 1,
+      "handle_index": 1,
+      "pinned": true,
+      "name": "USER32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49190,
+      "reference_count": 1,
+      "handle_index": 38,
+      "pinned": true,
+      "name": "IME"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49224,
+      "reference_count": 13,
+      "handle_index": 72,
+      "pinned": false,
+      "name": "TaskDialogWindowAnimationDone"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49225,
+      "reference_count": 13,
+      "handle_index": 73,
+      "pinned": false,
+      "name": "TaskDialogInternalSwapPage"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49357,
+      "reference_count": 5,
+      "handle_index": 205,
+      "pinned": false,
+      "name": "Performed DropEffect"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49363,
+      "reference_count": 5,
+      "handle_index": 211,
+      "pinned": false,
+      "name": "TargetCLSID"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49379,
+      "reference_count": 2,
+      "handle_index": 227,
+      "pinned": false,
+      "name": "VBoxTrayDnDWnd"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49242,
+      "reference_count": 3,
+      "handle_index": 90,
+      "pinned": false,
+      "name": "WPD Double-Click Flags"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49433,
+      "reference_count": 2,
+      "handle_index": 281,
+      "pinned": false,
+      "name": "Chrome_StatusTrayWindow"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49452,
+      "reference_count": 2,
+      "handle_index": 300,
+      "pinned": false,
+      "name": "MozillaDropShadowWindowClass"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49487,
+      "reference_count": 2,
+      "handle_index": 335,
+      "pinned": false,
+      "name": "commdlg_FileNameOK"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49168,
+      "reference_count": 1,
+      "handle_index": 16,
+      "pinned": true,
+      "name": "OleDraw"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49204,
+      "reference_count": 1,
+      "handle_index": 52,
+      "pinned": true,
+      "name": "SysDispAffinity"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49207,
+      "reference_count": 1,
+      "handle_index": 55,
+      "pinned": true,
+      "name": "OTHERWINDOWCREATED"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49233,
+      "reference_count": 1,
+      "handle_index": 81,
+      "pinned": false,
+      "name": "6.0.7601.17514!Static"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49288,
+      "reference_count": 2,
+      "handle_index": 136,
+      "pinned": false,
+      "name": "NotifyIconOverflowWindow"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49295,
+      "reference_count": 2,
+      "handle_index": 143,
+      "pinned": false,
+      "name": "MSTaskSwWClass"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49353,
+      "reference_count": 2,
+      "handle_index": 201,
+      "pinned": false,
+      "name": "Shell IDLData Private"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49354,
+      "reference_count": 4,
+      "handle_index": 202,
+      "pinned": false,
+      "name": "FileNameMapW"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49369,
+      "reference_count": 2,
+      "handle_index": 217,
+      "pinned": false,
+      "name": "File Attributes Array"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49256,
+      "reference_count": 2,
+      "handle_index": 104,
+      "pinned": false,
+      "name": "SystemTray_Main"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49441,
+      "reference_count": 5,
+      "handle_index": 289,
+      "pinned": false,
+      "name": "application/x-moz-custom-clipdata"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49490,
+      "reference_count": 2,
+      "handle_index": 338,
+      "pinned": false,
+      "name": "commdlg_help"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49504,
+      "reference_count": 1,
+      "handle_index": 352,
+      "pinned": false,
+      "name": "DropDown"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49159,
+      "reference_count": 1,
+      "handle_index": 7,
+      "pinned": true,
+      "name": "FileNameW"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49185,
+      "reference_count": 1,
+      "handle_index": 33,
+      "pinned": true,
+      "name": "DMGClass"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49269,
+      "reference_count": 1,
+      "handle_index": 117,
+      "pinned": false,
+      "name": "DwmRedirectionEnvironmentChangedHint"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49301,
+      "reference_count": 7,
+      "handle_index": 149,
+      "pinned": false,
+      "name": "CMBDragCancel"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49323,
+      "reference_count": 3,
+      "handle_index": 171,
+      "pinned": false,
+      "name": "6.0.7601.17514!SysTreeView32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49327,
+      "reference_count": 3,
+      "handle_index": 175,
+      "pinned": false,
+      "name": "MSWHEEL_ROLLMSG"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49331,
+      "reference_count": 1,
+      "handle_index": 179,
+      "pinned": false,
+      "name": "RTF with NCRs for nonASCII"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49372,
+      "reference_count": 2,
+      "handle_index": 220,
+      "pinned": false,
+      "name": "AsyncFlag"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49397,
+      "reference_count": 1,
+      "handle_index": 245,
+      "pinned": false,
+      "name": "Microsoft.VAN.Message"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49434,
+      "reference_count": 2,
+      "handle_index": 282,
+      "pinned": false,
+      "name": "C:\\Program Files (x86)\\Google\\Chrome\\Application\\76.0.3809.100\\chrome.dll"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49471,
+      "reference_count": 1,
+      "handle_index": 319,
+      "pinned": false,
+      "name": "CMBFullCancel"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49493,
+      "reference_count": 2,
+      "handle_index": 341,
+      "pinned": false,
+      "name": "WinRarWindow"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49174,
+      "reference_count": 1,
+      "handle_index": 22,
+      "pinned": true,
+      "name": "MoreOlePrivateData"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49191,
+      "reference_count": 1,
+      "handle_index": 39,
+      "pinned": true,
+      "name": "Ghost"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49214,
+      "reference_count": 15,
+      "handle_index": 62,
+      "pinned": false,
+      "name": "MSUIM.Msg.Private"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49215,
+      "reference_count": 15,
+      "handle_index": 63,
+      "pinned": false,
+      "name": "MSUIM.Msg.ThreadTerminate"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49246,
+      "reference_count": 14,
+      "handle_index": 94,
+      "pinned": false,
+      "name": "MSIMEService"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49255,
+      "reference_count": 12,
+      "handle_index": 103,
+      "pinned": false,
+      "name": "MSIMEKeyMap"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49266,
+      "reference_count": 3,
+      "handle_index": 114,
+      "pinned": false,
+      "name": "6.0.7601.17514!tooltips_class32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49271,
+      "reference_count": 9,
+      "handle_index": 119,
+      "pinned": false,
+      "name": "TaskbarCreated"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49287,
+      "reference_count": 10,
+      "handle_index": 135,
+      "pinned": false,
+      "name": "CLIPBRDWNDCLASS"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49289,
+      "reference_count": 1,
+      "handle_index": 137,
+      "pinned": false,
+      "name": "SysPager"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49297,
+      "reference_count": 6,
+      "handle_index": 145,
+      "pinned": false,
+      "name": "TaskbarButtonCreated"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49329,
+      "reference_count": 1,
+      "handle_index": 177,
+      "pinned": false,
+      "name": "Rich Text Format"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49340,
+      "reference_count": 2,
+      "handle_index": 188,
+      "pinned": false,
+      "name": "TipCloseMenus"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49419,
+      "reference_count": 3,
+      "handle_index": 267,
+      "pinned": false,
+      "name": "6.0.7601.17514!msctls_hotkey32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49427,
+      "reference_count": 2,
+      "handle_index": 275,
+      "pinned": false,
+      "name": "crashpad_SessionEndWatcher"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49477,
+      "reference_count": 2,
+      "handle_index": 325,
+      "pinned": false,
+      "name": "DUIViewWndClassName"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49501,
+      "reference_count": 1,
+      "handle_index": 349,
+      "pinned": false,
+      "name": "6.0.7601.17514!SysMonthCal32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49503,
+      "reference_count": 1,
+      "handle_index": 351,
+      "pinned": false,
+      "name": "6.0.7601.17514!SysDateTimePick32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49176,
+      "reference_count": 1,
+      "handle_index": 24,
+      "pinned": true,
+      "name": "Edit"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49180,
+      "reference_count": 1,
+      "handle_index": 28,
+      "pinned": true,
+      "name": "ComboBox"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49211,
+      "reference_count": 1,
+      "handle_index": 59,
+      "pinned": true,
+      "name": "OleMainThreadWndClass"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49222,
+      "reference_count": 15,
+      "handle_index": 70,
+      "pinned": false,
+      "name": "MSUIM.Msg.MuiMgrDirtyUpdate"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49228,
+      "reference_count": 19,
+      "handle_index": 76,
+      "pinned": false,
+      "name": "XElementButtonFocusChange"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49257,
+      "reference_count": 1,
+      "handle_index": 105,
+      "pinned": false,
+      "name": "DUIAsyncDestroy"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49279,
+      "reference_count": 2,
+      "handle_index": 127,
+      "pinned": false,
+      "name": "Shell_TrayWnd"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49300,
+      "reference_count": 2,
+      "handle_index": 148,
+      "pinned": false,
+      "name": "TaskListThumbnailWnd"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49317,
+      "reference_count": 3,
+      "handle_index": 165,
+      "pinned": false,
+      "name": "SysHeader32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49264,
+      "reference_count": 3,
+      "handle_index": 112,
+      "pinned": false,
+      "name": "WPD NSE PnPDevicePath"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49407,
+      "reference_count": 3,
+      "handle_index": 255,
+      "pinned": false,
+      "name": "msctls_statusbar32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49423,
+      "reference_count": 2,
+      "handle_index": 271,
+      "pinned": false,
+      "name": "6.0.7601.17514!ComboBoxEx32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49451,
+      "reference_count": 2,
+      "handle_index": 299,
+      "pinned": false,
+      "name": "MozillaDialogClass"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49467,
+      "reference_count": 2,
+      "handle_index": 315,
+      "pinned": false,
+      "name": "ShellTabWindowClass"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49497,
+      "reference_count": 2,
+      "handle_index": 345,
+      "pinned": false,
+      "name": "RarCmtWindow"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49157,
+      "reference_count": 1,
+      "handle_index": 5,
+      "pinned": true,
+      "name": "Binary"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49171,
+      "reference_count": 1,
+      "handle_index": 19,
+      "pinned": true,
+      "name": "Ole Private Data"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49209,
+      "reference_count": 1,
+      "handle_index": 57,
+      "pinned": true,
+      "name": "Message"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49248,
+      "reference_count": 12,
+      "handle_index": 96,
+      "pinned": false,
+      "name": "MSIMEReconvertRequest"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49262,
+      "reference_count": 2,
+      "handle_index": 110,
+      "pinned": false,
+      "name": "COMTASKSWINDOWCLASS"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49367,
+      "reference_count": 2,
+      "handle_index": 215,
+      "pinned": false,
+      "name": "Autoplay Enumerated IDList Array"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49375,
+      "reference_count": 2,
+      "handle_index": 223,
+      "pinned": false,
+      "name": "VBoxTrayToolWndClass"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49380,
+      "reference_count": 1,
+      "handle_index": 228,
+      "pinned": false,
+      "name": "C:\\Windows\\System32\\VBoxTray.exe"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49431,
+      "reference_count": 2,
+      "handle_index": 279,
+      "pinned": false,
+      "name": "Chrome_WidgetWin_0"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49445,
+      "reference_count": 4,
+      "handle_index": 293,
+      "pinned": false,
+      "name": "C:\\Program Files (x86)\\Mozilla Firefox\\firefox.exe"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49464,
+      "reference_count": 2,
+      "handle_index": 312,
+      "pinned": false,
+      "name": "Address Band Root"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49489,
+      "reference_count": 2,
+      "handle_index": 337,
+      "pinned": false,
+      "name": "commdlg_SetRGBColor"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49173,
+      "reference_count": 1,
+      "handle_index": 21,
+      "pinned": true,
+      "name": "OleClipboardPersistOnFlush"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49181,
+      "reference_count": 1,
+      "handle_index": 29,
+      "pinned": true,
+      "name": "MDIClient"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49184,
+      "reference_count": 1,
+      "handle_index": 32,
+      "pinned": true,
+      "name": "DDEMLMom"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49217,
+      "reference_count": 15,
+      "handle_index": 65,
+      "pinned": false,
+      "name": "MSUIM.Msg.LangBarModal"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49223,
+      "reference_count": 28,
+      "handle_index": 71,
+      "pinned": false,
+      "name": "{FB8F0821-0164-101B-84ED-08002B2EC713}"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49483,
+      "reference_count": 1,
+      "handle_index": 331,
+      "pinned": false,
+      "name": "WOWDirChange"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49155,
+      "reference_count": 1,
+      "handle_index": 3,
+      "pinned": true,
+      "name": "OwnerLink"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49162,
+      "reference_count": 1,
+      "handle_index": 10,
+      "pinned": true,
+      "name": "Embedded Object"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49221,
+      "reference_count": 15,
+      "handle_index": 69,
+      "pinned": false,
+      "name": "MSUIM.Msg.LBUpdate"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49302,
+      "reference_count": 2,
+      "handle_index": 150,
+      "pinned": false,
+      "name": "DV2ControlHost"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49316,
+      "reference_count": 3,
+      "handle_index": 164,
+      "pinned": false,
+      "name": "6.0.7601.17514!SysListView32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49360,
+      "reference_count": 6,
+      "handle_index": 208,
+      "pinned": false,
+      "name": "UniformResourceLocator"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49241,
+      "reference_count": 3,
+      "handle_index": 89,
+      "pinned": false,
+      "name": "WPD Storage Attributes"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49388,
+      "reference_count": 2,
+      "handle_index": 236,
+      "pinned": false,
+      "name": "Media Center SSO"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49399,
+      "reference_count": 1,
+      "handle_index": 247,
+      "pinned": false,
+      "name": "NativeFontCtl"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49447,
+      "reference_count": 2,
+      "handle_index": 295,
+      "pinned": false,
+      "name": "MozillaTempWindowClass"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49462,
+      "reference_count": 2,
+      "handle_index": 310,
+      "pinned": false,
+      "name": "TravelBand"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49475,
+      "reference_count": 2,
+      "handle_index": 323,
+      "pinned": false,
+      "name": "CMBActivate"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49178,
+      "reference_count": 1,
+      "handle_index": 26,
+      "pinned": true,
+      "name": "ListBox"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49179,
+      "reference_count": 1,
+      "handle_index": 27,
+      "pinned": true,
+      "name": "ScrollBar"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49216,
+      "reference_count": 15,
+      "handle_index": 64,
+      "pinned": false,
+      "name": "MSUIM.Msg.ThreadItemChange"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49272,
+      "reference_count": 6,
+      "handle_index": 120,
+      "pinned": false,
+      "name": "C:\\Windows\\system32\\WINMM.dll"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49278,
+      "reference_count": 2,
+      "handle_index": 126,
+      "pinned": false,
+      "name": "OleDdeWndClass"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49310,
+      "reference_count": 2,
+      "handle_index": 158,
+      "pinned": false,
+      "name": "Desktop OpenBox Host"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49382,
+      "reference_count": 2,
+      "handle_index": 230,
+      "pinned": false,
+      "name": "ConsoleProgmanHandle"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49420,
+      "reference_count": 3,
+      "handle_index": 268,
+      "pinned": false,
+      "name": "SysAnimate32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49426,
+      "reference_count": 2,
+      "handle_index": 274,
+      "pinned": false,
+      "name": "FaxMonWinClass{3FD224BA-8556-47fb-B260-3E451BAE2793}"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49435,
+      "reference_count": 2,
+      "handle_index": 283,
+      "pinned": false,
+      "name": "Chrome_WidgetWin_1"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49509,
+      "reference_count": 2,
+      "handle_index": 357,
+      "pinned": false,
+      "name": "GDI+ Hook Window Class"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49163,
+      "reference_count": 1,
+      "handle_index": 11,
+      "pinned": true,
+      "name": "Embed Source"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49227,
+      "reference_count": 19,
+      "handle_index": 75,
+      "pinned": false,
+      "name": "XElementNavigateOut"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49253,
+      "reference_count": 12,
+      "handle_index": 101,
+      "pinned": false,
+      "name": "MSIMEShowImePad"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49261,
+      "reference_count": 3,
+      "handle_index": 109,
+      "pinned": false,
+      "name": "MSJSTICK_VJOYD_MSGSTR"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49270,
+      "reference_count": 2,
+      "handle_index": 118,
+      "pinned": false,
+      "name": "Dwm"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49321,
+      "reference_count": 2,
+      "handle_index": 169,
+      "pinned": false,
+      "name": "NamespaceTreeControl"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49348,
+      "reference_count": 7,
+      "handle_index": 196,
+      "pinned": false,
+      "name": "Shell Object Offsets"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49362,
+      "reference_count": 2,
+      "handle_index": 210,
+      "pinned": false,
+      "name": "DragContext"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49237,
+      "reference_count": 2,
+      "handle_index": 85,
+      "pinned": false,
+      "name": "ExplorerBrowserNavigation"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49390,
+      "reference_count": 2,
+      "handle_index": 238,
+      "pinned": false,
+      "name": "TaskSwitcherOverlayWnd"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49413,
+      "reference_count": 3,
+      "handle_index": 261,
+      "pinned": false,
+      "name": "6.0.7601.17514!msctls_trackbar32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49444,
+      "reference_count": 4,
+      "handle_index": 292,
+      "pinned": false,
+      "name": "nsAppShell:EventWindowClass"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49202,
+      "reference_count": 1,
+      "handle_index": 50,
+      "pinned": true,
+      "name": "SysIMEL"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49247,
+      "reference_count": 12,
+      "handle_index": 95,
+      "pinned": false,
+      "name": "MSIMEUIReady"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49285,
+      "reference_count": 2,
+      "handle_index": 133,
+      "pinned": false,
+      "name": "TrayShowDesktopButtonWClass"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49292,
+      "reference_count": 3,
+      "handle_index": 140,
+      "pinned": false,
+      "name": "6.0.7601.17514!ToolbarWindow32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49359,
+      "reference_count": 5,
+      "handle_index": 207,
+      "pinned": false,
+      "name": "Paste Succeeded"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49448,
+      "reference_count": 4,
+      "handle_index": 296,
+      "pinned": false,
+      "name": "Chrome_MessagePumpWindow"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49466,
+      "reference_count": 6,
+      "handle_index": 314,
+      "pinned": false,
+      "name": "C:\\Windows\\system32\\SHELL32.dll"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49470,
+      "reference_count": 1,
+      "handle_index": 318,
+      "pinned": false,
+      "name": "CMBPopupOpen"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49182,
+      "reference_count": 1,
+      "handle_index": 30,
+      "pinned": true,
+      "name": "ComboLBox"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49197,
+      "reference_count": 1,
+      "handle_index": 45,
+      "pinned": true,
+      "name": "SysCP"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49210,
+      "reference_count": 1,
+      "handle_index": 58,
+      "pinned": true,
+      "name": "SysShadow"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49230,
+      "reference_count": 19,
+      "handle_index": 78,
+      "pinned": false,
+      "name": "DUI_UIA_InvokeHelperMsg"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49276,
+      "reference_count": 10,
+      "handle_index": 124,
+      "pinned": false,
+      "name": "Shell IDList Array"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49283,
+      "reference_count": 2,
+      "handle_index": 131,
+      "pinned": false,
+      "name": "TrayNotifyWnd"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49311,
+      "reference_count": 2,
+      "handle_index": 159,
+      "pinned": false,
+      "name": "Desktop Search Open View"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49378,
+      "reference_count": 2,
+      "handle_index": 226,
+      "pinned": false,
+      "name": "VBoxSharedClipboardClass"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49260,
+      "reference_count": 3,
+      "handle_index": 108,
+      "pinned": false,
+      "name": "WPD NSE"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49417,
+      "reference_count": 3,
+      "handle_index": 265,
+      "pinned": false,
+      "name": "6.0.7601.17514!msctls_progress32"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49460,
+      "reference_count": 2,
+      "handle_index": 308,
+      "pinned": false,
+      "name": "CabinetWClass"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49468,
+      "reference_count": 1,
+      "handle_index": 316,
+      "pinned": false,
+      "name": "CMBIgnoreNextDeselect"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49494,
+      "reference_count": 2,
+      "handle_index": 342,
+      "pinned": false,
+      "name": "RarTreeWindow"
+    },
+    {
+      "table_file_offset": 90513440,
+      "atom_id": 49499,
+      "reference_count": 2,
+      "handle_index": 347,
+      "pinned": false,
+      "name": "RichEdit20A"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49156,
+      "reference_count": 1,
+      "handle_index": 4,
+      "pinned": true,
+      "name": "Native"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49166,
+      "reference_count": 1,
+      "handle_index": 14,
+      "pinned": true,
+      "name": "Object Descriptor"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49167,
+      "reference_count": 1,
+      "handle_index": 15,
+      "pinned": true,
+      "name": "Link Source Descriptor"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49175,
+      "reference_count": 1,
+      "handle_index": 23,
+      "pinned": true,
+      "name": "Button"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49205,
+      "reference_count": 1,
+      "handle_index": 53,
+      "pinned": true,
+      "name": "SysDWM"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49219,
+      "reference_count": 2,
+      "handle_index": 67,
+      "pinned": false,
+      "name": "MSUIM.Msg.StubCleanUp"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49245,
+      "reference_count": 1,
+      "handle_index": 93,
+      "pinned": false,
+      "name": "MSIMEMouseOperation"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49249,
+      "reference_count": 4,
+      "handle_index": 97,
+      "pinned": false,
+      "name": "Wmi Provider Host"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49154,
+      "reference_count": 1,
+      "handle_index": 2,
+      "pinned": true,
+      "name": "ObjectLink"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49199,
+      "reference_count": 1,
+      "handle_index": 47,
+      "pinned": true,
+      "name": "SysQOS"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49228,
+      "reference_count": 6,
+      "handle_index": 76,
+      "pinned": false,
+      "name": "AeroWizardInternalFrameButtonClicked"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49231,
+      "reference_count": 6,
+      "handle_index": 79,
+      "pinned": false,
+      "name": "XElementUnhandledSyschar"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49253,
+      "reference_count": 1,
+      "handle_index": 101,
+      "pinned": false,
+      "name": "CCF_SNAPIN_CLASSID"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49177,
+      "reference_count": 1,
+      "handle_index": 25,
+      "pinned": true,
+      "name": "Static"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49203,
+      "reference_count": 1,
+      "handle_index": 51,
+      "pinned": true,
+      "name": "SysLayer"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49187,
+      "reference_count": 1,
+      "handle_index": 35,
+      "pinned": true,
+      "name": "DDEMLUnicodeClient"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49257,
+      "reference_count": 1,
+      "handle_index": 105,
+      "pinned": false,
+      "name": "CCF_DTC_RESOURCE"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49161,
+      "reference_count": 1,
+      "handle_index": 9,
+      "pinned": true,
+      "name": "DataObject"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49193,
+      "reference_count": 1,
+      "handle_index": 41,
+      "pinned": true,
+      "name": "SysICS"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49213,
+      "reference_count": 1,
+      "handle_index": 61,
+      "pinned": true,
+      "name": "SysTouchFlags"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49234,
+      "reference_count": 4,
+      "handle_index": 82,
+      "pinned": false,
+      "name": "EF0F4B22-39FC-4902-A2FA-57A0730A2A7C"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49206,
+      "reference_count": 1,
+      "handle_index": 54,
+      "pinned": true,
+      "name": "ACTIVATESHELLWINDOW"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49212,
+      "reference_count": 1,
+      "handle_index": 60,
+      "pinned": true,
+      "name": "FlashWState"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49236,
+      "reference_count": 2,
+      "handle_index": 84,
+      "pinned": false,
+      "name": "MSCTFIME Composition"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49192,
+      "reference_count": 1,
+      "handle_index": 40,
+      "pinned": true,
+      "name": "SysCH"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49225,
+      "reference_count": 4,
+      "handle_index": 73,
+      "pinned": false,
+      "name": "MMDEVAPI"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49241,
+      "reference_count": 1,
+      "handle_index": 89,
+      "pinned": false,
+      "name": "MSIMEDocumentFeed"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49169,
+      "reference_count": 1,
+      "handle_index": 17,
+      "pinned": true,
+      "name": "PBrush"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49196,
+      "reference_count": 1,
+      "handle_index": 44,
+      "pinned": true,
+      "name": "SysFrostedWindow"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49233,
+      "reference_count": 8,
+      "handle_index": 81,
+      "pinned": false,
+      "name": "ShellGetDragImage"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49218,
+      "reference_count": 2,
+      "handle_index": 66,
+      "pinned": false,
+      "name": "MSUIM.Msg.RpcSendReceive"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49256,
+      "reference_count": 1,
+      "handle_index": 104,
+      "pinned": false,
+      "name": "CCF_DTC_HOSTNAME"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49194,
+      "reference_count": 1,
+      "handle_index": 42,
+      "pinned": true,
+      "name": "SysIC"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49183,
+      "reference_count": 1,
+      "handle_index": 31,
+      "pinned": true,
+      "name": "DDEMLEvent"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49186,
+      "reference_count": 1,
+      "handle_index": 34,
+      "pinned": true,
+      "name": "DDEMLAnsiClient"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49195,
+      "reference_count": 1,
+      "handle_index": 43,
+      "pinned": true,
+      "name": "SHELLHOOK"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49200,
+      "reference_count": 1,
+      "handle_index": 48,
+      "pinned": true,
+      "name": "SysDDEI"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49164,
+      "reference_count": 1,
+      "handle_index": 12,
+      "pinned": true,
+      "name": "Custom Link Source"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49172,
+      "reference_count": 1,
+      "handle_index": 20,
+      "pinned": true,
+      "name": "Screen Picture"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49189,
+      "reference_count": 1,
+      "handle_index": 37,
+      "pinned": true,
+      "name": "DDEMLUnicodeServer"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49208,
+      "reference_count": 1,
+      "handle_index": 56,
+      "pinned": true,
+      "name": "OTHERWINDOWDESTROYED"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49254,
+      "reference_count": 1,
+      "handle_index": 102,
+      "pinned": false,
+      "name": "CCF_COM_WORKSTATION"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49198,
+      "reference_count": 1,
+      "handle_index": 46,
+      "pinned": true,
+      "name": "SysDT"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49220,
+      "reference_count": 2,
+      "handle_index": 68,
+      "pinned": false,
+      "name": "MSUIM.Msg.ShowFloating"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49250,
+      "reference_count": 1,
+      "handle_index": 98,
+      "pinned": false,
+      "name": "CCF_NODETYPE"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49165,
+      "reference_count": 1,
+      "handle_index": 13,
+      "pinned": true,
+      "name": "Link Source"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49223,
+      "reference_count": 1,
+      "handle_index": 71,
+      "pinned": false,
+      "name": "C:\\Windows\\system32\\wls0wndh.dll"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49158,
+      "reference_count": 1,
+      "handle_index": 6,
+      "pinned": true,
+      "name": "FileName"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49201,
+      "reference_count": 1,
+      "handle_index": 49,
+      "pinned": true,
+      "name": "SysWNDO"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49240,
+      "reference_count": 1,
+      "handle_index": 88,
+      "pinned": false,
+      "name": "MSIMEReconvert"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49242,
+      "reference_count": 1,
+      "handle_index": 90,
+      "pinned": false,
+      "name": "MSIMEQueryPosition"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49243,
+      "reference_count": 1,
+      "handle_index": 91,
+      "pinned": false,
+      "name": "MSIMEModeBias"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49188,
+      "reference_count": 1,
+      "handle_index": 36,
+      "pinned": true,
+      "name": "DDEMLAnsiServer"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49248,
+      "reference_count": 2,
+      "handle_index": 96,
+      "pinned": false,
+      "name": "TreeList"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49235,
+      "reference_count": 2,
+      "handle_index": 83,
+      "pinned": false,
+      "name": "MSCTFIME UI"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49160,
+      "reference_count": 1,
+      "handle_index": 8,
+      "pinned": true,
+      "name": "NetworkName"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49170,
+      "reference_count": 1,
+      "handle_index": 18,
+      "pinned": true,
+      "name": "MSDraw"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49153,
+      "reference_count": 1,
+      "handle_index": 1,
+      "pinned": true,
+      "name": "USER32"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49190,
+      "reference_count": 1,
+      "handle_index": 38,
+      "pinned": true,
+      "name": "IME"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49226,
+      "reference_count": 6,
+      "handle_index": 74,
+      "pinned": false,
+      "name": "TaskDialogWindowAnimationDone"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49227,
+      "reference_count": 6,
+      "handle_index": 75,
+      "pinned": false,
+      "name": "TaskDialogInternalSwapPage"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49168,
+      "reference_count": 1,
+      "handle_index": 16,
+      "pinned": true,
+      "name": "OleDraw"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49204,
+      "reference_count": 1,
+      "handle_index": 52,
+      "pinned": true,
+      "name": "SysDispAffinity"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49207,
+      "reference_count": 1,
+      "handle_index": 55,
+      "pinned": true,
+      "name": "OTHERWINDOWCREATED"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49159,
+      "reference_count": 1,
+      "handle_index": 7,
+      "pinned": true,
+      "name": "FileNameW"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49185,
+      "reference_count": 1,
+      "handle_index": 33,
+      "pinned": true,
+      "name": "DMGClass"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49174,
+      "reference_count": 1,
+      "handle_index": 22,
+      "pinned": true,
+      "name": "MoreOlePrivateData"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49191,
+      "reference_count": 1,
+      "handle_index": 39,
+      "pinned": true,
+      "name": "Ghost"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49214,
+      "reference_count": 2,
+      "handle_index": 62,
+      "pinned": false,
+      "name": "MSUIM.Msg.Private"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49215,
+      "reference_count": 2,
+      "handle_index": 63,
+      "pinned": false,
+      "name": "MSUIM.Msg.ThreadTerminate"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49237,
+      "reference_count": 1,
+      "handle_index": 85,
+      "pinned": false,
+      "name": "MSIMEService"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49246,
+      "reference_count": 1,
+      "handle_index": 94,
+      "pinned": false,
+      "name": "MSIMEKeyMap"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49255,
+      "reference_count": 1,
+      "handle_index": 103,
+      "pinned": false,
+      "name": "CCF_COM_OBJECTKEY"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49176,
+      "reference_count": 1,
+      "handle_index": 24,
+      "pinned": true,
+      "name": "Edit"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49180,
+      "reference_count": 1,
+      "handle_index": 28,
+      "pinned": true,
+      "name": "ComboBox"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49211,
+      "reference_count": 1,
+      "handle_index": 59,
+      "pinned": true,
+      "name": "OleMainThreadWndClass"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49222,
+      "reference_count": 2,
+      "handle_index": 70,
+      "pinned": false,
+      "name": "MSUIM.Msg.MuiMgrDirtyUpdate"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49230,
+      "reference_count": 6,
+      "handle_index": 78,
+      "pinned": false,
+      "name": "XElementButtonFocusChange"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49157,
+      "reference_count": 1,
+      "handle_index": 5,
+      "pinned": true,
+      "name": "Binary"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49171,
+      "reference_count": 1,
+      "handle_index": 19,
+      "pinned": true,
+      "name": "Ole Private Data"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49209,
+      "reference_count": 1,
+      "handle_index": 57,
+      "pinned": true,
+      "name": "Message"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49239,
+      "reference_count": 1,
+      "handle_index": 87,
+      "pinned": false,
+      "name": "MSIMEReconvertRequest"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49251,
+      "reference_count": 1,
+      "handle_index": 99,
+      "pinned": false,
+      "name": "CCF_SZNODETYPE"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49173,
+      "reference_count": 1,
+      "handle_index": 21,
+      "pinned": true,
+      "name": "OleClipboardPersistOnFlush"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49181,
+      "reference_count": 1,
+      "handle_index": 29,
+      "pinned": true,
+      "name": "MDIClient"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49184,
+      "reference_count": 1,
+      "handle_index": 32,
+      "pinned": true,
+      "name": "DDEMLMom"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49217,
+      "reference_count": 2,
+      "handle_index": 65,
+      "pinned": false,
+      "name": "MSUIM.Msg.LangBarModal"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49224,
+      "reference_count": 23,
+      "handle_index": 72,
+      "pinned": false,
+      "name": "{FB8F0821-0164-101B-84ED-08002B2EC713}"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49155,
+      "reference_count": 1,
+      "handle_index": 3,
+      "pinned": true,
+      "name": "OwnerLink"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49162,
+      "reference_count": 1,
+      "handle_index": 10,
+      "pinned": true,
+      "name": "Embedded Object"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49221,
+      "reference_count": 2,
+      "handle_index": 69,
+      "pinned": false,
+      "name": "MSUIM.Msg.LBUpdate"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49258,
+      "reference_count": 2,
+      "handle_index": 106,
+      "pinned": false,
+      "name": "Perfdisk PNP Window"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49178,
+      "reference_count": 1,
+      "handle_index": 26,
+      "pinned": true,
+      "name": "ListBox"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49179,
+      "reference_count": 1,
+      "handle_index": 27,
+      "pinned": true,
+      "name": "ScrollBar"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49216,
+      "reference_count": 2,
+      "handle_index": 64,
+      "pinned": false,
+      "name": "MSUIM.Msg.ThreadItemChange"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49163,
+      "reference_count": 1,
+      "handle_index": 11,
+      "pinned": true,
+      "name": "Embed Source"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49229,
+      "reference_count": 6,
+      "handle_index": 77,
+      "pinned": false,
+      "name": "XElementNavigateOut"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49244,
+      "reference_count": 1,
+      "handle_index": 92,
+      "pinned": false,
+      "name": "MSIMEShowImePad"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49259,
+      "reference_count": 2,
+      "handle_index": 107,
+      "pinned": false,
+      "name": "Bits"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49202,
+      "reference_count": 1,
+      "handle_index": 50,
+      "pinned": true,
+      "name": "SysIMEL"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49238,
+      "reference_count": 1,
+      "handle_index": 86,
+      "pinned": false,
+      "name": "MSIMEUIReady"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49247,
+      "reference_count": 2,
+      "handle_index": 95,
+      "pinned": false,
+      "name": "{EE91EAB3-17F3-412E-8DF9-4EFAFBA9AE62}"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49182,
+      "reference_count": 1,
+      "handle_index": 30,
+      "pinned": true,
+      "name": "ComboLBox"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49197,
+      "reference_count": 1,
+      "handle_index": 45,
+      "pinned": true,
+      "name": "SysCP"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49210,
+      "reference_count": 1,
+      "handle_index": 58,
+      "pinned": true,
+      "name": "SysShadow"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49232,
+      "reference_count": 6,
+      "handle_index": 80,
+      "pinned": false,
+      "name": "DUI_UIA_InvokeHelperMsg"
+    },
+    {
+      "table_file_offset": 190249904,
+      "atom_id": 49252,
+      "reference_count": 1,
+      "handle_index": 100,
+      "pinned": false,
+      "name": "CCF_DISPLAY_NAME"
+    },
+    {
+      "table_file_offset": 313935856,
+      "atom_id": 49164,
+      "reference_count": 1,
+      "handle_index": 12,
+      "pinned": true,
+      "name": "Protocols"
+    },
+    {
+      "table_file_offset": 313935856,
+      "atom_id": 49165,
+      "reference_count": 1,
+      "handle_index": 13,
+      "pinned": true,
+      "name": "Topics"
+    },
+    {
+      "table_file_offset": 313935856,
+      "atom_id": 49166,
+      "reference_count": 1,
+      "handle_index": 14,
+      "pinned": true,
+      "name": "Formats"
+    },
+    {
+      "table_file_offset": 313935856,
+      "atom_id": 49176,
+      "reference_count": 1,
+      "handle_index": 24,
+      "pinned": true,
+      "name": "UxSubclassInfo"
+    },
+    {
+      "table_file_offset": 313935856,
+      "atom_id": 49159,
+      "reference_count": 1,
+      "handle_index": 7,
+      "pinned": true,
+      "name": "StdShowItem"
+    },
+    {
+      "table_file_offset": 313935856,
+      "atom_id": 49169,
+      "reference_count": 1,
+      "handle_index": 17,
+      "pinned": true,
+      "name": "True"
+    },
+    {
+      "table_file_offset": 313935856,
+      "atom_id": 49168,
+      "reference_count": 1,
+      "handle_index": 16,
+      "pinned": true,
+      "name": "EditEnvItems"
+    },
+    {
+      "table_file_offset": 313935856,
+      "atom_id": 49170,
+      "reference_count": 1,
+      "handle_index": 18,
+      "pinned": true,
+      "name": "False"
+    },
+    {
+      "table_file_offset": 313935856,
+      "atom_id": 49173,
+      "reference_count": 1,
+      "handle_index": 21,
+      "pinned": true,
+      "name": "Close"
+    },
+    {
+      "table_file_offset": 313935856,
+      "atom_id": 49156,
+      "reference_count": 1,
+      "handle_index": 4,
+      "pinned": true,
+      "name": "StdEditDocument"
+    },
+    {
+      "table_file_offset": 313935856,
+      "atom_id": 49160,
+      "reference_count": 1,
+      "handle_index": 8,
+      "pinned": true,
+      "name": "StdDoVerbItem"
+    },
+    {
+      "table_file_offset": 313935856,
+      "atom_id": 49155,
+      "reference_count": 1,
+      "handle_index": 3,
+      "pinned": true,
+      "name": "StdOpenDocument"
+    },
+    {
+      "table_file_offset": 313935856,
+      "atom_id": 49177,
+      "reference_count": 1,
+      "handle_index": 25,
+      "pinned": false,
+      "name": "D3D9_IdHot_Ctrl_SnapDesktop"
+    },
+    {
+      "table_file_offset": 313935856,
+      "atom_id": 49157,
+      "reference_count": 1,
+      "handle_index": 5,
+      "pinned": true,
+      "name": "StdNewfromTemplate"
+    },
+    {
+      "table_file_offset": 313935856,
+      "atom_id": 49172,
+      "reference_count": 1,
+      "handle_index": 20,
+      "pinned": true,
+      "name": "Save"
+    },
+    {
+      "table_file_offset": 313935856,
+      "atom_id": 49174,
+      "reference_count": 1,
+      "handle_index": 22,
+      "pinned": true,
+      "name": "MSDraw"
+    },
+    {
+      "table_file_offset": 313935856,
+      "atom_id": 49154,
+      "reference_count": 1,
+      "handle_index": 2,
+      "pinned": true,
+      "name": "StdNewDocument"
+    },
+    {
+      "table_file_offset": 313935856,
+      "atom_id": 49167,
+      "reference_count": 1,
+      "handle_index": 15,
+      "pinned": true,
+      "name": "Status"
+    },
+    {
+      "table_file_offset": 313935856,
+      "atom_id": 49178,
+      "reference_count": 1,
+      "handle_index": 26,
+      "pinned": false,
+      "name": "ThemePropScrollBarCtl"
+    },
+    {
+      "table_file_offset": 313935856,
+      "atom_id": 49161,
+      "reference_count": 1,
+      "handle_index": 9,
+      "pinned": true,
+      "name": "System"
+    },
+    {
+      "table_file_offset": 313935856,
+      "atom_id": 49163,
+      "reference_count": 1,
+      "handle_index": 11,
+      "pinned": true,
+      "name": "StdDocumentName"
+    },
+    {
+      "table_file_offset": 313935856,
+      "atom_id": 49171,
+      "reference_count": 1,
+      "handle_index": 19,
+      "pinned": true,
+      "name": "Change"
+    },
+    {
+      "table_file_offset": 313935856,
+      "atom_id": 49153,
+      "reference_count": 1,
+      "handle_index": 1,
+      "pinned": true,
+      "name": "StdExit"
+    },
+    {
+      "table_file_offset": 313935856,
+      "atom_id": 49158,
+      "reference_count": 1,
+      "handle_index": 6,
+      "pinned": true,
+      "name": "StdCloseDocument"
+    },
+    {
+      "table_file_offset": 313935856,
+      "atom_id": 49179,
+      "reference_count": 1,
+      "handle_index": 27,
+      "pinned": false,
+      "name": "MicrosoftTabletPenServiceProperty"
+    },
+    {
+      "table_file_offset": 313935856,
+      "atom_id": 49162,
+      "reference_count": 1,
+      "handle_index": 10,
+      "pinned": true,
+      "name": "OLEsystem"
+    },
+    {
+      "table_file_offset": 313935856,
+      "atom_id": 49175,
+      "reference_count": 1,
+      "handle_index": 23,
+      "pinned": true,
+      "name": "CC32SubclassInfo"
+    },
+    {
+      "table_file_offset": 577987536,
+      "atom_id": 49164,
+      "reference_count": 1,
+      "handle_index": 12,
+      "pinned": true,
+      "name": "Protocols"
+    },
+    {
+      "table_file_offset": 577987536,
+      "atom_id": 49165,
+      "reference_count": 1,
+      "handle_index": 13,
+      "pinned": true,
+      "name": "Topics"
+    },
+    {
+      "table_file_offset": 577987536,
+      "atom_id": 49166,
+      "reference_count": 1,
+      "handle_index": 14,
+      "pinned": true,
+      "name": "Formats"
+    },
+    {
+      "table_file_offset": 577987536,
+      "atom_id": 49176,
+      "reference_count": 1,
+      "handle_index": 24,
+      "pinned": true,
+      "name": "UxSubclassInfo"
+    },
+    {
+      "table_file_offset": 577987536,
+      "atom_id": 49159,
+      "reference_count": 1,
+      "handle_index": 7,
+      "pinned": true,
+      "name": "StdShowItem"
+    },
+    {
+      "table_file_offset": 577987536,
+      "atom_id": 49169,
+      "reference_count": 1,
+      "handle_index": 17,
+      "pinned": true,
+      "name": "True"
+    },
+    {
+      "table_file_offset": 577987536,
+      "atom_id": 49168,
+      "reference_count": 1,
+      "handle_index": 16,
+      "pinned": true,
+      "name": "EditEnvItems"
+    },
+    {
+      "table_file_offset": 577987536,
+      "atom_id": 49170,
+      "reference_count": 1,
+      "handle_index": 18,
+      "pinned": true,
+      "name": "False"
+    },
+    {
+      "table_file_offset": 577987536,
+      "atom_id": 49173,
+      "reference_count": 1,
+      "handle_index": 21,
+      "pinned": true,
+      "name": "Close"
+    },
+    {
+      "table_file_offset": 577987536,
+      "atom_id": 49156,
+      "reference_count": 1,
+      "handle_index": 4,
+      "pinned": true,
+      "name": "StdEditDocument"
+    },
+    {
+      "table_file_offset": 577987536,
+      "atom_id": 49160,
+      "reference_count": 1,
+      "handle_index": 8,
+      "pinned": true,
+      "name": "StdDoVerbItem"
+    },
+    {
+      "table_file_offset": 577987536,
+      "atom_id": 49155,
+      "reference_count": 1,
+      "handle_index": 3,
+      "pinned": true,
+      "name": "StdOpenDocument"
+    },
+    {
+      "table_file_offset": 577987536,
+      "atom_id": 49177,
+      "reference_count": 1,
+      "handle_index": 25,
+      "pinned": false,
+      "name": "D3D9_IdHot_Ctrl_SnapDesktop"
+    },
+    {
+      "table_file_offset": 577987536,
+      "atom_id": 49157,
+      "reference_count": 1,
+      "handle_index": 5,
+      "pinned": true,
+      "name": "StdNewfromTemplate"
+    },
+    {
+      "table_file_offset": 577987536,
+      "atom_id": 49172,
+      "reference_count": 1,
+      "handle_index": 20,
+      "pinned": true,
+      "name": "Save"
+    },
+    {
+      "table_file_offset": 577987536,
+      "atom_id": 49174,
+      "reference_count": 1,
+      "handle_index": 22,
+      "pinned": true,
+      "name": "MSDraw"
+    },
+    {
+      "table_file_offset": 577987536,
+      "atom_id": 49154,
+      "reference_count": 1,
+      "handle_index": 2,
+      "pinned": true,
+      "name": "StdNewDocument"
+    },
+    {
+      "table_file_offset": 577987536,
+      "atom_id": 49167,
+      "reference_count": 1,
+      "handle_index": 15,
+      "pinned": true,
+      "name": "Status"
+    },
+    {
+      "table_file_offset": 577987536,
+      "atom_id": 49178,
+      "reference_count": 1,
+      "handle_index": 26,
+      "pinned": false,
+      "name": "ThemePropScrollBarCtl"
+    },
+    {
+      "table_file_offset": 577987536,
+      "atom_id": 49161,
+      "reference_count": 1,
+      "handle_index": 9,
+      "pinned": true,
+      "name": "System"
+    },
+    {
+      "table_file_offset": 577987536,
+      "atom_id": 49163,
+      "reference_count": 1,
+      "handle_index": 11,
+      "pinned": true,
+      "name": "StdDocumentName"
+    },
+    {
+      "table_file_offset": 577987536,
+      "atom_id": 49171,
+      "reference_count": 1,
+      "handle_index": 19,
+      "pinned": true,
+      "name": "Change"
+    },
+    {
+      "table_file_offset": 577987536,
+      "atom_id": 49153,
+      "reference_count": 1,
+      "handle_index": 1,
+      "pinned": true,
+      "name": "StdExit"
+    },
+    {
+      "table_file_offset": 577987536,
+      "atom_id": 49158,
+      "reference_count": 1,
+      "handle_index": 6,
+      "pinned": true,
+      "name": "StdCloseDocument"
+    },
+    {
+      "table_file_offset": 577987536,
+      "atom_id": 49179,
+      "reference_count": 1,
+      "handle_index": 27,
+      "pinned": false,
+      "name": "MicrosoftTabletPenServiceProperty"
+    },
+    {
+      "table_file_offset": 577987536,
+      "atom_id": 49162,
+      "reference_count": 1,
+      "handle_index": 10,
+      "pinned": true,
+      "name": "OLEsystem"
+    },
+    {
+      "table_file_offset": 577987536,
+      "atom_id": 49175,
+      "reference_count": 1,
+      "handle_index": 23,
+      "pinned": true,
+      "name": "CC32SubclassInfo"
+    },
+    {
+      "table_file_offset": 685269024,
+      "atom_id": 49164,
+      "reference_count": 1,
+      "handle_index": 12,
+      "pinned": true,
+      "name": "Protocols"
+    },
+    {
+      "table_file_offset": 685269024,
+      "atom_id": 49165,
+      "reference_count": 1,
+      "handle_index": 13,
+      "pinned": true,
+      "name": "Topics"
+    },
+    {
+      "table_file_offset": 685269024,
+      "atom_id": 49166,
+      "reference_count": 1,
+      "handle_index": 14,
+      "pinned": true,
+      "name": "Formats"
+    },
+    {
+      "table_file_offset": 685269024,
+      "atom_id": 49176,
+      "reference_count": 1,
+      "handle_index": 24,
+      "pinned": true,
+      "name": "UxSubclassInfo"
+    },
+    {
+      "table_file_offset": 685269024,
+      "atom_id": 49159,
+      "reference_count": 1,
+      "handle_index": 7,
+      "pinned": true,
+      "name": "StdShowItem"
+    },
+    {
+      "table_file_offset": 685269024,
+      "atom_id": 49169,
+      "reference_count": 1,
+      "handle_index": 17,
+      "pinned": true,
+      "name": "True"
+    },
+    {
+      "table_file_offset": 685269024,
+      "atom_id": 49168,
+      "reference_count": 1,
+      "handle_index": 16,
+      "pinned": true,
+      "name": "EditEnvItems"
+    },
+    {
+      "table_file_offset": 685269024,
+      "atom_id": 49170,
+      "reference_count": 1,
+      "handle_index": 18,
+      "pinned": true,
+      "name": "False"
+    },
+    {
+      "table_file_offset": 685269024,
+      "atom_id": 49173,
+      "reference_count": 1,
+      "handle_index": 21,
+      "pinned": true,
+      "name": "Close"
+    },
+    {
+      "table_file_offset": 685269024,
+      "atom_id": 49156,
+      "reference_count": 1,
+      "handle_index": 4,
+      "pinned": true,
+      "name": "StdEditDocument"
+    },
+    {
+      "table_file_offset": 685269024,
+      "atom_id": 49160,
+      "reference_count": 1,
+      "handle_index": 8,
+      "pinned": true,
+      "name": "StdDoVerbItem"
+    },
+    {
+      "table_file_offset": 685269024,
+      "atom_id": 49155,
+      "reference_count": 1,
+      "handle_index": 3,
+      "pinned": true,
+      "name": "StdOpenDocument"
+    },
+    {
+      "table_file_offset": 685269024,
+      "atom_id": 49157,
+      "reference_count": 1,
+      "handle_index": 5,
+      "pinned": true,
+      "name": "StdNewfromTemplate"
+    },
+    {
+      "table_file_offset": 685269024,
+      "atom_id": 49172,
+      "reference_count": 1,
+      "handle_index": 20,
+      "pinned": true,
+      "name": "Save"
+    },
+    {
+      "table_file_offset": 685269024,
+      "atom_id": 49174,
+      "reference_count": 1,
+      "handle_index": 22,
+      "pinned": true,
+      "name": "MSDraw"
+    },
+    {
+      "table_file_offset": 685269024,
+      "atom_id": 49154,
+      "reference_count": 1,
+      "handle_index": 2,
+      "pinned": true,
+      "name": "StdNewDocument"
+    },
+    {
+      "table_file_offset": 685269024,
+      "atom_id": 49167,
+      "reference_count": 1,
+      "handle_index": 15,
+      "pinned": true,
+      "name": "Status"
+    },
+    {
+      "table_file_offset": 685269024,
+      "atom_id": 49161,
+      "reference_count": 1,
+      "handle_index": 9,
+      "pinned": true,
+      "name": "System"
+    },
+    {
+      "table_file_offset": 685269024,
+      "atom_id": 49163,
+      "reference_count": 1,
+      "handle_index": 11,
+      "pinned": true,
+      "name": "StdDocumentName"
+    },
+    {
+      "table_file_offset": 685269024,
+      "atom_id": 49171,
+      "reference_count": 1,
+      "handle_index": 19,
+      "pinned": true,
+      "name": "Change"
+    },
+    {
+      "table_file_offset": 685269024,
+      "atom_id": 49153,
+      "reference_count": 1,
+      "handle_index": 1,
+      "pinned": true,
+      "name": "StdExit"
+    },
+    {
+      "table_file_offset": 685269024,
+      "atom_id": 49158,
+      "reference_count": 1,
+      "handle_index": 6,
+      "pinned": true,
+      "name": "StdCloseDocument"
+    },
+    {
+      "table_file_offset": 685269024,
+      "atom_id": 49162,
+      "reference_count": 1,
+      "handle_index": 10,
+      "pinned": true,
+      "name": "OLEsystem"
+    },
+    {
+      "table_file_offset": 685269024,
+      "atom_id": 49175,
+      "reference_count": 1,
+      "handle_index": 23,
+      "pinned": true,
+      "name": "CC32SubclassInfo"
+    },
+    {
+      "table_file_offset": 693436448,
+      "atom_id": 49164,
+      "reference_count": 1,
+      "handle_index": 12,
+      "pinned": true,
+      "name": "Protocols"
+    },
+    {
+      "table_file_offset": 693436448,
+      "atom_id": 49165,
+      "reference_count": 1,
+      "handle_index": 13,
+      "pinned": true,
+      "name": "Topics"
+    },
+    {
+      "table_file_offset": 693436448,
+      "atom_id": 49166,
+      "reference_count": 1,
+      "handle_index": 14,
+      "pinned": true,
+      "name": "Formats"
+    },
+    {
+      "table_file_offset": 693436448,
+      "atom_id": 49176,
+      "reference_count": 1,
+      "handle_index": 24,
+      "pinned": true,
+      "name": "UxSubclassInfo"
+    },
+    {
+      "table_file_offset": 693436448,
+      "atom_id": 49159,
+      "reference_count": 1,
+      "handle_index": 7,
+      "pinned": true,
+      "name": "StdShowItem"
+    },
+    {
+      "table_file_offset": 693436448,
+      "atom_id": 49169,
+      "reference_count": 1,
+      "handle_index": 17,
+      "pinned": true,
+      "name": "True"
+    },
+    {
+      "table_file_offset": 693436448,
+      "atom_id": 49168,
+      "reference_count": 1,
+      "handle_index": 16,
+      "pinned": true,
+      "name": "EditEnvItems"
+    },
+    {
+      "table_file_offset": 693436448,
+      "atom_id": 49170,
+      "reference_count": 1,
+      "handle_index": 18,
+      "pinned": true,
+      "name": "False"
+    },
+    {
+      "table_file_offset": 693436448,
+      "atom_id": 49173,
+      "reference_count": 1,
+      "handle_index": 21,
+      "pinned": true,
+      "name": "Close"
+    },
+    {
+      "table_file_offset": 693436448,
+      "atom_id": 49156,
+      "reference_count": 1,
+      "handle_index": 4,
+      "pinned": true,
+      "name": "StdEditDocument"
+    },
+    {
+      "table_file_offset": 693436448,
+      "atom_id": 49160,
+      "reference_count": 1,
+      "handle_index": 8,
+      "pinned": true,
+      "name": "StdDoVerbItem"
+    },
+    {
+      "table_file_offset": 693436448,
+      "atom_id": 49155,
+      "reference_count": 1,
+      "handle_index": 3,
+      "pinned": true,
+      "name": "StdOpenDocument"
+    },
+    {
+      "table_file_offset": 693436448,
+      "atom_id": 49157,
+      "reference_count": 1,
+      "handle_index": 5,
+      "pinned": true,
+      "name": "StdNewfromTemplate"
+    },
+    {
+      "table_file_offset": 693436448,
+      "atom_id": 49172,
+      "reference_count": 1,
+      "handle_index": 20,
+      "pinned": true,
+      "name": "Save"
+    },
+    {
+      "table_file_offset": 693436448,
+      "atom_id": 49174,
+      "reference_count": 1,
+      "handle_index": 22,
+      "pinned": true,
+      "name": "MSDraw"
+    },
+    {
+      "table_file_offset": 693436448,
+      "atom_id": 49154,
+      "reference_count": 1,
+      "handle_index": 2,
+      "pinned": true,
+      "name": "StdNewDocument"
+    },
+    {
+      "table_file_offset": 693436448,
+      "atom_id": 49167,
+      "reference_count": 1,
+      "handle_index": 15,
+      "pinned": true,
+      "name": "Status"
+    },
+    {
+      "table_file_offset": 693436448,
+      "atom_id": 49161,
+      "reference_count": 1,
+      "handle_index": 9,
+      "pinned": true,
+      "name": "System"
+    },
+    {
+      "table_file_offset": 693436448,
+      "atom_id": 49163,
+      "reference_count": 1,
+      "handle_index": 11,
+      "pinned": true,
+      "name": "StdDocumentName"
+    },
+    {
+      "table_file_offset": 693436448,
+      "atom_id": 49171,
+      "reference_count": 1,
+      "handle_index": 19,
+      "pinned": true,
+      "name": "Change"
+    },
+    {
+      "table_file_offset": 693436448,
+      "atom_id": 49153,
+      "reference_count": 1,
+      "handle_index": 1,
+      "pinned": true,
+      "name": "StdExit"
+    },
+    {
+      "table_file_offset": 693436448,
+      "atom_id": 49158,
+      "reference_count": 1,
+      "handle_index": 6,
+      "pinned": true,
+      "name": "StdCloseDocument"
+    },
+    {
+      "table_file_offset": 693436448,
+      "atom_id": 49162,
+      "reference_count": 1,
+      "handle_index": 10,
+      "pinned": true,
+      "name": "OLEsystem"
+    },
+    {
+      "table_file_offset": 693436448,
+      "atom_id": 49175,
+      "reference_count": 1,
+      "handle_index": 23,
+      "pinned": true,
+      "name": "CC32SubclassInfo"
+    },
+    {
+      "table_file_offset": 1281963936,
+      "atom_id": 49164,
+      "reference_count": 1,
+      "handle_index": 12,
+      "pinned": true,
+      "name": "Protocols"
+    },
+    {
+      "table_file_offset": 1281963936,
+      "atom_id": 49165,
+      "reference_count": 1,
+      "handle_index": 13,
+      "pinned": true,
+      "name": "Topics"
+    },
+    {
+      "table_file_offset": 1281963936,
+      "atom_id": 49166,
+      "reference_count": 1,
+      "handle_index": 14,
+      "pinned": true,
+      "name": "Formats"
+    },
+    {
+      "table_file_offset": 1281963936,
+      "atom_id": 49176,
+      "reference_count": 1,
+      "handle_index": 24,
+      "pinned": true,
+      "name": "UxSubclassInfo"
+    },
+    {
+      "table_file_offset": 1281963936,
+      "atom_id": 49159,
+      "reference_count": 1,
+      "handle_index": 7,
+      "pinned": true,
+      "name": "StdShowItem"
+    },
+    {
+      "table_file_offset": 1281963936,
+      "atom_id": 49169,
+      "reference_count": 1,
+      "handle_index": 17,
+      "pinned": true,
+      "name": "True"
+    },
+    {
+      "table_file_offset": 1281963936,
+      "atom_id": 49168,
+      "reference_count": 1,
+      "handle_index": 16,
+      "pinned": true,
+      "name": "EditEnvItems"
+    },
+    {
+      "table_file_offset": 1281963936,
+      "atom_id": 49170,
+      "reference_count": 1,
+      "handle_index": 18,
+      "pinned": true,
+      "name": "False"
+    },
+    {
+      "table_file_offset": 1281963936,
+      "atom_id": 49173,
+      "reference_count": 1,
+      "handle_index": 21,
+      "pinned": true,
+      "name": "Close"
+    },
+    {
+      "table_file_offset": 1281963936,
+      "atom_id": 49156,
+      "reference_count": 1,
+      "handle_index": 4,
+      "pinned": true,
+      "name": "StdEditDocument"
+    },
+    {
+      "table_file_offset": 1281963936,
+      "atom_id": 49160,
+      "reference_count": 1,
+      "handle_index": 8,
+      "pinned": true,
+      "name": "StdDoVerbItem"
+    },
+    {
+      "table_file_offset": 1281963936,
+      "atom_id": 49155,
+      "reference_count": 1,
+      "handle_index": 3,
+      "pinned": true,
+      "name": "StdOpenDocument"
+    },
+    {
+      "table_file_offset": 1281963936,
+      "atom_id": 49177,
+      "reference_count": 1,
+      "handle_index": 25,
+      "pinned": false,
+      "name": "D3D9_IdHot_Ctrl_SnapDesktop"
+    },
+    {
+      "table_file_offset": 1281963936,
+      "atom_id": 49157,
+      "reference_count": 1,
+      "handle_index": 5,
+      "pinned": true,
+      "name": "StdNewfromTemplate"
+    },
+    {
+      "table_file_offset": 1281963936,
+      "atom_id": 49172,
+      "reference_count": 1,
+      "handle_index": 20,
+      "pinned": true,
+      "name": "Save"
+    },
+    {
+      "table_file_offset": 1281963936,
+      "atom_id": 49174,
+      "reference_count": 1,
+      "handle_index": 22,
+      "pinned": true,
+      "name": "MSDraw"
+    },
+    {
+      "table_file_offset": 1281963936,
+      "atom_id": 49154,
+      "reference_count": 1,
+      "handle_index": 2,
+      "pinned": true,
+      "name": "StdNewDocument"
+    },
+    {
+      "table_file_offset": 1281963936,
+      "atom_id": 49167,
+      "reference_count": 1,
+      "handle_index": 15,
+      "pinned": true,
+      "name": "Status"
+    },
+    {
+      "table_file_offset": 1281963936,
+      "atom_id": 49178,
+      "reference_count": 1,
+      "handle_index": 26,
+      "pinned": false,
+      "name": "ThemePropScrollBarCtl"
+    },
+    {
+      "table_file_offset": 1281963936,
+      "atom_id": 49161,
+      "reference_count": 1,
+      "handle_index": 9,
+      "pinned": true,
+      "name": "System"
+    },
+    {
+      "table_file_offset": 1281963936,
+      "atom_id": 49163,
+      "reference_count": 1,
+      "handle_index": 11,
+      "pinned": true,
+      "name": "StdDocumentName"
+    },
+    {
+      "table_file_offset": 1281963936,
+      "atom_id": 49171,
+      "reference_count": 1,
+      "handle_index": 19,
+      "pinned": true,
+      "name": "Change"
+    },
+    {
+      "table_file_offset": 1281963936,
+      "atom_id": 49153,
+      "reference_count": 1,
+      "handle_index": 1,
+      "pinned": true,
+      "name": "StdExit"
+    },
+    {
+      "table_file_offset": 1281963936,
+      "atom_id": 49158,
+      "reference_count": 1,
+      "handle_index": 6,
+      "pinned": true,
+      "name": "StdCloseDocument"
+    },
+    {
+      "table_file_offset": 1281963936,
+      "atom_id": 49179,
+      "reference_count": 1,
+      "handle_index": 27,
+      "pinned": false,
+      "name": "MicrosoftTabletPenServiceProperty"
+    },
+    {
+      "table_file_offset": 1281963936,
+      "atom_id": 49162,
+      "reference_count": 1,
+      "handle_index": 10,
+      "pinned": true,
+      "name": "OLEsystem"
+    },
+    {
+      "table_file_offset": 1281963936,
+      "atom_id": 49175,
+      "reference_count": 1,
+      "handle_index": 23,
+      "pinned": true,
+      "name": "CC32SubclassInfo"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "source": "Volatility 3 Framework 2.28.2 windows.getsids",
+  "build": "Windows 10 build 19041",
+  "image_sha256": "ef92b50aa2ba2f830e3f816eb55ed8d15b0658fdfff0ab7af8adb68f2c8da460",
+  "pid": 4,
+  "process": "System",
+  "profile_name_resolution_status": "not_needed",
+  "token_reference_source": "translated_eprocess_virtual_address",
+  "sids": ["S-1-5-18", "S-1-5-32-544", "S-1-1-0", "S-1-5-11", "S-1-16-16384"],
+  "names": ["Local System", "Administrators", "Everyone", "Authenticated Users", "System Mandatory Level"],
+  "attributes": [0, 14, 7, 7, 96]
+}

@@ -1,0 +1,892 @@
+{
+  "columns": [
+    "LastModified",
+    "Path"
+  ],
+  "rows": [
+    [
+      "2010-11-21 03:24:09 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\LogonUI.exe"
+    ],
+    [
+      "2009-07-14 01:39:37 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\SearchFilterHost.exe"
+    ],
+    [
+      "2009-07-14 01:39:37 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\SearchProtocolHost.exe"
+    ],
+    [
+      "2009-07-14 01:39:06 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\DllHost.exe"
+    ],
+    [
+      "2009-07-14 01:15:14 UTC+0000",
+      "\\??\\C:\\Windows\\SysWOW64\\EhStorShell.dll"
+    ],
+    [
+      "2009-07-14 01:41:53 UTC+0000",
+      "\\??\\C:\\Program Files\\Windows Sidebar\\sbdrop.dll"
+    ],
+    [
+      "2010-11-21 03:24:11 UTC+0000",
+      "\\??\\C:\\Windows\\Explorer.EXE"
+    ],
+    [
+      "2019-08-06 15:49:48 UTC+0000",
+      "\\??\\C:\\Users\\Jaffa\\Desktop\\DumpIt.exe"
+    ],
+    [
+      "2010-11-21 03:24:08 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\consent.exe"
+    ],
+    [
+      "2009-07-14 01:39:52 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\whoami.exe"
+    ],
+    [
+      "2010-11-21 03:23:55 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\cmd.exe"
+    ],
+    [
+      "2009-07-14 01:41:54 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\SNTSearch.dll"
+    ],
+    [
+      "2010-11-21 03:25:08 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\mssvp.dll"
+    ],
+    [
+      "2010-11-21 03:24:09 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\wuapp.exe"
+    ],
+    [
+      "2010-11-21 03:24:43 UTC+0000",
+      "\\??\\C:\\Program Files\\Internet Explorer\\iexplore.exe"
+    ],
+    [
+      "2009-07-14 01:39:08 UTC+0000",
+      "\\??\\C:\\Program Files\\DVD Maker\\DVDMaker.exe"
+    ],
+    [
+      "2010-11-21 03:23:51 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\DeviceCenter.dll"
+    ],
+    [
+      "2010-11-21 03:25:10 UTC+0000",
+      "\\??\\C:\\Program Files (x86)\\Windows Media Player\\wmplayer.exe"
+    ],
+    [
+      "2009-07-14 01:39:59 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\xpsrchvw.exe"
+    ],
+    [
+      "2010-11-21 03:25:08 UTC+0000",
+      "\\??\\C:\\Program Files (x86)\\Internet Explorer\\iexplore.exe"
+    ],
+    [
+      "2010-11-21 03:24:51 UTC+0000",
+      "\\??\\C:\\Program Files\\Windows Sidebar\\sidebar.exe"
+    ],
+    [
+      "2009-07-14 01:39:09 UTC+0000",
+      "\\??\\C:\\Windows\\ehome\\ehshell.exe"
+    ],
+    [
+      "2010-11-21 03:25:07 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\WFS.exe"
+    ],
+    [
+      "2019-08-16 13:22:26 UTC+0000",
+      "\\??\\C:\\Program Files (x86)\\Mozilla Firefox\\firefox.exe"
+    ],
+    [
+      "2009-07-14 01:39:01 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\control.exe"
+    ],
+    [
+      "2019-08-06 00:15:50 UTC+0000",
+      "\\??\\C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe"
+    ],
+    [
+      "2009-07-14 01:39:51 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\wermgr.exe"
+    ],
+    [
+      "2019-08-18 08:38:55 UTC+0000",
+      "\\??\\C:\\Program Files (x86)\\Google\\Update\\GoogleUpdate.exe"
+    ],
+    [
+      "2010-11-21 03:24:27 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\taskeng.exe"
+    ],
+    [
+      "2009-07-14 01:39:55 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\wbem\\WMIADAP.EXE"
+    ],
+    [
+      "2010-11-21 03:24:08 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\taskhost.exe"
+    ],
+    [
+      "2010-11-21 03:24:15 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\wbem\\wmiprvse.exe"
+    ],
+    [
+      "2019-04-27 20:03:57 UTC+0000",
+      "\\??\\C:\\Program Files\\WinRAR\\RarExt.dll"
+    ],
+    [
+      "2010-11-21 03:24:01 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\zipfldr.dll"
+    ],
+    [
+      "2009-07-14 01:39:46 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\svchost.exe"
+    ],
+    [
+      "2019-08-18 08:38:55 UTC+0000",
+      "\\??\\C:\\Program Files (x86)\\Google\\Update\\1.3.34.11\\GoogleCrashHandler64.exe"
+    ],
+    [
+      "2019-08-18 08:38:55 UTC+0000",
+      "\\??\\C:\\Program Files (x86)\\Google\\Update\\1.3.34.11\\GoogleCrashHandler.exe"
+    ],
+    [
+      "2010-11-21 03:23:56 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\sppsvc.exe"
+    ],
+    [
+      "2010-11-21 03:24:23 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\acppage.dll"
+    ],
+    [
+      "2010-11-21 03:24:51 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\syncui.dll"
+    ],
+    [
+      "2010-11-21 03:23:51 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\ntshrui.dll"
+    ],
+    [
+      "2010-11-21 03:24:41 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\cscui.dll"
+    ],
+    [
+      "2010-11-21 03:24:16 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\twext.dll"
+    ],
+    [
+      "2010-11-21 03:23:54 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\shdocvw.dll"
+    ],
+    [
+      "2009-07-14 01:39:55 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\wbem\\WmiApSrv.exe"
+    ],
+    [
+      "2010-11-21 03:23:48 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\prnfldr.dll"
+    ],
+    [
+      "2010-11-21 03:24:52 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\wpdshext.dll"
+    ],
+    [
+      "2009-07-14 01:40:36 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\EhStorShell.dll"
+    ],
+    [
+      "2019-04-29 09:51:35 UTC+0000",
+      "\\??\\C:\\Program Files\\WinRAR\\WinRAR.exe"
+    ],
+    [
+      "2009-07-14 01:39:37 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\SearchIndexer.exe"
+    ],
+    [
+      "2010-11-21 03:24:02 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\networkexplorer.dll"
+    ],
+    [
+      "2019-05-13 13:54:54 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\VBoxTray.exe"
+    ],
+    [
+      "2010-11-21 03:24:49 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\gameux.dll"
+    ],
+    [
+      "2009-07-14 01:39:08 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\Dwm.exe"
+    ],
+    [
+      "2010-11-21 03:24:28 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\userinit.exe"
+    ],
+    [
+      "2010-11-21 03:24:27 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\spoolsv.exe"
+    ],
+    [
+      "2019-05-13 13:53:46 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\VBoxService.exe"
+    ],
+    [
+      "2010-11-21 03:23:53 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\lsm.exe"
+    ],
+    [
+      "2009-07-14 01:39:16 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\lsass.exe"
+    ],
+    [
+      "2009-07-14 01:39:37 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\services.exe"
+    ],
+    [
+      "2019-08-16 13:22:23 UTC+0000",
+      "\\??\\C:\\Program Files (x86)\\Mozilla Firefox\\pingsender.exe"
+    ],
+    [
+      "2009-07-14 01:39:31 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\rundll32.exe"
+    ],
+    [
+      "2010-11-21 03:24:42 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\ieframe.dll"
+    ],
+    [
+      "2009-07-14 01:40:32 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\docprop.dll"
+    ],
+    [
+      "2009-07-14 01:41:53 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\rshx32.dll"
+    ],
+    [
+      "2009-07-14 01:40:24 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\cryptext.dll"
+    ],
+    [
+      "2010-11-21 03:24:01 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\mydocs.dll"
+    ],
+    [
+      "2009-07-14 01:41:53 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\sendmail.dll"
+    ],
+    [
+      "2010-11-21 03:24:26 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\schtasks.exe"
+    ],
+    [
+      "2010-11-21 03:24:49 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\wsqmcons.exe"
+    ],
+    [
+      "2010-11-21 03:25:06 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\sdclt.exe"
+    ],
+    [
+      "2009-07-14 01:39:35 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\sc.exe"
+    ],
+    [
+      "2009-07-14 01:38:59 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\clip.exe"
+    ],
+    [
+      "2009-07-14 01:39:20 UTC+0000",
+      "\\??\\C:\\WINDOWS\\system32\\WindowsPowerShell\\v1.0\\powershell.exe"
+    ],
+    [
+      "2010-11-21 03:24:08 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\cmstp.exe"
+    ],
+    [
+      "2009-07-14 01:39:01 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\cmmon32.exe"
+    ],
+    [
+      "2009-07-14 01:39:01 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\cmdkey.exe"
+    ],
+    [
+      "2009-07-14 01:39:01 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\cmdl32.exe"
+    ],
+    [
+      "2009-07-14 01:38:59 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\cliconfg.exe"
+    ],
+    [
+      "2009-07-14 01:38:59 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\cleanmgr.exe"
+    ],
+    [
+      "2009-07-14 01:38:59 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\cipher.exe"
+    ],
+    [
+      "2010-11-21 03:24:15 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\choice.exe"
+    ],
+    [
+      "2009-07-14 01:38:59 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\chkntfs.exe"
+    ],
+    [
+      "2009-07-14 01:38:59 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\chkdsk.exe"
+    ],
+    [
+      "2010-11-21 03:24:41 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\chgport.exe"
+    ],
+    [
+      "2010-11-21 03:24:41 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\chglogon.exe"
+    ],
+    [
+      "2010-11-21 03:24:41 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\chgusr.exe"
+    ],
+    [
+      "2009-07-14 01:38:58 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\charmap.exe"
+    ],
+    [
+      "2010-11-21 03:24:41 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\change.exe"
+    ],
+    [
+      "2009-07-14 01:38:58 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\certutil.exe"
+    ],
+    [
+      "2009-07-14 01:38:58 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\certreq.exe"
+    ],
+    [
+      "2009-07-14 01:38:58 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\CertEnrollCtrl.exe"
+    ],
+    [
+      "2009-07-14 01:38:57 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\calc.exe"
+    ],
+    [
+      "2009-07-14 01:38:57 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\cacls.exe"
+    ],
+    [
+      "2010-11-21 03:24:51 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\Bubbles.scr"
+    ],
+    [
+      "2009-07-14 01:38:57 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\bthudtask.exe"
+    ],
+    [
+      "2009-07-14 01:38:57 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\bridgeunattend.exe"
+    ],
+    [
+      "2009-07-14 01:38:57 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\bootcfg.exe"
+    ],
+    [
+      "2010-11-21 03:23:54 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\bitsadmin.exe"
+    ],
+    [
+      "2009-07-14 01:38:57 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\BitLockerWizardElev.exe"
+    ],
+    [
+      "2009-07-14 01:38:57 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\BitLockerWizard.exe"
+    ],
+    [
+      "2009-07-14 01:38:56 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\BdeUnlockWizard.exe"
+    ],
+    [
+      "2009-07-14 01:38:56 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\BdeUISrv.exe"
+    ],
+    [
+      "2010-11-21 03:24:39 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\BdeHdCfg.exe"
+    ],
+    [
+      "2010-11-21 03:24:22 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\bcdedit.exe"
+    ],
+    [
+      "2010-11-21 03:24:01 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\bcdboot.exe"
+    ],
+    [
+      "2009-07-14 01:38:56 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\baaupdate.exe"
+    ],
+    [
+      "2009-07-14 01:38:56 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\AxInstUI.exe"
+    ],
+    [
+      "2009-07-14 01:41:26 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\mmcshext.dll"
+    ],
+    [
+      "2010-11-21 03:24:23 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\autoconv.exe"
+    ],
+    [
+      "2010-11-21 03:24:27 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\autochk.exe"
+    ],
+    [
+      "2010-11-21 03:24:27 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\autofmt.exe"
+    ],
+    [
+      "2009-07-14 01:38:55 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\auditpol.exe"
+    ],
+    [
+      "2009-07-14 01:38:55 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\attrib.exe"
+    ],
+    [
+      "2010-11-21 03:24:32 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\audiodg.exe"
+    ],
+    [
+      "2009-07-14 01:38:55 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\AtBroker.exe"
+    ],
+    [
+      "2009-07-14 01:38:55 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\at.exe"
+    ],
+    [
+      "2009-07-14 01:38:55 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\ARP.EXE"
+    ],
+    [
+      "2009-07-14 01:38:55 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\appidcertstorecheck.exe"
+    ],
+    [
+      "2009-07-14 01:38:55 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\appidpolicyconverter.exe"
+    ],
+    [
+      "2009-07-14 01:38:55 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\alg.exe"
+    ],
+    [
+      "2010-11-21 03:24:08 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\aitagent.EXE"
+    ],
+    [
+      "2009-07-14 01:38:55 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\AdapterTroubleshooter.exe"
+    ],
+    [
+      "2010-11-21 03:24:22 UTC+0000",
+      "\\??\\C:\\Windows\\bfsvc.exe"
+    ],
+    [
+      "2009-07-14 01:41:53 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\PhotoMetadataHandler.dll"
+    ],
+    [
+      "2010-11-21 03:24:24 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\remotepg.dll"
+    ],
+    [
+      "2009-07-14 01:39:47 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\systempropertiesadvanced.exe"
+    ],
+    [
+      "2010-11-21 03:24:09 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\ExplorerFrame.dll"
+    ],
+    [
+      "2009-07-14 01:14:18 UTC+0000",
+      "\\??\\C:\\Windows\\SysWOW64\\DllHost.exe"
+    ],
+    [
+      "2009-07-14 01:39:16 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\magnify.exe"
+    ],
+    [
+      "2010-11-21 03:23:56 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\mstsc.exe"
+    ],
+    [
+      "2009-07-14 01:39:24 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\mspaint.exe"
+    ],
+    [
+      "2009-07-14 01:39:41 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\SnippingTool.exe"
+    ],
+    [
+      "2009-07-14 01:39:46 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\StikyNot.exe"
+    ],
+    [
+      "2019-04-29 09:51:50 UTC+0000",
+      "\\??\\C:\\Program Files\\WinRAR\\uninstall.exe"
+    ],
+    [
+      "2019-08-18 11:37:34 UTC+0000",
+      "\\??\\C:\\Users\\Jaffa\\Downloads\\winrar-x64-571.exe"
+    ],
+    [
+      "2019-08-18 11:37:28 UTC+0000",
+      "\\??\\C:\\Users\\Jaffa\\Downloads\\winrar-x64-571.exe"
+    ],
+    [
+      "2009-07-14 01:41:26 UTC+0000",
+      "\\??\\C:\\Program Files\\Windows Defender\\MpOAV.dll"
+    ],
+    [
+      "2019-08-18 08:39:19 UTC+0000",
+      "\\??\\C:\\Users\\Jaffa\\Downloads\\ChromeSetup.exe"
+    ],
+    [
+      "2009-07-14 01:41:57 UTC+0000",
+      "\\??\\C:\\Program Files\\Windows Media Player\\WMPNSSUI.dll"
+    ],
+    [
+      "2010-11-21 03:25:06 UTC+0000",
+      "\\??\\C:\\Program Files\\Windows Photo Viewer\\PhotoViewer.dll"
+    ],
+    [
+      "2009-07-14 01:39:20 UTC+0000",
+      "\\??\\c:\\program files\\windows defender\\MpCmdRun.exe"
+    ],
+    [
+      "2009-07-14 01:39:02 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\defrag.exe"
+    ],
+    [
+      "2019-07-31 08:08:10 UTC+0000",
+      "\\??\\C:\\Users\\Jaffa\\AppData\\Local\\Google\\Chrome\\User Data\\SwReporter\\44.212.200.3\\software_reporter_tool.exe"
+    ],
+    [
+      "2019-08-18 08:47:36 UTC+0000",
+      "\\??\\C:\\Program Files (x86)\\Google\\Chrome\\Application\\76.0.3809.100\\Installer\\chrmstp.exe"
+    ],
+    [
+      "2010-11-21 03:24:16 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\slui.exe"
+    ],
+    [
+      "2019-08-18 08:38:55 UTC+0000",
+      "\\??\\C:\\Program Files (x86)\\Google\\Update\\1.3.34.11\\GoogleUpdateOnDemand.exe"
+    ],
+    [
+      "2019-08-18 08:47:36 UTC+0000",
+      "\\??\\C:\\Users\\Jaffa\\AppData\\Local\\Temp\\CR_1C322.tmp\\setup.exe"
+    ],
+    [
+      "2019-08-06 00:30:06 UTC+0000",
+      "\\??\\C:\\Program Files (x86)\\Google\\Update\\Install\\{ACAA5190-3182-4C69-BF5C-117B31F17F27}\\76.0.3809.100_chrome_installer.exe"
+    ],
+    [
+      "2010-11-21 03:24:15 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\msiexec.exe"
+    ],
+    [
+      "2019-08-18 08:38:55 UTC+0000",
+      "\\??\\C:\\Program Files (x86)\\Google\\Update\\1.3.34.11\\GoogleUpdateComRegisterShell64.exe"
+    ],
+    [
+      "2019-08-18 08:38:55 UTC+0000",
+      "\\??\\C:\\Program Files (x86)\\GUM25D8.tmp\\GoogleUpdate.exe"
+    ],
+    [
+      "2019-08-18 08:39:19 UTC+0000",
+      "\\??\\C:\\Users\\Jaffa\\AppData\\Local\\Temp\\GUM183C.tmp\\GoogleUpdateSetup.exe"
+    ],
+    [
+      "2010-11-21 03:24:07 UTC+0000",
+      "\\??\\C:\\Windows\\SysWOW64\\shdocvw.dll"
+    ],
+    [
+      "2019-08-18 08:39:23 UTC+0000",
+      "\\??\\C:\\Users\\Jaffa\\AppData\\Local\\Temp\\GUM183C.tmp\\GoogleUpdate.exe"
+    ],
+    [
+      "2019-07-17 19:52:41 UTC+0000",
+      "\\??\\C:\\Program Files (x86)\\Mozilla Firefox\\pingsender.exe"
+    ],
+    [
+      "2019-07-17 19:52:41 UTC+0000",
+      "\\??\\C:\\Program Files (x86)\\Mozilla Firefox\\firefox.exe"
+    ],
+    [
+      "2009-07-14 01:39:27 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\powercfg.exe"
+    ],
+    [
+      "2019-07-17 19:52:41 UTC+0000",
+      "\\??\\C:\\Program Files (x86)\\Mozilla Maintenance Service\\update\\updater.exe"
+    ],
+    [
+      "2019-07-17 19:52:41 UTC+0000",
+      "\\??\\C:\\Program Files (x86)\\Mozilla Firefox\\updater.exe"
+    ],
+    [
+      "2019-07-17 19:52:41 UTC+0000",
+      "\\??\\C:\\Program Files (x86)\\Mozilla Maintenance Service\\maintenanceservice.exe"
+    ],
+    [
+      "2009-07-14 01:39:17 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\mctadmin.exe"
+    ],
+    [
+      "2009-07-14 01:39:12 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\ie4uinit.exe"
+    ],
+    [
+      "2009-07-14 01:39:29 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\regsvr32.exe"
+    ],
+    [
+      "2009-07-14 01:39:48 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\unregmp2.exe"
+    ],
+    [
+      "2009-07-14 01:39:53 UTC+0000",
+      "\\??\\C:\\Program Files\\Windows Mail\\WinMail.exe"
+    ],
+    [
+      "2009-07-14 01:14:31 UTC+0000",
+      "\\??\\C:\\Windows\\SysWOW64\\rundll32.exe"
+    ],
+    [
+      "2010-11-21 03:25:08 UTC+0000",
+      "\\??\\C:\\Windows\\SysWOW64\\ie4uinit.exe"
+    ],
+    [
+      "2009-07-14 01:14:45 UTC+0000",
+      "\\??\\C:\\Program Files (x86)\\Windows Mail\\WinMail.exe"
+    ],
+    [
+      "2009-07-14 01:41:56 UTC+0000",
+      "\\??\\C:\\Program Files\\Common Files\\System\\wab32.dll"
+    ],
+    [
+      "2010-11-21 03:24:03 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\usercpl.dll"
+    ],
+    [
+      "2010-11-21 03:25:06 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\recdisc.exe"
+    ],
+    [
+      "2010-11-21 03:23:48 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\fontext.dll"
+    ],
+    [
+      "2010-11-21 03:24:27 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\runonce.exe"
+    ],
+    [
+      "2019-07-17 19:52:41 UTC+0000",
+      "\\??\\C:\\Program Files (x86)\\Mozilla Firefox\\uninstall\\helper.exe"
+    ],
+    [
+      "2010-11-21 03:24:51 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\mobsync.exe"
+    ],
+    [
+      "2009-07-14 01:39:52 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\where.exe"
+    ],
+    [
+      "2010-11-21 03:24:52 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\mf.dll"
+    ],
+    [
+      "2009-07-14 01:23:46 UTC+0000",
+      "\\??\\C:\\Windows\\sysWOW64\\WindowsPowerShell\\v1.0\\PowerShell_ISE.exe"
+    ],
+    [
+      "2009-07-14 01:51:12 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\WindowsPowerShell\\v1.0\\PowerShell_ISE.exe"
+    ],
+    [
+      "2009-07-14 01:14:24 UTC+0000",
+      "\\??\\C:\\Windows\\syswow64\\Windowspowershell\\v1.0\\powershell.exe"
+    ],
+    [
+      "2009-07-14 01:39:25 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\NOTEPAD.EXE"
+    ],
+    [
+      "2009-06-10 20:39:58 UTC+0000",
+      "\\??\\C:\\Windows\\Microsoft.NET\\Framework64\\v2.0.50727\\mscorsvw.exe"
+    ],
+    [
+      "2009-06-10 21:23:09 UTC+0000",
+      "\\??\\C:\\Windows\\Microsoft.NET\\Framework\\v2.0.50727\\mscorsvw.exe"
+    ],
+    [
+      "2010-11-21 03:24:09 UTC+0000",
+      "\\??\\C:\\Windows\\SysWOW64\\zipfldr.dll"
+    ],
+    [
+      "2010-11-21 03:24:32 UTC+0000",
+      "\\??\\C:\\Windows\\SysWOW64\\acppage.dll"
+    ],
+    [
+      "2010-11-21 03:25:09 UTC+0000",
+      "\\??\\C:\\Windows\\SysWOW64\\syncui.dll"
+    ],
+    [
+      "2010-11-21 03:24:32 UTC+0000",
+      "\\??\\C:\\Windows\\SysWOW64\\twext.dll"
+    ],
+    [
+      "2019-07-17 19:52:41 UTC+0000",
+      "\\??\\C:\\Program Files (x86)\\Mozilla Firefox\\maintenanceservice_installer.exe"
+    ],
+    [
+      "2009-07-14 01:14:30 UTC+0000",
+      "\\??\\C:\\Windows\\SysWOW64\\regsvr32.exe"
+    ],
+    [
+      "2019-07-17 19:52:42 UTC+0000",
+      "\\??\\C:\\Users\\Jaffa\\AppData\\Local\\Temp\\7zS8B7E7383\\setup.exe"
+    ],
+    [
+      "2019-08-07 12:46:10 UTC+0000",
+      "\\??\\C:\\Users\\Jaffa\\AppData\\Local\\Temp\\nsm684B.tmp\\download.exe"
+    ],
+    [
+      "2019-08-06 15:49:48 UTC+0000",
+      "\\??\\Z:\\DumpIt.exe"
+    ],
+    [
+      "2019-07-17 19:53:27 UTC+0000",
+      "\\??\\C:\\Users\\Jaffa\\AppData\\Local\\Temp\\7zS47A3F671\\setup-stub.exe"
+    ],
+    [
+      "2019-08-07 12:26:09 UTC+0000",
+      "\\??\\C:\\Users\\Jaffa\\AppData\\Local\\Microsoft\\Windows\\Temporary Internet Files\\Content.IE5\\Y8W79YBO\\Firefox%20Installer[1].exe"
+    ],
+    [
+      "2019-08-07 12:26:06 UTC+0000",
+      "\\??\\C:\\Users\\Jaffa\\AppData\\Local\\Microsoft\\Windows\\Temporary Internet Files\\Content.IE5\\Y8W79YBO\\Firefox%20Installer[1].exe"
+    ],
+    [
+      "2010-11-21 03:24:01 UTC+0000",
+      "\\??\\C:\\Windows\\SysWOW64\\ntshrui.dll"
+    ],
+    [
+      "2010-11-21 03:24:51 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\SyncCenter.dll"
+    ],
+    [
+      "2009-07-14 01:39:07 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\DrvInst.exe"
+    ],
+    [
+      "2019-05-13 13:53:40 UTC+0000",
+      "\\??\\C:\\Program Files\\Oracle\\VirtualBox Guest Additions\\VBoxDrvInst.exe"
+    ],
+    [
+      "2010-11-21 03:23:55 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\vssvc.exe"
+    ],
+    [
+      "2019-05-13 13:57:21 UTC+0000",
+      "\\??\\D:\\VBoxWindowsAdditions-amd64.exe"
+    ],
+    [
+      "2019-05-13 13:51:49 UTC+0000",
+      "\\??\\D:\\VBoxWindowsAdditions.exe"
+    ],
+    [
+      "2019-05-13 13:53:57 UTC+0000",
+      "\\??\\D:\\VBoxWindowsAdditions-x86.exe"
+    ],
+    [
+      "2009-07-14 01:39:47 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\SystemPropertiesComputerName.exe"
+    ],
+    [
+      "2009-07-14 01:38:52 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\wscui.cpl"
+    ],
+    [
+      "2009-07-14 01:39:48 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\UserAccountControlSettings.exe"
+    ],
+    [
+      "2009-07-14 01:39:49 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\verclsid.exe"
+    ],
+    [
+      "2010-11-21 03:25:09 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\tquery.dll"
+    ],
+    [
+      "2009-07-14 01:14:35 UTC+0000",
+      "\\??\\C:\\Windows\\SysWOW64\\sdiagnhost.exe"
+    ],
+    [
+      "2009-07-14 01:14:25 UTC+0000",
+      "\\??\\C:\\Windows\\SysWOW64\\msdt.exe"
+    ],
+    [
+      "2009-07-14 01:14:25 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\msdt.exe"
+    ],
+    [
+      "2010-11-21 03:24:51 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\sbe.dll"
+    ],
+    [
+      "2010-11-21 03:24:35 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\winsat.exe"
+    ],
+    [
+      "2010-11-21 03:24:26 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\mcbuilder.exe"
+    ],
+    [
+      "2010-11-21 03:23:52 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\oobe\\msoobe.exe"
+    ],
+    [
+      "2009-07-14 01:39:26 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\oobe\\oobeldr.exe"
+    ],
+    [
+      "2010-11-21 03:24:24 UTC+0000",
+      "\\??\\C:\\Windows\\system32\\oobe\\windeploy.exe"
+    ],
+    [
+      "2010-11-21 03:24:03 UTC+0000",
+      "\\??\\C:\\Windows\\servicing\\TrustedInstaller.exe"
+    ],
+    [
+      "2010-11-21 03:24:15 UTC+0000",
+      "\\??\\C:\\Windows\\WinSxS\\amd64_netfx-clrgc_b03f5f7f11d50a3a_6.1.7601.17514_none_ad7a390fa131c970\\clrgc.exe"
+    ],
+    [
+      "2009-07-14 01:39:25 UTC+0000",
+      "\\??\\C:\\Windows\\System32\\netsh.exe"
+    ]
+  ]
+}

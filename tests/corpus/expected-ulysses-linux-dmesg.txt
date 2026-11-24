@@ -1,0 +1,279 @@
+<6>[    0.000000] Initializing cgroup subsys cpuset
+<6>[    0.000000] Initializing cgroup subsys cpu
+<5>[    0.000000] Linux version 2.6.26-2-686 (Debian 2.6.26-26lenny1) (dannf@debian.org) (gcc version 4.1.3 20080704 (prerelease) (Debian 4.1.2-25)) #1 SMP Thu Nov 25 01:53:57 UTC 2010
+<6>[    0.000000] BIOS-provided physical RAM map:
+<4>[    0.000000]  BIOS-e820: 0000000000000000 - 000000000009fc00 (usable)
+<4>[    0.000000]  BIOS-e820: 000000000009fc00 - 00000000000a0000 (reserved)
+<4>[    0.000000]  BIOS-e820: 00000000000f0000 - 0000000000100000 (reserved)
+<4>[    0.000000]  BIOS-e820: 0000000000100000 - 000000000fff0000 (usable)
+<4>[    0.000000]  BIOS-e820: 000000000fff0000 - 0000000010000000 (ACPI data)
+<4>[    0.000000]  BIOS-e820: 00000000fffc0000 - 0000000100000000 (reserved)
+<4>[    0.000000] WARNING: strange, CPU MTRRs all blank?
+<4>[    0.000000] ------------[ cut here ]------------
+<4>[    0.000000] WARNING: at arch/x86/kernel/cpu/mtrr/main.c:696 mtrr_trim_uncached_memory+0x178/0x183()
+<4>[    0.000000] Modules linked in:
+<4>[    0.000000] Pid: 0, comm: swapper Not tainted 2.6.26-2-686 #1
+<4>[    0.000000]  [<c012264f>] warn_on_slowpath+0x40/0x66
+<4>[    0.000000]  [<c02b9fbb>] _spin_lock_irqsave+0x16/0x2f
+<4>[    0.000000]  [<c02ba049>] _spin_unlock_irqrestore+0xd/0x10
+<4>[    0.000000]  [<c0122af3>] release_console_sem+0x173/0x18c
+<4>[    0.000000]  [<c0122f9b>] vprintk+0x2d2/0x2de
+<4>[    0.000000]  [<c010ce54>] mtrr_wrmsr+0xf/0x2e
+<4>[    0.000000]  [<c0122fbb>] printk+0x14/0x18
+<4>[    0.000000]  [<c0387401>] mtrr_trim_uncached_memory+0x178/0x183
+<4>[    0.000000]  [<c0385078>] setup_arch+0x254/0x6c5
+<4>[    0.000000]  [<c0122fbb>] printk+0x14/0x18
+<4>[    0.000000]  [<c037f5e4>] start_kernel+0x62/0x2d7
+<4>[    0.000000]  =======================
+<4>[    0.000000] ---[ end trace 4eaa2a86a8e2da22 ]---
+<5>[    0.000000] 0MB HIGHMEM available.
+<5>[    0.000000] 255MB LOWMEM available.
+<7>[    0.000000] Entering add_active_range(0, 0, 65520) 0 entries of 256 used
+<4>[    0.000000] Zone PFN ranges:
+<4>[    0.000000]   DMA             0 ->     4096
+<4>[    0.000000]   Normal       4096 ->    65520
+<4>[    0.000000]   HighMem     65520 ->    65520
+<4>[    0.000000] Movable zone start PFN for each node
+<4>[    0.000000] early_node_map[1] active PFN ranges
+<4>[    0.000000]     0:        0 ->    65520
+<7>[    0.000000] On node 0 totalpages: 65520
+<7>[    0.000000]   DMA zone: 32 pages used for memmap
+<7>[    0.000000]   DMA zone: 0 pages reserved
+<7>[    0.000000]   DMA zone: 4064 pages, LIFO batch:0
+<7>[    0.000000]   Normal zone: 480 pages used for memmap
+<7>[    0.000000]   Normal zone: 60944 pages, LIFO batch:15
+<7>[    0.000000]   HighMem zone: 0 pages used for memmap
+<7>[    0.000000]   Movable zone: 0 pages used for memmap
+<6>[    0.000000] DMI 2.5 present.
+<4>[    0.000000] ACPI: RSDP 000E0000, 0024 (r2 VBOX  )
+<4>[    0.000000] ACPI: XSDT 0FFF0030, 0034 (r1 VBOX   VBOXXSDT        1 ASL        61)
+<4>[    0.000000] ACPI: FACP 0FFF00F0, 00F4 (r4 VBOX   VBOXFACP        1 ASL        61)
+<4>[    0.000000] ACPI: DSDT 0FFF0410, 1A4F (r1 VBOX   VBOXBIOS        2 INTL 20050309)
+<4>[    0.000000] ACPI: FACS 0FFF0200, 0040
+<4>[    0.000000] ACPI: SSDT 0FFF0240, 01CC (r1 VBOX   VBOXCPUT        2 INTL 20050309)
+<6>[    0.000000] ACPI: PM-Timer IO Port: 0x4008
+<4>[    0.000000] Allocating PCI resources starting at 20000000 (gap: 10000000:effc0000)
+<6>[    0.000000] PM: Registered nosave memory: 000000000009f000 - 00000000000a0000
+<6>[    0.000000] PM: Registered nosave memory: 00000000000a0000 - 00000000000f0000
+<6>[    0.000000] PM: Registered nosave memory: 00000000000f0000 - 0000000000100000
+<6>[    0.000000] SMP: Allowing 0 CPUs, 0 hotplug CPUs
+<6>[    0.000000] PERCPU: Allocating 37992 bytes of per cpu data
+<7>[    0.000000] NR_CPUS: 8, nr_cpu_ids: 1
+<4>[    0.000000] Built 1 zonelists in Zone order, mobility grouping on.  Total pages: 65008
+<5>[    0.000000] Kernel command line: root=/dev/sda1 ro quiet
+<6>[    0.000000] Found and enabled local APIC!
+<7>[    0.000000] mapped APIC to ffffb000 (fee00000)
+<6>[    0.000000] Enabling fast FPU save and restore... done.
+<6>[    0.000000] Enabling unmasked SIMD FPU exception support... done.
+<6>[    0.000000] Initializing CPU#0
+<4>[    0.000000] PID hash table entries: 1024 (order: 10, 4096 bytes)
+<4>[    0.000000] Detected 1378.256 MHz processor.
+<4>[    0.004000] Console: colour VGA+ 80x25
+<6>[    0.004000] console [tty0] enabled
+<6>[    0.004000] Dentry cache hash table entries: 32768 (order: 5, 131072 bytes)
+<6>[    0.004000] Inode-cache hash table entries: 16384 (order: 4, 65536 bytes)
+<6>[    0.004000] Memory: 249924k/262080k available (1771k kernel code, 11584k reserved, 749k data, 244k init, 0k highmem)
+<6>[    0.004000] virtual kernel memory layout:
+<4>[    0.004000]     fixmap  : 0xfff4c000 - 0xfffff000   ( 716 kB)
+<4>[    0.004000]     pkmap   : 0xff800000 - 0xffc00000   (4096 kB)
+<4>[    0.004000]     vmalloc : 0xd0800000 - 0xff7fe000   ( 751 MB)
+<4>[    0.004000]     lowmem  : 0xc0000000 - 0xcfff0000   ( 255 MB)
+<4>[    0.004000]       .init : 0xc037f000 - 0xc03bc000   ( 244 kB)
+<4>[    0.004000]       .data : 0xc02baf25 - 0xc0376620   ( 749 kB)
+<4>[    0.004000]       .text : 0xc0100000 - 0xc02baf25   (1771 kB)
+<6>[    0.004000] Checking if this processor honours the WP bit even in supervisor mode...Ok.
+<7>[    0.004000] CPA: page pool initialized 1 of 1 pages preallocated
+<4>[    0.094436] Calibrating delay using timer specific routine.. 2938.55 BogoMIPS (lpj=5877117)
+<6>[    0.096006] Security Framework initialized
+<6>[    0.096006] SELinux:  Disabled at boot.
+<6>[    0.096006] Capability LSM initialized
+<4>[    0.097336] Mount-cache hash table entries: 512
+<6>[    0.116007] Initializing cgroup subsys ns
+<6>[    0.116007] Initializing cgroup subsys cpuacct
+<6>[    0.116592] Initializing cgroup subsys devices
+<4>[    0.117606] , L1 D cache: 32K
+<6>[    0.117722] CPU: L2 cache: 6144K
+<6>[    0.117848] Intel machine check architecture supported.
+<6>[    0.118090] Intel machine check reporting enabled on CPU#0.
+<6>[    0.118186] using mwait in idle threads.
+<6>[    0.119089] Checking 'hlt' instruction... OK.
+<6>[    0.167905] SMP alternatives: switching to UP code
+<6>[    1.076031] Freeing SMP alternatives: 16k freed
+<6>[    1.077944] ACPI: Core revision 20080321
+<4>[    1.090754] ACPI: setting ELCR to 0200 (from 0e20)
+<4>[    1.121903] weird, boot CPU (#0) not listedby the BIOS.
+<5>[    1.121947] SMP motherboard not detected.
+<6>[    1.124031] SMP disabled
+<6>[    1.140838] Brought up 1 CPUs
+<6>[    1.140868] Total of 1 processors activated (2938.55 BogoMIPS).
+<7>[    1.140912] CPU0 attaching sched-domain:
+<7>[    1.140937]  domain 0: span 0
+<7>[    1.140947]   groups: 0
+<6>[    1.175945] net_namespace: 660 bytes
+<6>[    1.176596] Booting paravirtualized kernel on bare hardware
+<6>[    1.181026] NET: Registered protocol family 16
+<6>[    1.188031] ACPI: bus type pci registered
+<6>[    1.225505] PCI: PCI BIOS revision 2.10 entry at 0xfc090, last bus=0
+<6>[    1.225876] PCI: Using configuration type 1 for base access
+<6>[    1.226205] Setting up standard PCI resources
+<7>[    1.241787] ACPI: EC: Look up EC in DSDT
+<6>[    1.252865] ACPI: Interpreter enabled
+<6>[    1.252892] ACPI: (supports S0 S1 S4 S5)
+<6>[    1.252956] ACPI: Using PIC for interrupt routing
+<6>[    1.262318] ACPI: PCI Root Bridge [PCI0] (0000:00)
+<7>[    1.282750] ACPI: PCI Interrupt Routing Table [\_SB_.PCI0._PRT]
+<6>[    1.295951] ACPI: PCI Interrupt Link [LNKA] (IRQs *5 9 10 11)
+<6>[    1.296513] ACPI: PCI Interrupt Link [LNKB] (IRQs 5 9 10 *11)
+<6>[    1.297054] ACPI: PCI Interrupt Link [LNKC] (IRQs 5 9 *10 11)
+<6>[    1.297054] ACPI: PCI Interrupt Link [LNKD] (IRQs 5 *9 10 11)
+<6>[    1.297791] Linux Plug and Play Support v0.97 (c) Adam Belay
+<6>[    1.298442] pnp: PnP ACPI init
+<6>[    1.298473] ACPI: bus type pnp registered
+<6>[    1.302724] pnp: PnP ACPI: found 5 devices
+<6>[    1.302746] ACPI: ACPI bus type pnp unregistered
+<6>[    1.302758] PnPBIOS: Disabled by ACPI PNP
+<6>[    1.309043] PCI: Using ACPI for IRQ routing
+<6>[    1.353032] NET: Registered protocol family 2
+<6>[    1.358036] IP route cache hash table entries: 2048 (order: 1, 8192 bytes)
+<6>[    1.358571] TCP established hash table entries: 8192 (order: 4, 65536 bytes)
+<6>[    1.358680] TCP bind hash table entries: 8192 (order: 4, 65536 bytes)
+<6>[    1.358772] TCP: Hash tables configured (established 8192 bind 8192)
+<6>[    1.358784] TCP reno registered
+<6>[    1.359519] NET: Registered protocol family 1
+<6>[    1.367318] checking if image is initramfs... it is
+<7>[    1.874794] Switched to high resolution mode on CPU 0
+<6>[    2.326077] Freeing initrd memory: 6034k freed
+<6>[    2.328242] platform rtc_cmos: registered platform RTC device (no PNP device found)
+<6>[    2.340205] audit: initializing netlink socket (disabled)
+<5>[    2.342041] type=2000 audit(1296993852.340:1): initialized
+<4>[    2.347142] Total HugeTLB memory allocated, 0
+<5>[    2.348002] VFS: Disk quotas dquot_6.5.1
+<4>[    2.348086] Dquot-cache hash table entries: 1024 (order 0, 4096 bytes)
+<6>[    2.348226] msgmni has been set to 500
+<6>[    2.354880] Block layer SCSI generic (bsg) driver version 0.4 loaded (major 253)
+<6>[    2.354924] io scheduler noop registered
+<6>[    2.354933] io scheduler anticipatory registered
+<6>[    2.354995] io scheduler deadline registered
+<6>[    2.355096] io scheduler cfq registered (default)
+<6>[    2.355162] pci 0000:00:00.0: Limiting direct PCI/PCI transfers
+<6>[    2.355248] pci 0000:00:01.0: Activating ISA DMA hang workarounds
+<7>[    2.355291] pci 0000:00:02.0: Boot video device
+<6>[    2.364007] isapnp: Scanning for PnP cards...
+<6>[    2.783990] isapnp: No Plug & Play device found
+<6>[    2.822855] Serial: 8250/16550 driver $Revision: 1.90 $ 4 ports, IRQ sharing enabled
+<6>[    2.851785] brd: module loaded
+<6>[    2.852918] PNP: PS/2 Controller [PNP0303:PS2K,PNP0f03:PS2M] at 0x60,0x64 irq 1,12
+<6>[    2.863776] serio: i8042 KBD port at 0x60,0x64 irq 1
+<6>[    2.864153] serio: i8042 AUX port at 0x60,0x64 irq 12
+<6>[    2.864153] mice: PS/2 mouse device common for all mice
+<6>[    2.877601] input: AT Translated Set 2 keyboard as /class/input/input0
+<6>[    2.877974] rtc_cmos rtc_cmos: rtc core: registered rtc_cmos as rtc0
+<6>[    2.880149] rtc0: alarms up to one day
+<6>[    2.888134] cpuidle: using governor ladder
+<6>[    2.888161] cpuidle: using governor menu
+<6>[    2.888197] No iBFT detected.
+<6>[    2.889790] TCP cubic registered
+<6>[    2.889816] NET: Registered protocol family 17
+<4>[    2.889866] Using IPI No-Shortcut mode
+<4>[    2.891447] registered taskstats version 1
+<6>[    2.894316] rtc_cmos rtc_cmos: setting system clock to 2011-02-06 12:04:13 UTC (1296993853)
+<6>[    2.900809] Freeing unused kernel memory: 244k freed
+<6>[    5.826157] Uniform Multi-Platform E-IDE driver
+<6>[    5.826417] ide: Assuming 33MHz system bus speed for PIO modes; override with idebus=xx
+<6>[    5.837235] PIIX4: IDE controller (0x8086:0x7111 rev 0x01) at  PCI slot 0000:00:01.1
+<6>[    5.837381] PIIX4: not 100% native mode: will probe irqs later
+<6>[    5.837478]     ide0: BM-DMA at 0xd000-0xd007
+<6>[    5.837545]     ide1: BM-DMA at 0xd008-0xd00f
+<7>[    5.837786] Probing IDE interface ide0...
+<6>[    5.931908] Intel(R) PRO/1000 Network Driver - version 7.3.20-k2-NAPI
+<6>[    5.931955] Copyright (c) 1999-2006 Intel Corporation.
+<7>[    6.446538] Probing IDE interface ide1...
+<6>[    6.603064] No dock devices found.
+<5>[    6.902334] SCSI subsystem initialized
+<6>[    6.930727] usbcore: registered new interface driver usbfs
+<6>[    6.930860] usbcore: registered new interface driver hub
+<6>[    6.931468] usbcore: registered new device driver usb
+<7>[    6.939750] ohci_hcd: 2006 August 04 USB 1.1 'Open' Host Controller (OHCI) Driver
+<4>[    7.050536] ide0 at 0x1f0-0x1f7,0x3f6 on irq 14
+<4>[    7.050654] ide1 at 0x170-0x177,0x376 on irq 15
+<4>[    7.079441] ACPI: PCI Interrupt Link [LNKC] enabled at IRQ 10
+<7>[    7.079441] PCI: setting IRQ 10 as level-triggered
+<6>[    7.079441] ACPI: PCI Interrupt 0000:00:03.0[A] -> Link [LNKC] -> GSI 10 (level, low) -> IRQ 10
+<6>[    7.672233] e1000: 0000:00:03.0: e1000_probe: (PCI:33MHz:32-bit) 08:00:27:ea:81:9b
+<7>[    7.711542] libata version 3.00 loaded.
+<6>[    7.828175] e1000: eth0: e1000_probe: Intel(R) PRO/1000 Network Connection
+<4>[    7.848219] ACPI: PCI Interrupt Link [LNKB] enabled at IRQ 11
+<7>[    7.848219] PCI: setting IRQ 11 as level-triggered
+<6>[    7.848219] ACPI: PCI Interrupt 0000:00:06.0[A] -> Link [LNKB] -> GSI 11 (level, low) -> IRQ 11
+<6>[    7.848219] ohci_hcd 0000:00:06.0: OHCI Host Controller
+<6>[    7.848909] ohci_hcd 0000:00:06.0: new USB bus registered, assigned bus number 1
+<6>[    7.849886] ohci_hcd 0000:00:06.0: irq 11, io mem 0xf0804000
+<6>[    7.931234] usb usb1: configuration #1 chosen from 1 choice
+<6>[    7.931315] hub 1-0:1.0: USB hub found
+<6>[    7.934667] hub 1-0:1.0: 8 ports detected
+<6>[    8.044382] usb usb1: New USB device found, idVendor=1d6b, idProduct=0001
+<6>[    8.047133] usb usb1: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+<6>[    8.047191] usb usb1: Product: OHCI Host Controller
+<6>[    8.047251] usb usb1: Manufacturer: Linux 2.6.26-2-686 ohci_hcd
+<6>[    8.047298] usb usb1: SerialNumber: 0000:00:06.0
+<6>[    8.070798] ACPI: PCI Interrupt 0000:00:0b.0[A] -> Link [LNKC] -> GSI 10 (level, low) -> IRQ 10
+<6>[    8.070918] ehci_hcd 0000:00:0b.0: EHCI Host Controller
+<6>[    8.071480] ehci_hcd 0000:00:0b.0: new USB bus registered, assigned bus number 2
+<6>[    8.072058] ehci_hcd 0000:00:0b.0: irq 10, io mem 0xf0805000
+<6>[    8.080822] ehci_hcd 0000:00:0b.0: USB 2.0 started, EHCI 1.00, driver 10 Dec 2004
+<6>[    8.081248] usb usb2: configuration #1 chosen from 1 choice
+<6>[    8.081552] hub 2-0:1.0: USB hub found
+<6>[    8.084220] hub 2-0:1.0: 8 ports detected
+<6>[    8.190606] usb usb2: New USB device found, idVendor=1d6b, idProduct=0002
+<6>[    8.190618] usb usb2: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+<6>[    8.190618] usb usb2: Product: EHCI Host Controller
+<6>[    8.190618] usb usb2: Manufacturer: Linux 2.6.26-2-686 ehci_hcd
+<6>[    8.190618] usb usb2: SerialNumber: 0000:00:0b.0
+<7>[    8.207925] ahci 0000:00:0d.0: version 3.0
+<4>[    8.210310] ACPI: PCI Interrupt Link [LNKA] enabled at IRQ 5
+<7>[    8.210326] PCI: setting IRQ 5 as level-triggered
+<6>[    8.210350] ACPI: PCI Interrupt 0000:00:0d.0[A] -> Link [LNKA] -> GSI 5 (level, low) -> IRQ 5
+<6>[    9.241587] ahci 0000:00:0d.0: AHCI 0001.0100 32 slots 1 ports 3 Gbps 0x1 impl SATA mode
+<6>[    9.241653] ahci 0000:00:0d.0: flags: 64bit ncq stag only 
+<6>[    9.252366] scsi0 : ahci
+<6>[    9.255363] ata1: SATA max UDMA/133 abar m8192@0xf0806000 port 0xf0806100 irq 5
+<6>[    9.612656] ata1: SATA link up 3.0 Gbps (SStatus 123 SControl 300)
+<6>[    9.636250] ata1.00: ATA-6: VBOX HARDDISK, 1.0, max UDMA/133
+<6>[    9.636280] ata1.00: 2097152 sectors, multi 128: LBA48 NCQ (depth 31/32)
+<6>[    9.640631] ata1.00: configured for UDMA/133
+<5>[    9.713141] scsi 0:0:0:0: Direct-Access     ATA      VBOX HARDDISK    1.0  PQ: 0 ANSI: 5
+<4>[    9.828226] Driver 'sd' needs updating - please use bus_type methods
+<5>[    9.830409] sd 0:0:0:0: [sda] 2097152 512-byte hardware sectors (1074 MB)
+<5>[    9.832651] sd 0:0:0:0: [sda] Write Protect is off
+<7>[    9.832677] sd 0:0:0:0: [sda] Mode Sense: 00 3a 00 00
+<5>[    9.833307] sd 0:0:0:0: [sda] Write cache: enabled, read cache: enabled, doesn't support DPO or FUA
+<5>[    9.848440] sd 0:0:0:0: [sda] 2097152 512-byte hardware sectors (1074 MB)
+<5>[    9.848764] sd 0:0:0:0: [sda] Write Protect is off
+<7>[    9.848788] sd 0:0:0:0: [sda] Mode Sense: 00 3a 00 00
+<5>[    9.849341] sd 0:0:0:0: [sda] Write cache: enabled, read cache: enabled, doesn't support DPO or FUA
+<6>[    9.849402]  sda: sda1 sda2 < sda5 >
+<5>[    9.911689] sd 0:0:0:0: [sda] Attached SCSI disk
+<6>[   10.483328] PM: Starting manual resume from disk
+<6>[   10.686914] kjournald starting.  Commit interval 5 seconds
+<6>[   10.687088] EXT3-fs: mounted filesystem with ordered data mode.
+<6>[   13.981372] udevd version 125 started
+<6>[   17.898854] piix4_smbus 0000:00:07.0: Found 0000:00:07.0 device
+<3>[   17.898931] piix4_smbus 0000:00:07.0: SMB base address uninitialized - upgrade BIOS or use force_addr=0xaddr
+<6>[   18.874150] input: Power Button (FF) as /class/input/input1
+<6>[   18.905335] ACPI: Power Button (FF) [PWRF]
+<6>[   18.905713] input: Sleep Button (FF) as /class/input/input2
+<6>[   18.929202] ACPI: Sleep Button (FF) [SLPF]
+<6>[   19.526521] ACPI: AC Adapter [AC] (on-line)
+<6>[   19.550069] input: ImExPS/2 Generic Explorer Mouse as /class/input/input3
+<6>[   19.556134] ACPI: Battery Slot [BAT0] (battery present)
+<6>[   19.590623] input: PC Speaker as /class/input/input4
+<3>[   19.780785] Error: Driver 'pcspkr' is already registered, aborting...
+<6>[   20.293233] parport_pc 00:04: reported by Plug and Play ACPI
+<6>[   23.453010] Adding 112412k swap on /dev/sda5.  Priority:-1 extents:1 across:112412k
+<6>[   23.888200] EXT3 FS on sda1, internal journal
+<6>[   25.137232] loop: module loaded
+<6>[   27.433063] e1000: eth0: e1000_watchdog: NIC Link is Up 1000 Mbps Full Duplex, Flow Control: RX
+<6>[   33.306254] NET: Registered protocol family 10
+<6>[   33.312050] lo: Disabled Privacy Extensions
+<7>[   43.518801] eth0: no IPv6 routers present
+

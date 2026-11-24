@@ -1,0 +1,74 @@
+{
+  "columns": [
+    "Virtual",
+    "Physical",
+    "Name"
+  ],
+  "rows": [
+    [
+      3784203104,
+      155159392,
+      "\\Device\\HarddiskVolume1\\Documents and Settings\\Robert\\Local Settings\\Application Data\\Microsoft\\Windows\\UsrClass.dat"
+    ],
+    [
+      3785464672,
+      173710176,
+      "\\Device\\HarddiskVolume1\\Documents and Settings\\Robert\\NTUSER.DAT"
+    ],
+    [
+      3783497936,
+      145242320,
+      "\\Device\\HarddiskVolume1\\Documents and Settings\\LocalService\\Local Settings\\Application Data\\Microsoft\\Windows\\UsrClass.dat"
+    ],
+    [
+      3783660752,
+      149300432,
+      "\\Device\\HarddiskVolume1\\Documents and Settings\\LocalService\\NTUSER.DAT"
+    ],
+    [
+      3783506784,
+      149085024,
+      "\\Device\\HarddiskVolume1\\Documents and Settings\\NetworkService\\Local Settings\\Application Data\\Microsoft\\Windows\\UsrClass.dat"
+    ],
+    [
+      3783207776,
+      139565920,
+      "\\Device\\HarddiskVolume1\\Documents and Settings\\NetworkService\\NTUSER.DAT"
+    ],
+    [
+      3780576528,
+      124163344,
+      "\\Device\\HarddiskVolume1\\WINDOWS\\system32\\config\\software"
+    ],
+    [
+      3780579336,
+      125300744,
+      "\\Device\\HarddiskVolume1\\WINDOWS\\system32\\config\\default"
+    ],
+    [
+      3780577720,
+      124164536,
+      "\\Device\\HarddiskVolume1\\WINDOWS\\system32\\config\\SECURITY"
+    ],
+    [
+      3780581864,
+      125303272,
+      "\\Device\\HarddiskVolume1\\WINDOWS\\system32\\config\\SAM"
+    ],
+    [
+      3778781192,
+      48541704,
+      "[no name]"
+    ],
+    [
+      3775093600,
+      44841824,
+      "\\Device\\HarddiskVolume1\\WINDOWS\\system32\\config\\system"
+    ],
+    [
+      3775062024,
+      44552200,
+      "[no name]"
+    ]
+  ]
+}

@@ -1,0 +1,808 @@
+{
+  "pid": 1000,
+  "process_image_name": "msedge.exe",
+  "reference": "Volatility 3 Framework 2.28.2 windows.vadinfo --pid=1000",
+  "regions": [
+    {
+      "end_address": 2290129276927,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_READWRITE",
+      "start_address": 2290129240064,
+      "vad_node_virtual_address": 18446607800575028192,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 2290122293247,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_NOACCESS",
+      "start_address": 2290122227712,
+      "vad_node_virtual_address": 18446607800575024832,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 2290121740287,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_READWRITE",
+      "start_address": 2290121703424,
+      "vad_node_virtual_address": 18446607800575025632,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 587395497983,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_READWRITE",
+      "start_address": 587387109376,
+      "vad_node_virtual_address": 18446607800575032192,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 587361943551,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_READWRITE",
+      "start_address": 587359846400,
+      "vad_node_virtual_address": 18446607800575026832,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 2147381247,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_READONLY",
+      "start_address": 2147377152,
+      "vad_node_virtual_address": 18446607800575025232,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 2147356671,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_READONLY",
+      "start_address": 2147352576,
+      "vad_node_virtual_address": 18446607800575026672,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 587378720767,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_READWRITE",
+      "start_address": 587370332160,
+      "vad_node_virtual_address": 18446607800575031712,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 587370332159,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_READWRITE",
+      "start_address": 587361943552,
+      "vad_node_virtual_address": 18446607800575025312,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 587387109375,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_READWRITE",
+      "start_address": 587378720768,
+      "vad_node_virtual_address": 18446607800575031792,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 587412275199,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_READWRITE",
+      "start_address": 587403886592,
+      "vad_node_virtual_address": 18446607800575032272,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 587403886591,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_READWRITE",
+      "start_address": 587395497984,
+      "vad_node_virtual_address": 18446607800575030512,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 587429052415,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_READWRITE",
+      "start_address": 587420663808,
+      "vad_node_virtual_address": 18446607800575041152,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 587420663807,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_READWRITE",
+      "start_address": 587412275200,
+      "vad_node_virtual_address": 18446607800575030672,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 587437441023,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_READWRITE",
+      "start_address": 587429052416,
+      "vad_node_virtual_address": 18446607800569813376,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 2290121981951,
+      "mapped_file_name": null,
+      "private_memory": false,
+      "protection": "PAGE_READONLY",
+      "start_address": 2290121965568,
+      "vad_node_virtual_address": 18446607800575651648,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290121953279,
+      "mapped_file_name": null,
+      "private_memory": false,
+      "protection": "PAGE_READONLY",
+      "start_address": 2290121834496,
+      "vad_node_virtual_address": 18446607800575648128,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290121834495,
+      "mapped_file_name": null,
+      "private_memory": false,
+      "protection": "PAGE_READWRITE",
+      "start_address": 2290121768960,
+      "vad_node_virtual_address": 18446607800575653888,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290122104831,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_READWRITE",
+      "start_address": 2290122096640,
+      "vad_node_virtual_address": 18446607800575024992,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 2290122043391,
+      "mapped_file_name": null,
+      "private_memory": false,
+      "protection": "PAGE_READONLY",
+      "start_address": 2290122031104,
+      "vad_node_virtual_address": 18446607800575649408,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290122166271,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_READWRITE",
+      "start_address": 2290122162176,
+      "vad_node_virtual_address": 18446607800575024752,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 2290125635583,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_READWRITE",
+      "start_address": 2290123538432,
+      "vad_node_virtual_address": 18446607800575015712,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 2290123284479,
+      "mapped_file_name": null,
+      "private_memory": false,
+      "protection": "PAGE_READONLY",
+      "start_address": 2290123276288,
+      "vad_node_virtual_address": 18446607800575652768,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290123182079,
+      "mapped_file_name": "\\Windows\\System32\\locale.nls",
+      "private_memory": false,
+      "protection": "PAGE_READONLY",
+      "start_address": 2290122358784,
+      "vad_node_virtual_address": 18446607800575657408,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290122330111,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_READWRITE",
+      "start_address": 2290122293248,
+      "vad_node_virtual_address": 18446607800575015632,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 2290123218943,
+      "mapped_file_name": null,
+      "private_memory": false,
+      "protection": "PAGE_READONLY",
+      "start_address": 2290123210752,
+      "vad_node_virtual_address": 18446607800575656448,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290123345919,
+      "mapped_file_name": null,
+      "private_memory": false,
+      "protection": "PAGE_READONLY",
+      "start_address": 2290123341824,
+      "vad_node_virtual_address": 18446607800575654528,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290123517951,
+      "mapped_file_name": null,
+      "private_memory": false,
+      "protection": "PAGE_READWRITE",
+      "start_address": 2290123407360,
+      "vad_node_virtual_address": 18446607800575654848,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290129076223,
+      "mapped_file_name": "\\Windows\\Globalization\\Sorting\\SortDefault.nls",
+      "private_memory": false,
+      "protection": "PAGE_READONLY",
+      "start_address": 2290125701120,
+      "vad_node_virtual_address": 18446607800575657088,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290125639679,
+      "mapped_file_name": null,
+      "private_memory": false,
+      "protection": "PAGE_READONLY",
+      "start_address": 2290125635584,
+      "vad_node_virtual_address": 18446607800575656608,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290129174527,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_READWRITE",
+      "start_address": 2290129108992,
+      "vad_node_virtual_address": 18446607800575027552,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 2290129178623,
+      "mapped_file_name": null,
+      "private_memory": false,
+      "protection": "PAGE_READONLY",
+      "start_address": 2290129174528,
+      "vad_node_virtual_address": 18446607800575683968,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 138495268818943,
+      "mapped_file_name": null,
+      "private_memory": false,
+      "protection": "PAGE_READONLY",
+      "start_address": 138495268814848,
+      "vad_node_virtual_address": 18446607800575651168,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290146308095,
+      "mapped_file_name": "\\Program Files (x86)\\Microsoft\\Edge\\Application\\133.0.3065.92\\msedge_100_percent.pak",
+      "private_memory": false,
+      "protection": "PAGE_READONLY",
+      "start_address": 2290144772096,
+      "vad_node_virtual_address": 18446607800575711968,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290129444863,
+      "mapped_file_name": null,
+      "private_memory": false,
+      "protection": "PAGE_READONLY",
+      "start_address": 2290129436672,
+      "vad_node_virtual_address": 18446607800575691648,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290129309695,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_READWRITE",
+      "start_address": 2290129305600,
+      "vad_node_virtual_address": 18446607800575027792,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 2290129375231,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_READWRITE",
+      "start_address": 2290129371136,
+      "vad_node_virtual_address": 18446607800575029312,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 2290143932415,
+      "mapped_file_name": "\\Program Files (x86)\\Microsoft\\Edge\\Application\\133.0.3065.92\\icudtl.dat",
+      "private_memory": false,
+      "protection": "PAGE_READONLY",
+      "start_address": 2290131927040,
+      "vad_node_virtual_address": 18446607800575708768,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290129797119,
+      "mapped_file_name": null,
+      "private_memory": false,
+      "protection": "PAGE_READONLY",
+      "start_address": 2290129764352,
+      "vad_node_virtual_address": 18446607800499682224,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290129764351,
+      "mapped_file_name": null,
+      "private_memory": false,
+      "protection": "PAGE_READONLY",
+      "start_address": 2290129502208,
+      "vad_node_virtual_address": 18446607800575710368,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290131927039,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_READWRITE",
+      "start_address": 2290129829888,
+      "vad_node_virtual_address": 18446607800575028112,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 2290144710655,
+      "mapped_file_name": "\\Program Files (x86)\\Microsoft\\Edge\\Application\\133.0.3065.92\\v8_context_snapshot.bin",
+      "private_memory": false,
+      "protection": "PAGE_READONLY",
+      "start_address": 2290143985664,
+      "vad_node_virtual_address": 18446607800575710048,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 71124658421759,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_NOACCESS",
+      "start_address": 71090298683392,
+      "vad_node_virtual_address": 18446607800575029632,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 2290180030463,
+      "mapped_file_name": null,
+      "private_memory": false,
+      "protection": "PAGE_READWRITE",
+      "start_address": 2290179506176,
+      "vad_node_virtual_address": 18446607800575684768,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290179112959,
+      "mapped_file_name": null,
+      "private_memory": false,
+      "protection": "PAGE_READONLY",
+      "start_address": 2290177015808,
+      "vad_node_virtual_address": 18446607800499679984,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290149437439,
+      "mapped_file_name": "\\Program Files (x86)\\Microsoft\\Edge\\Application\\133.0.3065.92\\Locales\\en-US.pak",
+      "private_memory": false,
+      "protection": "PAGE_READONLY",
+      "start_address": 2290148507648,
+      "vad_node_virtual_address": 18446607800575710208,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290148478975,
+      "mapped_file_name": "\\Program Files (x86)\\Microsoft\\Edge\\Application\\133.0.3065.92\\msedge_200_percent.pak",
+      "private_memory": false,
+      "protection": "PAGE_READONLY",
+      "start_address": 2290146344960,
+      "vad_node_virtual_address": 18446607800575711648,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290176983039,
+      "mapped_file_name": "\\Program Files (x86)\\Microsoft\\Edge\\Application\\133.0.3065.92\\resources.pak",
+      "private_memory": false,
+      "protection": "PAGE_READONLY",
+      "start_address": 2290149490688,
+      "vad_node_virtual_address": 18446607800575712288,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290179313663,
+      "mapped_file_name": null,
+      "private_memory": false,
+      "protection": "PAGE_READONLY",
+      "start_address": 2290179309568,
+      "vad_node_virtual_address": 18446607800575685248,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290179305471,
+      "mapped_file_name": "\\Windows\\System32\\imm32.dll",
+      "private_memory": false,
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "start_address": 2290179112960,
+      "vad_node_virtual_address": 18446607800577649120,
+      "vad_tag": "VadI"
+    },
+    {
+      "end_address": 2290179506175,
+      "mapped_file_name": null,
+      "private_memory": false,
+      "protection": "PAGE_READWRITE",
+      "start_address": 2290179375104,
+      "vad_node_virtual_address": 18446607800575661088,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290180489215,
+      "mapped_file_name": null,
+      "private_memory": false,
+      "protection": "PAGE_READWRITE",
+      "start_address": 2290180358144,
+      "vad_node_virtual_address": 18446607800575768608,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290180227071,
+      "mapped_file_name": null,
+      "private_memory": false,
+      "protection": "PAGE_READWRITE",
+      "start_address": 2290180096000,
+      "vad_node_virtual_address": 18446607800575732928,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290180034559,
+      "mapped_file_name": null,
+      "private_memory": false,
+      "protection": "PAGE_READONLY",
+      "start_address": 2290180030464,
+      "vad_node_virtual_address": 18446607800575683648,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290180358143,
+      "mapped_file_name": null,
+      "private_memory": false,
+      "protection": "PAGE_READWRITE",
+      "start_address": 2290180227072,
+      "vad_node_virtual_address": 18446607800514783664,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290182324223,
+      "mapped_file_name": null,
+      "private_memory": false,
+      "protection": "PAGE_READWRITE",
+      "start_address": 2290182193152,
+      "vad_node_virtual_address": 18446607800575727648,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 2290180620287,
+      "mapped_file_name": null,
+      "private_memory": false,
+      "protection": "PAGE_READWRITE",
+      "start_address": 2290180489216,
+      "vad_node_virtual_address": 18446607800565690208,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 63599875719167,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_NOACCESS",
+      "start_address": 63565515980800,
+      "vad_node_virtual_address": 18446607800575029792,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 138495235194879,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_READWRITE",
+      "start_address": 138490940096512,
+      "vad_node_virtual_address": 18446607800575013872,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 138490940096511,
+      "mapped_file_name": null,
+      "private_memory": false,
+      "protection": "PAGE_READONLY",
+      "start_address": 138490939047936,
+      "vad_node_virtual_address": 18446607800575657248,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 133625022513151,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_NOACCESS",
+      "start_address": 133590662774784,
+      "vad_node_virtual_address": 18446607800575027312,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 138495268753407,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_READWRITE",
+      "start_address": 138495235194880,
+      "vad_node_virtual_address": 18446607800575013792,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 140703761571839,
+      "mapped_file_name": "\\Windows\\System32\\kernel32.dll",
+      "private_memory": false,
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "start_address": 140703760777216,
+      "vad_node_virtual_address": 18446607800575653568,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 140703746740223,
+      "mapped_file_name": "\\Windows\\System32\\msvcp_win.dll",
+      "private_memory": false,
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "start_address": 140703746097152,
+      "vad_node_virtual_address": 18446607800575655008,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 140698882523135,
+      "mapped_file_name": "\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+      "private_memory": false,
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "start_address": 140698878345216,
+      "vad_node_virtual_address": 18446607800575649248,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 140694292332543,
+      "mapped_file_name": null,
+      "private_memory": false,
+      "protection": "PAGE_NOACCESS",
+      "start_address": 138495269076992,
+      "vad_node_virtual_address": 18446607800575648288,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 138495269023743,
+      "mapped_file_name": null,
+      "private_memory": false,
+      "protection": "PAGE_READONLY",
+      "start_address": 138495268880384,
+      "vad_node_virtual_address": 18446607800575647328,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 140703742435327,
+      "mapped_file_name": "\\Windows\\System32\\bcryptprimitives.dll",
+      "private_memory": false,
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "start_address": 140703741902848,
+      "vad_node_virtual_address": 18446607800575632128,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 140703427817471,
+      "mapped_file_name": "\\Windows\\System32\\winmm.dll",
+      "private_memory": false,
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "start_address": 140703427657728,
+      "vad_node_virtual_address": 18446607800575699328,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 140703741845503,
+      "mapped_file_name": "\\Windows\\System32\\win32u.dll",
+      "private_memory": false,
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "start_address": 140703741706240,
+      "vad_node_virtual_address": 18446607800575711168,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 140703746093055,
+      "mapped_file_name": "\\Windows\\System32\\KernelBase.dll",
+      "private_memory": false,
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "start_address": 140703742951424,
+      "vad_node_virtual_address": 18446607800575654208,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 140703754293247,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_READWRITE",
+      "start_address": 140703754289152,
+      "vad_node_virtual_address": 18446607800574996512,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 140703748288511,
+      "mapped_file_name": "\\Windows\\System32\\bcrypt.dll",
+      "private_memory": false,
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "start_address": 140703748128768,
+      "vad_node_virtual_address": 18446607800575657568,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 140703747801087,
+      "mapped_file_name": "\\Windows\\System32\\ucrtbase.dll",
+      "private_memory": false,
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "start_address": 140703746752512,
+      "vad_node_virtual_address": 18446607800575655168,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 140703754276863,
+      "mapped_file_name": "\\Windows\\System32\\user32.dll",
+      "private_memory": false,
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "start_address": 140703752585216,
+      "vad_node_virtual_address": 18446607800575708288,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 140703750201343,
+      "mapped_file_name": "\\Windows\\System32\\gdi32full.dll",
+      "private_memory": false,
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "start_address": 140703749046272,
+      "vad_node_virtual_address": 18446607800575715968,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 140703760560127,
+      "mapped_file_name": "\\Windows\\System32\\gdi32.dll",
+      "private_memory": false,
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "start_address": 140703760384000,
+      "vad_node_virtual_address": 18446607800575713088,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 140703760338943,
+      "mapped_file_name": "\\Windows\\System32\\combase.dll",
+      "private_memory": false,
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "start_address": 140703756845056,
+      "vad_node_virtual_address": 18446607800575655328,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 140703760584703,
+      "mapped_file_name": null,
+      "private_memory": true,
+      "protection": "PAGE_READWRITE",
+      "start_address": 140703760580608,
+      "vad_node_virtual_address": 18446607800575035152,
+      "vad_tag": "VadS"
+    },
+    {
+      "end_address": 140703773487103,
+      "mapped_file_name": "\\Windows\\System32\\advapi32.dll",
+      "private_memory": false,
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "start_address": 140703772770304,
+      "vad_node_virtual_address": 18446607800575660608,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 140703770398719,
+      "mapped_file_name": "\\Windows\\System32\\oleaut32.dll",
+      "private_memory": false,
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "start_address": 140703769559040,
+      "vad_node_virtual_address": 18446607800575655648,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 140703767064575,
+      "mapped_file_name": "\\Windows\\System32\\sechost.dll",
+      "private_memory": false,
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "start_address": 140703766413312,
+      "vad_node_virtual_address": 18446607800575660448,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 140703771602943,
+      "mapped_file_name": "\\Windows\\System32\\rpcrt4.dll",
+      "private_memory": false,
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "start_address": 140703770411008,
+      "vad_node_virtual_address": 18446607800575656768,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 140703787155455,
+      "mapped_file_name": "\\Windows\\System32\\ntdll.dll",
+      "private_memory": false,
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "start_address": 140703785091072,
+      "vad_node_virtual_address": 18446607800575650848,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 140703774138367,
+      "mapped_file_name": "\\Windows\\System32\\msvcrt.dll",
+      "private_memory": false,
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "start_address": 140703773491200,
+      "vad_node_virtual_address": 18446607800575658208,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 140703784816639,
+      "mapped_file_name": "\\Windows\\System32\\shell32.dll",
+      "private_memory": false,
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "start_address": 140703777030144,
+      "vad_node_virtual_address": 18446607800575708928,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 140737292611583,
+      "mapped_file_name": "\\Program Files (x86)\\Microsoft\\Edge\\Application\\133.0.3065.92\\msedge_elf.dll",
+      "private_memory": false,
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "start_address": 140737288601600,
+      "vad_node_virtual_address": 18446607800575654688,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 140737288585215,
+      "mapped_file_name": "\\Program Files (x86)\\Microsoft\\Edge\\Application\\133.0.3065.92\\msedge.dll",
+      "private_memory": false,
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "start_address": 140737000833024,
+      "vad_node_virtual_address": 18446607800575641088,
+      "vad_tag": "Vad"
+    },
+    {
+      "end_address": 140737469816831,
+      "mapped_file_name": "\\Program Files (x86)\\Microsoft\\Edge\\Application\\133.0.3065.92\\onnxruntime.dll",
+      "private_memory": false,
+      "protection": "PAGE_EXECUTE_WRITECOPY",
+      "start_address": 140737467056128,
+      "vad_node_virtual_address": 18446607800575634368,
+      "vad_tag": "Vad"
+    }
+  ]
+}

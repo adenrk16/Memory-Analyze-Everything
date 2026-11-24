@@ -1,0 +1,1239 @@
+{
+  "source": "Volatility 3 Framework 2.28.2 windows.modules",
+  "image_sha256": "ef92b50aa2ba2f830e3f816eb55ed8d15b0658fdfff0ab7af8adb68f2c8da460",
+  "rows_total": 176,
+  "rows": [
+    {
+      "offset": 145201739893520,
+      "base": 258708341587968,
+      "name": "win32k.sys",
+      "path": "\\SystemRoot\\System32\\win32k.sys",
+      "size": 634880
+    },
+    {
+      "offset": 145201682092048,
+      "base": 258708342833152,
+      "name": "win32kfull.sys",
+      "path": "\\SystemRoot\\System32\\win32kfull.sys",
+      "size": 3883008
+    },
+    {
+      "offset": 145201741654176,
+      "base": 258708346765312,
+      "name": "cdd.dll",
+      "path": "\\SystemRoot\\System32\\cdd.dll",
+      "size": 299008
+    },
+    {
+      "offset": 145201739777120,
+      "base": 258708359217152,
+      "name": "win32kbase.sys",
+      "path": "\\SystemRoot\\System32\\win32kbase.sys",
+      "size": 2977792
+    },
+    {
+      "offset": 145201666800144,
+      "base": 272696964939776,
+      "name": "mcupdate.dll",
+      "path": null,
+      "size": 2682880
+    },
+    {
+      "offset": 145201666776624,
+      "base": 272696967626752,
+      "name": "hal.dll",
+      "path": "\\SystemRoot\\system32\\hal.dll",
+      "size": 24576
+    },
+    {
+      "offset": 145201666799712,
+      "base": 272696967692288,
+      "name": "kdcom.dll",
+      "path": null,
+      "size": 45056
+    },
+    {
+      "offset": 145201666801104,
+      "base": 272696967757824,
+      "name": "tm.sys",
+      "path": null,
+      "size": 163840
+    },
+    {
+      "offset": 145201666800672,
+      "base": 272696967954432,
+      "name": "CLFS.SYS",
+      "path": null,
+      "size": 450560
+    },
+    {
+      "offset": 145201666801680,
+      "base": 272696968413184,
+      "name": "PSHED.dll",
+      "path": null,
+      "size": 106496
+    },
+    {
+      "offset": 145201666802128,
+      "base": 272696968544256,
+      "name": "BOOTVID.dll",
+      "path": "\\SystemRoot\\system32\\BOOTVID.dll",
+      "size": 45056
+    },
+    {
+      "offset": 145201666802560,
+      "base": 272696968609792,
+      "name": "FLTMGR.SYS",
+      "path": "\\SystemRoot\\System32\\drivers\\FLTMGR.SYS",
+      "size": 454656
+    },
+    {
+      "offset": 145201666804816,
+      "base": 272696969068544,
+      "name": "ntosext.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\ntosext.sys",
+      "size": 49152
+    },
+    {
+      "offset": 145201666798672,
+      "base": 272696969654272,
+      "name": "ntoskrnl.exe",
+      "path": "\\SystemRoot\\system32\\ntoskrnl.exe",
+      "size": 17063936
+    },
+    {
+      "offset": 145201666909104,
+      "base": 272696988401664,
+      "name": "clipsp.sys",
+      "path": null,
+      "size": 1142784
+    },
+    {
+      "offset": 145201666803472,
+      "base": 272696989581312,
+      "name": "ksecdd.sys",
+      "path": null,
+      "size": 167936
+    },
+    {
+      "offset": 145201666803008,
+      "base": 272696989777920,
+      "name": "msrpc.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\msrpc.sys",
+      "size": 401408
+    },
+    {
+      "offset": 145201666803920,
+      "base": 272696990236672,
+      "name": "cmimcext.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\cmimcext.sys",
+      "size": 69632
+    },
+    {
+      "offset": 145201666804368,
+      "base": 272696990367744,
+      "name": "werkernel.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\werkernel.sys",
+      "size": 69632
+    },
+    {
+      "offset": 145201666805248,
+      "base": 272696990498816,
+      "name": "CI.dll",
+      "path": null,
+      "size": 966656
+    },
+    {
+      "offset": 145201666805776,
+      "base": 272696991481856,
+      "name": "cng.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\cng.sys",
+      "size": 765952
+    },
+    {
+      "offset": 145201666806688,
+      "base": 272696992268288,
+      "name": "WDFLDR.SYS",
+      "path": "\\SystemRoot\\system32\\drivers\\WDFLDR.SYS",
+      "size": 77824
+    },
+    {
+      "offset": 145201666807568,
+      "base": 272696992399360,
+      "name": "SleepStudyHelper.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\SleepStudyHelper.sys",
+      "size": 61440
+    },
+    {
+      "offset": 145201666807120,
+      "base": 272696992464896,
+      "name": "WppRecorder.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\WppRecorder.sys",
+      "size": 69632
+    },
+    {
+      "offset": 145201666806224,
+      "base": 272696992595968,
+      "name": "Wdf01000.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\Wdf01000.sys",
+      "size": 856064
+    },
+    {
+      "offset": 145201666808016,
+      "base": 272696993513472,
+      "name": "acpiex.sys",
+      "path": "\\SystemRoot\\System32\\Drivers\\acpiex.sys",
+      "size": 155648
+    },
+    {
+      "offset": 145201666808448,
+      "base": 272696993710080,
+      "name": "msseccore.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\msseccore.sys",
+      "size": 57344
+    },
+    {
+      "offset": 145201666808896,
+      "base": 272696993775616,
+      "name": "SgrmAgent.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\SgrmAgent.sys",
+      "size": 106496
+    },
+    {
+      "offset": 145201666809344,
+      "base": 272696993906688,
+      "name": "ACPI.sys",
+      "path": null,
+      "size": 839680
+    },
+    {
+      "offset": 145201666809872,
+      "base": 272696994758656,
+      "name": "WMILIB.SYS",
+      "path": null,
+      "size": 49152
+    },
+    {
+      "offset": 145201666810304,
+      "base": 272696994824192,
+      "name": "msisadrv.sys",
+      "path": null,
+      "size": 45056
+    },
+    {
+      "offset": 145201666810736,
+      "base": 272696994889728,
+      "name": "pci.sys",
+      "path": null,
+      "size": 491520
+    },
+    {
+      "offset": 145201666811168,
+      "base": 272696995414016,
+      "name": "tpm.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\tpm.sys",
+      "size": 282624
+    },
+    {
+      "offset": 145201666812032,
+      "base": 272696995872768,
+      "name": "intelpep.sys",
+      "path": null,
+      "size": 438272
+    },
+    {
+      "offset": 145201666812480,
+      "base": 272696996331520,
+      "name": "WindowsTrustedRT.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\WindowsTrustedRT.sys",
+      "size": 94208
+    },
+    {
+      "offset": 145201666812928,
+      "base": 272696996462592,
+      "name": "IntelTA.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\IntelTA.sys",
+      "size": 45056
+    },
+    {
+      "offset": 145201666813360,
+      "base": 272696996528128,
+      "name": "WindowsTrustedRTProxy.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\WindowsTrustedRTProxy.sys",
+      "size": 45056
+    },
+    {
+      "offset": 145201666813968,
+      "base": 272696996593664,
+      "name": "pcw.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\pcw.sys",
+      "size": 81920
+    },
+    {
+      "offset": 145201666814400,
+      "base": 272696996724736,
+      "name": "sacdrv.sys",
+      "path": "\\SystemRoot\\system32\\DRIVERS\\sacdrv.sys",
+      "size": 122880
+    },
+    {
+      "offset": 145201666815312,
+      "base": 272696996855808,
+      "name": "NETIO.SYS",
+      "path": "\\SystemRoot\\system32\\DRIVERS\\NETIO.SYS",
+      "size": 638976
+    },
+    {
+      "offset": 145201666814832,
+      "base": 272696997511168,
+      "name": "NDIS.SYS",
+      "path": "\\SystemRoot\\system32\\DRIVERS\\NDIS.SYS",
+      "size": 1503232
+    },
+    {
+      "offset": 145201666815776,
+      "base": 272696999018496,
+      "name": "vdrvroot.sys",
+      "path": null,
+      "size": 86016
+    },
+    {
+      "offset": 145201666816208,
+      "base": 272696999149568,
+      "name": "ucx01000.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\ucx01000.sys",
+      "size": 278528
+    },
+    {
+      "offset": 145201666912752,
+      "base": 272696999477248,
+      "name": "pdc.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\pdc.sys",
+      "size": 192512
+    },
+    {
+      "offset": 145201666914416,
+      "base": 272696999673856,
+      "name": "CEA.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\CEA.sys",
+      "size": 102400
+    },
+    {
+      "offset": 145201666912336,
+      "base": 272696999804928,
+      "name": "partmgr.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\partmgr.sys",
+      "size": 200704
+    },
+    {
+      "offset": 145201666816656,
+      "base": 272697000067072,
+      "name": "spaceport.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\spaceport.sys",
+      "size": 700416
+    },
+    {
+      "offset": 145201666913168,
+      "base": 272697000787968,
+      "name": "volmgr.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\volmgr.sys",
+      "size": 102400
+    },
+    {
+      "offset": 145201666817120,
+      "base": 272697000919040,
+      "name": "sdbus.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\sdbus.sys",
+      "size": 331776
+    },
+    {
+      "offset": 145201666817568,
+      "base": 272697001312256,
+      "name": "volmgrx.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\volmgrx.sys",
+      "size": 405504
+    },
+    {
+      "offset": 145201666818064,
+      "base": 272697001771008,
+      "name": "vmbus.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\vmbus.sys",
+      "size": 204800
+    },
+    {
+      "offset": 145201666919024,
+      "base": 272697002033152,
+      "name": "hvsocket.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\hvsocket.sys",
+      "size": 172032
+    },
+    {
+      "offset": 145201666917728,
+      "base": 272697002229760,
+      "name": "vmbkmcl.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\vmbkmcl.sys",
+      "size": 143360
+    },
+    {
+      "offset": 145201666915248,
+      "base": 272697002426368,
+      "name": "winhv.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\winhv.sys",
+      "size": 77824
+    },
+    {
+      "offset": 145201666919888,
+      "base": 272697002557440,
+      "name": "urscx01000.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\urscx01000.sys",
+      "size": 98304
+    },
+    {
+      "offset": 145201666914832,
+      "base": 272697002688512,
+      "name": "mountmgr.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\mountmgr.sys",
+      "size": 122880
+    },
+    {
+      "offset": 145201666916432,
+      "base": 272697002819584,
+      "name": "EhStorClass.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\EhStorClass.sys",
+      "size": 114688
+    },
+    {
+      "offset": 145201666915664,
+      "base": 272697002950656,
+      "name": "fileinfo.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\fileinfo.sys",
+      "size": 106496
+    },
+    {
+      "offset": 145201666914000,
+      "base": 272697003081728,
+      "name": "Wof.sys",
+      "path": "\\SystemRoot\\System32\\Drivers\\Wof.sys",
+      "size": 262144
+    },
+    {
+      "offset": 145201666918592,
+      "base": 272697003409408,
+      "name": "WdFilter.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\WdFilter.sys",
+      "size": 368640
+    },
+    {
+      "offset": 145201666909600,
+      "base": 272697003802624,
+      "name": "Ntfs.sys",
+      "path": "\\SystemRoot\\System32\\Drivers\\Ntfs.sys",
+      "size": 2973696
+    },
+    {
+      "offset": 145201666913584,
+      "base": 272697006817280,
+      "name": "usbccgp.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\usbccgp.sys",
+      "size": 212992
+    },
+    {
+      "offset": 145201666923856,
+      "base": 272697007079424,
+      "name": "USBD.SYS",
+      "path": "\\SystemRoot\\System32\\drivers\\USBD.SYS",
+      "size": 57344
+    },
+    {
+      "offset": 145201666918160,
+      "base": 272697007144960,
+      "name": "urschipidea.sys",
+      "path": "\\SystemRoot\\System32\\DriverStore\\FileRepository\\urschipidea.inf_amd64_78ad1c14e33df968\\urschipidea.sys",
+      "size": 53248
+    },
+    {
+      "offset": 145201666925520,
+      "base": 272697007210496,
+      "name": "storvsc.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\storvsc.sys",
+      "size": 61440
+    },
+    {
+      "offset": 145201666818512,
+      "base": 272697007276032,
+      "name": "storport.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\storport.sys",
+      "size": 741376
+    },
+    {
+      "offset": 145201666920944,
+      "base": 272697008062464,
+      "name": "usbehci.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\usbehci.sys",
+      "size": 106496
+    },
+    {
+      "offset": 145201666919456,
+      "base": 272697008193536,
+      "name": "USBPORT.SYS",
+      "path": "\\SystemRoot\\System32\\drivers\\USBPORT.SYS",
+      "size": 495616
+    },
+    {
+      "offset": 145201666916864,
+      "base": 272697008717824,
+      "name": "usbhub.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\usbhub.sys",
+      "size": 544768
+    },
+    {
+      "offset": 145201666818976,
+      "base": 272697009307648,
+      "name": "UsbHub3.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\UsbHub3.sys",
+      "size": 667648
+    },
+    {
+      "offset": 145201666926352,
+      "base": 272697010028544,
+      "name": "Fs_Rec.sys",
+      "path": "\\SystemRoot\\System32\\Drivers\\Fs_Rec.sys",
+      "size": 53248
+    },
+    {
+      "offset": 145201666926768,
+      "base": 272697010094080,
+      "name": "ksecpkg.sys",
+      "path": "\\SystemRoot\\System32\\Drivers\\ksecpkg.sys",
+      "size": 208896
+    },
+    {
+      "offset": 145201666819440,
+      "base": 272697010356224,
+      "name": "tcpip.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\tcpip.sys",
+      "size": 3059712
+    },
+    {
+      "offset": 145201666917296,
+      "base": 272697013436416,
+      "name": "fwpkclnt.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\fwpkclnt.sys",
+      "size": 520192
+    },
+    {
+      "offset": 145201666927184,
+      "base": 272697013960704,
+      "name": "wfplwfs.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\wfplwfs.sys",
+      "size": 196608
+    },
+    {
+      "offset": 145201666819984,
+      "base": 272697014222848,
+      "name": "fvevol.sys",
+      "path": "\\SystemRoot\\System32\\DRIVERS\\fvevol.sys",
+      "size": 831488
+    },
+    {
+      "offset": 145201666921360,
+      "base": 272697015074816,
+      "name": "volume.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\volume.sys",
+      "size": 45056
+    },
+    {
+      "offset": 145201666935200,
+      "base": 272697015140352,
+      "name": "volsnap.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\volsnap.sys",
+      "size": 446464
+    },
+    {
+      "offset": 145201666820448,
+      "base": 272697015599104,
+      "name": "USBXHCI.SYS",
+      "path": "\\SystemRoot\\System32\\drivers\\USBXHCI.SYS",
+      "size": 643072
+    },
+    {
+      "offset": 145201666924688,
+      "base": 272697016254464,
+      "name": "USBSTOR.SYS",
+      "path": "\\SystemRoot\\System32\\drivers\\USBSTOR.SYS",
+      "size": 155648
+    },
+    {
+      "offset": 145201666927600,
+      "base": 272697016451072,
+      "name": "uaspstor.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\uaspstor.sys",
+      "size": 102400
+    },
+    {
+      "offset": 145201666925104,
+      "base": 272697016582144,
+      "name": "sdstor.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\sdstor.sys",
+      "size": 122880
+    },
+    {
+      "offset": 145201666931744,
+      "base": 272697016713216,
+      "name": "rdyboost.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\rdyboost.sys",
+      "size": 327680
+    },
+    {
+      "offset": 145201666925936,
+      "base": 272697017106432,
+      "name": "mup.sys",
+      "path": "\\SystemRoot\\System32\\Drivers\\mup.sys",
+      "size": 155648
+    },
+    {
+      "offset": 145201666928016,
+      "base": 272697017303040,
+      "name": "iorate.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\iorate.sys",
+      "size": 73728
+    },
+    {
+      "offset": 145201666921776,
+      "base": 272697017565184,
+      "name": "disk.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\disk.sys",
+      "size": 118784
+    },
+    {
+      "offset": 145201666930448,
+      "base": 272697017696256,
+      "name": "CLASSPNP.SYS",
+      "path": "\\SystemRoot\\System32\\drivers\\CLASSPNP.SYS",
+      "size": 466944
+    },
+    {
+      "offset": 145201678766992,
+      "base": 272697028247552,
+      "name": "crashdmp.sys",
+      "path": "\\SystemRoot\\System32\\Drivers\\crashdmp.sys",
+      "size": 122880
+    },
+    {
+      "offset": 145201759762624,
+      "base": 272697028378624,
+      "name": "srvnet.sys",
+      "path": "\\SystemRoot\\System32\\DRIVERS\\srvnet.sys",
+      "size": 352256
+    },
+    {
+      "offset": 145201760553904,
+      "base": 272697028771840,
+      "name": "WdNisDrv.sys",
+      "path": "\\SystemRoot\\system32\\Drivers\\WdNisDrv.sys",
+      "size": 73728
+    },
+    {
+      "offset": 145201680969808,
+      "base": 272697029099520,
+      "name": "cdrom.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\cdrom.sys",
+      "size": 196608
+    },
+    {
+      "offset": 145201680216144,
+      "base": 272697029361664,
+      "name": "filecrypt.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\filecrypt.sys",
+      "size": 86016
+    },
+    {
+      "offset": 145201680971472,
+      "base": 272697029492736,
+      "name": "tbs.sys",
+      "path": null,
+      "size": 57344
+    },
+    {
+      "offset": 145201676476800,
+      "base": 272697029558272,
+      "name": "Null.SYS",
+      "path": "\\SystemRoot\\System32\\Drivers\\Null.SYS",
+      "size": 40960
+    },
+    {
+      "offset": 145201676474800,
+      "base": 272697029623808,
+      "name": "Beep.SYS",
+      "path": "\\SystemRoot\\System32\\Drivers\\Beep.SYS",
+      "size": 40960
+    },
+    {
+      "offset": 145201680428352,
+      "base": 272697029689344,
+      "name": "dxgkrnl.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\dxgkrnl.sys",
+      "size": 3842048
+    },
+    {
+      "offset": 145201680970224,
+      "base": 272697033555968,
+      "name": "watchdog.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\watchdog.sys",
+      "size": 98304
+    },
+    {
+      "offset": 145201680221328,
+      "base": 272697033687040,
+      "name": "BasicDisplay.sys",
+      "path": "\\SystemRoot\\System32\\DriverStore\\FileRepository\\basicdisplay.inf_amd64_19e58b6267591a82\\BasicDisplay.sys",
+      "size": 90112
+    },
+    {
+      "offset": 145201680222192,
+      "base": 272697033818112,
+      "name": "BasicRender.sys",
+      "path": "\\SystemRoot\\System32\\DriverStore\\FileRepository\\basicrender.inf_amd64_d3f5994a67770b50\\BasicRender.sys",
+      "size": 69632
+    },
+    {
+      "offset": 145201680975216,
+      "base": 272697033949184,
+      "name": "Npfs.SYS",
+      "path": null,
+      "size": 114688
+    },
+    {
+      "offset": 145201680976880,
+      "base": 272697034080256,
+      "name": "Msfs.SYS",
+      "path": "\\SystemRoot\\System32\\Drivers\\Msfs.SYS",
+      "size": 69632
+    },
+    {
+      "offset": 145201680976048,
+      "base": 272697034211328,
+      "name": "CimFS.SYS",
+      "path": "\\SystemRoot\\System32\\Drivers\\CimFS.SYS",
+      "size": 122880
+    },
+    {
+      "offset": 145201680974800,
+      "base": 272697034342400,
+      "name": "tdx.sys",
+      "path": null,
+      "size": 139264
+    },
+    {
+      "offset": 145201678768240,
+      "base": 272697034539008,
+      "name": "TDI.SYS",
+      "path": "\\SystemRoot\\system32\\DRIVERS\\TDI.SYS",
+      "size": 65536
+    },
+    {
+      "offset": 145201680219600,
+      "base": 272697034670080,
+      "name": "netbt.sys",
+      "path": "\\SystemRoot\\System32\\DRIVERS\\netbt.sys",
+      "size": 376832
+    },
+    {
+      "offset": 145201680221760,
+      "base": 272697035063296,
+      "name": "afunix.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\afunix.sys",
+      "size": 81920
+    },
+    {
+      "offset": 145201676859408,
+      "base": 272697035194368,
+      "name": "afd.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\afd.sys",
+      "size": 684032
+    },
+    {
+      "offset": 145201680398864,
+      "base": 272697035915264,
+      "name": "vwififlt.sys",
+      "path": null,
+      "size": 106496
+    },
+    {
+      "offset": 145201680402608,
+      "base": 272697036046336,
+      "name": "pacer.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\pacer.sys",
+      "size": 176128
+    },
+    {
+      "offset": 145201680398448,
+      "base": 272697036242944,
+      "name": "ndiscap.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\ndiscap.sys",
+      "size": 81920
+    },
+    {
+      "offset": 145201680217440,
+      "base": 272697051316224,
+      "name": "rdbss.sys",
+      "path": "\\SystemRoot\\system32\\DRIVERS\\rdbss.sys",
+      "size": 503808
+    },
+    {
+      "offset": 145201680217872,
+      "base": 272697051840512,
+      "name": "csc.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\csc.sys",
+      "size": 618496
+    },
+    {
+      "offset": 145201680397200,
+      "base": 272697052495872,
+      "name": "nsiproxy.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\nsiproxy.sys",
+      "size": 73728
+    },
+    {
+      "offset": 145201680218304,
+      "base": 272697052626944,
+      "name": "npsvctrig.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\npsvctrig.sys",
+      "size": 57344
+    },
+    {
+      "offset": 145201680401360,
+      "base": 272697052692480,
+      "name": "mssmbios.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\mssmbios.sys",
+      "size": 65536
+    },
+    {
+      "offset": 145201680397616,
+      "base": 272697052823552,
+      "name": "gpuenergydrv.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\gpuenergydrv.sys",
+      "size": 40960
+    },
+    {
+      "offset": 145201680403856,
+      "base": 272697052889088,
+      "name": "dfsc.sys",
+      "path": "\\SystemRoot\\System32\\Drivers\\dfsc.sys",
+      "size": 180224
+    },
+    {
+      "offset": 145201760555568,
+      "base": 272697053085696,
+      "name": "condrv.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\condrv.sys",
+      "size": 73728
+    },
+    {
+      "offset": 145201680220464,
+      "base": 272697053216768,
+      "name": "fastfat.SYS",
+      "path": "\\SystemRoot\\System32\\Drivers\\fastfat.SYS",
+      "size": 442368
+    },
+    {
+      "offset": 145201675461936,
+      "base": 272697053675520,
+      "name": "bam.sys",
+      "path": null,
+      "size": 94208
+    },
+    {
+      "offset": 145201680218736,
+      "base": 272697053806592,
+      "name": "ahcache.sys",
+      "path": "\\SystemRoot\\system32\\DRIVERS\\ahcache.sys",
+      "size": 335872
+    },
+    {
+      "offset": 145201681814240,
+      "base": 272697054199808,
+      "name": "CompositeBus.sys",
+      "path": "\\SystemRoot\\System32\\DriverStore\\FileRepository\\compositebus.inf_amd64_7500cffa210c6946\\CompositeBus.sys",
+      "size": 73728
+    },
+    {
+      "offset": 145201675464016,
+      "base": 272697054330880,
+      "name": "kdnic.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\kdnic.sys",
+      "size": 53248
+    },
+    {
+      "offset": 145201680971056,
+      "base": 272697054396416,
+      "name": "umbus.sys",
+      "path": "\\SystemRoot\\System32\\DriverStore\\FileRepository\\umbus.inf_amd64_b78a9c5b6fd62c27\\umbus.sys",
+      "size": 86016
+    },
+    {
+      "offset": 145201680975632,
+      "base": 272697054527488,
+      "name": "dmvsc.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\dmvsc.sys",
+      "size": 81920
+    },
+    {
+      "offset": 145201680977296,
+      "base": 272697054658560,
+      "name": "VMBusHID.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\VMBusHID.sys",
+      "size": 57344
+    },
+    {
+      "offset": 145201681810784,
+      "base": 272697054724096,
+      "name": "HIDCLASS.SYS",
+      "path": "\\SystemRoot\\System32\\drivers\\HIDCLASS.SYS",
+      "size": 266240
+    },
+    {
+      "offset": 145201680972304,
+      "base": 272697055051776,
+      "name": "HIDPARSE.SYS",
+      "path": "\\SystemRoot\\System32\\drivers\\HIDPARSE.SYS",
+      "size": 77824
+    },
+    {
+      "offset": 145201680401776,
+      "base": 272697055182848,
+      "name": "hyperkbd.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\hyperkbd.sys",
+      "size": 49152
+    },
+    {
+      "offset": 145201680399280,
+      "base": 272697055248384,
+      "name": "kbdclass.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\kbdclass.sys",
+      "size": 81920
+    },
+    {
+      "offset": 145201681810352,
+      "base": 272697055379456,
+      "name": "HyperVideo.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\HyperVideo.sys",
+      "size": 65536
+    },
+    {
+      "offset": 145201681809920,
+      "base": 272697055510528,
+      "name": "netvsc.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\netvsc.sys",
+      "size": 311296
+    },
+    {
+      "offset": 145201682514416,
+      "base": 272697055838208,
+      "name": "tsusbhub.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\tsusbhub.sys",
+      "size": 159744
+    },
+    {
+      "offset": 145201681811216,
+      "base": 272697056034816,
+      "name": "vmgencounter.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\vmgencounter.sys",
+      "size": 45056
+    },
+    {
+      "offset": 145201682826816,
+      "base": 272697056100352,
+      "name": "intelppm.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\intelppm.sys",
+      "size": 266240
+    },
+    {
+      "offset": 145201682827680,
+      "base": 272697056428032,
+      "name": "NdisVirtualBus.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\NdisVirtualBus.sys",
+      "size": 53248
+    },
+    {
+      "offset": 145201680396784,
+      "base": 272697056493568,
+      "name": "swenum.sys",
+      "path": "\\SystemRoot\\System32\\DriverStore\\FileRepository\\swenum.inf_amd64_16a14542b63c02af\\swenum.sys",
+      "size": 49152
+    },
+    {
+      "offset": 145201682825952,
+      "base": 272697056559104,
+      "name": "ks.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\ks.sys",
+      "size": 491520
+    },
+    {
+      "offset": 145201675464848,
+      "base": 272697057083392,
+      "name": "rdpbus.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\rdpbus.sys",
+      "size": 57344
+    },
+    {
+      "offset": 145201675463600,
+      "base": 272697057148928,
+      "name": "mouhid.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\mouhid.sys",
+      "size": 65536
+    },
+    {
+      "offset": 145201675460688,
+      "base": 272697057280000,
+      "name": "mouclass.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\mouclass.sys",
+      "size": 77824
+    },
+    {
+      "offset": 145201682827248,
+      "base": 272697057476608,
+      "name": "dump_storport.sys",
+      "path": "\\SystemRoot\\System32\\Drivers\\dump_diskdump.sys",
+      "size": 61440
+    },
+    {
+      "offset": 145201682823360,
+      "base": 272697057607680,
+      "name": "dump_storvsc.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\dump_storvsc.sys",
+      "size": 61440
+    },
+    {
+      "offset": 145201682821632,
+      "base": 272697057673216,
+      "name": "dump_vmbkmcl.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\dump_vmbkmcl.sys",
+      "size": 143360
+    },
+    {
+      "offset": 145201682822064,
+      "base": 272697058000896,
+      "name": "dump_dumpfve.sys",
+      "path": "\\SystemRoot\\System32\\Drivers\\dump_dumpfve.sys",
+      "size": 118784
+    },
+    {
+      "offset": 145201682876112,
+      "base": 272697058131968,
+      "name": "monitor.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\monitor.sys",
+      "size": 110592
+    },
+    {
+      "offset": 145201683527248,
+      "base": 272697058263040,
+      "name": "dxgmms2.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\dxgmms2.sys",
+      "size": 913408
+    },
+    {
+      "offset": 145201682876528,
+      "base": 272697059180544,
+      "name": "vmgid.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\vmgid.sys",
+      "size": 45056
+    },
+    {
+      "offset": 145201677792400,
+      "base": 272697059246080,
+      "name": "luafv.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\luafv.sys",
+      "size": 184320
+    },
+    {
+      "offset": 145201682876944,
+      "base": 272697059442688,
+      "name": "wcifs.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\wcifs.sys",
+      "size": 225280
+    },
+    {
+      "offset": 145201677793696,
+      "base": 272697059704832,
+      "name": "cldflt.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\cldflt.sys",
+      "size": 536576
+    },
+    {
+      "offset": 145201677788944,
+      "base": 272697060294656,
+      "name": "storqosflt.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\storqosflt.sys",
+      "size": 106496
+    },
+    {
+      "offset": 145201682880272,
+      "base": 272697060425728,
+      "name": "UCPD.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\UCPD.sys",
+      "size": 86016
+    },
+    {
+      "offset": 145201682879856,
+      "base": 272697060556800,
+      "name": "bindflt.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\bindflt.sys",
+      "size": 163840
+    },
+    {
+      "offset": 145201682880688,
+      "base": 272697060753408,
+      "name": "lltdio.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\lltdio.sys",
+      "size": 98304
+    },
+    {
+      "offset": 145201682881520,
+      "base": 272697060884480,
+      "name": "mslldp.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\mslldp.sys",
+      "size": 98304
+    },
+    {
+      "offset": 145201680973968,
+      "base": 272697061015552,
+      "name": "rspndr.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\rspndr.sys",
+      "size": 110592
+    },
+    {
+      "offset": 145201758044240,
+      "base": 272697061146624,
+      "name": "msquic.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\msquic.sys",
+      "size": 352256
+    },
+    {
+      "offset": 145201678854096,
+      "base": 272697061539840,
+      "name": "HTTP.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\HTTP.sys",
+      "size": 1605632
+    },
+    {
+      "offset": 145201758048560,
+      "base": 272697063178240,
+      "name": "rdpvideominiport.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\rdpvideominiport.sys",
+      "size": 53248
+    },
+    {
+      "offset": 145201758050288,
+      "base": 272697063243776,
+      "name": "bowser.sys",
+      "path": "\\SystemRoot\\system32\\DRIVERS\\bowser.sys",
+      "size": 151552
+    },
+    {
+      "offset": 145201682519408,
+      "base": 272697063440384,
+      "name": "mpsdrv.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\mpsdrv.sys",
+      "size": 106496
+    },
+    {
+      "offset": 145201755275344,
+      "base": 272697063571456,
+      "name": "mrxsmb.sys",
+      "path": "\\SystemRoot\\system32\\DRIVERS\\mrxsmb.sys",
+      "size": 606208
+    },
+    {
+      "offset": 145201758051152,
+      "base": 272697064226816,
+      "name": "mrxsmb20.sys",
+      "path": "\\SystemRoot\\system32\\DRIVERS\\mrxsmb20.sys",
+      "size": 282624
+    },
+    {
+      "offset": 145201759761760,
+      "base": 272697064554496,
+      "name": "mmcss.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\mmcss.sys",
+      "size": 81920
+    },
+    {
+      "offset": 145201760557232,
+      "base": 272697064685568,
+      "name": "terminpt.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\terminpt.sys",
+      "size": 61440
+    },
+    {
+      "offset": 145201680396368,
+      "base": 272697064751104,
+      "name": "netbios.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\netbios.sys",
+      "size": 81920
+    },
+    {
+      "offset": 145201680216576,
+      "base": 272697064882176,
+      "name": "Vid.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\Vid.sys",
+      "size": 659456
+    },
+    {
+      "offset": 145201680217008,
+      "base": 272697065603072,
+      "name": "winhvr.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\winhvr.sys",
+      "size": 139264
+    },
+    {
+      "offset": 145201682521488,
+      "base": 272697065799680,
+      "name": "Ndu.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\Ndu.sys",
+      "size": 159744
+    },
+    {
+      "offset": 145201759763920,
+      "base": 272697334431744,
+      "name": "srv2.sys",
+      "path": "\\SystemRoot\\System32\\DRIVERS\\srv2.sys",
+      "size": 819200
+    },
+    {
+      "offset": 145201760551408,
+      "base": 272697335283712,
+      "name": "rdpdr.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\rdpdr.sys",
+      "size": 192512
+    },
+    {
+      "offset": 145201760822816,
+      "base": 272697335480320,
+      "name": "peauth.sys",
+      "path": "\\SystemRoot\\system32\\drivers\\peauth.sys",
+      "size": 876544
+    },
+    {
+      "offset": 145201760556816,
+      "base": 272697336397824,
+      "name": "tcpipreg.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\tcpipreg.sys",
+      "size": 86016
+    },
+    {
+      "offset": 145201763927648,
+      "base": 272698019151872,
+      "name": "WUDFRd.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\WUDFRd.sys",
+      "size": 344064
+    },
+    {
+      "offset": 145201769990352,
+      "base": 272698019545088,
+      "name": "IndirectKmd.sys",
+      "path": "\\SystemRoot\\System32\\drivers\\IndirectKmd.sys",
+      "size": 73728
+    }
+  ]
+}

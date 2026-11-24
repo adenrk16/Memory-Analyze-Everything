@@ -1,0 +1,132 @@
+{
+  "source": "Volatility 2.6.1 dlllist --profile=Win10x64_15063 --pid=716",
+  "image": "OSForensics Windows 10 build 15063.786",
+  "pid": 716,
+  "modules": [
+    {
+      "dll_base": 140699207794688,
+      "size_of_image": 536576,
+      "full_name": "C:\\WINDOWS\\system32\\services.exe"
+    },
+    {
+      "dll_base": 140710268305408,
+      "size_of_image": 1945600,
+      "full_name": "C:\\WINDOWS\\SYSTEM32\\ntdll.dll"
+    },
+    {
+      "dll_base": 140710234554368,
+      "size_of_image": 712704,
+      "full_name": "C:\\WINDOWS\\System32\\KERNEL32.DLL"
+    },
+    {
+      "dll_base": 140710206570496,
+      "size_of_image": 2396160,
+      "full_name": "C:\\WINDOWS\\System32\\KERNELBASE.dll"
+    },
+    {
+      "dll_base": 140710223740928,
+      "size_of_image": 1200128,
+      "full_name": "C:\\WINDOWS\\System32\\RPCRT4.dll"
+    },
+    {
+      "dll_base": 140710259392512,
+      "size_of_image": 364544,
+      "full_name": "C:\\WINDOWS\\System32\\sechost.dll"
+    },
+    {
+      "dll_base": 140710203817984,
+      "size_of_image": 98304,
+      "full_name": "C:\\WINDOWS\\SYSTEM32\\EventAggregation.dll"
+    },
+    {
+      "dll_base": 140710222561280,
+      "size_of_image": 1007616,
+      "full_name": "C:\\WINDOWS\\System32\\ucrtbase.dll"
+    },
+    {
+      "dll_base": 140710192349184,
+      "size_of_image": 524288,
+      "full_name": "C:\\WINDOWS\\SYSTEM32\\scesrv.dll"
+    },
+    {
+      "dll_base": 140710225969152,
+      "size_of_image": 643072,
+      "full_name": "C:\\WINDOWS\\System32\\msvcrt.dll"
+    },
+    {
+      "dll_base": 140710204997632,
+      "size_of_image": 196608,
+      "full_name": "C:\\WINDOWS\\system32\\sspicli.dll"
+    },
+    {
+      "dll_base": 140710192021504,
+      "size_of_image": 294912,
+      "full_name": "C:\\WINDOWS\\system32\\AUTHZ.dll"
+    },
+    {
+      "dll_base": 140710212796416,
+      "size_of_image": 434176,
+      "full_name": "C:\\WINDOWS\\System32\\bcryptPrimitives.dll"
+    },
+    {
+      "dll_base": 140710206308352,
+      "size_of_image": 86016,
+      "full_name": "C:\\WINDOWS\\System32\\profapi.dll"
+    },
+    {
+      "dll_base": 140710179897344,
+      "size_of_image": 118784,
+      "full_name": "C:\\WINDOWS\\SYSTEM32\\rmclient.dll"
+    },
+    {
+      "dll_base": 140710260178944,
+      "size_of_image": 3117056,
+      "full_name": "C:\\WINDOWS\\System32\\combase.dll"
+    },
+    {
+      "dll_base": 140710265225216,
+      "size_of_image": 659456,
+      "full_name": "C:\\WINDOWS\\System32\\advapi32.dll"
+    },
+    {
+      "dll_base": 140710179831808,
+      "size_of_image": 32768,
+      "full_name": "C:\\WINDOWS\\SYSTEM32\\DABAPI.dll"
+    },
+    {
+      "dll_base": 140710206177280,
+      "size_of_image": 69632,
+      "full_name": "C:\\WINDOWS\\System32\\kernel.appcore.dll"
+    },
+    {
+      "dll_base": 140710179307520,
+      "size_of_image": 516096,
+      "full_name": "C:\\WINDOWS\\system32\\apphelp.dll"
+    },
+    {
+      "dll_base": 140710090375168,
+      "size_of_image": 114688,
+      "full_name": "C:\\WINDOWS\\SYSTEM32\\spinf.dll"
+    },
+    {
+      "dll_base": 140710225510400,
+      "size_of_image": 442368,
+      "full_name": "C:\\WINDOWS\\System32\\WS2_32.dll"
+    },
+    {
+      "dll_base": 140710198181888,
+      "size_of_image": 376832,
+      "full_name": "C:\\WINDOWS\\system32\\mswsock.dll"
+    },
+    {
+      "dll_base": 140710030671872,
+      "size_of_image": 155648,
+      "full_name": "C:\\WINDOWS\\SYSTEM32\\srvcli.dll"
+    },
+    {
+      "dll_base": 140710135726080,
+      "size_of_image": 86016,
+      "full_name": "C:\\WINDOWS\\SYSTEM32\\usermgrcli.dll"
+    }
+  ]
+}

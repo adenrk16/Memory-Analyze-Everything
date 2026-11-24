@@ -1,0 +1,8 @@
+{
+  "reference": "Volatility 2.6.1 shutdowntime on Challenge.raw",
+  "control_set": "ControlSet001",
+  "registry_key_path": "ControlSet001\\Control\\Windows",
+  "value_name": "ShutdownTime",
+  "value_type": "REG_BINARY",
+  "timestamp": "2019-08-19 14:39:54 UTC+0000"
+}

@@ -1,0 +1,7 @@
+{
+  "source": "Volatility 2.6.1 cmdline --profile=Win10x64_15063 --pid=716",
+  "image": "OSForensics Windows 10 build 15063.786",
+  "pid": 716,
+  "image_name": "services.exe",
+  "command_line": "C:\\WINDOWS\\system32\\services.exe"
+}

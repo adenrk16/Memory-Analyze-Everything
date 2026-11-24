@@ -1,0 +1,740 @@
+{
+  "reference": "Volatility 2.6.1 linux_lsof",
+  "records": [
+    {
+      "comm": "udevd",
+      "pid": 776,
+      "fd": 0,
+      "path": "/dev/null",
+      "task_kernel_virtual_address": 3477525920
+    },
+    {
+      "comm": "udevd",
+      "pid": 776,
+      "fd": 1,
+      "path": "/dev/null",
+      "task_kernel_virtual_address": 3477525920
+    },
+    {
+      "comm": "udevd",
+      "pid": 776,
+      "fd": 2,
+      "path": "/dev/null",
+      "task_kernel_virtual_address": 3477525920
+    },
+    {
+      "comm": "udevd",
+      "pid": 776,
+      "fd": 3,
+      "path": "/",
+      "task_kernel_virtual_address": 3477525920
+    },
+    {
+      "comm": "udevd",
+      "pid": 776,
+      "fd": 4,
+      "path": "socket:[2190]",
+      "task_kernel_virtual_address": 3477525920
+    },
+    {
+      "comm": "udevd",
+      "pid": 776,
+      "fd": 5,
+      "path": "socket:[2191]",
+      "task_kernel_virtual_address": 3477525920
+    },
+    {
+      "comm": "udevd",
+      "pid": 776,
+      "fd": 6,
+      "path": "pipe:[2192]",
+      "task_kernel_virtual_address": 3477525920
+    },
+    {
+      "comm": "udevd",
+      "pid": 776,
+      "fd": 7,
+      "path": "pipe:[2192]",
+      "task_kernel_virtual_address": 3477525920
+    },
+    {
+      "comm": "portmap",
+      "pid": 1429,
+      "fd": 0,
+      "path": "/dev/null",
+      "task_kernel_virtual_address": 3466040992
+    },
+    {
+      "comm": "portmap",
+      "pid": 1429,
+      "fd": 1,
+      "path": "/dev/null",
+      "task_kernel_virtual_address": 3466040992
+    },
+    {
+      "comm": "portmap",
+      "pid": 1429,
+      "fd": 2,
+      "path": "/dev/null",
+      "task_kernel_virtual_address": 3466040992
+    },
+    {
+      "comm": "portmap",
+      "pid": 1429,
+      "fd": 3,
+      "path": "/var/run/portmap.pid",
+      "task_kernel_virtual_address": 3466040992
+    },
+    {
+      "comm": "portmap",
+      "pid": 1429,
+      "fd": 4,
+      "path": "socket:[4089]",
+      "task_kernel_virtual_address": 3466040992
+    },
+    {
+      "comm": "portmap",
+      "pid": 1429,
+      "fd": 5,
+      "path": "socket:[4090]",
+      "task_kernel_virtual_address": 3466040992
+    },
+    {
+      "comm": "portmap",
+      "pid": 1429,
+      "fd": 6,
+      "path": "/var/run/portmap_mapping",
+      "task_kernel_virtual_address": 3466040992
+    },
+    {
+      "comm": "rpc.statd",
+      "pid": 1441,
+      "fd": 0,
+      "path": "/dev/null",
+      "task_kernel_virtual_address": 3466017536
+    },
+    {
+      "comm": "rpc.statd",
+      "pid": 1441,
+      "fd": 1,
+      "path": "/dev/null",
+      "task_kernel_virtual_address": 3466017536
+    },
+    {
+      "comm": "rpc.statd",
+      "pid": 1441,
+      "fd": 2,
+      "path": "/dev/null",
+      "task_kernel_virtual_address": 3466017536
+    },
+    {
+      "comm": "rpc.statd",
+      "pid": 1441,
+      "fd": 4,
+      "path": "pipe:[4110]",
+      "task_kernel_virtual_address": 3466017536
+    },
+    {
+      "comm": "rpc.statd",
+      "pid": 1441,
+      "fd": 5,
+      "path": "socket:[4128]",
+      "task_kernel_virtual_address": 3466017536
+    },
+    {
+      "comm": "rpc.statd",
+      "pid": 1441,
+      "fd": 6,
+      "path": "/var/run/rpc.statd.pid",
+      "task_kernel_virtual_address": 3466017536
+    },
+    {
+      "comm": "rpc.statd",
+      "pid": 1441,
+      "fd": 7,
+      "path": "socket:[4136]",
+      "task_kernel_virtual_address": 3466017536
+    },
+    {
+      "comm": "rpc.statd",
+      "pid": 1441,
+      "fd": 8,
+      "path": "socket:[4139]",
+      "task_kernel_virtual_address": 3466017536
+    },
+    {
+      "comm": "dhclient3",
+      "pid": 1624,
+      "fd": 0,
+      "path": "/dev/null",
+      "task_kernel_virtual_address": 3477457152
+    },
+    {
+      "comm": "dhclient3",
+      "pid": 1624,
+      "fd": 1,
+      "path": "/dev/null",
+      "task_kernel_virtual_address": 3477457152
+    },
+    {
+      "comm": "dhclient3",
+      "pid": 1624,
+      "fd": 2,
+      "path": "/dev/null",
+      "task_kernel_virtual_address": 3477457152
+    },
+    {
+      "comm": "dhclient3",
+      "pid": 1624,
+      "fd": 3,
+      "path": "/var/lib/dhcp3/dhclient.eth0.leases",
+      "task_kernel_virtual_address": 3477457152
+    },
+    {
+      "comm": "dhclient3",
+      "pid": 1624,
+      "fd": 4,
+      "path": "socket:[4183]",
+      "task_kernel_virtual_address": 3477457152
+    },
+    {
+      "comm": "dhclient3",
+      "pid": 1624,
+      "fd": 5,
+      "path": "socket:[4180]",
+      "task_kernel_virtual_address": 3477457152
+    },
+    {
+      "comm": "dhclient3",
+      "pid": 1624,
+      "fd": 6,
+      "path": "socket:[5069]",
+      "task_kernel_virtual_address": 3477457152
+    },
+    {
+      "comm": "rsyslogd",
+      "pid": 1661,
+      "fd": 0,
+      "path": "socket:[4617]",
+      "task_kernel_virtual_address": 3466012256
+    },
+    {
+      "comm": "rsyslogd",
+      "pid": 1661,
+      "fd": 1,
+      "path": "/var/log/auth.log",
+      "task_kernel_virtual_address": 3466012256
+    },
+    {
+      "comm": "rsyslogd",
+      "pid": 1661,
+      "fd": 2,
+      "path": "/var/log/syslog",
+      "task_kernel_virtual_address": 3466012256
+    },
+    {
+      "comm": "rsyslogd",
+      "pid": 1661,
+      "fd": 3,
+      "path": "/var/log/daemon.log",
+      "task_kernel_virtual_address": 3466012256
+    },
+    {
+      "comm": "rsyslogd",
+      "pid": 1661,
+      "fd": 4,
+      "path": "/var/log/kern.log",
+      "task_kernel_virtual_address": 3466012256
+    },
+    {
+      "comm": "rsyslogd",
+      "pid": 1661,
+      "fd": 5,
+      "path": "/var/log/lpr.log",
+      "task_kernel_virtual_address": 3466012256
+    },
+    {
+      "comm": "rsyslogd",
+      "pid": 1661,
+      "fd": 6,
+      "path": "/var/log/mail.log",
+      "task_kernel_virtual_address": 3466012256
+    },
+    {
+      "comm": "rsyslogd",
+      "pid": 1661,
+      "fd": 7,
+      "path": "/var/log/user.log",
+      "task_kernel_virtual_address": 3466012256
+    },
+    {
+      "comm": "rsyslogd",
+      "pid": 1661,
+      "fd": 8,
+      "path": "/var/log/mail.info",
+      "task_kernel_virtual_address": 3466012256
+    },
+    {
+      "comm": "rsyslogd",
+      "pid": 1661,
+      "fd": 9,
+      "path": "/var/log/mail.warn",
+      "task_kernel_virtual_address": 3466012256
+    },
+    {
+      "comm": "rsyslogd",
+      "pid": 1661,
+      "fd": 10,
+      "path": "/var/log/mail.err",
+      "task_kernel_virtual_address": 3466012256
+    },
+    {
+      "comm": "rsyslogd",
+      "pid": 1661,
+      "fd": 11,
+      "path": "/var/log/news/news.crit",
+      "task_kernel_virtual_address": 3466012256
+    },
+    {
+      "comm": "rsyslogd",
+      "pid": 1661,
+      "fd": 12,
+      "path": "/var/log/news/news.err",
+      "task_kernel_virtual_address": 3466012256
+    },
+    {
+      "comm": "rsyslogd",
+      "pid": 1661,
+      "fd": 13,
+      "path": "/var/log/news/news.notice",
+      "task_kernel_virtual_address": 3466012256
+    },
+    {
+      "comm": "rsyslogd",
+      "pid": 1661,
+      "fd": 14,
+      "path": "/var/log/debug",
+      "task_kernel_virtual_address": 3466012256
+    },
+    {
+      "comm": "rsyslogd",
+      "pid": 1661,
+      "fd": 15,
+      "path": "/var/log/messages",
+      "task_kernel_virtual_address": 3466012256
+    },
+    {
+      "comm": "rsyslogd",
+      "pid": 1661,
+      "fd": 16,
+      "path": "/dev/xconsole",
+      "task_kernel_virtual_address": 3466012256
+    },
+    {
+      "comm": "rsyslogd",
+      "pid": 1661,
+      "fd": 17,
+      "path": "/proc/kmsg",
+      "task_kernel_virtual_address": 3466012256
+    },
+    {
+      "comm": "acpid",
+      "pid": 1672,
+      "fd": 0,
+      "path": "/dev/null",
+      "task_kernel_virtual_address": 3477335264
+    },
+    {
+      "comm": "acpid",
+      "pid": 1672,
+      "fd": 1,
+      "path": "/dev/null",
+      "task_kernel_virtual_address": 3477335264
+    },
+    {
+      "comm": "acpid",
+      "pid": 1672,
+      "fd": 2,
+      "path": "/dev/null",
+      "task_kernel_virtual_address": 3477335264
+    },
+    {
+      "comm": "acpid",
+      "pid": 1672,
+      "fd": 3,
+      "path": "/proc/acpi/event",
+      "task_kernel_virtual_address": 3477335264
+    },
+    {
+      "comm": "acpid",
+      "pid": 1672,
+      "fd": 4,
+      "path": "socket:[4636]",
+      "task_kernel_virtual_address": 3477335264
+    },
+    {
+      "comm": "acpid",
+      "pid": 1672,
+      "fd": 6,
+      "path": "socket:[4638]",
+      "task_kernel_virtual_address": 3477335264
+    },
+    {
+      "comm": "sshd",
+      "pid": 1687,
+      "fd": 0,
+      "path": "/dev/null",
+      "task_kernel_virtual_address": 3466042048
+    },
+    {
+      "comm": "sshd",
+      "pid": 1687,
+      "fd": 1,
+      "path": "/dev/null",
+      "task_kernel_virtual_address": 3466042048
+    },
+    {
+      "comm": "sshd",
+      "pid": 1687,
+      "fd": 2,
+      "path": "/dev/null",
+      "task_kernel_virtual_address": 3466042048
+    },
+    {
+      "comm": "sshd",
+      "pid": 1687,
+      "fd": 3,
+      "path": "socket:[4671]",
+      "task_kernel_virtual_address": 3466042048
+    },
+    {
+      "comm": "sshd",
+      "pid": 1687,
+      "fd": 4,
+      "path": "socket:[4673]",
+      "task_kernel_virtual_address": 3466042048
+    },
+    {
+      "comm": "exim4",
+      "pid": 1942,
+      "fd": 0,
+      "path": "/dev/null",
+      "task_kernel_virtual_address": 3477458208
+    },
+    {
+      "comm": "exim4",
+      "pid": 1942,
+      "fd": 1,
+      "path": "/dev/null",
+      "task_kernel_virtual_address": 3477458208
+    },
+    {
+      "comm": "exim4",
+      "pid": 1942,
+      "fd": 2,
+      "path": "/dev/null",
+      "task_kernel_virtual_address": 3477458208
+    },
+    {
+      "comm": "exim4",
+      "pid": 1942,
+      "fd": 3,
+      "path": "socket:[4871]",
+      "task_kernel_virtual_address": 3477458208
+    },
+    {
+      "comm": "exim4",
+      "pid": 1942,
+      "fd": 4,
+      "path": "socket:[4872]",
+      "task_kernel_virtual_address": 3477458208
+    },
+    {
+      "comm": "cron",
+      "pid": 1973,
+      "fd": 0,
+      "path": "/dev/null",
+      "task_kernel_virtual_address": 3481287296
+    },
+    {
+      "comm": "cron",
+      "pid": 1973,
+      "fd": 1,
+      "path": "/dev/null",
+      "task_kernel_virtual_address": 3481287296
+    },
+    {
+      "comm": "cron",
+      "pid": 1973,
+      "fd": 2,
+      "path": "/dev/null",
+      "task_kernel_virtual_address": 3481287296
+    },
+    {
+      "comm": "cron",
+      "pid": 1973,
+      "fd": 3,
+      "path": "/var/run/crond.pid",
+      "task_kernel_virtual_address": 3481287296
+    },
+    {
+      "comm": "login",
+      "pid": 1990,
+      "fd": 0,
+      "path": "/dev/tty1",
+      "task_kernel_virtual_address": 3484079904
+    },
+    {
+      "comm": "login",
+      "pid": 1990,
+      "fd": 1,
+      "path": "/dev/tty1",
+      "task_kernel_virtual_address": 3484079904
+    },
+    {
+      "comm": "login",
+      "pid": 1990,
+      "fd": 2,
+      "path": "/dev/tty1",
+      "task_kernel_virtual_address": 3484079904
+    },
+    {
+      "comm": "login",
+      "pid": 1990,
+      "fd": 3,
+      "path": "socket:[5132]",
+      "task_kernel_virtual_address": 3484079904
+    },
+    {
+      "comm": "login",
+      "pid": 1990,
+      "fd": 4,
+      "path": "/etc/passwd",
+      "task_kernel_virtual_address": 3484079904
+    },
+    {
+      "comm": "getty",
+      "pid": 1992,
+      "fd": 0,
+      "path": "/dev/tty2",
+      "task_kernel_virtual_address": 3477652832
+    },
+    {
+      "comm": "getty",
+      "pid": 1992,
+      "fd": 1,
+      "path": "/dev/tty2",
+      "task_kernel_virtual_address": 3477652832
+    },
+    {
+      "comm": "getty",
+      "pid": 1992,
+      "fd": 2,
+      "path": "/dev/tty2",
+      "task_kernel_virtual_address": 3477652832
+    },
+    {
+      "comm": "getty",
+      "pid": 1994,
+      "fd": 0,
+      "path": "/dev/tty3",
+      "task_kernel_virtual_address": 3481285184
+    },
+    {
+      "comm": "getty",
+      "pid": 1994,
+      "fd": 1,
+      "path": "/dev/tty3",
+      "task_kernel_virtual_address": 3481285184
+    },
+    {
+      "comm": "getty",
+      "pid": 1994,
+      "fd": 2,
+      "path": "/dev/tty3",
+      "task_kernel_virtual_address": 3481285184
+    },
+    {
+      "comm": "getty",
+      "pid": 1996,
+      "fd": 0,
+      "path": "/dev/tty4",
+      "task_kernel_virtual_address": 3477739040
+    },
+    {
+      "comm": "getty",
+      "pid": 1996,
+      "fd": 1,
+      "path": "/dev/tty4",
+      "task_kernel_virtual_address": 3477739040
+    },
+    {
+      "comm": "getty",
+      "pid": 1996,
+      "fd": 2,
+      "path": "/dev/tty4",
+      "task_kernel_virtual_address": 3477739040
+    },
+    {
+      "comm": "getty",
+      "pid": 1998,
+      "fd": 0,
+      "path": "/dev/tty5",
+      "task_kernel_virtual_address": 3477523808
+    },
+    {
+      "comm": "getty",
+      "pid": 1998,
+      "fd": 1,
+      "path": "/dev/tty5",
+      "task_kernel_virtual_address": 3477523808
+    },
+    {
+      "comm": "getty",
+      "pid": 1998,
+      "fd": 2,
+      "path": "/dev/tty5",
+      "task_kernel_virtual_address": 3477523808
+    },
+    {
+      "comm": "getty",
+      "pid": 2000,
+      "fd": 0,
+      "path": "/dev/tty6",
+      "task_kernel_virtual_address": 3477733760
+    },
+    {
+      "comm": "getty",
+      "pid": 2000,
+      "fd": 1,
+      "path": "/dev/tty6",
+      "task_kernel_virtual_address": 3477733760
+    },
+    {
+      "comm": "getty",
+      "pid": 2000,
+      "fd": 2,
+      "path": "/dev/tty6",
+      "task_kernel_virtual_address": 3477733760
+    },
+    {
+      "comm": "bash",
+      "pid": 2042,
+      "fd": 0,
+      "path": "/dev/tty1",
+      "task_kernel_virtual_address": 3481280960
+    },
+    {
+      "comm": "bash",
+      "pid": 2042,
+      "fd": 1,
+      "path": "/dev/tty1",
+      "task_kernel_virtual_address": 3481280960
+    },
+    {
+      "comm": "bash",
+      "pid": 2042,
+      "fd": 2,
+      "path": "/dev/tty1",
+      "task_kernel_virtual_address": 3481280960
+    },
+    {
+      "comm": "bash",
+      "pid": 2042,
+      "fd": 255,
+      "path": "/dev/tty1",
+      "task_kernel_virtual_address": 3481280960
+    },
+    {
+      "comm": "sh",
+      "pid": 2065,
+      "fd": 0,
+      "path": "socket:[5175]",
+      "task_kernel_virtual_address": 3484077792
+    },
+    {
+      "comm": "sh",
+      "pid": 2065,
+      "fd": 1,
+      "path": "socket:[5175]",
+      "task_kernel_virtual_address": 3484077792
+    },
+    {
+      "comm": "sh",
+      "pid": 2065,
+      "fd": 2,
+      "path": "socket:[5175]",
+      "task_kernel_virtual_address": 3484077792
+    },
+    {
+      "comm": "sh",
+      "pid": 2065,
+      "fd": 5,
+      "path": "socket:[5156]",
+      "task_kernel_virtual_address": 3484077792
+    },
+    {
+      "comm": "sh",
+      "pid": 2065,
+      "fd": 6,
+      "path": "socket:[5156]",
+      "task_kernel_virtual_address": 3484077792
+    },
+    {
+      "comm": "memdump",
+      "pid": 2168,
+      "fd": 0,
+      "path": "/dev/tty1",
+      "task_kernel_virtual_address": 3484074624
+    },
+    {
+      "comm": "memdump",
+      "pid": 2168,
+      "fd": 1,
+      "path": "pipe:[5901]",
+      "task_kernel_virtual_address": 3484074624
+    },
+    {
+      "comm": "memdump",
+      "pid": 2168,
+      "fd": 2,
+      "path": "/dev/tty1",
+      "task_kernel_virtual_address": 3484074624
+    },
+    {
+      "comm": "memdump",
+      "pid": 2168,
+      "fd": 3,
+      "path": "/dev/mem",
+      "task_kernel_virtual_address": 3484074624
+    },
+    {
+      "comm": "nc",
+      "pid": 2169,
+      "fd": 0,
+      "path": "pipe:[5901]",
+      "task_kernel_virtual_address": 3477334208
+    },
+    {
+      "comm": "nc",
+      "pid": 2169,
+      "fd": 1,
+      "path": "/dev/tty1",
+      "task_kernel_virtual_address": 3477334208
+    },
+    {
+      "comm": "nc",
+      "pid": 2169,
+      "fd": 2,
+      "path": "/dev/tty1",
+      "task_kernel_virtual_address": 3477334208
+    },
+    {
+      "comm": "nc",
+      "pid": 2169,
+      "fd": 3,
+      "path": "socket:[5905]",
+      "task_kernel_virtual_address": 3477334208
+    }
+  ]
+}
