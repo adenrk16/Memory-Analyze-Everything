@@ -273,7 +273,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `imagecopy.ImageCopy` | Partial (exports mapped physical ranges as a flat raw address-space file with zero-filled gaps; unsupported physical maps and image comparison pending) | `layerwriter` |
 | `imageinfo.ImageInfo` | Partial (container format, physical ranges, Windows dump architecture, DTB, and KDBG; profile suggestions and broader format metadata pending) | `inspect` |
 | `joblinks.JobLinks` | Partial (matching AMD64 PDB `_EPROCESS.Job` and `_EJOB.ProcessListHead` traversal with reciprocal-link, ownership, cycle, and count checks; process session IDs, image paths, x86/fixed layouts, and image comparison pending) | `windows-joblinks` |
-| `kdbgscan.KDBGScan` | Missing | `—` |
+| `kdbgscan.KDBGScan` | Partial (scans AMD64 physical memory for bounded KDBG owner-tag candidates, maps them through PID 4, and compares virtual bytes; XP x86, encoded Windows 8+ KdCopyDataBlock discovery, profile suggestions, and image comparison pending) | `windows-kdbgscan` |
 | `kpcrscan.KPCRScan` | Partial (active AMD64 processors via `KiProcessorBlock`, with PDB-described KPCR version/descriptor pointers and PRCB processor/thread pointers; no physical scan for orphaned KPCRs, x86 layouts, or image comparison) | `windows-kpcrs` |
 | `machoinfo.MachOInfo` | Partial (detects little-endian 32-bit/64-bit Mach-O headers and reports segment file/memory ranges; image comparison pending) | `machoinfo` |
 | `malware/apihooks.ApiHooks` | Missing | `—` |

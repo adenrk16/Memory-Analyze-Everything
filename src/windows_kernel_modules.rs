@@ -21,8 +21,8 @@ use crate::x86_paging::{
 const WINDOWS_7_X64: &str = "Windows 6.1.7601 x64";
 const WINDOWS_XP_SP3_X86: &str = "Windows XP SP3 x86";
 const KDBG_OWNER_TAG: u32 = u32::from_le_bytes(*b"KDBG");
-const KDBG_SIZE: usize = 0x340;
-const KDBG_SCAN_LIMIT: usize = 4096;
+pub(crate) const KDBG_SIZE: usize = 0x340;
+pub(crate) const KDBG_SCAN_LIMIT: usize = 4096;
 const MODULE_LIMIT: usize = 16_384;
 const MODULE_ENTRY_SIZE: usize = 0xe0;
 const MAX_NAME_BYTES: usize = 4096;
@@ -1184,13 +1184,13 @@ fn is_xp_kernel_pointer(value: u64) -> bool {
 }
 
 #[derive(Clone, Copy, Debug)]
-struct KdbgCandidate {
-    physical_address: u64,
-    kernel_base: u64,
-    module_list: u64,
+pub(crate) struct KdbgCandidate {
+    pub(crate) physical_address: u64,
+    pub(crate) kernel_base: u64,
+    pub(crate) module_list: u64,
 }
 
-fn find_kdbg_candidates(image: &MemoryImage) -> Result<(Vec<KdbgCandidate>, bool)> {
+pub(crate) fn find_kdbg_candidates(image: &MemoryImage) -> Result<(Vec<KdbgCandidate>, bool)> {
     let mut candidates = Vec::new();
     let mut scan_truncated = false;
     image.scan_image_chunks_while(3, |physical_start, _file_start, owned_len, bytes| {

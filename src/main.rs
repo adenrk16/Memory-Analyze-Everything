@@ -123,6 +123,7 @@ use mae::windows_hollow_processes::scan_windows_hollow_processes;
 use mae::windows_iat::scan_windows_iat;
 use mae::windows_iehistory::scan_windows_iehistory_with_options;
 use mae::windows_joblinks::scan_windows_joblinks;
+use mae::windows_kdbgscan::scan_windows_kdbgscan;
 use mae::windows_kernel_modules::{dump_windows_kernel_module, scan_windows_kernel_modules};
 use mae::windows_kpcrs::scan_windows_kpcrs;
 use mae::windows_lsadump::scan_windows_lsadump;
@@ -1321,6 +1322,14 @@ enum Command {
     WindowsKernelModules {
         image: PathBuf,
         #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan memory for plausible AMD64 KDBG structures and validate their mappings.
+    WindowsKdbgScan {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -6970,6 +6979,55 @@ fn main() -> Result<()> {
                 }
                 for check in &report.completed_checks {
                     println!("Check: {check}");
+                }
+                for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsKdbgScan {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_kdbgscan(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                println!(
+                    "KDBG candidates: {} found, {} mapped and validated",
+                    report.candidates_scanned, report.candidates_validated
+                );
+                for candidate in &report.candidates {
+                    println!(
+                        "Physical 0x{:x} (file {}) | Kernel 0x{:016x} | PsLoadedModuleList 0x{:016x} | {}",
+                        candidate.physical_address,
+                        candidate.file_offset.map_or_else(
+                            || "unavailable".to_string(),
+                            |offset| format!("0x{offset:x}")
+                        ),
+                        candidate.kernel_base,
+                        candidate.loaded_module_list,
+                        if candidate.system_page_table_validated {
+                            "validated"
+                        } else {
+                            "unvalidated"
+                        }
+                    );
+                    for address in &candidate.virtual_addresses {
+                        println!("  Virtual: 0x{address:016x}");
+                    }
+                    if let Some(diagnostic) = &candidate.diagnostic {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in &report.limitations {
                     println!("Limitation: {limitation}");

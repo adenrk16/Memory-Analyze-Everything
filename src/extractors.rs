@@ -672,6 +672,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Windows 6.1.7601 x64 uses KDBG scanning validated through the System page tables; XP SP3 x86 selects PAE or non-PAE by validating the KPCR self pointer before following KDBG; supported AMD64 builds use matching PDB-derived module-list offsets (validated on Windows 10 build 19041 and Windows 11 build 26100). Reports linked drivers and does not find unlinked or unloaded drivers; XP flat VMware page-frame reads are disclosed as a hypothesis when no snapshot map exists.",
         },
         ExtractorDescriptor {
+            id: "windows_kdbgscan",
+            description: "Scan memory for plausible AMD64 KDBG structures and validate candidate mappings.",
+            state: ExtractorState::Implemented,
+            limitations: "Reuses the bounded physical KDBG owner-tag scan and checks candidates against PID 4 virtual mappings. XP x86 structures, Windows 8+ encoded KdCopyDataBlock signatures, profile suggestions, and image comparison are pending; a physically plausible candidate does not establish active kernel state.",
+        },
+        ExtractorDescriptor {
             id: "windows_kernel_module_dump",
             description: "Export a loaded AMD64 Windows kernel module's virtual image with a missing-page manifest.",
             state: ExtractorState::Implemented,

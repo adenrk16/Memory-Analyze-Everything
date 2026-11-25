@@ -124,6 +124,7 @@ use crate::windows_hollow_processes::scan_windows_hollow_processes;
 use crate::windows_iat::scan_windows_iat;
 use crate::windows_iehistory::scan_windows_iehistory_with_options;
 use crate::windows_joblinks::scan_windows_joblinks;
+use crate::windows_kdbgscan::scan_windows_kdbgscan;
 use crate::windows_kernel_modules::{dump_windows_kernel_module, scan_windows_kernel_modules};
 use crate::windows_kpcrs::scan_windows_kpcrs;
 use crate::windows_lsadump::scan_windows_lsadump;
@@ -450,6 +451,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_kernel_modules",
             "Enumerate linked Windows kernel drivers using a matching AMD64 kernel PDB or supported Windows 7/XP layouts. The PDB-derived path is validated on Windows 10 build 19041 and Windows 11 build 26100. It validates KDBG and traverses PsLoadedModuleList with reciprocal-link and image-metadata checks. Returns driver bases, sizes, names, mapped offsets, list completeness, and limitations; XP may disclose a flat VMware page-frame hypothesis, and unlinked or unloaded modules are outside this check.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":16384,"default":5000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_kdbgscan",
+            "Scan for plausible AMD64 KDBG structures and validate candidate physical bytes through PID 4 page tables. Reports physical/file offsets, mapped virtual aliases, kernel base, PsLoadedModuleList, validation status, bounds, and limitations. XP x86 and Windows 8+ encoded KdCopyDataBlock scanning are not implemented.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":4096,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_dump_windows_kernel_module",
@@ -1681,6 +1687,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 16_384) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_kernel_modules(&image, max_results)?)?
+        }
+        "mae_windows_kdbgscan" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 4096) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_kdbgscan(&image, max_results)?)?
         }
         "mae_dump_windows_kernel_module" => {
             let path = required_str(&args, "path")?;

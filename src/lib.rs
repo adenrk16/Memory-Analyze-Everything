@@ -118,6 +118,7 @@ pub mod windows_hollow_processes;
 pub mod windows_iat;
 pub mod windows_iehistory;
 pub mod windows_joblinks;
+pub mod windows_kdbgscan;
 pub mod windows_kernel_modules;
 pub mod windows_kpcrs;
 pub mod windows_lsadump;
@@ -348,6 +349,7 @@ pub use windows_iehistory::{
     extract_windows_iehistory_with_options, scan_windows_iehistory,
     scan_windows_iehistory_with_options,
 };
+pub use windows_kdbgscan::{WindowsKdbgCandidate, WindowsKdbgScanResult, scan_windows_kdbgscan};
 pub use windows_kernel_modules::{
     WindowsKernelModule, WindowsKernelModuleDumpResult, WindowsKernelModuleResult,
     WindowsModuleMissingRange, dump_windows_kernel_module, extract_windows_kernel_modules,
