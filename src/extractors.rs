@@ -762,6 +762,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Reads RT_VERSION resources from loaded process and kernel PE images using x64 or XP x86 page tables. The optional Volatility extensive physical-layer OriginalFilename scan is not implemented; version resource trees are bounded and image comparison is pending.",
         },
         ExtractorDescriptor {
+            id: "windows_iat",
+            description: "Enumerate main-executable import address table entries and current resolved targets for Windows processes.",
+            state: ExtractorState::Implemented,
+            limitations: "Parses process main-image import descriptors and reports IAT slot and current target. It does not parse imports from separately loaded DLLs or resolve expected targets against export tables; supports Windows 7/PDB AMD64 and XP SP2/SP3 x86, with image comparison pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_memmap",
             description: "Translate Windows process VAD virtual pages to physical addresses and captured image offsets.",
             state: ExtractorState::Implemented,

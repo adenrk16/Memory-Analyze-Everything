@@ -86,6 +86,7 @@ pub mod windows_files;
 pub mod windows_getcellroutine;
 pub mod windows_handles;
 pub mod windows_hollow_processes;
+pub mod windows_iat;
 pub mod windows_iehistory;
 pub mod windows_joblinks;
 pub mod windows_kernel_modules;
@@ -275,6 +276,7 @@ pub use windows_handles::{
     WindowsHandle, WindowsHandleResult, WindowsProcessHandleScan, extract_windows_handles,
     scan_windows_handles,
 };
+pub use windows_iat::{WindowsIatEntry, WindowsIatProcess, WindowsIatResult, scan_windows_iat};
 pub use windows_iehistory::{
     WindowsIeHistoryRecord, WindowsIeHistoryResult, extract_windows_iehistory,
     scan_windows_iehistory,

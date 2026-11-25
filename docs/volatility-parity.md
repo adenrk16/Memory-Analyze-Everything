@@ -103,7 +103,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.direct_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.etwpatch` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.hashdump` | Missing (Volatility dependency unavailable in inventory host) | `—` |
-| `windows.iat` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.iat` | Partial (main-executable imports from process PEB, including IAT slot and current target; separate DLL imports, forwarded-export resolution, broader layouts, and image comparison pending) | `windows-iat` |
 | `windows.indirect_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.lsadump` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.malware.direct_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |

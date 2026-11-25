@@ -91,6 +91,7 @@ use mae::windows_files::scan_windows_files;
 use mae::windows_getcellroutine::scan_windows_getcellroutine;
 use mae::windows_handles::scan_windows_handles;
 use mae::windows_hollow_processes::scan_windows_hollow_processes;
+use mae::windows_iat::scan_windows_iat;
 use mae::windows_iehistory::scan_windows_iehistory;
 use mae::windows_joblinks::scan_windows_joblinks;
 use mae::windows_kernel_modules::{dump_windows_kernel_module, scan_windows_kernel_modules};
@@ -875,6 +876,16 @@ enum Command {
     /// Extract product version fields from loaded Windows PE resource trees.
     WindowsVerinfo {
         image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Enumerate main-executable import address tables in Windows processes.
+    WindowsIat {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -4511,6 +4522,46 @@ fn main() -> Result<()> {
                     if let Some(diagnostic) = &record.diagnostic {
                         println!("  diagnostic: {diagnostic}");
                     }
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsIat {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_iat(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Process scan: {}", report.process_scan_status);
+                println!("Processes scanned: {}", report.processes_scanned);
+                println!("Imports scanned: {}", report.imports_scanned);
+                println!(
+                    "PID      Process          Library                 Bound Function                         IAT slot         Resolved target"
+                );
+                for entry in &report.entries {
+                    println!(
+                        "{:<8} {:<16} {:<23} {:<5} {:<34} 0x{:016x} {}",
+                        entry.pid,
+                        entry.process_name,
+                        entry.library,
+                        entry.bound,
+                        entry.function,
+                        entry.address,
+                        entry
+                            .resolved_address
+                            .map_or_else(|| "-".to_string(), |address| format!("0x{address:016x}"))
+                    );
                 }
                 for diagnostic in report.diagnostics {
                     println!("Diagnostic: {diagnostic}");
