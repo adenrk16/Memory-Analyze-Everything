@@ -303,7 +303,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `multiscan.MultiScan` | Missing | `—` |
 | `netscan.Netscan` | Partial | `windows-network` |
 | `notepad.Notepad` | Partial (walks XP SP3 x86 notepad.exe default-heap segments and returns validated UTF-16 strings from extra-flagged entries; stale/unrelated candidates, other heap layouts, and image comparison pending) | `notepad` |
-| `objtypescan.ObjTypeScan` | Missing | `—` |
+| `objtypescan.ObjTypeScan` | Partial (Windows 7 SP1 x64 `Obj\xd4` pool candidates; identity-matched PDB layout and canonical `ObpTypeObjectType` pointer validation) | `windows-objtypescan` |
 | `patcher.Patcher` | Missing | `—` |
 | `pooltracker.PoolPeek` | Partial (Windows 7 SP1 x64 and XP SP2/SP3 x86 fixed pool headers; tag, allocation-size, and pool-type filters with bounded header hexdumps; PDB headers, kernel virtual-layer scan, object validation, and image comparison pending) | `pool-peek` |
 | `pooltracker.PoolTracker` | Partial (Windows major version 6 AMD64 full crash dumps and Windows 7 SP1 x64 raw images; reads KDBG PoolTrackTable with matching PDB layouts and returns paged/nonpaged alloc/free/byte counters; other raw builds, x86, XP/2003, bitmap images, pooltag.txt enrichment, and image comparison pending) | `windows-pool-tracker` |

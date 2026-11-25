@@ -1392,6 +1392,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Scans mapped physical ranges for selected or Volatility-builtin pool tags and validates Windows 7 SP1 x64 or XP SP2/SP3 x86 fixed pool headers. PDB-selected headers, virtual kernel-layer scanning, object-header type checks, free/paged/nonpaged classification, broader layouts, and image comparison are pending. Results are candidates, not validated objects.",
         },
         ExtractorDescriptor {
+            id: "windows_objtypescan",
+            description: "Validate Windows object-type pool allocations against the kernel object-type pointer.",
+            state: ExtractorState::Implemented,
+            limitations: "Partial ObjTypeScan support for Windows 7 SP1 x64 using the identity-matched kernel PDB and ObpTypeObjectType pointer. XP/modern Windows, pool-state classification, and comparison against Volatility remain pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_pool_peek",
             description: "Inspect bounded pool-tagged allocations with raw header previews.",
             state: ExtractorState::Implemented,

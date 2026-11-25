@@ -193,6 +193,7 @@ use mae::windows_modules::scan_windows_modules;
 use mae::windows_mutants::scan_windows_mutants;
 use mae::windows_network::scan_windows_network;
 use mae::windows_notepad::scan_windows_notepad;
+use mae::windows_objtypescan::scan_windows_objtypescan;
 use mae::windows_orphan_kernel_threads::scan_windows_orphan_kernel_threads;
 use mae::windows_pe_symbols::scan_windows_pe_symbols;
 use mae::windows_peb_masquerade::scan_windows_peb_masquerade;
@@ -1830,6 +1831,15 @@ enum Command {
         image: PathBuf,
         #[arg(long = "tag")]
         tags: Vec<String>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Find Windows 7 x64 _OBJECT_TYPE allocations using the matching kernel PDB.
+    #[command(name = "windows-objtypescan", alias = "objtypescan")]
+    WindowsObjTypeScan {
+        image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -9208,6 +9218,43 @@ fn main() -> Result<()> {
                     println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsObjTypeScan {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_objtypescan(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Validated object types: {}; scanned tags: {}; rejected candidates: {}",
+                    report.candidates_validated,
+                    report.candidates_scanned,
+                    report.candidates_rejected
+                );
+                for candidate in &report.candidates {
+                    println!(
+                        "{} {:<20} objects={:?} handles={:?} key={:?} type={:?} @ {:?}",
+                        candidate.validation_status,
+                        candidate.name.as_deref().unwrap_or("<unnamed>"),
+                        candidate.total_number_of_objects,
+                        candidate.total_number_of_handles,
+                        candidate.key,
+                        candidate.type_info_pool_type,
+                        candidate.object_type_virtual_address
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in &report.limitations {
                     println!("Limitation: {limitation}");
                 }
             }

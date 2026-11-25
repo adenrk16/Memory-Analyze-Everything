@@ -197,6 +197,7 @@ use crate::windows_modules::scan_windows_modules;
 use crate::windows_mutants::scan_windows_mutants;
 use crate::windows_network::scan_windows_network;
 use crate::windows_notepad::scan_windows_notepad;
+use crate::windows_objtypescan::scan_windows_objtypescan;
 use crate::windows_orphan_kernel_threads::scan_windows_orphan_kernel_threads;
 use crate::windows_pe_symbols::scan_windows_pe_symbols;
 use crate::windows_peb_masquerade::scan_windows_peb_masquerade;
@@ -521,6 +522,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_pool_scan",
             "Scan mapped Windows memory for selected four-byte pool tags, defaulting to Volatility's builtin tags. Returns fixed-layout pool header candidates with offsets, block size, pool index/type, and known object-type labels. Supports Windows 7 SP1 x64 and XP SP2/SP3 x86. PDB headers, object-header type checks, pool-state classification, modern layouts, and image comparison are pending; candidates are not validated objects.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"tags":{"type":"array","items":{"type":"string","minLength":4,"maxLength":4},"maxItems":256,"description":"Optional four-byte tags; by default scans Volatility builtin tags"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_objtypescan",
+            "Scan Windows 7 SP1 x64 Obj\\xd4 pool allocations. Resolve _OBJECT_TYPE and _OBJECT_HEADER layouts from the identity-matched kernel PDB, then validate the object header Type pointer against ObpTypeObjectType. Returns validated type names, object/handle counts, key, pool type, and source offsets. XP/modern Windows and Volatility image comparison are pending.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_pool_peek",
@@ -2212,6 +2218,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 1_000_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_pool(&image, &tags, max_results)?)?
+        }
+        "mae_windows_objtypescan" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_objtypescan(&image, max_results)?)?
         }
         "mae_windows_pool_peek" => {
             let path = required_str(&args, "path")?;
@@ -5573,7 +5589,8 @@ mod tests {
         assert!(names.contains(&"mae_windows_pe_symbols"));
         assert!(names.contains(&"mae_windows_skeleton_key_check"));
         assert!(names.contains(&"mae_windows_pool_scan"));
-        assert_eq!(names.len(), 96);
+        assert!(names.contains(&"mae_windows_objtypescan"));
+        assert_eq!(names.len(), 97);
         assert!(names.contains(&"mae_macos_network"));
         assert!(names.contains(&"mae_macos_version"));
         assert!(names.contains(&"mae_macos_machine_info"));
