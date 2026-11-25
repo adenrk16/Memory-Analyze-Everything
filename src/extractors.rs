@@ -931,9 +931,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "windows_verinfo",
-            description: "Extract PE product-version fields from loaded Windows process modules and kernel drivers.",
+            description: "Extract fixed PE version metadata and version strings from loaded Windows process modules and kernel drivers.",
             state: ExtractorState::Implemented,
-            limitations: "Reads RT_VERSION resources from loaded process and kernel PE images using x64 or XP x86 page tables. The optional Volatility extensive physical-layer OriginalFilename scan is not implemented; version resource trees are bounded and image comparison is pending.",
+            limitations: "Reads fixed file/product version fields and StringFileInfo values from RT_VERSION resources in loaded process and kernel PE images using x64 or XP x86 page tables. The optional Volatility extensive physical-layer OriginalFilename scan is not implemented; version resource trees are bounded and image comparison is pending.",
         },
         ExtractorDescriptor {
             id: "windows_iat",

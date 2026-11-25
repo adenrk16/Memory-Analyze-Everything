@@ -1,5 +1,6 @@
 use anyhow::{Context, Result, bail};
 use serde::Serialize;
+use std::collections::BTreeMap;
 use std::collections::HashSet;
 
 use crate::image::MemoryImage;
@@ -29,6 +30,12 @@ pub struct WindowsVersionRecord {
     pub minor: Option<u16>,
     pub product: Option<u16>,
     pub build: Option<u16>,
+    pub file_version: Option<String>,
+    pub flags: Option<String>,
+    pub file_os: Option<String>,
+    pub file_type: Option<String>,
+    pub file_date: Option<u64>,
+    pub info_strings: BTreeMap<String, String>,
     pub status: &'static str,
     pub diagnostic: Option<String>,
 }
@@ -61,6 +68,17 @@ struct ModuleTarget<'a> {
 struct PeResourceDirectory {
     rva: u32,
     size: u32,
+}
+
+#[derive(Clone, Debug, Default)]
+struct ParsedVersionInfo {
+    product_version: Option<(u16, u16, u16, u16)>,
+    file_version: Option<(u16, u16, u16, u16)>,
+    flags: Option<String>,
+    file_os: Option<String>,
+    file_type: Option<String>,
+    file_date: Option<u64>,
+    strings: BTreeMap<String, String>,
 }
 
 /// Extract product versions from loaded Windows process and kernel PE images.
@@ -192,18 +210,27 @@ fn extract_windows_verinfo(
     for target in targets {
         let result = get_product_version(image, target.dtb, x86_mode, target.base, target.size);
         match result {
-            Ok(Some((major, minor, product, build))) => records.push(WindowsVersionRecord {
-                pid: target.pid,
-                process_name: target.process_name.map(str::to_owned),
-                image_base: target.base,
-                image_name: target.name.to_string(),
-                major: Some(major),
-                minor: Some(minor),
-                product: Some(product),
-                build: Some(build),
-                status: "found",
-                diagnostic: None,
-            }),
+            Ok(Some(version)) => {
+                let (major, minor, product, build) = version.product_version.unwrap_or_default();
+                records.push(WindowsVersionRecord {
+                    pid: target.pid,
+                    process_name: target.process_name.map(str::to_owned),
+                    image_base: target.base,
+                    image_name: target.name.to_string(),
+                    major: version.product_version.map(|_| major),
+                    minor: version.product_version.map(|_| minor),
+                    product: version.product_version.map(|_| product),
+                    build: version.product_version.map(|_| build),
+                    file_version: version.file_version.map(format_version),
+                    flags: version.flags,
+                    file_os: version.file_os,
+                    file_type: version.file_type,
+                    file_date: version.file_date,
+                    info_strings: version.strings,
+                    status: "found",
+                    diagnostic: None,
+                })
+            }
             Ok(None) => records.push(WindowsVersionRecord {
                 pid: target.pid,
                 process_name: target.process_name.map(str::to_owned),
@@ -213,6 +240,12 @@ fn extract_windows_verinfo(
                 minor: None,
                 product: None,
                 build: None,
+                file_version: None,
+                flags: None,
+                file_os: None,
+                file_type: None,
+                file_date: None,
+                info_strings: BTreeMap::new(),
                 status: "no_version_resource",
                 diagnostic: None,
             }),
@@ -228,6 +261,12 @@ fn extract_windows_verinfo(
                     minor: None,
                     product: None,
                     build: None,
+                    file_version: None,
+                    flags: None,
+                    file_os: None,
+                    file_type: None,
+                    file_date: None,
+                    info_strings: BTreeMap::new(),
                     status: "unreadable",
                     diagnostic: Some(detail),
                 });
@@ -256,7 +295,7 @@ fn extract_windows_verinfo(
         truncated,
         diagnostics,
         limitations: vec![
-            "Reads ProductVersion from loaded PE RT_VERSION resources; it does not reproduce Volatility's extensive physical-layer OriginalFilename fallback, and image comparison is pending.",
+            "Reads fixed file/product version fields and StringFileInfo values from loaded PE RT_VERSION resources; Volatility's extensive physical-layer OriginalFilename fallback and image comparison remain pending.",
             "Supported Windows layouts are Windows 7/PDB AMD64 and XP SP2/SP3 x86; module and resource reads are bounded.",
         ],
     })
@@ -268,7 +307,7 @@ fn get_product_version(
     x86_mode: Option<WindowsX86PagingMode>,
     image_base: u64,
     size_of_image: u32,
-) -> Result<Option<(u16, u16, u16, u16)>> {
+) -> Result<Option<ParsedVersionInfo>> {
     if size_of_image == 0 || size_of_image > MAX_IMAGE_SIZE {
         bail!("PE image size is invalid or exceeds 1 GiB");
     }
@@ -363,7 +402,7 @@ fn get_product_version(
             continue;
         }
         let resource = read(address, size)?;
-        if let Some(version) = parse_fixed_file_version(&resource) {
+        if let Some(version) = parse_version_info(&resource) {
             return Ok(Some(version));
         }
     }
@@ -472,19 +511,179 @@ where
     Ok(())
 }
 
-fn parse_fixed_file_version(data: &[u8]) -> Option<(u16, u16, u16, u16)> {
+fn parse_version_info(data: &[u8]) -> Option<ParsedVersionInfo> {
     const SIGNATURE: [u8; 4] = [0xbd, 0x04, 0xef, 0xfe];
     let signature_offset = data.windows(4).position(|window| window == SIGNATURE)?;
-    let product_ms_offset = signature_offset.checked_add(16)?;
-    let product_ls_offset = signature_offset.checked_add(20)?;
-    let product_ms = u32_at(data, product_ms_offset).ok()?;
-    let product_ls = u32_at(data, product_ls_offset).ok()?;
-    Some((
-        (product_ms >> 16) as u16,
-        product_ms as u16,
-        (product_ls >> 16) as u16,
-        product_ls as u16,
-    ))
+    let file_ms = u32_at(data, signature_offset.checked_add(8)?).ok()?;
+    let file_ls = u32_at(data, signature_offset.checked_add(12)?).ok()?;
+    let product_ms = u32_at(data, signature_offset.checked_add(16)?).ok()?;
+    let product_ls = u32_at(data, signature_offset.checked_add(20)?).ok()?;
+    let raw_flags = u32_at(data, signature_offset.checked_add(28)?).ok()?;
+    let os = u32_at(data, signature_offset.checked_add(32)?).ok()?;
+    let kind = u32_at(data, signature_offset.checked_add(36)?).ok()?;
+    let date_ms = u32_at(data, signature_offset.checked_add(44)?).ok()?;
+    let date_ls = u32_at(data, signature_offset.checked_add(48)?).ok()?;
+    Some(ParsedVersionInfo {
+        file_version: Some(split_version(file_ms, file_ls)),
+        product_version: Some(split_version(product_ms, product_ls)),
+        flags: Some(format_version_flags(raw_flags)),
+        file_os: Some(file_os_name(os).to_string()),
+        file_type: Some(file_type_name(kind).to_string()),
+        file_date: Some((u64::from(date_ms) << 32) | u64::from(date_ls)),
+        strings: parse_version_strings(data),
+    })
+}
+
+fn split_version(ms: u32, ls: u32) -> (u16, u16, u16, u16) {
+    ((ms >> 16) as u16, ms as u16, (ls >> 16) as u16, ls as u16)
+}
+
+fn format_version(version: (u16, u16, u16, u16)) -> String {
+    format!("{}.{}.{}.{}", version.0, version.1, version.2, version.3)
+}
+
+fn format_version_flags(flags: u32) -> String {
+    let known = [
+        (0x1, "DEBUG"),
+        (0x2, "PRERELEASE"),
+        (0x4, "PATCHED"),
+        (0x8, "PRIVATEBUILD"),
+        (0x10, "INFOINFERRED"),
+        (0x20, "SPECIALBUILD"),
+    ];
+    let names = known
+        .iter()
+        .filter_map(|(bit, name)| (flags & bit != 0).then_some(*name))
+        .collect::<Vec<_>>();
+    if names.is_empty() {
+        format!("0x{flags:08x}")
+    } else {
+        names.join("|")
+    }
+}
+
+fn file_os_name(os: u32) -> &'static str {
+    match os {
+        0x0000_0000 => "UNKNOWN",
+        0x0001_0000 => "DOS",
+        0x0002_0000 => "OS/2 16-bit",
+        0x0003_0000 => "OS/2 32-bit",
+        0x0004_0000 => "Windows NT",
+        0x0005_0000 => "Windows CE",
+        0x0006_0000 => "EFI",
+        0x0007_0000 => "Windows 16-bit",
+        0x0008_0000 => "Windows 32-bit",
+        _ => "OTHER",
+    }
+}
+
+fn file_type_name(kind: u32) -> &'static str {
+    match kind {
+        0 => "UNKNOWN",
+        1 => "APPLICATION",
+        2 => "DLL",
+        3 => "DRIVER",
+        4 => "FONT",
+        5 => "VXD",
+        7 => "STATIC_LIBRARY",
+        _ => "OTHER",
+    }
+}
+
+fn parse_version_strings(data: &[u8]) -> BTreeMap<String, String> {
+    let mut strings = BTreeMap::new();
+    let mut visited = HashSet::new();
+    let _ = walk_version_blocks(data, 0, 0, false, &mut visited, &mut strings);
+    strings
+}
+
+fn walk_version_blocks(
+    data: &[u8],
+    offset: usize,
+    depth: usize,
+    in_string_info: bool,
+    visited: &mut HashSet<usize>,
+    strings: &mut BTreeMap<String, String>,
+) -> Result<()> {
+    if depth > 8
+        || !visited.insert(offset)
+        || offset.checked_add(6).is_none_or(|end| end > data.len())
+    {
+        return Ok(());
+    }
+    let length = usize::from(u16_at(data, offset)?);
+    let value_length = usize::from(u16_at(data, offset + 2)?);
+    let value_type = u16_at(data, offset + 4)?;
+    let end = offset
+        .checked_add(length)
+        .context("version block length overflow")?;
+    if length < 6 || end > data.len() {
+        return Ok(());
+    }
+    let key_start = offset + 6;
+    let Some((key, key_end)) = read_utf16z(data, key_start, end) else {
+        return Ok(());
+    };
+    let in_string_info = in_string_info || key == "StringFileInfo";
+    let value_start = align4(key_end);
+    let value_bytes = if value_type == 1 {
+        value_length.saturating_mul(2)
+    } else {
+        value_length
+    };
+    let child_start = align4(value_start.saturating_add(value_bytes));
+    if in_string_info && value_type == 1 && value_length > 0 && value_start <= end {
+        let value_end = value_start.saturating_add(value_bytes).min(end);
+        if let Some(value) = decode_utf16le(&data[value_start..value_end]) {
+            if !key.is_empty() && key != "StringFileInfo" {
+                strings.insert(key, value.trim_end_matches('\0').to_string());
+            }
+        }
+    }
+    let mut child = child_start;
+    while child.checked_add(6).is_some_and(|next| next <= end) {
+        let child_length = usize::from(u16_at(data, child)?);
+        if child_length < 6
+            || child
+                .checked_add(child_length)
+                .is_none_or(|child_end| child_end > end)
+        {
+            break;
+        }
+        let before = visited.len();
+        walk_version_blocks(data, child, depth + 1, in_string_info, visited, strings)?;
+        if visited.len() == before {
+            break;
+        }
+        child = align4(child.saturating_add(child_length));
+    }
+    Ok(())
+}
+
+fn read_utf16z(data: &[u8], start: usize, end: usize) -> Option<(String, usize)> {
+    let mut cursor = start;
+    let mut units = Vec::new();
+    while cursor.checked_add(2)? <= end {
+        let unit = u16::from_le_bytes(data.get(cursor..cursor + 2)?.try_into().ok()?);
+        cursor += 2;
+        if unit == 0 {
+            return Some((String::from_utf16_lossy(&units), cursor));
+        }
+        units.push(unit);
+    }
+    None
+}
+
+fn decode_utf16le(data: &[u8]) -> Option<String> {
+    let units = data
+        .chunks_exact(2)
+        .map(|bytes| u16::from_le_bytes([bytes[0], bytes[1]]))
+        .collect::<Vec<_>>();
+    Some(String::from_utf16_lossy(&units))
+}
+
+fn align4(value: usize) -> usize {
+    value.saturating_add(3) & !3
 }
 
 fn read_virtual_range(

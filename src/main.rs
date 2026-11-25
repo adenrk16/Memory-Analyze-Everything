@@ -5831,6 +5831,24 @@ fn main() -> Result<()> {
                         display_version(record.product),
                         display_version(record.build)
                     );
+                    if let Some(file_version) = &record.file_version {
+                        println!("  file version: {file_version}");
+                    }
+                    if let Some(flags) = &record.flags {
+                        println!("  flags: {flags}");
+                    }
+                    if let Some(file_os) = &record.file_os {
+                        println!("  OS: {file_os}");
+                    }
+                    if let Some(file_type) = &record.file_type {
+                        println!("  file type: {file_type}");
+                    }
+                    if let Some(file_date) = record.file_date {
+                        println!("  file date: 0x{file_date:016x}");
+                    }
+                    for (name, value) in &record.info_strings {
+                        println!("  {name}: {value}");
+                    }
                     if let Some(diagnostic) = &record.diagnostic {
                         println!("  diagnostic: {diagnostic}");
                     }

@@ -377,7 +377,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_verinfo",
-            "Extract product major, minor, product, and build versions from RT_VERSION resources in loaded Windows process modules and kernel drivers. Returns one row per image and marks images with no readable fixed version resource explicitly. Reads the loaded PE virtual image; Volatility's optional extensive physical OriginalFilename fallback is not implemented.",
+            "Extract fixed file/product versions, flags, OS/type/date fields, and RT_VERSION StringFileInfo values from loaded Windows process modules and kernel drivers. Returns one row per image and marks images with no readable fixed version resource explicitly. Reads the loaded PE virtual image; Volatility's optional extensive physical OriginalFilename fallback is not implemented.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

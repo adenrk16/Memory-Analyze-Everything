@@ -343,7 +343,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `vadinfo.VADWalk` | Partial (supported Windows VAD layouts; no full Volatility output parity or image comparison) | `windows-memory-regions` |
 | `vboxinfo.QemuInfo` | Missing | `—` |
 | `vboxinfo.VBoxInfo` | Missing | `—` |
-| `verinfo.VerInfo` | Missing | `—` |
+| `verinfo.VerInfo` | Partial (reads fixed file/product versions, flags, OS/type/date fields, and RT_VERSION string tables from loaded process/kernel PE images; Volatility's physical OriginalFilename scan and image comparison remain pending) | `windows-verinfo` |
 | `vmwareinfo.VMwareInfo` | Missing | `—` |
 | `volshell.volshell` | Missing | `—` |
 | `win10cookie.Win10Cookie` | Partial (reads the PDB-identified ObHeaderCookie through validated AMD64 kernel mappings; other architectures/layouts and image comparison remain pending) | `windows-ob-header-cookie` |
