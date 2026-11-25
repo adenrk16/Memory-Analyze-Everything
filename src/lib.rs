@@ -1,4 +1,5 @@
 pub mod analysis;
+pub mod config_writer;
 pub mod extractors;
 pub mod file_artifacts;
 pub mod framework_info;

@@ -293,6 +293,18 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Save a JSON snapshot of the image and its primary memory layer configuration.
+    ConfigWriter {
+        image: PathBuf,
+        /// Directory in which to create config.json (or config.extra).
+        #[arg(long, default_value = ".", value_name = "DIR")]
+        output_directory: PathBuf,
+        /// Include mapped regions, format evidence, and the extractor inventory.
+        #[arg(long)]
+        extra: bool,
+        #[arg(long)]
+        json: bool,
+    },
     /// Scan mapped physical pages for validated Intel VMCS structures.
     Vmscan {
         image: PathBuf,
@@ -2824,6 +2836,31 @@ fn main() -> Result<()> {
                     println!("{}: {}", extractor.id, extractor.description);
                     println!("  State: {:?}", extractor.state);
                     println!("  Limits: {}", extractor.limitations);
+                }
+            }
+        }
+        Command::ConfigWriter {
+            image,
+            output_directory,
+            extra,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = mae::config_writer::write_config(&image, output_directory, extra)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Output: {}", report.output_path.display());
+                println!(
+                    "Mode:   {}",
+                    if report.extra { "extra" } else { "standard" }
+                );
+                for (key, value) in &report.configuration {
+                    println!("{key}: {}", serde_json::to_string(value)?);
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
                 }
             }
         }
