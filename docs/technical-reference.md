@@ -27,6 +27,7 @@ The first working slice provides:
 - Linux `linux.boottime` recovery from relocated `tk_core.timekeeper.offs_real - offs_boot`, with per-time-namespace adjustment when the exact x86_64 ISF exposes task and time-namespace layouts; not yet image-compared with Volatility;
 - Linux kernel-thread candidates from `task_struct.mm == NULL`, with `kthread.threadfn` addresses, exact core/module symbol matches, and validated module core-range attribution when described by the exact x86_64 ISF; module symbol scans are bounded to 4,096 entries and image comparison remains pending;
 - Linux core `linux.kallsyms` extraction from compressed exact-profile names, token indexes, and absolute or relative address tables; module, BPF, and ftrace symbols remain uncovered;
+- Linux module core-allocation export from a validated module candidate's profile-described kernel address range; it is raw memory rather than Volatility's reconstructed ELF, and symbol/relocation repair remains pending;
 - Linux `linux.vmcoreinfo` key/value reports from validated VMCOREINFO ELF notes found in image bytes; offsets are file offsets and may differ from Volatility's translated layer;
 - Linux `linux.elfs` per-process VMA scans for valid 16-byte ELF identification headers, with recovered VMA bounds and mapped paths; program headers are not validated and no dump is produced;
 - bounded-result byte-regex scans over mapped memory with file/physical offsets and clipped match context; Rust regex syntax is used;

@@ -39,6 +39,7 @@ use crate::linux_memory_regions::{
     dump_linux_memory_map, scan_linux_library_list, scan_linux_memmap, scan_linux_memory_regions,
     scan_linux_vma_regex,
 };
+use crate::linux_module_extract::export_linux_module_core;
 use crate::linux_modules::scan_linux_modules;
 use crate::linux_netfilter::scan_linux_netfilter;
 use crate::linux_network::{scan_linux_tcp, scan_linux_udp};
@@ -869,6 +870,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_modules",
             "Scan for Linux kernel module structures using an exact-release local DWARF/ISF profile or an exact-banner x86/x86_64 ISF acquired from the MAE remote index. Returns module names, states, offsets, active-list membership, and profile-described section names/virtual addresses when the section layout and address translation validate. Partial or unavailable section records and candidate-scan limits remain explicit.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
+        ),
+        write_tool(
+            "mae_linux_module_extract",
+            "Export a validated Linux module candidate's loaded core allocation as raw bytes using profile-derived kernel mappings. Provide a core_base from mae_linux_modules. The output is not an ELF reconstruction: section tables, symbols, relocations, and normalized symbol values are not restored. Existing destination paths are rejected.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"core_base":{"type":"string","description":"Module core base address from mae_linux_modules (hex or decimal)"},"destination":{"type":"string","description":"New local raw output file path; existing paths are rejected"}},"required":["path","core_base","destination"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_check_modules",
@@ -2565,6 +2571,13 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_linux_modules(&image, max_results)?)?
         }
+        "mae_linux_module_extract" => {
+            let path = required_str(&args, "path")?;
+            let core_base = parse_address(required_str(&args, "core_base")?)?;
+            let destination = required_str(&args, "destination")?;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(export_linux_module_core(&image, core_base, destination)?)?
+        }
         "mae_linux_check_modules" => {
             let path = required_str(&args, "path")?;
             let max_results = args
@@ -2990,7 +3003,7 @@ mod tests {
         assert!(names.contains(&"mae_windows_shimcache"));
         assert!(names.contains(&"mae_windows_shellbags"));
         assert!(names.contains(&"mae_windows_iehistory"));
-        assert_eq!(names.len(), 62);
+        assert_eq!(names.len(), 63);
         assert!(names.contains(&"mae_macos_network"));
         assert!(names.contains(&"mae_linux_dmesg"));
         assert!(names.contains(&"mae_list_extractors"));
@@ -3049,6 +3062,7 @@ mod tests {
             .unwrap();
         assert_eq!(cache_export["annotations"]["readOnlyHint"], false);
         assert!(names.contains(&"mae_linux_modules"));
+        assert!(names.contains(&"mae_linux_module_extract"));
         assert!(names.contains(&"mae_linux_tcp"));
         assert!(names.contains(&"mae_linux_udp"));
         assert!(names.contains(&"mae_linux_unix_sockets"));

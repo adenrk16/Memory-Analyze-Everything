@@ -52,6 +52,10 @@ pub struct LinuxModuleResult {
     pub truncated: bool,
     pub completed_checks: Vec<String>,
     pub limitations: Vec<&'static str>,
+    #[serde(skip)]
+    pub(crate) kernel_page_table_root: Option<u64>,
+    #[serde(skip)]
+    pub(crate) direct_map_base: Option<u64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -291,6 +295,8 @@ pub fn scan_linux_modules(image: &MemoryImage, max_results: usize) -> Result<Lin
                     "Candidates with missing core-memory evidence, unavailable reference counts, or out-of-range counts are returned with partial validation.",
                     "Profile-described section names and virtual addresses are returned when the module section-attribute layout and validated direct-map translation are available; absent or unreadable attributes remain unavailable or incomplete.",
                 ],
+                kernel_page_table_root: active_list.kernel_page_table_root,
+                direct_map_base: active_list.direct_map_base,
             });
             Ok(found)
         },
@@ -342,6 +348,8 @@ fn result_without_scan(
             "Linux module enumeration requires an exact-release local profile or a matching x86/x86_64 Linux ISF in the configured remote index.",
             "No module candidates are returned when profile matching or parsing is blocked.",
         ],
+        kernel_page_table_root: None,
+        direct_map_base: None,
     }
 }
 
@@ -1119,6 +1127,22 @@ fn is_kernel_address(address: u64, pointer_width: usize) -> bool {
         8 => address >= 0xff00_0000_0000_0000,
         _ => false,
     }
+}
+
+pub(crate) fn read_module_virtual_range(
+    image: &MemoryImage,
+    modules: &LinuxModuleResult,
+    address: u64,
+    length: usize,
+) -> Result<Vec<u8>> {
+    read_kernel_virtual_range(
+        image,
+        8,
+        modules.kernel_page_table_root,
+        modules.direct_map_base,
+        address,
+        length,
+    )
 }
 
 fn read_kernel_virtual_range(

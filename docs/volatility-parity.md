@@ -170,7 +170,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.malware.netfilter.Netfilter` | Partial (modern x86_64 IPv4/IPv6 per-network-namespace hook arrays; older layouts, ARP, bridge, DECnet, NETDEV hooks, and image comparison are pending) | `linux-netfilter` |
 | `linux.malware.process_spoofing.ProcessSpoofing` | Partial (exact-profile executable path, argv[0], and comm comparisons for active leaders; mount namespace path semantics and image comparison pending) | `linux-process-spoofing` |
 | `linux.malware.tty_check.Tty_Check` | Partial (enumerates configured TTYs and reports `receive_buf`, driver/module attribution, and exact core/module symbol matches; module symbols require profile-described kallsyms and are capped at 4,096 entries per module; x86 layouts and image comparison pending) | `linux-check-tty` |
-| `linux.module_extract.ModuleExtract` | Missing | `—` |
+| `linux.module_extract.ModuleExtract` | Partial (raw core-allocation export; ELF and symbol reconstruction pending) | `linux-module-extract` |
 | `linux.modxview.Modxview` | Partial | `linux-modules` (active-list cross-check; not kallsyms cross-view) |
 | `linux.mountinfo.MountInfo` | Partial | `linux-find-files` |
 | `linux.netfilter.Netfilter` | Partial (modern x86_64 IPv4/IPv6 per-network-namespace hook arrays; older layouts, ARP, bridge, DECnet, NETDEV hooks, and image comparison are pending) | `linux-netfilter` |

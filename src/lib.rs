@@ -33,6 +33,7 @@ pub mod linux_ldrmodules;
 pub mod linux_lime_info;
 pub mod linux_malfind;
 pub mod linux_memory_regions;
+pub mod linux_module_extract;
 pub mod linux_modules;
 pub mod linux_netfilter;
 pub mod linux_network;
