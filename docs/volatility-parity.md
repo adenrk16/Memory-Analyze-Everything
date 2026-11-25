@@ -236,7 +236,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `cmdline.Cmdline` | Partial | `windows-command-lines` |
 | `connections.Connections` | Partial | `windows-network` |
 | `connscan.ConnScan` | Partial | `windows-network` |
-| `crashinfo.CrashInfo` | Missing | `—` |
+| `crashinfo.CrashInfo` | Partial (Windows crash-dump version, architecture, dump type, DTB, and KDBG metadata; bugcheck and timestamp fields pending) | `inspect` |
 | `dlldump.DLLDump` | Missing | `—` |
 | `drivermodule.drivermodule` | Missing | `—` |
 | `dumpcerts.DumpCerts` | Missing | `—` |
@@ -249,7 +249,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `filescan.PSScan` | Missing | `—` |
 | `filescan.SymLinkScan` | Missing | `—` |
 | `getservicesids.GetServiceSids` | Partial (derives S-1-5-80 service SIDs from recovered active SYSTEM service keys; does not filter Volatility's bundled known-service names, image comparison pending) | `windows-service-sids` |
-| `getsids.GetSIDs` | Missing | `—` |
+| `getsids.GetSIDs` | Partial (PDB-backed process token SIDs and attributes with known/profile name resolution; older x86 layouts and Volatility's complete alias database pending) | `windows-sids` |
 | `gui/atoms.AtomScan` | Missing | `—` |
 | `gui/atoms.Atoms` | Missing | `—` |
 | `gui/clipboard.Clipboard` | Missing | `—` |
@@ -271,7 +271,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `hpakinfo.HPAKInfo` | Missing | `—` |
 | `iehistory.IEHistory` | Missing | `—` |
 | `imagecopy.ImageCopy` | Missing | `—` |
-| `imageinfo.ImageInfo` | Missing | `—` |
+| `imageinfo.ImageInfo` | Partial (container format, physical ranges, Windows dump architecture, DTB, and KDBG; profile suggestions and broader format metadata pending) | `inspect` |
 | `joblinks.JobLinks` | Missing | `—` |
 | `kdbgscan.KDBGScan` | Missing | `—` |
 | `kpcrscan.KPCRScan` | Missing | `—` |
@@ -293,7 +293,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `malware/svcscan.SvcScan` | Partial | `windows-services` |
 | `malware/threads.Threads` | Partial (Windows 7 SP1 x64 and XP SP3 x86 pool-tag scans plus PDB-derived AMD64 ETHREAD lists; broader builds and image comparison are pending) | `windows-threads` |
 | `malware/timers.Timers` | Missing | `—` |
-| `mbrparser.MBRParser` | Missing | `—` |
+| `mbrparser.MBRParser` | Partial (signature-validated MBR and partition records from candidate sectors; Volatility-specific output parity and image comparison pending) | `windows-mbr-scan` |
 | `mftparser.MFTParser` | Partial (FILE/BAAD carving and resident file metadata, with previews or opt-in full resident $DATA values capped at 16 MiB, and nonresident stream sizes; full data runs and image comparison pending) | `windows-mftscan` |
 | `moddump.ModDump` | Partial (AMD64 loaded kernel module virtual image export with zero-filled unreadable pages and a missing-range manifest; no PE disk-layout reconstruction, XP x86 support, or image comparison) | `windows-kernel-module-dump` |
 | `modscan.ModScan` | Partial | `windows-kernel-modules` |
@@ -416,7 +416,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/psscan.linux_psscan` | Partial | `linux-processes` |
 | `linux/pstree.linux_pstree` | Partial | `linux-pstree` (process leaders; Volatility 2 credential columns and full task tree semantics are not all present) |
 | `linux/psxview.linux_psxview` | Partial (physical task candidates compared with the active task list and initial PID namespace XArray IDR; other Volatility views, legacy IDR layouts, nested namespaces, and image comparison are pending) | `linux-psxview` |
-| `linux/recover_filesystem.linux_recover_filesystem` | Missing | `—` |
+| `linux/recover_filesystem.linux_recover_filesystem` | Partial (mounted regular files reconstructed into a bounded archive; unlinked inode recovery, metadata, and image comparison pending) | `linux-recover-fs` |
 | `linux/route_cache.linux_route_cache` | Partial (legacy x86_64 `rt_hash_mask`/`rt_hash_table` IPv4 route-chain traversal; unsupported when symbols are absent, including modern kernels after route-cache removal; image comparison pending) | `linux-route-cache` |
 | `linux/sk_buff_cache.linux_sk_buff_cache` | Missing | `—` |
 | `linux/slab_info.linux_slabinfo` | Missing | `—` |
