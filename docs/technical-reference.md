@@ -1,5 +1,7 @@
 # MAE detailed implementation and validation reference
 
+`mae isf-info <profile.json.xz>` reports ISF metadata and counts of symbols, user types, base types, and enums. It accepts plain JSON and XZ-compressed JSON profiles up to 512 MiB uncompressed. The MCP equivalent is `mae_isf_info` with a `path` argument. This inventories a profile; it does not verify compatibility with a memory image.
+
 This document keeps the project's exhaustive feature notes and corpus comparisons out of the main README. For a quick overview and install path, start with [README.md](../README.md) and [INSTALL.md](../INSTALL.md). The notes below include development and validation details; they are not a promise that every image layout is supported.
 
 MAE is a standalone memory analysis framework with Codex as its only supported AI agent. Its Rust engine reads memory-image files without modifying them; explicit artifact export writes selected results to a new destination. A Codex-local MCP server exposes focused tools, and a Codex skill guides evidence-first analysis.

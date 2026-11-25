@@ -4,6 +4,7 @@ use mae::analysis::save_analysis_report;
 use mae::extractors::registry;
 use mae::file_artifacts::{export_file_artifact, scan_file_artifacts};
 use mae::image::{MemoryImage, inspect_image};
+use mae::isf_info::inspect_isf;
 use mae::linux_arp::scan_linux_arp;
 use mae::linux_aslr_shift::scan_linux_aslr_shift;
 use mae::linux_banner::extract_linux_banners;
@@ -171,6 +172,12 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
+    /// Inspect a Volatility 3 ISF profile and count its symbols and type definitions.
+    IsfInfo {
+        profile: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
     /// Identify an image format and report its size.
     Inspect {
         image: PathBuf,
@@ -1658,6 +1665,54 @@ impl EncodingArg {
 
 fn main() -> Result<()> {
     match Cli::parse().command {
+        Command::IsfInfo { profile, json } => {
+            let report = inspect_isf(&profile)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("ISF:           {}", report.source);
+                println!(
+                    "Format:        {}",
+                    report
+                        .format_version
+                        .as_ref()
+                        .and_then(|value| value.as_str())
+                        .unwrap_or("unknown")
+                );
+                let producer_name = report
+                    .producer
+                    .as_ref()
+                    .and_then(|value| value.get("name"))
+                    .and_then(|value| value.as_str())
+                    .unwrap_or("unknown");
+                let producer_version = report
+                    .producer
+                    .as_ref()
+                    .and_then(|value| value.get("version"))
+                    .and_then(|value| value.as_str());
+                println!(
+                    "Producer:      {}{}",
+                    producer_name,
+                    producer_version.map_or_else(String::new, |version| format!(" {version}"))
+                );
+                println!(
+                    "OS metadata:   {}",
+                    if report.os_metadata.is_empty() {
+                        "unspecified".into()
+                    } else {
+                        report.os_metadata.join(", ")
+                    }
+                );
+                println!("Symbols:       {}", report.symbol_count);
+                println!("User types:    {}", report.type_count);
+                println!("Base types:    {}", report.base_type_count);
+                println!("Enums:         {}", report.enum_count);
+                println!("Uncompressed:  {} bytes", report.uncompressed_size);
+                for limitation in report.limitations {
+                    println!("Limitation:    {limitation}");
+                }
+            }
+        }
         Command::Inspect { image, json } => {
             let info = inspect_image(image)?;
             if json {

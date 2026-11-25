@@ -15,7 +15,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `banners.Banners` | Partial | `linux-banner; inspect` |
 | `configwriter.ConfigWriter` | Missing | — |
 | `frameworkinfo.FrameworkInfo` | Missing | — |
-| `isfinfo.IsfInfo` | Missing | — |
+| `isfinfo.IsfInfo` | Partial (ISF metadata and top-level symbol/type counts; image compatibility and nested layout validation pending) | `isf-info` |
 | `layerwriter.LayerWriter` | Missing | — |
 | `regexscan.RegExScan` | Partial (Rust regex syntax; no look-around/backreferences; no image comparison) | `regex-scan` |
 | `timeliner.Timeliner` | Missing | — |

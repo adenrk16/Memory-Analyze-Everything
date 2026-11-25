@@ -6,6 +6,7 @@ use crate::analysis::analyze_image;
 use crate::extractors::registry;
 use crate::file_artifacts::{export_file_artifact, scan_file_artifacts};
 use crate::image::{MemoryImage, inspect_image};
+use crate::isf_info::inspect_isf;
 use crate::linux_arp::scan_linux_arp;
 use crate::linux_aslr_shift::scan_linux_aslr_shift;
 use crate::linux_banner::extract_linux_banners;
@@ -244,6 +245,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_inspect_image",
             "Identify a memory image's size and recognized container signature. This is a fast, read-only first step.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_isf_info",
+            "Inspect a Volatility 3 ISF JSON or XZ-compressed ISF profile. Reports metadata plus counts of symbols, user types, base types, and enums; does not prove that the profile matches a memory image.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Path to an ISF JSON or .json.xz file"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_analyze_image",
@@ -1089,6 +1095,10 @@ fn call_tool(params: &Value) -> Result<Value> {
         "mae_inspect_image" => {
             let path = required_str(&args, "path")?;
             serde_json::to_value(inspect_image(path)?)?
+        }
+        "mae_isf_info" => {
+            let path = required_str(&args, "path")?;
+            serde_json::to_value(inspect_isf(std::path::Path::new(path))?)?
         }
         "mae_analyze_image" => {
             let path = required_str(&args, "path")?;
@@ -3476,12 +3486,13 @@ mod tests {
         let tools = tool_definitions();
         let names: Vec<_> = tools.iter().filter_map(|t| t["name"].as_str()).collect();
         assert!(names.contains(&"mae_analyze_image"));
+        assert!(names.contains(&"mae_isf_info"));
         assert!(names.contains(&"mae_search_memory"));
         assert!(names.contains(&"mae_windows_userassist"));
         assert!(names.contains(&"mae_windows_shimcache"));
         assert!(names.contains(&"mae_windows_shellbags"));
         assert!(names.contains(&"mae_windows_iehistory"));
-        assert_eq!(names.len(), 66);
+        assert_eq!(names.len(), 67);
         assert!(names.contains(&"mae_macos_network"));
         assert!(names.contains(&"mae_linux_dmesg"));
         assert!(names.contains(&"mae_list_extractors"));

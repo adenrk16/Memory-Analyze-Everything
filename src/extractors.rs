@@ -18,6 +18,12 @@ pub enum ExtractorState {
 pub fn registry() -> Vec<ExtractorDescriptor> {
     vec![
         ExtractorDescriptor {
+            id: "isf_info",
+            description: "Inspect a Volatility 3 ISF profile's metadata and inventory its symbols and type definitions.",
+            state: ExtractorState::Implemented,
+            limitations: "Reads JSON and XZ-compressed JSON ISFs up to 512 MiB uncompressed. Validates required top-level sections and reports counts, but does not verify profile compatibility with a memory image or validate nested layouts and addresses.",
+        },
+        ExtractorDescriptor {
             id: "image_inspect",
             description: "Identify memory-image containers and map their available physical-memory ranges.",
             state: ExtractorState::Implemented,
