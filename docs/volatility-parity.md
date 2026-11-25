@@ -231,7 +231,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 
 | Volatility 2 command class | MAE status | MAE path |
 |---|---|---|
-| `bigpagepools.BigPools` | Missing | `—` |
+| `bigpagepools.BigPools` | Partial (legacy `bigpagepools` CLI and `mae_bigpagepools` tool names enumerate allocated and freed PoolBigPageTable entries with tag filters; AMD64 matched-PDB layouts only, while legacy profile-distance discovery and x86 layouts remain pending) | `bigpagepools; mae_bigpagepools` |
 | `bioskbd.BiosKbd` | Partial (reads queued BIOS keyboard ring entries from physical address 0x417 and returns ASCII/scan codes; consumed input and image comparison remain pending) | `windows-bioskbd` |
 | `cmdline.Cmdline` | Partial | `windows-command-lines` |
 | `connections.Connections` | Partial | `windows-network` |

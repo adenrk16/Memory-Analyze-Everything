@@ -1661,10 +1661,21 @@ enum Command {
     /// Enumerate big-page pool allocations using the matching kernel PDB.
     WindowsBigPools {
         image: PathBuf,
-        #[arg(long, value_delimiter = ',')]
+        #[arg(short = 't', long, value_delimiter = ',')]
         tags: Vec<String>,
         #[arg(long)]
         include_free: bool,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Volatility 2 compatible bigpagepools name; includes allocated and freed entries.
+    #[command(name = "bigpagepools")]
+    BigPagePools {
+        image: PathBuf,
+        #[arg(short = 't', long, value_delimiter = ',')]
+        tags: Vec<String>,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -8290,6 +8301,47 @@ fn main() -> Result<()> {
                         entry
                             .pool_type
                             .map_or_else(|| "unknown".to_string(), |value| value.to_string()),
+                        entry.number_of_bytes,
+                        entry.status
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::BigPagePools {
+            image,
+            tags,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_bigpools(&image, &tags, true, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(base) = report.kernel_base {
+                    println!("Kernel base: 0x{base:016x}");
+                }
+                println!(
+                    "Allocated and freed big-pool entries: {}",
+                    report.entries.len()
+                );
+                println!("Allocation           Tag  Pool type  Bytes      Status");
+                for entry in &report.entries {
+                    println!(
+                        "0x{:016x} {:<4} {:<10} 0x{:x} {}",
+                        entry.allocation_address,
+                        entry.tag,
+                        entry.pool_type.map_or_else(
+                            || "unknown".to_string(),
+                            |pool_type| pool_type.to_string()
+                        ),
                         entry.number_of_bytes,
                         entry.status
                     );

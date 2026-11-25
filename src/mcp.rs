@@ -644,6 +644,11 @@ fn tool_definitions() -> Vec<Value> {
             json!({"type":"object","properties":{"path":{"type":"string"},"tags":{"type":"array","items":{"type":"string","minLength":4,"maxLength":4},"description":"Optional four-byte pool tags"},"include_free":{"type":"boolean","default":false},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
+            "mae_bigpagepools",
+            "Volatility 2 compatible name for Windows big-page pool enumeration. Enumerates allocated and freed entries from PoolBigPageTable using an image-matched AMD64 PDB and PID 4 page tables. Optionally filter by comma-separated pool tags. x86 and legacy profile-based table discovery are not implemented.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"tags":{"type":"array","items":{"type":"string","minLength":4,"maxLength":4},"description":"Optional four-byte pool tags"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
             "mae_windows_bioskbd",
             "Read queued keyboard events from the legacy physical BIOS Data Area. Returns the captured shift flags, ASCII values, scan codes, and physical addresses after validating BIOS ring-buffer pointers. This does not recover consumed Windows input and the buffer may be absent on UEFI systems.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a physical memory image"}},"required":["path"],"additionalProperties":false}),
@@ -2110,7 +2115,7 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_atoms(&image, max_results)?)?
         }
-        "mae_windows_bigpools" => {
+        "mae_windows_bigpools" | "mae_bigpagepools" => {
             let path = required_str(&args, "path")?;
             let tags = match args.get("tags") {
                 None => Vec::new(),
@@ -2125,10 +2130,13 @@ fn call_tool(params: &Value) -> Result<Value> {
                     })
                     .collect::<Result<Vec<_>>>()?,
             };
-            let include_free = args
-                .get("include_free")
-                .and_then(Value::as_bool)
-                .unwrap_or(false);
+            let include_free = if name == "mae_bigpagepools" {
+                true
+            } else {
+                args.get("include_free")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false)
+            };
             let max_results = args
                 .get("max_results")
                 .and_then(Value::as_u64)
