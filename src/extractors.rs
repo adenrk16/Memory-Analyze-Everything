@@ -426,6 +426,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Currently supports x86_64 exact profiles, recovered open-file descriptors, and mounted inode candidates. Volatility's procfs/proc-net directory walks and kernel slab file-cache scan are not reproduced. Module symbols and function-interior resolution are absent, and outside-range handlers are leads for review rather than proof of hooking; image comparison is pending.",
         },
         ExtractorDescriptor {
+            id: "linux_check_inline_kernel",
+            description: "Disassemble Linux core-kernel function prologues and detect redirects outside known kernel/module text.",
+            state: ExtractorState::Implemented,
+            limitations: "Scans bounded x86_64 core kallsyms function prologues for direct JMP/CALL, MOV-immediate/JMP, and PUSH/RET redirects. Volatility's file_operations, procfs, protocol, and afinfo pointer collections, indirect-memory destinations, module function symbols, other architectures, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "linux_hidden_modules",
             description: "List validated Linux module structures absent from the active modules list.",
             state: ExtractorState::Implemented,

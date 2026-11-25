@@ -15,6 +15,7 @@ pub mod linux_check_afinfo;
 pub mod linux_check_creds;
 pub mod linux_check_fops;
 pub mod linux_check_idt;
+pub mod linux_check_inline_kernel;
 pub mod linux_check_modules;
 pub mod linux_check_syscall;
 pub mod linux_check_tty;
@@ -230,6 +231,9 @@ pub use linux_check_fops::{
     LinuxCheckFopsResult, LinuxFileOperationFinding, scan_linux_check_fops,
 };
 pub use linux_check_idt::{LinuxCheckIdtResult, LinuxIdtEntry, scan_linux_check_idt};
+pub use linux_check_inline_kernel::{
+    LinuxCheckInlineKernelResult, LinuxInlineKernelFinding, scan_linux_check_inline_kernel,
+};
 pub use linux_check_modules::{LinuxCheckModulesResult, scan_linux_check_modules};
 pub use linux_check_syscall::{
     LinuxCheckSyscallResult, LinuxSyscallHandler, LinuxSyscallTable, scan_linux_check_syscall,

@@ -19,6 +19,7 @@ use crate::linux_check_afinfo::scan_linux_check_afinfo_with_tasks;
 use crate::linux_check_creds::scan_linux_check_credentials;
 use crate::linux_check_fops::scan_linux_check_fops;
 use crate::linux_check_idt::scan_linux_check_idt_with_tasks;
+use crate::linux_check_inline_kernel::scan_linux_check_inline_kernel;
 use crate::linux_check_modules::scan_linux_check_modules;
 use crate::linux_check_syscall::scan_linux_check_syscall_with_tasks;
 use crate::linux_check_tty::scan_linux_check_tty;
@@ -1071,6 +1072,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_check_fops",
             "Inspect file_operations tables referenced by open descriptors and mounted inodes, comparing non-null handlers with relocated kernel text and validated module core ranges. Accepts an optional inode kernel address. procfs/proc-net entry walks and the full kernel slab file cache are not covered; outside-range results are review candidates, not proof of hooking.",
             json!({"type":"object","properties":{"path":{"type":"string"},"inode":{"type":"string","description":"Optional decimal or 0x-prefixed inode kernel address"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_check_inline_kernel",
+            "Disassemble bounded core-kernel function prologues from exact-profile kallsyms and report direct JMP/CALL, MOV-immediate/JMP, or PUSH/RET redirects outside known core and module text. This does not cover Volatility's file_operations, procfs, protocol, or afinfo pointer collections; findings are review leads.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_hidden_modules",
@@ -3349,6 +3355,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_linux_check_fops(&image, inode, max_results)?)?
+        }
+        "mae_linux_check_inline_kernel" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_check_inline_kernel(&image, max_results)?)?
         }
         "mae_linux_hidden_modules" => {
             let path = required_str(&args, "path")?;

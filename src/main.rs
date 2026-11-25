@@ -17,6 +17,7 @@ use mae::linux_check_afinfo::scan_linux_check_afinfo;
 use mae::linux_check_creds::scan_linux_check_credentials;
 use mae::linux_check_fops::scan_linux_check_fops;
 use mae::linux_check_idt::scan_linux_check_idt;
+use mae::linux_check_inline_kernel::scan_linux_check_inline_kernel;
 use mae::linux_check_modules::scan_linux_check_modules;
 use mae::linux_check_syscall::scan_linux_check_syscall;
 use mae::linux_check_tty::scan_linux_check_tty;
@@ -1099,6 +1100,14 @@ enum Command {
     /// Inspect Linux network protocol operation pointers.
     LinuxCheckAfinfo {
         image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Check bounded Linux core-kernel function prologues for out-of-range redirects.
+    LinuxCheckInlineKernel {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
         #[arg(long)]
         json: bool,
     },
@@ -5789,6 +5798,38 @@ fn main() -> Result<()> {
                         finding.handler_address,
                         finding.module.as_deref().unwrap_or("unknown"),
                         finding.resolution
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxCheckInlineKernel {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_check_inline_kernel(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Functions checked: {}", report.functions_checked);
+                println!("Inline redirect leads: {}", report.finding_count);
+                for finding in report.findings {
+                    println!(
+                        "{} at 0x{:x}: {} -> 0x{:x} module={} bytes={}",
+                        finding.symbol,
+                        finding.function_address,
+                        finding.hook_type,
+                        finding.target_address,
+                        finding.target_module.as_deref().unwrap_or("unknown"),
+                        finding.preview_hex
                     );
                 }
                 for diagnostic in report.diagnostics {
