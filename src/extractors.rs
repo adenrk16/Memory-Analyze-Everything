@@ -1398,6 +1398,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Supports Windows 7 SP1 x64 and XP SP2/SP3 x86 fixed pool headers and a single four-byte tag. Size filters, low-bit paged/nonpaged filtering, and hexdumps are bounded; PDB-selected headers, virtual kernel-layer scanning, allocation/object validation, and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "windows_pool_tracker",
+            description: "Read per-tag paged and nonpaged allocation counters from KDBG PoolTrackTable.",
+            state: ExtractorState::Implemented,
+            limitations: "Windows major version 6 AMD64 full crash dumps only, with PID 4, embedded KDBG, and identity-matched PDB layouts for KDDEBUGGER_DATA64 and POOL_TRACKER_TABLE. Raw images, x86, XP/2003, bitmap dumps, modern major versions, pooltag.txt name enrichment, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_impscan",
             description: "Disassemble executable main-image sections and locate indirect calls or jumps referencing parsed IAT slots.",
             state: ExtractorState::Implemented,

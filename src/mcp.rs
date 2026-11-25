@@ -203,6 +203,7 @@ use crate::windows_peb_masquerade::scan_windows_peb_masquerade;
 use crate::windows_pedump::scan_windows_pe_dump;
 use crate::windows_pool_peek::scan_windows_pool_peek;
 use crate::windows_pool_scan::scan_windows_pool;
+use crate::windows_pool_tracker::scan_windows_pool_tracker;
 use crate::windows_privileges::scan_windows_privileges;
 use crate::windows_procdump::scan_windows_procdump;
 use crate::windows_processes::{scan_windows_processes, scan_windows_processes_with_pdb};
@@ -525,6 +526,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_pool_peek",
             "Inspect pool-tagged allocations from supported Windows 7 SP1 x64 and XP SP2/SP3 x86 fixed headers. Filter by tag, allocation-size bounds, and the legacy pool-type parity check, then return a bounded hexdump beginning at the pool header. This does not validate object type, allocation state, owner, or virtual kernel address.",
             json!({"type":"object","properties":{"path":{"type":"string"},"tag":{"type":"string","minLength":4,"maxLength":4},"min_size":{"type":"integer","minimum":0,"maximum":4096,"default":0},"max_size":{"type":"integer","minimum":0,"maximum":4096,"default":4096},"paged":{"type":"boolean","default":false},"preview_bytes":{"type":"integer","minimum":0,"maximum":4096,"default":128},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path","tag"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_pool_tracker",
+            "Read the KDBG PoolTrackTable from Windows major version 6 AMD64 full crash dumps using an identity-matched kernel PDB. Returns tag usage counters for paged/nonpaged allocations, frees, and bytes, with optional tag filters and zero-byte entries. The pooltag.txt driver/reason whitelist and non-AMD64/modern layouts are not included.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"tags":{"type":"array","items":{"type":"string","minLength":4,"maxLength":4},"maxItems":256},"show_free":{"type":"boolean","default":false},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_malware_unhooked_system_calls",
@@ -2230,6 +2236,40 @@ fn call_tool(params: &Value) -> Result<Value> {
                 max_size,
                 paged,
                 preview_bytes,
+                max_results,
+            )?)?
+        }
+        "mae_windows_pool_tracker" => {
+            let path = required_str(&args, "path")?;
+            let tags =
+                args.get("tags")
+                    .and_then(Value::as_array)
+                    .map(|values| {
+                        values
+                            .iter()
+                            .map(|value| {
+                                value.as_str().map(str::to_string).ok_or_else(|| {
+                                    anyhow!("each pool tracker tag must be a string")
+                                })
+                            })
+                            .collect::<Result<Vec<_>>>()
+                    })
+                    .transpose()?
+                    .unwrap_or_default();
+            let show_free = args
+                .get("show_free")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_pool_tracker(
+                &image,
+                &tags,
+                show_free,
                 max_results,
             )?)?
         }

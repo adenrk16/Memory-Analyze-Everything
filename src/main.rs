@@ -199,6 +199,7 @@ use mae::windows_peb_masquerade::scan_windows_peb_masquerade;
 use mae::windows_pedump::scan_windows_pe_dump;
 use mae::windows_pool_peek::scan_windows_pool_peek;
 use mae::windows_pool_scan::scan_windows_pool;
+use mae::windows_pool_tracker::scan_windows_pool_tracker;
 use mae::windows_privileges::scan_windows_privileges;
 use mae::windows_procdump::scan_windows_procdump;
 use mae::windows_processes::{scan_windows_processes, scan_windows_processes_with_pdb};
@@ -1848,6 +1849,19 @@ enum Command {
         paged: bool,
         #[arg(long, default_value_t = 128)]
         preview_bytes: usize,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Summarize the Windows kernel's pool tag tracking table.
+    #[command(name = "windows-pool-tracker", alias = "pooltracker")]
+    WindowsPoolTracker {
+        image: PathBuf,
+        #[arg(long = "tag")]
+        tags: Vec<String>,
+        #[arg(long)]
+        show_free: bool,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -9291,6 +9305,55 @@ fn main() -> Result<()> {
                         println!("{line}");
                     }
                 }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsPoolTracker {
+            image,
+            tags,
+            show_free,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_pool_tracker(&image, &tags, show_free, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "PoolTrackTable: {} entries at {} | scanned {} | returned {}",
+                    report
+                        .pool_track_table_entries
+                        .map_or_else(|| "unknown".into(), |value| value.to_string()),
+                    report
+                        .pool_track_table_address
+                        .map_or_else(|| "unknown".into(), |value| format!("0x{value:016x}")),
+                    report.scanned_entries,
+                    report.returned_entries
+                );
+                println!("Tag  NpAllocs NpFrees NpBytes PgAllocs PgFrees PgBytes");
+                for row in &report.rows {
+                    println!(
+                        "{:<4} {:>8} {:>7} {:>7} {:>8} {:>7} {:>7}",
+                        row.tag,
+                        row.nonpaged_allocations,
+                        row.nonpaged_frees,
+                        row.nonpaged_bytes,
+                        row.paged_allocations,
+                        row.paged_frees,
+                        row.paged_bytes
+                    );
+                }
+                println!(
+                    "Totals cover all matching rows: {}",
+                    report.totals_cover_all_matching_rows
+                );
                 for diagnostic in &report.diagnostics {
                     println!("Diagnostic: {diagnostic}");
                 }

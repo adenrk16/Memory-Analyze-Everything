@@ -195,6 +195,7 @@ pub mod windows_peb_masquerade;
 pub mod windows_pedump;
 pub mod windows_pool_peek;
 pub mod windows_pool_scan;
+pub mod windows_pool_tracker;
 pub mod windows_privileges;
 pub mod windows_procdump;
 pub mod windows_processes;

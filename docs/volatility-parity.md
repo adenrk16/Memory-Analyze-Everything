@@ -306,7 +306,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `objtypescan.ObjTypeScan` | Missing | `—` |
 | `patcher.Patcher` | Missing | `—` |
 | `pooltracker.PoolPeek` | Partial (Windows 7 SP1 x64 and XP SP2/SP3 x86 fixed pool headers; tag, allocation-size, and pool-type filters with bounded header hexdumps; PDB headers, kernel virtual-layer scan, object validation, and image comparison pending) | `pool-peek` |
-| `pooltracker.PoolTracker` | Missing | `—` |
+| `pooltracker.PoolTracker` | Partial (Windows major version 6 AMD64 full crash dumps; reads KDBG PoolTrackTable with matching PDB layouts and returns paged/nonpaged alloc/free/byte counters; x86, XP/2003, raw/bitmap images, pooltag.txt enrichment, and image comparison pending) | `windows-pool-tracker` |
 | `privileges.Privs` | Partial | `windows-privileges` |
 | `procdump.ProcDump` | Partial (automatically reads AMD64 PEB.ImageBaseAddress and reconstructs process executables with missing-page manifests; x86, Volatility disk-layout/unsafe/memory modes, and image comparison pending) | `procdump` |
 | `pstree.PSTree` | Partial | `windows-pstree` (tree view; Volatility's extra process fields are not all present) |
