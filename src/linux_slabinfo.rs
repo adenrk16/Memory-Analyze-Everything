@@ -33,6 +33,8 @@ pub struct LinuxSlabCache {
     pub validation: &'static str,
     #[serde(skip)]
     pub(crate) object_addresses: Vec<u64>,
+    #[serde(skip)]
+    pub(crate) unallocated_object_addresses: Vec<u64>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -95,6 +97,7 @@ struct ListCount {
 #[derive(Default)]
 struct SlabObjects {
     addresses: Vec<u64>,
+    unallocated_addresses: Vec<u64>,
     complete: bool,
 }
 
@@ -110,7 +113,7 @@ pub(crate) fn scan_linux_slabinfo_with_tasks(
     tasks: &LinuxProcessResult,
     max_results: usize,
 ) -> Result<LinuxSlabInfoResult> {
-    scan_linux_slabinfo_internal(image, tasks, max_results, None)
+    scan_linux_slabinfo_internal(image, tasks, max_results, None, false)
 }
 
 pub(crate) fn scan_linux_slab_cache_objects(
@@ -118,8 +121,15 @@ pub(crate) fn scan_linux_slab_cache_objects(
     tasks: &LinuxProcessResult,
     cache_name: &str,
     max_results: usize,
+    include_unallocated: bool,
 ) -> Result<LinuxSlabInfoResult> {
-    scan_linux_slabinfo_internal(image, tasks, max_results, Some(cache_name))
+    scan_linux_slabinfo_internal(
+        image,
+        tasks,
+        max_results,
+        Some(cache_name),
+        include_unallocated,
+    )
 }
 
 fn scan_linux_slabinfo_internal(
@@ -127,6 +137,7 @@ fn scan_linux_slabinfo_internal(
     tasks: &LinuxProcessResult,
     max_results: usize,
     object_cache: Option<&str>,
+    include_unallocated: bool,
 ) -> Result<LinuxSlabInfoResult> {
     let max_results = max_results.clamp(1, MAX_CACHES);
     let banner_scan = extract_linux_banners(image, 100)?;
@@ -179,6 +190,7 @@ fn scan_linux_slabinfo_internal(
                         layout,
                         max_results,
                         object_cache,
+                        include_unallocated,
                     )
                 } else {
                     blocked(
@@ -338,6 +350,7 @@ fn scan_legacy_slab(
     layout: &Layout,
     max_results: usize,
     object_cache: Option<&str>,
+    include_unallocated: bool,
 ) -> LinuxSlabInfoResult {
     let direct_map = infer_direct_map_base(tasks);
     let resolved = if layout.pointer_width == 8 {
@@ -522,6 +535,7 @@ fn scan_legacy_slab(
             diagnostics.push(format!("cache {name} slab lists were incomplete"));
         }
         let mut object_addresses = Vec::new();
+        let mut unallocated_object_addresses = Vec::new();
         if object_cache.is_some() {
             let object_limit = max_results.saturating_add(1).min(MAX_SLAB_OBJECTS);
             let mut full_objects = collect_slab_list_objects(
@@ -533,6 +547,8 @@ fn scan_legacy_slab(
                 objects_per_slab,
                 buffer_size,
                 false,
+                false,
+                include_unallocated,
                 object_limit,
             );
             let mut partial_objects = collect_slab_list_objects(
@@ -544,15 +560,37 @@ fn scan_legacy_slab(
                 objects_per_slab,
                 buffer_size,
                 true,
-                object_limit.saturating_sub(full_objects.addresses.len()),
+                false,
+                include_unallocated,
+                object_limit,
             );
-            if !full_objects.complete || !partial_objects.complete {
-                diagnostics.push(format!(
-                    "cache {name} allocated object enumeration was incomplete"
-                ));
+            let mut free_objects = if include_unallocated {
+                collect_slab_list_objects(
+                    image,
+                    root,
+                    direct_map,
+                    nodelist + layout.free as u64,
+                    layout,
+                    objects_per_slab,
+                    buffer_size,
+                    false,
+                    true,
+                    true,
+                    object_limit,
+                )
+            } else {
+                SlabObjects {
+                    complete: true,
+                    ..SlabObjects::default()
+                }
+            };
+            if !full_objects.complete || !partial_objects.complete || !free_objects.complete {
+                diagnostics.push(format!("cache {name} object enumeration was incomplete"));
             }
             object_addresses.append(&mut full_objects.addresses);
             object_addresses.append(&mut partial_objects.addresses);
+            unallocated_object_addresses.append(&mut partial_objects.unallocated_addresses);
+            unallocated_object_addresses.append(&mut free_objects.unallocated_addresses);
         }
         let total_slabs = full
             .count
@@ -576,6 +614,7 @@ fn scan_legacy_slab(
             address: cache_address,
             validation: "linked kmem_cache with bounded SLAB lists",
             object_addresses,
+            unallocated_object_addresses,
         });
         previous_node = cache_node;
         cache_node = next_node;
@@ -612,7 +651,7 @@ fn scan_legacy_slab(
         ],
         limitations: vec![
             "Only the legacy SLAB cache_chain/kmem_list3 allocator is supported. SLUB's slab_caches path is detected but not decoded.",
-            "The linux-slabinfo output reports cache summaries; allocated object addresses are consumed by linux-dentry-cache rather than returned here. Unallocated-object recovery and image comparison remain pending.",
+            "The linux-slabinfo output reports cache summaries; object addresses are consumed internally by linux-dentry-cache rather than returned here. SLAB object recovery has not been image-compared with Volatility.",
         ]
         .into_iter()
         .map(str::to_string)
@@ -633,6 +672,8 @@ fn collect_slab_list_objects(
     objects_per_slab: u64,
     object_size: u64,
     partial: bool,
+    all_unallocated: bool,
+    include_unallocated: bool,
     max_objects: usize,
 ) -> SlabObjects {
     let mut result = SlabObjects::default();
@@ -662,9 +703,17 @@ fn collect_slab_list_objects(
     let mut seen = std::collections::HashSet::new();
     let mut slab_count = 0usize;
     while node != head {
+        let object_limit_reached = if all_unallocated {
+            result.unallocated_addresses.len() >= max_objects
+        } else if partial && include_unallocated {
+            result.addresses.len() >= max_objects
+                && result.unallocated_addresses.len() >= max_objects
+        } else {
+            result.addresses.len() >= max_objects
+        };
         if !kernel_pointer(node, layout.pointer_width)
             || !seen.insert(node)
-            || result.addresses.len() >= max_objects
+            || object_limit_reached
             || slab_count >= MAX_SLABS_PER_CACHE
         {
             return result;
@@ -751,11 +800,12 @@ fn collect_slab_list_objects(
             }
         }
         for index in 0..free.len() {
-            if free[index] {
+            let unallocated = all_unallocated || (partial && free[index]);
+            if unallocated && !include_unallocated {
                 continue;
             }
-            if result.addresses.len() >= max_objects {
-                return result;
+            if !all_unallocated && !partial && free[index] {
+                continue;
             }
             let Some(address) =
                 memory.checked_add((index as u64).checked_mul(object_size).unwrap_or(u64::MAX))
@@ -765,7 +815,15 @@ fn collect_slab_list_objects(
             if !kernel_pointer(address, layout.pointer_width) {
                 return result;
             }
-            result.addresses.push(address);
+            if unallocated {
+                if result.unallocated_addresses.len() < max_objects {
+                    result.unallocated_addresses.push(address);
+                }
+            } else {
+                if result.addresses.len() < max_objects {
+                    result.addresses.push(address);
+                }
+            }
         }
         previous = node;
         node = next;

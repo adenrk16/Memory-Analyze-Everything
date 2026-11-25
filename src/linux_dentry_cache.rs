@@ -69,9 +69,17 @@ pub fn scan_linux_dentry_cache(
     image: &MemoryImage,
     max_results: usize,
 ) -> Result<LinuxDentryCacheResult> {
+    scan_linux_dentry_cache_with_options(image, max_results, false)
+}
+
+pub fn scan_linux_dentry_cache_with_options(
+    image: &MemoryImage,
+    max_results: usize,
+    include_unallocated: bool,
+) -> Result<LinuxDentryCacheResult> {
     let max_results = max_results.clamp(1, MAX_ENTRIES);
     let tasks = scan_linux_processes(image, 100_000)?;
-    scan_linux_dentry_cache_with_tasks(image, &tasks, max_results)
+    scan_linux_dentry_cache_with_tasks_and_options(image, &tasks, max_results, include_unallocated)
 }
 
 pub(crate) fn scan_linux_dentry_cache_with_tasks(
@@ -79,21 +87,38 @@ pub(crate) fn scan_linux_dentry_cache_with_tasks(
     tasks: &crate::linux_processes::LinuxProcessResult,
     max_results: usize,
 ) -> Result<LinuxDentryCacheResult> {
+    scan_linux_dentry_cache_with_tasks_and_options(image, tasks, max_results, false)
+}
+
+pub(crate) fn scan_linux_dentry_cache_with_tasks_and_options(
+    image: &MemoryImage,
+    tasks: &crate::linux_processes::LinuxProcessResult,
+    max_results: usize,
+    include_unallocated: bool,
+) -> Result<LinuxDentryCacheResult> {
     let max_results = max_results.clamp(1, MAX_ENTRIES);
-    let mut slab = scan_linux_slab_cache_objects(image, tasks, "dentry", max_results)?;
+    let mut slab =
+        scan_linux_slab_cache_objects(image, tasks, "dentry", max_results, include_unallocated)?;
     if slab.profile.is_some()
         && slab.caches.is_empty()
         && slab.status == "not_found_after_completed_checks"
     {
-        slab = scan_linux_slab_cache_objects(image, tasks, "dentry_cache", max_results)?;
+        slab = scan_linux_slab_cache_objects(
+            image,
+            tasks,
+            "dentry_cache",
+            max_results,
+            include_unallocated,
+        )?;
     }
-    extract_dentries(image, slab, max_results)
+    extract_dentries(image, slab, max_results, include_unallocated)
 }
 
 fn extract_dentries(
     image: &MemoryImage,
     slab: LinuxSlabInfoResult,
     max_results: usize,
+    include_unallocated: bool,
 ) -> Result<LinuxDentryCacheResult> {
     let Some(profile) = slab.profile.as_ref() else {
         return Ok(blocked_from_slab(slab, max_results));
@@ -131,7 +156,22 @@ fn extract_dentries(
     };
     let mut truncated = slab.truncated;
     let mut seen_objects = std::collections::HashSet::new();
-    for address in cache.object_addresses.iter().copied() {
+    let mut objects = Vec::new();
+    for index in 0..cache.object_addresses.len().max(if include_unallocated {
+        cache.unallocated_object_addresses.len()
+    } else {
+        0
+    }) {
+        if let Some(address) = cache.object_addresses.get(index) {
+            objects.push((*address, "allocated in full or partial SLAB list"));
+        }
+        if include_unallocated {
+            if let Some(address) = cache.unallocated_object_addresses.get(index) {
+                objects.push((*address, "unallocated in partial or free SLAB list"));
+            }
+        }
+    }
+    for (address, allocation) in objects {
         if entries.len() >= max_results {
             truncated = true;
             break;
@@ -210,7 +250,7 @@ fn extract_dentries(
                     .ctime
                     .and_then(|offset| read_signed_pointer(bytes, offset, pointer_width))
             }),
-            allocation: "allocated in full or partial SLAB list",
+            allocation,
         });
     }
     let status = if truncated || !diagnostics.is_empty() || slab.status == "incomplete" {
@@ -231,11 +271,15 @@ fn extract_dentries(
         entries,
         diagnostics,
         completed_checks: vec![
-            "enumerated allocated objects from the legacy dentry kmem_cache full and partial slab lists".into(),
+            if include_unallocated {
+                "enumerated allocated and SLAB-marked unallocated objects from legacy dentry cache lists".into()
+            } else {
+                "enumerated allocated objects from the legacy dentry kmem_cache full and partial slab lists".into()
+            },
             "recovered dentry names, parent paths, and available inode metadata from exact profile layouts".into(),
         ],
         limitations: vec![
-            "Only allocated objects in the legacy SLAB allocator are enumerated. Freed objects, SLUB, x86 image validation, and Volatility bodyfile parity remain pending.".into(),
+            "Only legacy SLAB objects are enumerated. SLUB, x86 image validation, and Volatility bodyfile formatting remain pending.".into(),
             "Path reconstruction stops at the dentry self-parent root; disconnected parent chains may yield partial paths.".into(),
         ],
     })

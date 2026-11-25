@@ -23,7 +23,7 @@ use crate::linux_check_modules::scan_linux_check_modules;
 use crate::linux_check_syscall::scan_linux_check_syscall_with_tasks;
 use crate::linux_check_tty::scan_linux_check_tty;
 use crate::linux_cpuinfo::scan_linux_cpuinfo;
-use crate::linux_dentry_cache::scan_linux_dentry_cache;
+use crate::linux_dentry_cache::scan_linux_dentry_cache_with_options;
 use crate::linux_dmesg::scan_linux_dmesg;
 use crate::linux_dynamic_env::{scan_linux_bash_environment, scan_linux_dynamic_environment};
 use crate::linux_ebpf::scan_linux_ebpf;
@@ -1246,8 +1246,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_dentry_cache",
-            "Enumerate allocated dentry objects from the legacy Linux SLAB dentry cache and recover parent paths plus profile-available inode metadata. Does not include freed objects or SLUB caches; 32-bit paths are not yet image-validated.",
-            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
+            "Enumerate Linux dentry objects from the legacy SLAB dentry cache and recover parent paths plus profile-available inode metadata. Set unallocated=true to include objects marked free by SLAB metadata. SLUB caches are unsupported and 32-bit paths are not yet image-validated.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000},"unallocated":{"type":"boolean","default":false,"description":"Include objects marked free by legacy SLAB metadata"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_memory_regions",
@@ -3750,8 +3750,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .and_then(Value::as_u64)
                 .unwrap_or(1000)
                 .clamp(1, 100_000) as usize;
+            let include_unallocated = args
+                .get("unallocated")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_linux_dentry_cache(&image, max_results)?)?
+            serde_json::to_value(scan_linux_dentry_cache_with_options(
+                &image,
+                max_results,
+                include_unallocated,
+            )?)?
         }
         "mae_linux_memory_regions" => {
             let path = required_str(&args, "path")?;

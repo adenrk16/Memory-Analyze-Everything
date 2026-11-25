@@ -21,7 +21,7 @@ use mae::linux_check_modules::scan_linux_check_modules;
 use mae::linux_check_syscall::scan_linux_check_syscall;
 use mae::linux_check_tty::scan_linux_check_tty;
 use mae::linux_cpuinfo::scan_linux_cpuinfo;
-use mae::linux_dentry_cache::scan_linux_dentry_cache;
+use mae::linux_dentry_cache::scan_linux_dentry_cache_with_options;
 use mae::linux_dmesg::scan_linux_dmesg;
 use mae::linux_dynamic_env::{scan_linux_bash_environment, scan_linux_dynamic_environment};
 use mae::linux_ebpf::scan_linux_ebpf;
@@ -764,11 +764,14 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Recover allocated Linux dentry-cache objects and partial paths.
+    /// Recover Linux dentry-cache objects and partial paths.
     LinuxDentryCache {
         image: PathBuf,
         #[arg(long, default_value_t = 1000)]
         max_results: usize,
+        /// Include objects marked free by the legacy SLAB metadata.
+        #[arg(long)]
+        unallocated: bool,
         #[arg(long)]
         json: bool,
     },
@@ -4310,10 +4313,11 @@ fn main() -> Result<()> {
         Command::LinuxDentryCache {
             image,
             max_results,
+            unallocated,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_linux_dentry_cache(&image, max_results)?;
+            let report = scan_linux_dentry_cache_with_options(&image, max_results, unallocated)?;
             if json {
                 emit(&report, true)?;
             } else {
@@ -4324,11 +4328,12 @@ fn main() -> Result<()> {
                 if let Some(source) = report.profile_source {
                     println!("Profile: {source}");
                 }
-                println!("Allocated dentries: {}", report.entry_count);
+                println!("Dentries: {}", report.entry_count);
                 for entry in report.entries {
                     println!(
-                        "{} inode={:?} mode={:?} size={:?}",
+                        "{} [{}] inode={:?} mode={:?} size={:?}",
                         entry.path.as_deref().unwrap_or("<partial path>"),
+                        entry.allocation,
                         entry.inode_number,
                         entry.mode,
                         entry.size_bytes
