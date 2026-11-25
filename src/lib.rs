@@ -93,6 +93,7 @@ pub mod macos_ldrmodules;
 pub mod macos_librarydump;
 pub mod macos_list_files;
 pub mod macos_list_raw;
+pub mod macos_list_zones;
 pub mod macos_lsmod;
 pub mod macos_lsof;
 pub mod macos_machine_info;

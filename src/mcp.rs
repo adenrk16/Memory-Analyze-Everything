@@ -101,6 +101,7 @@ use crate::macos_ldrmodules::scan_macos_ldrmodules;
 use crate::macos_librarydump::dump_macos_libraries;
 use crate::macos_list_files::scan_macos_list_files;
 use crate::macos_list_raw::scan_macos_list_raw;
+use crate::macos_list_zones::scan_macos_list_zones;
 use crate::macos_lsmod::scan_macos_lsmod;
 use crate::macos_lsof::scan_macos_lsof;
 use crate::macos_machine_info::scan_macos_machine_info;
@@ -1222,6 +1223,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_list_files",
             "Enumerate files reachable from active macOS mount vnode lists and resolve parent paths with cycle bounds. Requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; other releases and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_list_zones",
+            "Enumerate profile-described macOS allocator zones, including names, active counts, free counts when sum_count is available, element sizes, and zone-list addresses. Supports the linked _first_zone list and legacy fixed zone_array fallback. Requires exact-banner symbols and captured x86_64 kernel page tables.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":4096,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_kernel_tables",
@@ -3933,6 +3939,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 1_000_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_list_files(&image, max_results, None)?)?
+        }
+        "mae_macos_list_zones" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 4096) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_list_zones(&image, max_results, None)?)?
         }
         "mae_macos_check_mig_table" => {
             let path = required_str(&args, "path")?;

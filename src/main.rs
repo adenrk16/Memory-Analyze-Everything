@@ -98,6 +98,7 @@ use mae::macos_ldrmodules::scan_macos_ldrmodules;
 use mae::macos_librarydump::dump_macos_libraries;
 use mae::macos_list_files::scan_macos_list_files;
 use mae::macos_list_raw::scan_macos_list_raw;
+use mae::macos_list_zones::scan_macos_list_zones;
 use mae::macos_lsmod::scan_macos_lsmod;
 use mae::macos_lsof::scan_macos_lsof;
 use mae::macos_machine_info::scan_macos_machine_info;
@@ -690,6 +691,15 @@ enum Command {
     MacosListFiles {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List macOS allocator zones and their active/free counts.
+    #[command(aliases = ["mac-list-zones", "mac_list_zones"])]
+    MacosListZones {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -4409,6 +4419,37 @@ fn main() -> Result<()> {
                 println!("Address           Path");
                 for entry in report.files {
                     println!("0x{:016x} {}", entry.vnode_address, entry.path);
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosListZones {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_list_zones(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Zones: {}", report.zone_count);
+                println!("Name                       Active       Free      Element");
+                for zone in report.zones {
+                    println!(
+                        "{:<26} {:>8} {:>10} {:>11}",
+                        zone.name.as_deref().unwrap_or("?"),
+                        zone.active_count,
+                        zone.free_count
+                            .map_or_else(|| "N/A".to_string(), |n| n.to_string()),
+                        zone.element_size
+                    );
                 }
                 for diagnostic in report.diagnostics {
                     println!("Diagnostic: {diagnostic}");

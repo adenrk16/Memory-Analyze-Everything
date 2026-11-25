@@ -468,7 +468,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/list_kauth_listeners.mac_list_kauth_listeners` | Partial (ISF-described scope listener arrays; callback attribution and image comparison pending) | `macos-kauth` |
 | `mac/list_kauth_scopes.mac_list_kauth_scopes` | Partial (ISF-described scope list; callback attribution and image comparison pending) | `macos-kauth` |
 | `mac/list_raw.mac_list_raw` | Partial (rawcb_list_head sockets joined to DTYPE_SOCKET descriptors from active global-task processes; other releases and image comparison pending) | `macos-list-raw` |
-| `mac/list_zones.mac_list_zones` | Missing | `—` |
+| `mac/list_zones.mac_list_zones` | Partial (traverses `_first_zone` or fixed `zone_array`, reporting name, active/free counts, and element size; other profiles and image comparison pending) | `macos-list-zones` |
 | `mac/lsmod.mac_lsmod` | Partial (ISF-described kmod list; no image comparison) | `macos-lsmod` |
 | `mac/lsmod_iokit.mac_lsmod_iokit` | Missing | `—` |
 | `mac/lsof.mac_lsof` | Partial (ISF-described descriptor table and vnode path traversal; image comparison pending) | `macos-lsof` |
