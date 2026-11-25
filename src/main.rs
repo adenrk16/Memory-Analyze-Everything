@@ -2742,6 +2742,34 @@ fn main() -> Result<()> {
                 for evidence in info.format_evidence {
                     println!("Evidence:    {evidence}");
                 }
+                if let Some(dump) = info.windows_crash_dump {
+                    println!("Signature:   {}", dump.signature);
+                    println!("Dump arch:   {} ({})", dump.architecture, dump.machine_type);
+                    println!("Windows:     {}.{}", dump.major_version, dump.minor_version);
+                    println!("Dump type:   0x{:x}", dump.dump_type);
+                    println!("Processors:  {}", dump.number_processors);
+                    println!("Bugcheck:    0x{:08x}", dump.bugcheck_code);
+                    println!("Parameters:  {:016x?}", dump.bugcheck_parameters);
+                    println!("DTB:         0x{:x}", dump.directory_table_base);
+                    println!("KDBG:        0x{:x}", dump.debugger_data_block);
+                    println!("PFN DB:      0x{:x}", dump.pfn_database);
+                    println!("Loaded mods: 0x{:x}", dump.loaded_module_list);
+                    println!("Active procs:0x{:x}", dump.active_process_head);
+                    println!(
+                        "Physical:    {} pages in {} runs",
+                        dump.physical_pages, dump.physical_runs
+                    );
+                    println!("Uptime:      {} x 100 ns", dump.system_uptime_100ns);
+                    println!("System time: FILETIME {}", dump.system_time_filetime);
+                    println!("Comment:     {}", dump.comment);
+                    if let (Some(header), Some(bitmap), Some(pages)) =
+                        (dump.bitmap_header_size, dump.bitmap_size, dump.bitmap_pages)
+                    {
+                        println!(
+                            "Bitmap:      header=0x{header:x} size=0x{bitmap:x} pages=0x{pages:x}"
+                        );
+                    }
+                }
             }
         }
         Command::MachOInfo { image, json } => {

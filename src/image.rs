@@ -32,13 +32,29 @@ pub struct ImageInfo {
 
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
 pub struct WindowsCrashDumpInfo {
+    pub signature: String,
     pub major_version: u32,
     pub minor_version: u32,
+    pub pfn_database: u64,
+    pub loaded_module_list: u64,
+    pub active_process_head: u64,
     pub machine_type: u32,
+    pub number_processors: u32,
+    pub bugcheck_code: u32,
+    pub bugcheck_parameters: [u64; 4],
+    pub pae_enabled: Option<bool>,
     pub architecture: &'static str,
     pub dump_type: u32,
     pub directory_table_base: u64,
     pub debugger_data_block: u64,
+    pub comment: String,
+    pub system_uptime_100ns: u64,
+    pub system_time_filetime: u64,
+    pub physical_pages: u64,
+    pub physical_runs: u32,
+    pub bitmap_header_size: Option<u64>,
+    pub bitmap_size: Option<u64>,
+    pub bitmap_pages: Option<u64>,
 }
 
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
@@ -194,12 +210,64 @@ impl MemoryImage {
             return None;
         }
         let is_64_bit = self.map.starts_with(b"PAGEDU64");
-        let (machine_type_offset, dump_type_offset, dtb_offset, kdbg_offset, architecture) =
-            if is_64_bit {
-                (0x30, 0xf98, 0x10, 0x80, "x64")
+        let (
+            machine_type_offset,
+            dump_type_offset,
+            dtb_offset,
+            kdbg_offset,
+            pfn_database_offset,
+            loaded_module_list_offset,
+            active_process_head_offset,
+            processor_count_offset,
+            bugcheck_code_offset,
+            bugcheck_params_offset,
+            physical_descriptor_offset,
+            system_time_offset,
+            comment_offset,
+            uptime_offset,
+            architecture,
+        ) = if is_64_bit {
+            (
+                0x30, 0xf98, 0x10, 0x80, 0x18, 0x20, 0x28, 0x34, 0x38, 0x40, 0x88, 0xfa8, 0xfb0,
+                0x1030, "x64",
+            )
+        } else {
+            (
+                0x20, 0xf88, 0x10, 0x60, 0x14, 0x18, 0x1c, 0x24, 0x28, 0x2c, 0x64, 0xfc0, 0x820,
+                0xfb8, "x86",
+            )
+        };
+        let dump_type = read_u32_le(&self.map, dump_type_offset).ok()?;
+        let parameter_width = if is_64_bit { 8 } else { 4 };
+        let mut bugcheck_parameters = [0u64; 4];
+        for (index, value) in bugcheck_parameters.iter_mut().enumerate() {
+            let offset = bugcheck_params_offset + index * parameter_width;
+            *value = if is_64_bit {
+                read_u64_le(&self.map, offset).ok()?
             } else {
-                (0x20, 0xf88, 0x10, 0x60, "x86")
+                u64::from(read_u32_le(&self.map, offset).ok()?)
             };
+        }
+        let comment = self
+            .map
+            .get(comment_offset..comment_offset + 128)?
+            .split(|byte| *byte == 0)
+            .next()
+            .map(String::from_utf8_lossy)
+            .map(|value| value.trim().to_string())?;
+        let physical_runs = read_u32_le(&self.map, physical_descriptor_offset).ok()?;
+        let physical_pages =
+            u64::from(read_u32_le(&self.map, physical_descriptor_offset + 4).ok()?);
+        let (bitmap_header_size, bitmap_size, bitmap_pages) = if dump_type == 5 {
+            let summary_offset = if is_64_bit { 0x2000 } else { 0x1000 };
+            (
+                Some(read_u64_le(&self.map, summary_offset + 0x20).ok()?),
+                Some(read_u64_le(&self.map, summary_offset + 0x30).ok()?),
+                Some(read_u64_le(&self.map, summary_offset + 0x28).ok()?),
+            )
+        } else {
+            (None, None, None)
+        };
         let directory_table_base = if is_64_bit {
             read_u64_le(&self.map, dtb_offset).ok()?
         } else {
@@ -211,13 +279,45 @@ impl MemoryImage {
             u64::from(read_u32_le(&self.map, kdbg_offset).ok()?)
         };
         Some(WindowsCrashDumpInfo {
+            signature: String::from_utf8_lossy(self.map.get(0..4)?).to_string(),
             major_version: read_u32_le(&self.map, 8).ok()?,
             minor_version: read_u32_le(&self.map, 12).ok()?,
+            pfn_database: if is_64_bit {
+                read_u64_le(&self.map, pfn_database_offset).ok()?
+            } else {
+                u64::from(read_u32_le(&self.map, pfn_database_offset).ok()?)
+            },
+            loaded_module_list: if is_64_bit {
+                read_u64_le(&self.map, loaded_module_list_offset).ok()?
+            } else {
+                u64::from(read_u32_le(&self.map, loaded_module_list_offset).ok()?)
+            },
+            active_process_head: if is_64_bit {
+                read_u64_le(&self.map, active_process_head_offset).ok()?
+            } else {
+                u64::from(read_u32_le(&self.map, active_process_head_offset).ok()?)
+            },
             machine_type: read_u32_le(&self.map, machine_type_offset).ok()?,
+            number_processors: read_u32_le(&self.map, processor_count_offset).ok()?,
+            bugcheck_code: read_u32_le(&self.map, bugcheck_code_offset).ok()?,
+            bugcheck_parameters,
+            pae_enabled: if is_64_bit {
+                None
+            } else {
+                Some(*self.map.get(0x5c)? != 0)
+            },
             architecture,
-            dump_type: read_u32_le(&self.map, dump_type_offset).ok()?,
+            dump_type,
             directory_table_base,
             debugger_data_block,
+            comment,
+            system_uptime_100ns: read_u64_le(&self.map, uptime_offset).ok()?,
+            system_time_filetime: read_u64_le(&self.map, system_time_offset).ok()?,
+            physical_pages,
+            physical_runs,
+            bitmap_header_size,
+            bitmap_size,
+            bitmap_pages,
         })
     }
 
@@ -1209,13 +1309,29 @@ mod tests {
         assert_eq!(
             image.windows_crash_dump_info(),
             Some(WindowsCrashDumpInfo {
+                signature: "PAGE".into(),
                 major_version: 5,
                 minor_version: 2600,
+                pfn_database: 0,
+                loaded_module_list: 0,
+                active_process_head: 0,
                 machine_type: 0x14c,
+                number_processors: 0,
+                bugcheck_code: 0,
+                bugcheck_parameters: [0; 4],
+                pae_enabled: Some(false),
                 architecture: "x86",
                 dump_type: 1,
                 directory_table_base: 0,
                 debugger_data_block: 0x8040_0000,
+                comment: String::new(),
+                system_uptime_100ns: 0,
+                system_time_filetime: 0,
+                physical_pages: 3,
+                physical_runs: 2,
+                bitmap_header_size: None,
+                bitmap_size: None,
+                bitmap_pages: None,
             })
         );
         assert_eq!(image.memory_regions().len(), 2);
@@ -1255,13 +1371,29 @@ mod tests {
         assert_eq!(
             image.windows_crash_dump_info(),
             Some(WindowsCrashDumpInfo {
+                signature: "PAGE".into(),
                 major_version: 15,
                 minor_version: 26100,
+                pfn_database: 0,
+                loaded_module_list: 0,
+                active_process_head: 0,
                 machine_type: 0x8664,
+                number_processors: 0,
+                bugcheck_code: 0,
+                bugcheck_parameters: [0; 4],
+                pae_enabled: None,
                 architecture: "x64",
                 dump_type: 1,
                 directory_table_base: 0x1ae002,
                 debugger_data_block: 0xffff_e009_25d8_8080,
+                comment: String::new(),
+                system_uptime_100ns: 0,
+                system_time_filetime: 0,
+                physical_pages: 2,
+                physical_runs: 1,
+                bitmap_header_size: None,
+                bitmap_size: None,
+                bitmap_pages: None,
             })
         );
     }
@@ -1497,8 +1629,9 @@ mod tests {
         bytes[descriptor_offset..descriptor_offset + 4]
             .copy_from_slice(&(runs.len() as u32).to_le_bytes());
         if is_64_bit {
-            bytes[descriptor_offset + 8..descriptor_offset + 16]
-                .copy_from_slice(&page_count.to_le_bytes());
+            bytes[descriptor_offset + 4..descriptor_offset + 8]
+                .copy_from_slice(&(page_count as u32).to_le_bytes());
+            bytes[descriptor_offset + 8..descriptor_offset + 16].fill(0);
         } else {
             bytes[descriptor_offset + 4..descriptor_offset + 8]
                 .copy_from_slice(&(page_count as u32).to_le_bytes());
