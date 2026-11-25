@@ -99,7 +99,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.cachedump` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.cmdscan` | Partial (Windows 7/XP resident console command-history structures; broader builds, history-size registry search, and image comparison pending) | `windows-cmdscan` |
 | `windows.consoles` | Partial (Windows 7/XP console history, attached process, title, and resident screen-buffer recovery; broader builds, executable alias lists, and image comparison pending) | `windows-consoles` |
-| `windows.debugregisters` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.debugregisters` | Partial (matching AMD64 PDB trap-frame offsets; reports DR0-DR3 mapped to file-backed VADs; module/symbol attribution and image comparison pending) | `windows-debugregisters` |
 | `windows.direct_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.etwpatch` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.hashdump` | Missing (Volatility dependency unavailable in inventory host) | `—` |

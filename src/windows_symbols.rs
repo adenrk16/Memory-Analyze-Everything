@@ -247,6 +247,9 @@ pub struct WindowsPdbThreadLayout {
     pub exit_time: Option<u64>,
     pub suspend_count: Option<u64>,
     pub thread_state: Option<u64>,
+    pub trap_frame: Option<u64>,
+    pub trap_frame_size: u64,
+    pub debug_registers: [Option<u64>; 5],
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -1918,18 +1921,36 @@ fn parse_thread_layout<'a, S: std::io::Read + std::io::Seek + std::fmt::Debug + 
     let win32_start_address = offsets.get("Win32StartAddress").copied();
     let create_time = offsets.get("CreateTime").copied();
     let exit_time = offsets.get("ExitTime").copied();
-    let (suspend_count, thread_state) = find_member_type(&finder, fields, "Tcb")
-        .and_then(|(tcb_offset, tcb_type)| {
-            let TypeData::Class(tcb) = finder.find(tcb_type).ok()?.parse().ok()? else {
-                return None;
-            };
-            let fields = collect_member_offsets(&finder, tcb.fields?).ok()?;
-            Some((
-                fields.get("SuspendCount").map(|offset| tcb_offset + offset),
-                fields.get("State").map(|offset| tcb_offset + offset),
-            ))
-        })
-        .unwrap_or((None, None));
+    let (suspend_count, thread_state, trap_frame, trap_frame_size, debug_registers) =
+        find_member_type(&finder, fields, "Tcb")
+            .and_then(|(tcb_offset, tcb_type)| {
+                let (tcb_size, tcb_fields) = find_struct_member_offsets(&finder, tcb_type)?;
+                let suspend = tcb_fields
+                    .get("SuspendCount")
+                    .map(|offset| tcb_offset + offset);
+                let state = tcb_fields.get("State").map(|offset| tcb_offset + offset);
+                let (trap_frame, trap_frame_size, debug_registers) =
+                    find_struct_member_type(&finder, tcb_type, "TrapFrame")
+                        .and_then(|(trap_offset, trap_type)| {
+                            let (size, offsets) = find_struct_member_offsets(&finder, trap_type)?;
+                            let regs = ["Dr0", "Dr1", "Dr2", "Dr3", "Dr7"]
+                                .map(|name| offsets.get(name).copied());
+                            let trap_offset = trap_offset.checked_add(tcb_offset)?;
+                            Some((trap_offset, size, regs))
+                        })
+                        .unwrap_or((0, 0, [None; 5]));
+                if tcb_size == 0 {
+                    return None;
+                }
+                Some((
+                    suspend,
+                    state,
+                    (trap_frame != 0).then_some(trap_frame),
+                    trap_frame_size,
+                    debug_registers,
+                ))
+            })
+            .unwrap_or((None, None, None, 0, [None; 5]));
     let cid_process = cid_offsets
         .as_ref()
         .and_then(|fields| fields.get("UniqueProcess").copied());
@@ -1962,6 +1983,9 @@ fn parse_thread_layout<'a, S: std::io::Read + std::io::Seek + std::fmt::Debug + 
         exit_time,
         suspend_count,
         thread_state,
+        trap_frame,
+        trap_frame_size,
+        debug_registers,
     }))
 }
 
@@ -2118,6 +2142,45 @@ fn find_member_type(
             break;
         };
         field_index = next;
+    }
+    None
+}
+
+fn find_struct_member_offsets(
+    finder: &pdb::TypeFinder<'_>,
+    mut type_index: TypeIndex,
+) -> Option<(u64, std::collections::HashMap<String, u64>)> {
+    for _ in 0..16 {
+        match finder.find(type_index).ok()?.parse().ok()? {
+            TypeData::Class(class) if !class.properties.forward_reference() => {
+                let fields = collect_member_offsets(finder, class.fields?).ok()?;
+                return Some((class.size, fields));
+            }
+            TypeData::Pointer(pointer) => type_index = pointer.underlying_type,
+            TypeData::Modifier(modifier) => type_index = modifier.underlying_type,
+            _ => return None,
+        }
+    }
+    None
+}
+
+fn find_struct_member_type(
+    finder: &pdb::TypeFinder<'_>,
+    type_index: TypeIndex,
+    member_name: &str,
+) -> Option<(u64, TypeIndex)> {
+    find_struct_member_offsets(finder, type_index)?;
+    // Re-obtain the field-list index while peeling the same pointer/modifier chain.
+    let mut current = type_index;
+    for _ in 0..16 {
+        match finder.find(current).ok()?.parse().ok()? {
+            TypeData::Class(class) if !class.properties.forward_reference() => {
+                return find_member_type(finder, class.fields?, member_name);
+            }
+            TypeData::Pointer(pointer) => current = pointer.underlying_type,
+            TypeData::Modifier(modifier) => current = modifier.underlying_type,
+            _ => return None,
+        }
     }
     None
 }

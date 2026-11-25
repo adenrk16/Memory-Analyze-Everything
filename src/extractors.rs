@@ -540,6 +540,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses nested ETHREAD/KTHREAD offsets from a matching AMD64 PDB; fixed layouts and module/symbol attribution are not included. Suspended threads are triage leads, not proof of malicious activity. Image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
+            id: "windows_debugregisters",
+            description: "Inspect AMD64 thread debug registers and their file-backed VAD mappings.",
+            state: ExtractorState::Implemented,
+            limitations: "Matching PDB-derived AMD64 only. Reports DR0-DR3 values that map into file-backed process VADs; module and symbol attribution and image comparison with Volatility are pending. Findings are triage leads, not proof of malicious activity.",
+        },
+        ExtractorDescriptor {
             id: "windows_suspicious_threads",
             description: "Check thread start addresses against their owning process VADs.",
             state: ExtractorState::Implemented,

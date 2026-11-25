@@ -77,6 +77,7 @@ use mae::windows_certificates::scan_windows_certificates;
 use mae::windows_command_history::scan_windows_command_history;
 use mae::windows_command_lines::scan_windows_command_lines;
 use mae::windows_consoles::scan_windows_consoles;
+use mae::windows_debugregisters::scan_windows_debugregisters;
 use mae::windows_device_tree::scan_windows_device_tree;
 use mae::windows_driver_irp::scan_windows_driver_irp;
 use mae::windows_driver_objects::scan_windows_driver_objects;
@@ -1013,6 +1014,16 @@ enum Command {
     /// List suspended non-terminated threads using matching AMD64 PDB layouts.
     WindowsSuspendedThreads {
         image: PathBuf,
+        #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Report debug registers mapped into file-backed process VADs.
+    WindowsDebugRegisters {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
         #[arg(long, default_value_t = 5000)]
         max_results: usize,
         #[arg(long)]
@@ -5332,6 +5343,46 @@ fn main() -> Result<()> {
                             .win32_start_address
                             .map_or_else(|| "unknown".into(), |address| format!("{address:#x}"))
                     );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+            }
+        }
+        Command::WindowsDebugRegisters {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_debugregisters(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                for row in &report.rows {
+                    println!(
+                        "PID {} {} TID {} state={} DR7={:#x} DR0={:#x} DR1={:#x} DR2={:#x} DR3={:#x}",
+                        row.process_id,
+                        row.process_name,
+                        row.thread_id,
+                        row.thread_state,
+                        row.dr7,
+                        row.dr0,
+                        row.dr1,
+                        row.dr2,
+                        row.dr3
+                    );
+                    for mapping in &row.file_backed_mappings {
+                        println!(
+                            "  {} {:#x} -> {} [{}]",
+                            mapping.register,
+                            mapping.address,
+                            mapping.mapped_file_name,
+                            mapping.vad_protection
+                        );
+                    }
                 }
                 for diagnostic in &report.diagnostics {
                     println!("Diagnostic: {diagnostic}");

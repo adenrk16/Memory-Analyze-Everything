@@ -78,6 +78,7 @@ use crate::windows_certificates::scan_windows_certificates;
 use crate::windows_command_history::scan_windows_command_history;
 use crate::windows_command_lines::scan_windows_command_lines;
 use crate::windows_consoles::scan_windows_consoles;
+use crate::windows_debugregisters::scan_windows_debugregisters;
 use crate::windows_device_tree::scan_windows_device_tree;
 use crate::windows_driver_irp::scan_windows_driver_irp;
 use crate::windows_driver_objects::scan_windows_driver_objects;
@@ -389,6 +390,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_suspended_threads",
             "Find Windows threads with a nonzero SuspendCount whose KTHREAD State is not Terminated, using nested _ETHREAD/_KTHREAD offsets from a matching AMD64 PDB. Returns process/thread IDs and start addresses. Module and symbol attribution is not included; a suspended thread is a triage lead, not proof of malware.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_debugregisters",
+            "Read debug registers from active AMD64 threads using matching PDB-derived _ETHREAD/_KTHREAD/_KTRAP_FRAME offsets. Reports threads with enabled debug registers pointing into file-backed process VADs, including the mapped file and protection. Supports matching PDB layouts only; module/symbol attribution is pending and findings are triage leads.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_suspicious_threads",
@@ -1380,6 +1386,17 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_suspended_threads(&image, max_results)?)?
+        }
+        "mae_windows_debugregisters" => {
+            let path = required_str(&args, "path")?;
+            let pid = args.get("pid").and_then(Value::as_u64);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(5000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_debugregisters(&image, pid, max_results)?)?
         }
         "mae_windows_suspicious_threads" => {
             let path = required_str(&args, "path")?;
