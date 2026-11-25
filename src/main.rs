@@ -48,6 +48,7 @@ use mae::linux_pidhashtable::scan_linux_pidhashtable;
 use mae::linux_process_memory::scan_linux_process_memory;
 use mae::linux_process_spoofing::scan_linux_process_spoofing;
 use mae::linux_processes::scan_linux_processes;
+use mae::linux_pscallstack::scan_linux_pscallstack;
 use mae::linux_psxview::scan_linux_psxview;
 use mae::linux_ptrace::scan_linux_ptrace;
 use mae::linux_recover_fs::scan_linux_recover_fs;
@@ -679,6 +680,18 @@ enum Command {
     /// Recover saved Linux x86_64 context-switch registers for each task.
     LinuxInfoRegs {
         image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Resolve kernel stack values against core kallsyms for Linux tasks.
+    LinuxPsCallStack {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u32>,
+        #[arg(long)]
+        unresolved: bool,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -3627,6 +3640,43 @@ fn main() -> Result<()> {
                     }
                 }
                 if let Some(diagnostic) = report.diagnostic {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxPsCallStack {
+            image,
+            pid,
+            unresolved,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_pscallstack(&image, pid, unresolved, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Tasks scanned: {}", report.task_count);
+                println!("Stack values: {}", report.stack_entry_count);
+                for task in report.tasks {
+                    println!("PID {} {} [{}]", task.pid, task.process_name, task.status);
+                    for entry in task.entries {
+                        println!(
+                            "  stack+0x{:x} 0x{:016x} {}",
+                            entry.position * 8,
+                            entry.value,
+                            entry.symbol_name.as_deref().unwrap_or("<unresolved>")
+                        );
+                    }
+                    if let Some(diagnostic) = task.diagnostic {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
+                }
+                for diagnostic in report.diagnostics {
                     println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {

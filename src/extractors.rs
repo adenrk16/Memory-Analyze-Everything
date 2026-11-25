@@ -402,6 +402,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Requires an exact x86_64 profile with task_struct.thread.sp0 and validated kernel page tables. These saved task registers are not live CPU state; recovered task candidates retain their active-list status, and image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
+            id: "linux_pscallstack",
+            description: "Resolve saved Linux kernel-stack values against core kallsyms.",
+            state: ExtractorState::Implemented,
+            limitations: "Scans x86_64 task stacks from profile-described thread_struct.sp through an inferred 16, 32, or 64 KiB aligned stack window and resolves values against core kallsyms. This is not a complete unwinder; module, BPF, and ftrace symbols are not resolved, and values may be data or stale. Nonstandard stack layouts and image comparison with Volatility remain pending.",
+        },
+        ExtractorDescriptor {
             id: "linux_route_cache",
             description: "Recover IPv4 destinations, gateways, and devices from the legacy Linux route cache.",
             state: ExtractorState::Implemented,

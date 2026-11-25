@@ -44,6 +44,7 @@ pub mod linux_pidhashtable;
 pub mod linux_process_memory;
 pub mod linux_process_spoofing;
 pub mod linux_processes;
+pub mod linux_pscallstack;
 pub mod linux_psxview;
 pub mod linux_ptrace;
 pub mod linux_recover_fs;

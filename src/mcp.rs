@@ -50,6 +50,7 @@ use crate::linux_pidhashtable::scan_linux_pidhashtable;
 use crate::linux_process_memory::scan_linux_process_memory;
 use crate::linux_process_spoofing::scan_linux_process_spoofing;
 use crate::linux_processes::scan_linux_processes;
+use crate::linux_pscallstack::scan_linux_pscallstack;
 use crate::linux_psxview::scan_linux_psxview;
 use crate::linux_ptrace::scan_linux_ptrace;
 use crate::linux_recover_fs::scan_linux_recover_fs;
@@ -840,6 +841,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_info_regs",
             "Read saved x86_64 context-switch register slots below each recovered task's thread_struct.sp0 using exact profile offsets and validated kernel page tables. These are saved task registers, not live CPU state. Returns per-task registers, active-list membership, and read diagnostics.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_pscallstack",
+            "Scan saved x86_64 task kernel stacks from thread_struct.sp to the inferred stack-window end and resolve pointer-sized values against exact-profile core kallsyms. Accepts an optional PID filter, unresolved-value switch, and result bound. This is a bounded value scan rather than an architecture-aware unwinder; stack values may be data or stale, and module/BPF/ftrace symbols are not resolved.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional task PID filter"},"include_unresolved":{"type":"boolean","default":false},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_route_cache",
@@ -2486,6 +2492,30 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_linux_info_regs(&image, max_results)?)?
         }
+        "mae_linux_pscallstack" => {
+            let path = required_str(&args, "path")?;
+            let pid = args
+                .get("pid")
+                .and_then(Value::as_u64)
+                .map(|pid| u32::try_from(pid).context("pid must fit in an unsigned 32-bit integer"))
+                .transpose()?;
+            let include_unresolved = args
+                .get("include_unresolved")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_pscallstack(
+                &image,
+                pid,
+                include_unresolved,
+                max_results,
+            )?)?
+        }
         "mae_linux_route_cache" => {
             let path = required_str(&args, "path")?;
             let max_results = args
@@ -3003,7 +3033,7 @@ mod tests {
         assert!(names.contains(&"mae_windows_shimcache"));
         assert!(names.contains(&"mae_windows_shellbags"));
         assert!(names.contains(&"mae_windows_iehistory"));
-        assert_eq!(names.len(), 63);
+        assert_eq!(names.len(), 64);
         assert!(names.contains(&"mae_macos_network"));
         assert!(names.contains(&"mae_linux_dmesg"));
         assert!(names.contains(&"mae_list_extractors"));
@@ -3051,6 +3081,7 @@ mod tests {
         assert!(names.contains(&"mae_linux_dmesg"));
         assert!(names.contains(&"mae_read_process_memory"));
         assert!(names.contains(&"mae_linux_memory_regions"));
+        assert!(names.contains(&"mae_linux_pscallstack"));
         assert!(names.contains(&"mae_linux_file_descriptors"));
         assert!(names.contains(&"mae_linux_find_file"));
         assert!(names.contains(&"mae_linux_page_cache"));

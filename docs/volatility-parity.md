@@ -180,7 +180,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.pidhashtable.PIDHashTable` | Partial (XArray-backed init PID namespace IDR; no old pid_hash/radix-tree path or image comparison) | `linux-pid-hash-table` |
 | `linux.proc.Maps` | Partial | `linux-memory-regions` |
 | `linux.psaux.PsAux` | Partial | `linux-process-memory` |
-| `linux.pscallstack.PsCallStack` | Missing | `—` |
+| `linux.pscallstack.PsCallStack` | Partial (bounded saved-stack value scan; no module symbols or image comparison) | `linux-pscallstack` |
 | `linux.pslist.PsList` | Partial | `linux-processes` |
 | `linux.psscan.PsScan` | Partial | `linux-processes` |
 | `linux.pstree.PsTree` | Partial | `linux-pstree` (process leaders; optional thread rows are not implemented) |

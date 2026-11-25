@@ -38,6 +38,7 @@ The first working slice provides:
 - Windows process command-line extraction through x86/x64 page tables and PEB structures;
 - PDB-derived Windows process primary-token privilege masks with per-process and per-privilege state;
 - Linux process arguments and environment strings through profile-derived `mm_struct` ranges and user page tables, including LA57 kernel-pointer traversal and evidence-selected five-level reads validated on a real QEMU memory capture;
+- Linux saved x86_64 kernel-stack value scans resolved against core kallsyms; this is bounded symbolized evidence rather than a complete unwinder;
 - Linux Bash history recovered from heap-resident `_hist_entry` pointer records, validated on the Debian x86 Ulysses CTF capture against all 60 Volatility 2.6.1 rows;
 - Linux process virtual-memory mappings through profile-described legacy `vm_area_struct` lists, VMA red-black trees, or x86_64 maple trees, with permissions, offsets, and optional dentry-plus-mount paths;
 - Linux process file descriptors through profile-described `files_struct` and `fdtable` chains, including mounted paths and socket/pipe inode names;
