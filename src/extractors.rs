@@ -120,6 +120,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; additional releases and image comparison remain pending. Linked records only are reported; unlinked or partially unloaded kernel extensions are not detected.",
         },
         ExtractorDescriptor {
+            id: "macos_mounts",
+            description: "Walk the profile-described macOS mountlist TAILQ and report active mounts.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses the exact-banner ISF-described mountlist TAILQ and vfsstatfs name fields. The initial profile path covers Mavericks 10.9.3 x64; additional releases and image comparison remain pending. Only records reachable from the active list are reported.",
+        },
+        ExtractorDescriptor {
             id: "macos_process_arguments",
             description: "Recover process argument strings through profile-described macOS x86_64 task page tables.",
             state: ExtractorState::Implemented,

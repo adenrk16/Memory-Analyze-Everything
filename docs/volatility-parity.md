@@ -212,7 +212,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `mac.lsmod.Lsmod` | Partial (ISF-described kmod list; no image comparison) | `macos-lsmod` |
 | `mac.lsof.Lsof` | Missing | `—` |
 | `mac.malfind.Malfind` | Missing | `—` |
-| `mac.mount.Mount` | Missing | `—` |
+| `mac.mount.Mount` | Partial (ISF-described mountlist TAILQ; no image comparison) | `macos-mounts` |
 | `mac.netstat.Netstat` | Partial | `macos-network` |
 | `mac.proc_maps.Maps` | Partial | `macos-memory-regions` |
 | `mac.psaux.Psaux` | Partial | `macos-process-arguments; macos-process-environment` |
@@ -479,7 +479,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/malfind.mac_malfind` | Missing | `—` |
 | `mac/memdump.mac_memdump` | Missing | `—` |
 | `mac/moddump.mac_moddump` | Missing | `—` |
-| `mac/mount.mac_mount` | Missing | `—` |
+| `mac/mount.mac_mount` | Partial (ISF-described mountlist TAILQ; no image comparison) | `macos-mounts` |
 | `mac/netconns.mac_network_conns` | Partial | `macos-network` |
 | `mac/netstat.mac_netstat` | Partial | `macos-network` |
 | `mac/notesapp.mac_notesapp` | Missing | `—` |

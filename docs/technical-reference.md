@@ -10,6 +10,8 @@ The macOS Bash history extractor scans bounded writable private regions in activ
 
 `mae macos-lsmod <image>` follows the matched ISF's `kmod` pointer and `kmod_info.next` list to report kernel module names, sizes, record addresses, and load addresses when present. It requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; image comparison and other releases remain pending. Unlinked or partially unloaded extensions are not included.
 
+`mae macos-mounts <image>` follows the matched ISF's `mountlist` TAILQ and reads each mount's profile-described `vfsstatfs` names. Output uses the same Device, Mount Point, and Type field mapping as Volatility 3. It requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; image comparison and other releases remain pending.
+
 ## Beta installation
 
 See [INSTALL.md](../INSTALL.md) for prerequisites, build steps, Codex setup, a local MCP install smoke, and beta feedback guidance. The repository contains source and reference fixtures, not memory images. Linux x86_64 is the validated host platform for this beta.

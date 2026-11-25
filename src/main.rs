@@ -63,6 +63,7 @@ use mae::macos_dyld_maps::scan_macos_dyld_maps;
 use mae::macos_ifconfig::scan_macos_ifconfig;
 use mae::macos_lsmod::scan_macos_lsmod;
 use mae::macos_memory_regions::scan_macos_memory_regions;
+use mae::macos_mounts::scan_macos_mounts;
 use mae::macos_network::scan_macos_network;
 use mae::macos_process_arguments::scan_macos_process_arguments;
 use mae::macos_process_environment::scan_macos_process_environment;
@@ -338,6 +339,14 @@ enum Command {
     MacosLsmod {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List active macOS mounts through the profile-described mountlist.
+    MacosMounts {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -2263,6 +2272,39 @@ fn main() -> Result<()> {
                     println!(
                         "0x{:016x} {:<10} {}",
                         module.kernel_virtual_address, module.size, module.name
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosMounts {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_mounts(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                if let Some(source) = report.symbol_source {
+                    println!("Symbols: {source}");
+                }
+                println!("Mounts: {}", report.mounts.len());
+                println!("Device                 Mount Point            Type");
+                for mount in report.mounts {
+                    println!(
+                        "{:<22} {:<22} {}",
+                        mount.device, mount.mount_point, mount.file_system_type
                     );
                 }
                 for diagnostic in report.diagnostics {
