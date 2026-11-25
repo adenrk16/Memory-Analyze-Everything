@@ -93,6 +93,7 @@ use mae::macos_devfs::scan_macos_devfs;
 use mae::macos_dmesg::scan_macos_dmesg;
 use mae::macos_dump_map::dump_macos_memory_map;
 use mae::macos_dyld_maps::scan_macos_dyld_maps;
+use mae::macos_gkextmap::scan_macos_gkextmap;
 use mae::macos_ifconfig::scan_macos_ifconfig;
 use mae::macos_kauth::scan_macos_kauth;
 use mae::macos_kernel_tables::scan_macos_kernel_tables;
@@ -507,6 +508,14 @@ enum Command {
     },
     /// List macOS kernel modules through the profile-described kmod_info list.
     MacosLsmod {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List mapped kext regions from XNU's dedicated kernel-extension VM map.
+    MacosGkextmap {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -3926,6 +3935,40 @@ fn main() -> Result<()> {
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosGkextmap {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_gkextmap(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Kext map: {}",
+                    report
+                        .map_address
+                        .map(|a| format!("0x{a:016x}"))
+                        .unwrap_or_else(|| "unavailable".into())
+                );
+                println!("Mapped entries: {}", report.entry_count);
+                println!("Entry start         End                 Mach-O  Module");
+                for entry in report.entries {
+                    println!(
+                        "0x{:016x} 0x{:016x} {} {}",
+                        entry.start,
+                        entry.end,
+                        if entry.macho_header { "yes" } else { "no" },
+                        entry.module_name.as_deref().unwrap_or("unmatched")
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
             }
         }

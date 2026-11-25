@@ -456,7 +456,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/dump_map.mac_dump_maps` | Partial (exports one selected x86_64 process vm_map region with unreadable pages zero-filled and reported; automatic all-map output, other architectures, and image comparison pending) | `macos-dump-map` |
 | `mac/find_aslr_shift.mac_find_aslr_shift` | Partial (reports validated KASLR slide derived from a locally available exact-banner ISF; historical profile catalog and Catfish-based detection pending) | `macos-profile` / `macos_find_aslr_shift` |
 | `mac/get_profile.mac_get_profile` | Partial (identifies a locally available exact-banner ISF after validating Darwin banner, kernel version fields, and BootPML4-derived slide; Volatility 2 profile catalog and Catfish-based guesses pending) | `macos-profile` / `macos_get_profile` |
-| `mac/gkextmap.mac_lsmod_kext_map` | Missing | `—` |
+| `mac/gkextmap.mac_lsmod_kext_map` | Partial (walks exact-profile `g_kext_map`, checks mapped 64-bit Mach-O headers, and correlates ranges with linked kmod records; independent symbol resolution, broader releases, and image comparison pending) | `macos-gkextmap` |
 | `mac/ifconfig.mac_ifconfig` | Partial (x86_64 profile only; no image comparison yet) | `macos-ifconfig` |
 | `mac/interest_handlers.mac_interest_handlers` | Missing | `—` |
 | `mac/ip_filters.mac_ip_filters` | Missing | `—` |

@@ -210,6 +210,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; additional releases and image comparison remain pending. Linked records only are reported; unlinked or partially unloaded kernel extensions are not detected.",
         },
         ExtractorDescriptor {
+            id: "macos_gkextmap",
+            description: "Walk XNU's dedicated kext VM map and correlate mapped ranges with linked kernel modules.",
+            state: ExtractorState::Implemented,
+            limitations: "Walks the ISF-described g_kext_map and validates 64-bit Mach-O headers at mapped range starts. The initial profile path covers Mavericks 10.9.3 x64; additional releases and image comparison remain pending. Entries whose headers are not at range starts are retained but not independently symbol-resolved.",
+        },
+        ExtractorDescriptor {
             id: "macos_moddump",
             description: "Export loaded macOS kext address ranges selected from the kmod_info list.",
             state: ExtractorState::Implemented,
