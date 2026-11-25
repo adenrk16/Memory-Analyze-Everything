@@ -294,6 +294,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses exact-banner ISF-described arrays and exact kernel symbol matches. The initial profile path covers Mavericks 10.9.3 x64; kext attribution, other releases, and image comparison remain pending. Non-null handlers alone are not evidence of hooks.",
         },
         ExtractorDescriptor {
+            id: "macos_check_fop",
+            description: "Enumerate macOS VFS and vnode operation function pointers.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses profile-described vfstbllist/vfsops and vnode operation vectors. Exact kernel symbols are named; kext attribution, additional releases, and image comparison remain pending. Non-null callbacks alone do not establish hooks.",
+        },
+        ExtractorDescriptor {
             id: "macos_check_syscall_shadow",
             description: "Disassemble supported macOS x86_64 syscall dispatch functions and detect RIP-relative references to noncanonical syscall tables.",
             state: ExtractorState::Implemented,

@@ -85,6 +85,7 @@ use crate::macos_arp::scan_macos_arp;
 use crate::macos_bash::scan_macos_bash;
 use crate::macos_bash_hash::scan_macos_bash_hash;
 use crate::macos_boot_args::scan_macos_boot_args;
+use crate::macos_check_fop::scan_macos_check_fop;
 use crate::macos_check_syscall_shadow::scan_macos_check_syscall_shadow;
 use crate::macos_dmesg::scan_macos_dmesg;
 use crate::macos_dump_map::dump_macos_memory_map;
@@ -1199,6 +1200,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_check_syscall_shadow",
             "Disassemble the exact-profile x86_64 syscall dispatch functions and report RIP-relative ADD/CMP references to addresses other than sysent. Findings are candidates and do not prove an active or malicious hook; 32-bit layouts and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_check_fop",
+            "Enumerate non-null macOS vfsops and vnode operation callbacks from exact-profile tables, returning source names, operation names, addresses, and exact kernel symbol matches. Kext attribution, other layouts, and image comparison remain pending; a callback is not proof of a hook.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":50000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_socket_filters",
@@ -3770,6 +3776,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 1_000_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_list_files(&image, max_results, None)?)?
+        }
+        "mae_macos_check_fop" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 50_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_check_fop(&image, max_results, None)?)?
         }
         "mae_macos_check_syscall_shadow" => {
             let path = required_str(&args, "path")?;

@@ -83,6 +83,7 @@ use mae::macos_arp::scan_macos_arp;
 use mae::macos_bash::scan_macos_bash;
 use mae::macos_bash_hash::scan_macos_bash_hash;
 use mae::macos_boot_args::scan_macos_boot_args;
+use mae::macos_check_fop::scan_macos_check_fop;
 use mae::macos_check_syscall_shadow::scan_macos_check_syscall_shadow;
 use mae::macos_dmesg::scan_macos_dmesg;
 use mae::macos_dump_map::dump_macos_memory_map;
@@ -625,6 +626,14 @@ enum Command {
     /// Find syscall dispatch instructions that reference shadow syscall tables.
     MacosCheckSyscallShadow {
         image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Enumerate macOS VFS and vnode file-operation handlers.
+    MacosCheckFop {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
         #[arg(long)]
         json: bool,
     },
@@ -4142,6 +4151,41 @@ fn main() -> Result<()> {
                         entry.index,
                         entry.handler_address,
                         entry.handler_symbol.as_deref().unwrap_or("-")
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosCheckFop {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_check_fop(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "VFS slots: {} scanned of {}",
+                    report.vfs_slots_scanned, report.vfs_slots_declared
+                );
+                println!("Vnode operation vectors: {}", report.vnode_vectors_declared);
+                println!("Handlers: {}", report.handlers.len());
+                for row in report.handlers {
+                    println!(
+                        "{} {} {} 0x{:016x} {}",
+                        row.source,
+                        row.source_name,
+                        row.operation,
+                        row.handler_address,
+                        row.handler_symbol.as_deref().unwrap_or("-")
                     );
                 }
                 for diagnostic in report.diagnostics {

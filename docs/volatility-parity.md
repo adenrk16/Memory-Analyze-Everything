@@ -437,7 +437,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/bash_env.mac_bash_env` | Partial (deprecated Volatility 2 view mapped to initial-stack environment recovery; Bash-specific runtime tables and image comparison pending) | `macos_bash_env` / `macos-process-environment` |
 | `mac/bash_hash.mac_bash_hash` | Partial (recovers 64-bucket command-to-path tables from writable private x86_64 Bash process regions; heap-only discovery, other Bash/macOS versions, and image comparison pending) | `macos-bash-hash` |
 | `mac/calendar.mac_calendar` | Missing | `—` |
-| `mac/check_fop.mac_check_fop` | Missing | `—` |
+| `mac/check_fop.mac_check_fop` | Partial (exact-banner ISF vfstbllist/vfsops and vnode operation vector traversal; exact kernel symbols named; kext attribution, broader releases, and image comparison pending) | `macos-check-fop` |
 | `mac/check_mig_table.mac_check_mig_table` | Missing | `—` |
 | `mac/check_syscall_shadow.mac_check_syscall_shadow` | Partial (exact-banner x86_64 disassembly of syscall dispatch functions and RIP-relative ADD/CMP references compared with sysent; 32-bit layouts, broader releases, and image comparison pending) | `macos-check-syscall-shadow` |
 | `mac/check_syscall_table.mac_check_syscalls` | Partial (ISF-described syscall handlers; kext attribution and image comparison pending) | `macos-kernel-tables` |
