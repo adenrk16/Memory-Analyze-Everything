@@ -91,6 +91,7 @@ use crate::windows_envars::scan_windows_envars;
 use crate::windows_files::scan_windows_files;
 use crate::windows_getcellroutine::scan_windows_getcellroutine;
 use crate::windows_handles::scan_windows_handles;
+use crate::windows_hashdump::scan_windows_hashdump;
 use crate::windows_hollow_processes::scan_windows_hollow_processes;
 use crate::windows_iat::scan_windows_iat;
 use crate::windows_iehistory::scan_windows_iehistory;
@@ -317,6 +318,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_iat",
             "Enumerate import functions from each supported Windows process's main executable. Returns the expected library, bound flag, function or ordinal, IAT slot address, and current resolved target; the target is useful for hook triage but is not independently classified.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_hashdump",
+            "Decrypt local SAM account LM/NT hashes when SYSTEM and SAM registry hives are readable. Returns usernames, RIDs, and password verifier hashes; it does not recover plaintext passwords. Domain credentials and cached logons are outside this extractor.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_command_lines",
@@ -1272,6 +1278,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_iat(&image, pid, max_results)?)?
+        }
+        "mae_windows_hashdump" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_hashdump(&image, max_results)?)?
         }
         "mae_windows_command_lines" => {
             let path = required_str(&args, "path")?;

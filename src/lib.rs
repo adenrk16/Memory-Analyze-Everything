@@ -85,6 +85,7 @@ pub mod windows_envars;
 pub mod windows_files;
 pub mod windows_getcellroutine;
 pub mod windows_handles;
+pub mod windows_hashdump;
 pub mod windows_hollow_processes;
 pub mod windows_iat;
 pub mod windows_iehistory;
@@ -276,6 +277,7 @@ pub use windows_handles::{
     WindowsHandle, WindowsHandleResult, WindowsProcessHandleScan, extract_windows_handles,
     scan_windows_handles,
 };
+pub use windows_hashdump::{WindowsHashdumpEntry, WindowsHashdumpResult, scan_windows_hashdump};
 pub use windows_iat::{WindowsIatEntry, WindowsIatProcess, WindowsIatResult, scan_windows_iat};
 pub use windows_iehistory::{
     WindowsIeHistoryRecord, WindowsIeHistoryResult, extract_windows_iehistory,

@@ -90,6 +90,7 @@ use mae::windows_envars::scan_windows_envars;
 use mae::windows_files::scan_windows_files;
 use mae::windows_getcellroutine::scan_windows_getcellroutine;
 use mae::windows_handles::scan_windows_handles;
+use mae::windows_hashdump::scan_windows_hashdump;
 use mae::windows_hollow_processes::scan_windows_hollow_processes;
 use mae::windows_iat::scan_windows_iat;
 use mae::windows_iehistory::scan_windows_iehistory;
@@ -886,6 +887,14 @@ enum Command {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u64>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Decrypt local Windows SAM account password hashes when their registry hives are recoverable.
+    WindowsHashdump {
+        image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -4562,6 +4571,41 @@ fn main() -> Result<()> {
                             .resolved_address
                             .map_or_else(|| "-".to_string(), |address| format!("0x{address:016x}"))
                     );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsHashdump {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_hashdump(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("SYSTEM hive: {}", report.system_hive_status);
+                println!("SAM hive: {}", report.sam_hive_status);
+                println!("Boot key: {}", report.bootkey_status);
+                println!("Users: {}", report.users_scanned);
+                println!(
+                    "Username             RID        LM hash                          NT hash"
+                );
+                for entry in &report.entries {
+                    println!(
+                        "{:<20} {:<10} {} {}",
+                        entry.username, entry.rid, entry.lm_hash, entry.nt_hash
+                    );
+                    if let Some(diagnostic) = &entry.diagnostic {
+                        println!("  diagnostic: {diagnostic}");
+                    }
                 }
                 for diagnostic in report.diagnostics {
                     println!("Diagnostic: {diagnostic}");

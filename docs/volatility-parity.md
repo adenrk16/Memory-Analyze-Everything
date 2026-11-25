@@ -102,7 +102,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.debugregisters` | Partial (matching AMD64 PDB trap-frame offsets; reports DR0-DR3 mapped to file-backed VADs; module/symbol attribution and image comparison pending) | `windows-debugregisters` |
 | `windows.direct_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.etwpatch` | Missing (Volatility dependency unavailable in inventory host) | `—` |
-| `windows.hashdump` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.hashdump` | Partial (local SAM LM/NT hashes from SYSTEM boot key; revisions 2/3 and user hash revisions 1/2 supported; hive coverage and image comparison pending) | `windows-hashdump` |
 | `windows.iat` | Partial (main-executable imports from process PEB, including IAT slot and current target; separate DLL imports, forwarded-export resolution, broader layouts, and image comparison pending) | `windows-iat` |
 | `windows.indirect_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.lsadump` | Missing (Volatility dependency unavailable in inventory host) | `—` |
@@ -119,7 +119,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.pe_symbols` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.psxview.PsXView` | Partial (two views: physical EPROCESS candidate scan and active process list; remaining Volatility views and image comparison pending) | `windows-psxview` |
 | `windows.registry.cachedump` | Missing (Volatility dependency unavailable in inventory host) | `—` |
-| `windows.registry.hashdump` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.registry.hashdump` | Partial (same local SAM hash decryption as the legacy alias; hive coverage and image comparison pending) | `windows-hashdump` |
 | `windows.registry.lsadump` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.skeleton_key_check` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.suspended_threads` | Partial (matching AMD64 PDB `_ETHREAD.Tcb.SuspendCount`/`_KTHREAD.State` filtering; module and symbol attribution, false-positive filtering, other layouts, and image comparison pending) | `windows-suspended-threads` |

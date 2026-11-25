@@ -42,6 +42,8 @@ pub struct WindowsRegistryKey {
     pub hive_virtual_address: Option<u64>,
     pub address_space_pid: Option<u64>,
     pub path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub class_name: Option<String>,
     pub cell_index: u32,
     pub last_write_filetime: u64,
     pub subkeys: Vec<String>,
@@ -488,6 +490,7 @@ pub fn extract_windows_registry_from_hives(
                 hive_virtual_address: Some(hive_va),
                 address_space_pid: Some(reader.address_space_pid),
                 path: current_path,
+                class_name: current.class_name.clone(),
                 cell_index: current.cell_index,
                 last_write_filetime: current.last_write_filetime,
                 subkeys,
@@ -576,6 +579,7 @@ struct RegistryKeyCell {
     volatile_subkey_list: u32,
     value_count: usize,
     value_list: u32,
+    class_name: Option<String>,
 }
 
 impl<'a> HiveReader<'a> {
@@ -781,6 +785,25 @@ impl<'a> HiveReader<'a> {
         }
         let bytes = self.read_cell(cell_index, 0x4c + name_length)?;
         let name = decode_name(&bytes[0x4c..0x4c + name_length], flags & 0x20 != 0);
+        let class_length = usize::from(read_u16(&fixed, 0x4a).unwrap_or(0));
+        let class_index = read_u32(&fixed, 0x30).unwrap_or(u32::MAX);
+        let class_name = if class_length == 0
+            || class_length % 2 != 0
+            || class_index == u32::MAX
+            || class_length > 4096
+        {
+            None
+        } else {
+            self.read_cell(class_index, class_length)
+                .ok()
+                .and_then(|bytes| {
+                    let units = bytes
+                        .chunks_exact(2)
+                        .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+                        .collect::<Vec<_>>();
+                    String::from_utf16(&units).ok()
+                })
+        };
         let value_count = read_u32(&fixed, 0x24).unwrap_or(u32::MAX);
         let value_list = read_u32(&fixed, 0x28).unwrap_or(u32::MAX);
         Ok(RegistryKeyCell {
@@ -793,6 +816,7 @@ impl<'a> HiveReader<'a> {
             volatile_subkey_list: read_u32(&fixed, 0x20).unwrap_or(u32::MAX),
             value_count: value_count as usize,
             value_list,
+            class_name,
         })
     }
 

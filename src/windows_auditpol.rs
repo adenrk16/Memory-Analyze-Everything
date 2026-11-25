@@ -320,6 +320,7 @@ mod tests {
             hive_virtual_address: Some(0xfffff80000001000),
             address_space_pid: None,
             path: POLICY_PATH.to_string(),
+            class_name: None,
             cell_index: 0x1234,
             last_write_filetime: 0,
             subkeys: Vec::new(),

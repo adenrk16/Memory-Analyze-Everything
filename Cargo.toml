@@ -29,6 +29,9 @@ zip = { version = "2.2", default-features = false, features = ["deflate"] }
 pdb = "0.8.0"
 uuid = "1.29.3"
 sha1 = "0.10.6"
+md-5 = "0.10"
+des = "0.8"
+aes = "0.8"
 
 [dev-dependencies]
 tempfile = "3.14"

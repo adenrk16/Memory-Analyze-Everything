@@ -296,6 +296,7 @@ mod tests {
                 hive_virtual_address: Some(0xfffff80000001000),
                 address_space_pid: None,
                 path: "ControlSet001\\Control\\Windows".to_string(),
+                class_name: None,
                 cell_index: 0x1234,
                 last_write_filetime: 128_920_203_410_452_360,
                 subkeys: Vec::new(),
