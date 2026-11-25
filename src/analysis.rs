@@ -20,6 +20,7 @@ use crate::linux_check_modules::scan_linux_check_modules_with_context;
 use crate::linux_check_syscall::scan_linux_check_syscall_with_tasks;
 use crate::linux_check_tty::scan_linux_check_tty_with_context;
 use crate::linux_cpuinfo::scan_linux_cpuinfo_with_tasks;
+use crate::linux_dentry_cache::scan_linux_dentry_cache_with_tasks;
 use crate::linux_dmesg::scan_linux_dmesg_with_tasks;
 use crate::linux_elfs::elfs_from_regions;
 use crate::linux_file_descriptors::scan_linux_file_descriptors;
@@ -504,6 +505,22 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                     cache.objects_per_slab, cache.active_slabs, cache.total_slabs
                 )).collect(),
                 limitations: slabinfo.limitations.clone(),
+            });
+            let dentries = scan_linux_dentry_cache_with_tasks(&image, &processes, 1000)?;
+            completed_checks.extend(dentries.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: dentries.extractor.to_string(),
+                status: dentries.status.to_string(),
+                count: dentries.entry_count,
+                partial_count: usize::from(dentries.status == "incomplete"),
+                truncated: dentries.truncated,
+                profile_source: dentries.profile_source.clone(),
+                examples: dentries.entries.iter().take(10).map(|entry| format!(
+                    "{} inode={:?} mode={:?} size={:?}",
+                    entry.path.as_deref().unwrap_or("<partial path>"),
+                    entry.inode_number, entry.mode, entry.size_bytes
+                )).collect(),
+                limitations: dentries.limitations.clone(),
             });
             let boottime = scan_linux_boottime_with_tasks(&image, &processes)?;
             completed_checks.extend(boottime.completed_checks.iter().cloned());
@@ -2925,7 +2942,7 @@ mod tests {
                 .iter()
                 .any(|s| s.contains("not established"))
         );
-        assert_eq!(report.artifact_summaries.len(), 15);
+        assert_eq!(report.artifact_summaries.len(), 16);
         let statuses = report
             .artifact_summaries
             .iter()
@@ -2934,6 +2951,7 @@ mod tests {
         for extractor in [
             "linux_dmesg",
             "linux_slabinfo",
+            "linux_dentry_cache",
             "linux_processes",
             "linux_process_groups",
             "linux_process_memory",

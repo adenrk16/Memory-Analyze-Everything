@@ -16,6 +16,7 @@ use crate::linux_processes::{
 
 const MAX_CACHES: usize = 100_000;
 const MAX_SLABS_PER_CACHE: usize = 1_000_000;
+const MAX_SLAB_OBJECTS: usize = 1_000_000;
 const MAX_NAME_BYTES: usize = 255;
 
 #[derive(Clone, Debug, Serialize)]
@@ -30,6 +31,8 @@ pub struct LinuxSlabCache {
     pub total_slabs: u64,
     pub address: u64,
     pub validation: &'static str,
+    #[serde(skip)]
+    pub(crate) object_addresses: Vec<u64>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -46,6 +49,14 @@ pub struct LinuxSlabInfoResult {
     pub diagnostics: Vec<String>,
     pub completed_checks: Vec<String>,
     pub limitations: Vec<String>,
+    #[serde(skip)]
+    pub(crate) profile: Option<LinuxProfile>,
+    #[serde(skip)]
+    pub(crate) kernel_root: Option<u64>,
+    #[serde(skip)]
+    pub(crate) direct_map_base: Option<u64>,
+    #[serde(skip)]
+    pub(crate) pointer_width: Option<usize>,
 }
 
 #[derive(Clone, PartialEq)]
@@ -70,12 +81,20 @@ struct Layout {
     slab_size: usize,
     slab_list: usize,
     slab_inuse: usize,
+    slab_s_mem: Option<usize>,
+    slab_free: Option<usize>,
 }
 
 #[derive(Default)]
 struct ListCount {
     count: u64,
     inuse: u64,
+    complete: bool,
+}
+
+#[derive(Default)]
+struct SlabObjects {
+    addresses: Vec<u64>,
     complete: bool,
 }
 
@@ -90,6 +109,24 @@ pub(crate) fn scan_linux_slabinfo_with_tasks(
     image: &MemoryImage,
     tasks: &LinuxProcessResult,
     max_results: usize,
+) -> Result<LinuxSlabInfoResult> {
+    scan_linux_slabinfo_internal(image, tasks, max_results, None)
+}
+
+pub(crate) fn scan_linux_slab_cache_objects(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    cache_name: &str,
+    max_results: usize,
+) -> Result<LinuxSlabInfoResult> {
+    scan_linux_slabinfo_internal(image, tasks, max_results, Some(cache_name))
+}
+
+fn scan_linux_slabinfo_internal(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    max_results: usize,
+    object_cache: Option<&str>,
 ) -> Result<LinuxSlabInfoResult> {
     let max_results = max_results.clamp(1, MAX_CACHES);
     let banner_scan = extract_linux_banners(image, 100)?;
@@ -121,24 +158,37 @@ pub(crate) fn scan_linux_slabinfo_with_tasks(
         &release,
         &banner.banner,
         |profile| {
-            parse_layout(profile)
-                .map(|layout| (layout, linux_symbol_address(profile, "cache_chain")))
+            Some((
+                parse_layout(profile),
+                linux_symbol_address(profile, "cache_chain"),
+                linux_symbol_address(profile, "slab_caches").is_some(),
+            ))
         },
-        |profile, (layout, cache_chain_symbol)| {
+        |profile, (layout, cache_chain_symbol, has_slab_caches)| {
             attempts += 1;
             if tasks.profile_source.as_deref() != Some(profile.source.as_str()) {
                 return Ok(false);
             }
             let result = if cache_chain_symbol.is_some() {
-                scan_legacy_slab(
-                    image,
-                    &release,
-                    &profile,
-                    &tasks.tasks,
-                    &layout,
-                    max_results,
-                )
-            } else if linux_symbol_address(&profile, "slab_caches").is_some() {
+                if let Some(layout) = layout.as_ref() {
+                    scan_legacy_slab(
+                        image,
+                        &release,
+                        &profile,
+                        &tasks.tasks,
+                        layout,
+                        max_results,
+                        object_cache,
+                    )
+                } else {
+                    blocked(
+                        Some(release.clone()),
+                        Some(profile.source.clone()),
+                        max_results,
+                        "Matched profile has cache_chain but lacks required kmem_cache, kmem_list3, slab, or list_head layouts.",
+                    )
+                }
+            } else if has_slab_caches {
                 unsupported_result(
                     Some(release.clone()),
                     Some(profile.source.clone()),
@@ -227,6 +277,8 @@ fn parse_layout(profile: &LinuxProfile) -> Option<Layout> {
         slab_size: size("slab")?,
         slab_list: member("slab", "list")?,
         slab_inuse: member("slab", "inuse")?,
+        slab_s_mem: member("slab", "s_mem"),
+        slab_free: member("slab", "free"),
     };
     if layout.cache_next.checked_add(pointer_width)? > layout.cache_size
         || layout.cache_prev.checked_add(pointer_width)? > layout.cache_size
@@ -238,6 +290,16 @@ fn parse_layout(profile: &LinuxProfile) -> Option<Layout> {
         || layout.list_size < pointer_width * 2
         || layout.kmem_list3_size < layout.free + layout.list_size
         || layout.slab_size < layout.slab_inuse + 4
+        || layout.slab_free.is_some_and(|offset| {
+            offset
+                .checked_add(4)
+                .is_none_or(|end| end > layout.slab_size)
+        })
+        || layout.slab_s_mem.is_some_and(|offset| {
+            offset
+                .checked_add(pointer_width)
+                .is_none_or(|end| end > layout.slab_size)
+        })
         || layout.slab_size < layout.slab_list + layout.list_size
     {
         return None;
@@ -275,6 +337,7 @@ fn scan_legacy_slab(
     tasks: &[LinuxTask],
     layout: &Layout,
     max_results: usize,
+    object_cache: Option<&str>,
 ) -> LinuxSlabInfoResult {
     let direct_map = infer_direct_map_base(tasks);
     let resolved = if layout.pointer_width == 8 {
@@ -341,9 +404,13 @@ fn scan_legacy_slab(
     let mut diagnostics = Vec::new();
     let mut truncated = false;
     while cache_node != sentinel {
-        if caches.len() >= max_results {
+        if (object_cache.is_none() && caches.len() >= max_results) || seen.len() >= MAX_CACHES {
             truncated = true;
-            diagnostics.push(format!("cache result limit {max_results} reached"));
+            diagnostics.push(if object_cache.is_some() {
+                format!("cache_chain traversal reached the {MAX_CACHES} cache safety bound")
+            } else {
+                format!("cache result limit {max_results} reached")
+            });
             break;
         }
         if !kernel_pointer(cache_node, layout.pointer_width) || !seen.insert(cache_node) {
@@ -369,10 +436,16 @@ fn scan_legacy_slab(
         };
         let Some(next_node) = read_pointer(&cache_bytes, layout.cache_next, layout.pointer_width)
         else {
+            diagnostics.push(format!(
+                "kmem_cache at 0x{cache_address:x} has a truncated next link"
+            ));
             break;
         };
         let Some(prev_node) = read_pointer(&cache_bytes, layout.cache_prev, layout.pointer_width)
         else {
+            diagnostics.push(format!(
+                "kmem_cache at 0x{cache_address:x} has a truncated previous link"
+            ));
             break;
         };
         if prev_node != previous_node {
@@ -392,6 +465,11 @@ fn scan_legacy_slab(
             layout.pointer_width,
         )
         .unwrap_or_else(|| format!("<unreadable@0x{name_pointer:x}>"));
+        if object_cache.is_some_and(|wanted| wanted != name) {
+            previous_node = cache_node;
+            cache_node = next_node;
+            continue;
+        }
         let buffer_size =
             u64::from(read_u32(&cache_bytes, layout.cache_buffer_size).unwrap_or_default());
         let objects_per_slab =
@@ -443,6 +521,39 @@ fn scan_legacy_slab(
         if !full.complete || !partial.complete || !free.complete {
             diagnostics.push(format!("cache {name} slab lists were incomplete"));
         }
+        let mut object_addresses = Vec::new();
+        if object_cache.is_some() {
+            let object_limit = max_results.saturating_add(1).min(MAX_SLAB_OBJECTS);
+            let mut full_objects = collect_slab_list_objects(
+                image,
+                root,
+                direct_map,
+                nodelist + layout.full as u64,
+                layout,
+                objects_per_slab,
+                buffer_size,
+                false,
+                object_limit,
+            );
+            let mut partial_objects = collect_slab_list_objects(
+                image,
+                root,
+                direct_map,
+                nodelist + layout.partial as u64,
+                layout,
+                objects_per_slab,
+                buffer_size,
+                true,
+                object_limit.saturating_sub(full_objects.addresses.len()),
+            );
+            if !full_objects.complete || !partial_objects.complete {
+                diagnostics.push(format!(
+                    "cache {name} allocated object enumeration was incomplete"
+                ));
+            }
+            object_addresses.append(&mut full_objects.addresses);
+            object_addresses.append(&mut partial_objects.addresses);
+        }
         let total_slabs = full
             .count
             .saturating_add(partial.count)
@@ -464,13 +575,10 @@ fn scan_legacy_slab(
             total_slabs,
             address: cache_address,
             validation: "linked kmem_cache with bounded SLAB lists",
+            object_addresses,
         });
         previous_node = cache_node;
         cache_node = next_node;
-        if caches.len() > MAX_CACHES {
-            truncated = true;
-            break;
-        }
     }
     if previous_node != cache_tail && cache_node == sentinel {
         diagnostics.push("cache_chain tail pointer does not match the final visited cache".into());
@@ -504,12 +612,166 @@ fn scan_legacy_slab(
         ],
         limitations: vec![
             "Only the legacy SLAB cache_chain/kmem_list3 allocator is supported. SLUB's slab_caches path is detected but not decoded.",
-            "The implementation reports cache summary fields only; object enumeration, unallocated-object recovery, and image comparison remain pending.",
+            "The linux-slabinfo output reports cache summaries; allocated object addresses are consumed by linux-dentry-cache rather than returned here. Unallocated-object recovery and image comparison remain pending.",
         ]
         .into_iter()
         .map(str::to_string)
         .collect(),
+        profile: Some(profile.clone()),
+        kernel_root: (layout.pointer_width == 8).then_some(root),
+        direct_map_base: direct_map,
+        pointer_width: Some(layout.pointer_width),
     }
+}
+
+fn collect_slab_list_objects(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: Option<u64>,
+    head: u64,
+    layout: &Layout,
+    objects_per_slab: u64,
+    object_size: u64,
+    partial: bool,
+    max_objects: usize,
+) -> SlabObjects {
+    let mut result = SlabObjects::default();
+    if max_objects == 0 {
+        return result;
+    }
+    if objects_per_slab == 0 || objects_per_slab > MAX_SLAB_OBJECTS as u64 || object_size == 0 {
+        return result;
+    }
+    let Some(head_bytes) = read_kernel_range(
+        image,
+        root,
+        direct_map,
+        head,
+        layout.list_size,
+        layout.pointer_width,
+    ) else {
+        return result;
+    };
+    let Some(mut node) = read_pointer(&head_bytes, layout.list_next, layout.pointer_width) else {
+        return result;
+    };
+    let Some(tail) = read_pointer(&head_bytes, layout.list_prev, layout.pointer_width) else {
+        return result;
+    };
+    let mut previous = head;
+    let mut seen = std::collections::HashSet::new();
+    let mut slab_count = 0usize;
+    while node != head {
+        if !kernel_pointer(node, layout.pointer_width)
+            || !seen.insert(node)
+            || result.addresses.len() >= max_objects
+            || slab_count >= MAX_SLABS_PER_CACHE
+        {
+            return result;
+        }
+        slab_count += 1;
+        let Some(slab_address) = node.checked_sub(layout.slab_list as u64) else {
+            return result;
+        };
+        let Some(slab) = read_kernel_range(
+            image,
+            root,
+            direct_map,
+            slab_address,
+            layout.slab_size,
+            layout.pointer_width,
+        ) else {
+            return result;
+        };
+        let Some(next) = read_pointer(
+            &slab,
+            layout.slab_list + layout.list_next,
+            layout.pointer_width,
+        ) else {
+            return result;
+        };
+        let Some(back) = read_pointer(
+            &slab,
+            layout.slab_list + layout.list_prev,
+            layout.pointer_width,
+        ) else {
+            return result;
+        };
+        if back != previous {
+            return result;
+        }
+        let Some(memory) = layout
+            .slab_s_mem
+            .and_then(|offset| read_pointer(&slab, offset, layout.pointer_width))
+            .filter(|address| kernel_pointer(*address, layout.pointer_width))
+        else {
+            return result;
+        };
+        let mut free = vec![
+            false;
+            usize::try_from(objects_per_slab)
+                .unwrap_or(usize::MAX)
+                .min(MAX_SLAB_OBJECTS)
+        ];
+        if partial {
+            let Some(mut free_index) = layout.slab_free.and_then(|offset| read_u32(&slab, offset))
+            else {
+                return result;
+            };
+            let mut free_seen = std::collections::HashSet::new();
+            while free_index != u32::MAX {
+                let index = free_index as usize;
+                if index >= free.len() || !free_seen.insert(index) {
+                    return result;
+                }
+                free[index] = true;
+                let Some(bufctl_offset) = index
+                    .checked_mul(4)
+                    .and_then(|offset| layout.slab_size.checked_add(offset))
+                else {
+                    return result;
+                };
+                let Some(bufctl_address) = slab_address.checked_add(bufctl_offset as u64) else {
+                    return result;
+                };
+                let Some(bufctl) = read_kernel_range(
+                    image,
+                    root,
+                    direct_map,
+                    bufctl_address,
+                    4,
+                    layout.pointer_width,
+                ) else {
+                    return result;
+                };
+                let Some(next_free) = read_u32(&bufctl, 0) else {
+                    return result;
+                };
+                free_index = next_free;
+            }
+        }
+        for index in 0..free.len() {
+            if free[index] {
+                continue;
+            }
+            if result.addresses.len() >= max_objects {
+                return result;
+            }
+            let Some(address) =
+                memory.checked_add((index as u64).checked_mul(object_size).unwrap_or(u64::MAX))
+            else {
+                return result;
+            };
+            if !kernel_pointer(address, layout.pointer_width) {
+                return result;
+            }
+            result.addresses.push(address);
+        }
+        previous = node;
+        node = next;
+    }
+    result.complete = previous == tail;
+    result
 }
 
 fn count_slab_list(
@@ -636,6 +898,7 @@ fn unsupported_result(
         cache_count: 0, result_limit: max_results, truncated: false,
         diagnostics: vec![diagnostic.into()], completed_checks: vec!["matched an exact-release Linux profile".into()],
         limitations: vec!["Only the legacy SLAB cache_chain/kmem_list3 allocator is currently decoded; SLUB support is pending.".into()],
+        profile: None, kernel_root: None, direct_map_base: None, pointer_width: None,
     }
 }
 
@@ -650,10 +913,11 @@ fn blocked(
         slab_implementation: None, caches: Vec::new(), cache_count: 0, result_limit: max_results,
         truncated: false, diagnostics: vec![diagnostic.into()], completed_checks: Vec::new(),
         limitations: vec!["Requires an exact-release Linux profile with the SLAB cache_chain and a validated x86_64 page-table or 32-bit direct-map mapping.".into()],
+        profile: None, kernel_root: None, direct_map_base: None, pointer_width: None,
     }
 }
 
-fn read_kernel_range(
+pub(crate) fn read_kernel_range(
     image: &MemoryImage,
     root: u64,
     direct_map: Option<u64>,

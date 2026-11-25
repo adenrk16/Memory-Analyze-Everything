@@ -513,7 +513,13 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_slabinfo",
             description: "Summarize legacy Linux SLAB cache object and slab counts.",
             state: ExtractorState::Implemented,
-            limitations: "Supports legacy SLAB cache_chain/kmem_list3 layouts from exact-release ISF or DWARF profiles on x86_64 and a 32-bit direct-map path anchored to an active init_task. The 32-bit path is not image-validated. SLUB is detected but not decoded; cache summary fields only are provided, and object recovery and image comparison are pending.",
+            limitations: "Supports legacy SLAB cache_chain/kmem_list3 layouts from exact-release ISF or DWARF profiles on x86_64 and a 32-bit direct-map path anchored to an active init_task. The 32-bit path is not image-validated. SLUB is detected but not decoded; this command returns cache summaries, while allocated object enumeration is exposed through linux_dentry_cache. Unallocated-object recovery and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
+            id: "linux_dentry_cache",
+            description: "Enumerate allocated dentry objects from the legacy Linux SLAB dentry cache.",
+            state: ExtractorState::Implemented,
+            limitations: "Walks allocated objects in full and partial dentry slabs using exact-release ISF or DWARF layouts, and recovers parent paths plus available inode metadata. Freed objects, SLUB, 32-bit image validation, complete bodyfile fields, and image comparison remain pending.",
         },
         ExtractorDescriptor {
             id: "linux_iomem",

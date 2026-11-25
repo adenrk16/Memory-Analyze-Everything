@@ -21,6 +21,7 @@ use mae::linux_check_modules::scan_linux_check_modules;
 use mae::linux_check_syscall::scan_linux_check_syscall;
 use mae::linux_check_tty::scan_linux_check_tty;
 use mae::linux_cpuinfo::scan_linux_cpuinfo;
+use mae::linux_dentry_cache::scan_linux_dentry_cache;
 use mae::linux_dmesg::scan_linux_dmesg;
 use mae::linux_dynamic_env::{scan_linux_bash_environment, scan_linux_dynamic_environment};
 use mae::linux_ebpf::scan_linux_ebpf;
@@ -757,6 +758,14 @@ enum Command {
     },
     /// Summarize legacy Linux SLAB caches from profile-described kernel lists.
     LinuxSlabInfo {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover allocated Linux dentry-cache objects and partial paths.
+    LinuxDentryCache {
         image: PathBuf,
         #[arg(long, default_value_t = 1000)]
         max_results: usize,
@@ -4288,6 +4297,41 @@ fn main() -> Result<()> {
                         cache.objects_per_slab,
                         cache.active_slabs,
                         cache.total_slabs
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxDentryCache {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_dentry_cache(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source {
+                    println!("Profile: {source}");
+                }
+                println!("Allocated dentries: {}", report.entry_count);
+                for entry in report.entries {
+                    println!(
+                        "{} inode={:?} mode={:?} size={:?}",
+                        entry.path.as_deref().unwrap_or("<partial path>"),
+                        entry.inode_number,
+                        entry.mode,
+                        entry.size_bytes
                     );
                 }
                 for diagnostic in report.diagnostics {

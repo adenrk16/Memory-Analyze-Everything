@@ -20,6 +20,7 @@ pub mod linux_check_syscall;
 pub mod linux_check_tty;
 pub mod linux_cpuinfo;
 pub mod linux_credentials;
+pub mod linux_dentry_cache;
 pub mod linux_dmesg;
 pub mod linux_dynamic_env;
 pub mod linux_ebpf;

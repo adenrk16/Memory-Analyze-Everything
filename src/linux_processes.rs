@@ -83,6 +83,7 @@ pub(crate) struct TaskLayout {
     comm_len: usize,
 }
 
+#[derive(Clone, Debug)]
 pub(crate) struct LinuxProfile {
     pub(crate) source: String,
     pub(crate) dwarf: String,
