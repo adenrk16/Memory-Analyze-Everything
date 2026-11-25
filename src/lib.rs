@@ -193,7 +193,7 @@ pub use linux_credentials::LinuxCredentials;
 pub use linux_dmesg::{LinuxDmesgResult, scan_linux_dmesg};
 pub use linux_dynamic_env::{
     LinuxDynamicEnvironmentProcess, LinuxDynamicEnvironmentResult, LinuxDynamicEnvironmentVariable,
-    scan_linux_dynamic_environment,
+    scan_linux_bash_environment, scan_linux_dynamic_environment,
 };
 pub use linux_ebpf::{LinuxEbpfProgram, LinuxEbpfResult, scan_linux_ebpf};
 pub use linux_file_descriptors::{

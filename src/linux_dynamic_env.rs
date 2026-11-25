@@ -133,3 +133,16 @@ pub fn scan_linux_dynamic_environment(
         ],
     })
 }
+
+/// Expose the Volatility 2 `linux_bash_env` plugin name over the same
+/// environment enumeration used by `linux_dynamic_env`.
+pub fn scan_linux_bash_environment(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    pid_filter: Option<u32>,
+    max_results: usize,
+) -> Result<LinuxDynamicEnvironmentResult> {
+    let mut result = scan_linux_dynamic_environment(image, tasks, pid_filter, max_results)?;
+    result.extractor = "linux-bash-env";
+    Ok(result)
+}

@@ -383,7 +383,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/keyboard_notifiers.linux_keyboard_notifiers` | Partial (x86_64 atomic notifier chain walk and exact core-symbol matches; no module lookup or image comparison) | `linux-keyboard-notifiers` |
 | `linux/ld_env.linux_dynamic_env` | Partial (process `mm_struct.env_start/env_end` extraction through supported user page tables; Volatility's Bash-specific helper and image comparison pending) | `linux-dynamic-env` |
 | `linux/ldrmodules.linux_ldrmodules` | Partial (x86/x86_64 ELF-at-VMA-start view compared with dynamic-loader link_map by process/load address; image comparison pending) | `linux-ldr-modules` |
-| `linux/libc_env.linux_bash_env` | Missing | `—` |
+| `linux/libc_env.linux_bash_env` | Partial (process `mm_struct.env_start/env_end` extraction through supported user page tables; Volatility's Bash-specific helper and image comparison pending) | `linux-bash-env` |
 | `linux/library_list.linux_library_list` | Partial (ELF dynamic tables and loader link_map traversal through process page tables; Volatility 2 row parity and image comparison pending) | `linux-library-list` |
 | `linux/librarydump.linux_librarydump` | Missing | `—` |
 | `linux/lime.LiMEInfo` | Implemented, parity pending | `linux-lime-info; mae_linux_lime_info` |

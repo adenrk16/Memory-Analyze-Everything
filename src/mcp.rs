@@ -21,7 +21,7 @@ use crate::linux_check_syscall::scan_linux_check_syscall_with_tasks;
 use crate::linux_check_tty::scan_linux_check_tty;
 use crate::linux_cpuinfo::scan_linux_cpuinfo;
 use crate::linux_dmesg::scan_linux_dmesg;
-use crate::linux_dynamic_env::scan_linux_dynamic_environment;
+use crate::linux_dynamic_env::{scan_linux_bash_environment, scan_linux_dynamic_environment};
 use crate::linux_ebpf::scan_linux_ebpf;
 use crate::linux_elfs::scan_linux_elfs;
 use crate::linux_fbdev::scan_linux_fbdev;
@@ -954,6 +954,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_linux_dynamic_env",
             "Recover NAME=VALUE environment entries for Linux process leaders using exact-profile mm_struct.env_start/env_end ranges and supported x86/x86_64 page tables. Returns per-process values and read diagnostics. This covers the environment data goal of Volatility 2 linux_dynamic_env but does not reproduce its Bash-specific helper.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process leader PID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_bash_env",
+            "Recover Linux process environment NAME=VALUE entries through the Volatility 2 linux_bash_env plugin view. Reads profile-described mm_struct environment ranges through supported x86/x86_64 page tables; it does not emulate the Bash-specific helper.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process leader PID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -2908,6 +2913,26 @@ fn call_tool(params: &Value) -> Result<Value> {
                 max_results,
             )?)?
         }
+        "mae_linux_bash_env" => {
+            let path = required_str(&args, "path")?;
+            let pid = args
+                .get("pid")
+                .and_then(Value::as_u64)
+                .and_then(|pid| u32::try_from(pid).ok());
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            serde_json::to_value(scan_linux_bash_environment(
+                &image,
+                &tasks,
+                pid,
+                max_results,
+            )?)?
+        }
         "mae_linux_process_spoofing" => {
             let path = required_str(&args, "path")?;
             let pid = args
@@ -3620,7 +3645,7 @@ mod tests {
         assert!(names.contains(&"mae_windows_shimcache"));
         assert!(names.contains(&"mae_windows_shellbags"));
         assert!(names.contains(&"mae_windows_iehistory"));
-        assert_eq!(names.len(), 72);
+        assert_eq!(names.len(), 73);
         assert!(names.contains(&"mae_macos_network"));
         assert!(names.contains(&"mae_macos_version"));
         assert!(names.contains(&"mae_macos_machine_info"));
@@ -3668,6 +3693,7 @@ mod tests {
         );
         assert!(names.contains(&"mae_linux_process_memory"));
         assert!(names.contains(&"mae_linux_dynamic_env"));
+        assert!(names.contains(&"mae_linux_bash_env"));
         assert!(names.contains(&"mae_linux_bash_history"));
         assert!(names.contains(&"mae_linux_bash_hash"));
         assert!(names.contains(&"mae_linux_dmesg"));
