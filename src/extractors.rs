@@ -774,6 +774,18 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Reconstructs the active SYSTEM boot key from registry key classes, then decrypts SAM hashed boot keys and user LM/NT verifiers for SAM/HBootKey revisions 2/3 and hash revisions 1/2. Domain credentials, cached logons, LSA secrets, unreadable hives, and image comparison are not covered.",
         },
         ExtractorDescriptor {
+            id: "windows_lsadump",
+            description: "Decrypt named LSA secrets from the Windows SECURITY hive.",
+            state: ExtractorState::Implemented,
+            limitations: "Reconstructs the SYSTEM boot key and decrypts SECURITY Policy\\Secrets\\*\\CurrVal entries using XP legacy DES/RC4 or Vista-or-later AES. Secret schemas, old values, domain/cached credentials, and image comparison are pending.",
+        },
+        ExtractorDescriptor {
+            id: "windows_cachedump",
+            description: "Decrypt cached Windows domain logon verifier records from the SECURITY hive.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses decrypted SECURITY NL$KM and current NL$ cache entries, supporting XP RC4/HMAC-MD5 and Vista-or-later AES. It returns cached hashes rather than plaintext passwords; cache coverage and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_memmap",
             description: "Translate Windows process VAD virtual pages to physical addresses and captured image offsets.",
             state: ExtractorState::Implemented,

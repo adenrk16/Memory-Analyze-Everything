@@ -78,6 +78,7 @@ use crate::windows_amcache::scan_windows_amcache;
 use crate::windows_atoms::scan_windows_atoms;
 use crate::windows_auditpol::scan_windows_auditpol;
 use crate::windows_bigpools::scan_windows_bigpools;
+use crate::windows_cachedump::scan_windows_cachedump;
 use crate::windows_callbacks::scan_windows_callbacks;
 use crate::windows_certificates::scan_windows_certificates;
 use crate::windows_command_history::scan_windows_command_history;
@@ -98,6 +99,7 @@ use crate::windows_iehistory::scan_windows_iehistory;
 use crate::windows_joblinks::scan_windows_joblinks;
 use crate::windows_kernel_modules::{dump_windows_kernel_module, scan_windows_kernel_modules};
 use crate::windows_kpcrs::scan_windows_kpcrs;
+use crate::windows_lsadump::scan_windows_lsadump;
 use crate::windows_malfind::scan_windows_malfind;
 use crate::windows_mbrscan::scan_windows_mbrs;
 use crate::windows_memmap::scan_windows_memmap;
@@ -322,6 +324,16 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_windows_hashdump",
             "Decrypt local SAM account LM/NT hashes when SYSTEM and SAM registry hives are readable. Returns usernames, RIDs, and password verifier hashes; it does not recover plaintext passwords. Domain credentials and cached logons are outside this extractor.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_lsadump",
+            "Decrypt named current LSA secret values from the SECURITY hive using the SYSTEM boot key. Returns secret bytes as hex; values may contain service credentials or other sensitive material and are not semantically classified.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_cachedump",
+            "Decrypt current NL$ cached domain logon verifier entries using NL$KM from the SECURITY hive. Returns usernames, domains, domain names, and cached hashes; it does not recover plaintext passwords.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -1288,6 +1300,26 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_hashdump(&image, max_results)?)?
+        }
+        "mae_windows_lsadump" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_lsadump(&image, max_results)?)?
+        }
+        "mae_windows_cachedump" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_cachedump(&image, max_results)?)?
         }
         "mae_windows_command_lines" => {
             let path = required_str(&args, "path")?;

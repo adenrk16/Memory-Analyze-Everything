@@ -229,11 +229,17 @@ target/release/mae processes /path/to/windows-memory.raw --max-results 1000
 target/release/mae windows-command-lines /path/to/windows-memory.raw --pid 1944
 target/release/mae windows-iat /path/to/windows-memory.raw --pid 1944
 target/release/mae windows-hashdump /path/to/windows-memory.raw
+target/release/mae windows-lsadump /path/to/windows-memory.raw
+target/release/mae windows-cachedump /path/to/windows-memory.raw
 ```
 
 `windows-iat` reads import descriptors from each selected process's main executable, identified through its PEB. It reports the importing library, function name or ordinal, bound status, IAT slot address, and current pointer stored in that slot. The resolved pointer supports hook triage but MAE does not yet verify that it falls inside the expected library's export range. Windows 7/PDB AMD64 and XP SP2/SP3 x86 are supported; imports from separately loaded DLL images and image comparison remain pending. Use `--pid` to focus on one process and `--max-results` to cap output.
 
 `windows-hashdump` derives the boot key from the current SYSTEM control set's `Control\\Lsa` key classes, then decrypts the SAM hashed boot key and available per-user LM/NT hashes. It supports SAM key revisions 2/3 and user-hash revisions 1/2. The command returns hashes, not plaintext passwords; incomplete hive reads or unsupported revisions remain visible in the result status and diagnostics.
+
+`windows-lsadump` uses that SYSTEM boot key to decrypt current named secrets under `SECURITY\\Policy\\Secrets`. It supports legacy XP DES/RC4 and Vista-or-later AES encryption on layouts supported by the registry reader. Secret data is returned as hex because values have different formats; the extractor does not interpret service credentials or other secret types, and does not emit historical `OldVal` records.
+
+`windows-cachedump` uses the decrypted `NL$KM` LSA secret to decode current `SECURITY\\Cache\\NL$*` records. It supports XP RC4/HMAC-MD5 and Vista-or-later AES formats and returns cached verifier hashes with username/domain metadata, not plaintext passwords. Missing `NL$KM`, unreadable registry values, and unsupported cache data remain explicit.
 
 `linux-tcp` reports active TCP-table membership when the exact profile exposes `tcp_hashinfo` and the full listener and connection table walk validates. On the Debian 5 Ulysses capture, MAE walks 32 listener buckets and 8,192 established/time-wait buckets, marks six of seven recovered candidates as linked, and identifies one recovered `CLOSE` candidate outside those tables. On the Ubuntu 6.5 capture, it derives both modern arrays and masks from the exact profile, validates all 32,768 ehash and 2,048 listener bucket markers and reciprocal links, and confirms all 12 recovered candidates are linked among 39 entries. Unsupported layouts or incomplete walks leave membership unknown. `tests/corpus/smoke-linux-tcp.sh` checks both real-image results.
 

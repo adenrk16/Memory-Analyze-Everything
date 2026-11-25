@@ -72,6 +72,7 @@ pub mod windows_amcache;
 pub mod windows_atoms;
 pub mod windows_auditpol;
 pub mod windows_bigpools;
+pub mod windows_cachedump;
 pub mod windows_callbacks;
 pub mod windows_certificates;
 pub mod windows_command_history;
@@ -92,6 +93,7 @@ pub mod windows_iehistory;
 pub mod windows_joblinks;
 pub mod windows_kernel_modules;
 pub mod windows_kpcrs;
+pub mod windows_lsadump;
 pub mod windows_malfind;
 pub mod windows_mbrscan;
 pub mod windows_memmap;
@@ -246,6 +248,9 @@ pub use windows_auditpol::{
 pub use windows_bigpools::{
     WindowsBigPoolEntry, WindowsBigPoolsResult, extract_windows_bigpools, scan_windows_bigpools,
 };
+pub use windows_cachedump::{
+    WindowsCachedCredential, WindowsCachedumpResult, scan_windows_cachedump,
+};
 pub use windows_command_history::{
     WindowsCommandHistory, WindowsCommandHistoryCommand, WindowsCommandHistoryResult,
     extract_windows_command_history, scan_windows_command_history,
@@ -289,6 +294,7 @@ pub use windows_kernel_modules::{
     scan_windows_kernel_modules,
 };
 pub use windows_kpcrs::{WindowsKpcr, WindowsKpcrsResult, scan_windows_kpcrs};
+pub use windows_lsadump::{WindowsLsaDumpResult, WindowsLsaSecret, scan_windows_lsadump};
 pub use windows_malfind::{
     WindowsMalfindCandidate, WindowsMalfindResult, extract_windows_malfind,
     extract_windows_malfind_from_regions, scan_windows_malfind,

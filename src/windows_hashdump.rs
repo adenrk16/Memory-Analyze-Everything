@@ -269,7 +269,7 @@ fn extract_windows_hashdump(
     })
 }
 
-fn derive_bootkey(keys: &[WindowsRegistryKey], lsa_path: &str) -> Result<[u8; 16]> {
+pub(crate) fn derive_bootkey(keys: &[WindowsRegistryKey], lsa_path: &str) -> Result<[u8; 16]> {
     const COMPONENTS: [&str; 4] = ["JD", "Skew1", "GBG", "Data"];
     const PERMUTATION: [usize; 16] = [8, 5, 4, 2, 11, 9, 13, 3, 0, 6, 1, 12, 14, 10, 15, 7];
     let mut hex = String::new();

@@ -77,6 +77,7 @@ use mae::windows_amcache::scan_windows_amcache;
 use mae::windows_atoms::scan_windows_atoms;
 use mae::windows_auditpol::scan_windows_auditpol;
 use mae::windows_bigpools::scan_windows_bigpools;
+use mae::windows_cachedump::scan_windows_cachedump;
 use mae::windows_callbacks::scan_windows_callbacks;
 use mae::windows_certificates::scan_windows_certificates;
 use mae::windows_command_history::scan_windows_command_history;
@@ -97,6 +98,7 @@ use mae::windows_iehistory::scan_windows_iehistory;
 use mae::windows_joblinks::scan_windows_joblinks;
 use mae::windows_kernel_modules::{dump_windows_kernel_module, scan_windows_kernel_modules};
 use mae::windows_kpcrs::scan_windows_kpcrs;
+use mae::windows_lsadump::scan_windows_lsadump;
 use mae::windows_malfind::scan_windows_malfind;
 use mae::windows_mbrscan::scan_windows_mbrs;
 use mae::windows_memmap::scan_windows_memmap;
@@ -894,6 +896,22 @@ enum Command {
     },
     /// Decrypt local Windows SAM account password hashes when their registry hives are recoverable.
     WindowsHashdump {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Decrypt named LSA secrets from the SECURITY hive.
+    WindowsLsadump {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Decrypt cached domain logon verifiers from the SECURITY hive.
+    WindowsCachedump {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -4602,6 +4620,75 @@ fn main() -> Result<()> {
                     println!(
                         "{:<20} {:<10} {} {}",
                         entry.username, entry.rid, entry.lm_hash, entry.nt_hash
+                    );
+                    if let Some(diagnostic) = &entry.diagnostic {
+                        println!("  diagnostic: {diagnostic}");
+                    }
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsLsadump {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_lsadump(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("SYSTEM hive: {}", report.system_hive_status);
+                println!("SECURITY hive: {}", report.security_hive_status);
+                println!("Boot key: {}", report.bootkey_status);
+                println!("LSA key: {}", report.lsa_key_status);
+                println!("Secrets: {}", report.secrets_scanned);
+                for secret in &report.secrets {
+                    println!(
+                        "{} [{}] {}",
+                        secret.name, secret.status, secret.plaintext_hex
+                    );
+                    if let Some(diagnostic) = &secret.diagnostic {
+                        println!("  diagnostic: {diagnostic}");
+                    }
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsCachedump {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_cachedump(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("LSA prerequisite: {}", report.lsa_dump_status);
+                println!("SECURITY Cache: {}", report.security_hive_status);
+                println!("NL$KM: {}", report.nlkm_status);
+                println!("Cached entries: {}", report.credentials_scanned);
+                for entry in &report.credentials {
+                    println!(
+                        "{}\\{}\\{} {} [{}]",
+                        entry.domain,
+                        entry.domain_name,
+                        entry.username,
+                        entry.cached_hash,
+                        entry.status
                     );
                     if let Some(diagnostic) = &entry.diagnostic {
                         println!("  diagnostic: {diagnostic}");

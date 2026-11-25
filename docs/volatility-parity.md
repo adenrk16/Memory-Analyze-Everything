@@ -96,7 +96,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.virtmap.VirtMap` | Partial (AMD64 matching-PDB `_MI_VISIBLE_STATE.SystemVaRegions`, embedded `SystemVaType`, or standalone `MiSystemVaType` with `_MI_SYSTEM_VA_TYPE` labels; x86 layouts and image comparison pending) | `windows-virtmap` |
 | `windows.windows.Windows` | Missing | `—` |
 | `windows.windowstations.WindowStations` | Missing | `—` |
-| `windows.cachedump` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.cachedump` | Partial (current NL$ cache records decrypted with NL$KM using XP RC4/HMAC-MD5 or Vista+ AES; cache coverage and image comparison pending) | `windows-cachedump` |
 | `windows.cmdscan` | Partial (Windows 7/XP resident console command-history structures; broader builds, history-size registry search, and image comparison pending) | `windows-cmdscan` |
 | `windows.consoles` | Partial (Windows 7/XP console history, attached process, title, and resident screen-buffer recovery; broader builds, executable alias lists, and image comparison pending) | `windows-consoles` |
 | `windows.debugregisters` | Partial (matching AMD64 PDB trap-frame offsets; reports DR0-DR3 mapped to file-backed VADs; module/symbol attribution and image comparison pending) | `windows-debugregisters` |
@@ -105,7 +105,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.hashdump` | Partial (local SAM LM/NT hashes from SYSTEM boot key; revisions 2/3 and user hash revisions 1/2 supported; hive coverage and image comparison pending) | `windows-hashdump` |
 | `windows.iat` | Partial (main-executable imports from process PEB, including IAT slot and current target; separate DLL imports, forwarded-export resolution, broader layouts, and image comparison pending) | `windows-iat` |
 | `windows.indirect_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
-| `windows.lsadump` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.lsadump` | Partial (named CurrVal secrets from SECURITY with legacy XP DES/RC4 or Vista+ AES; secret schemas, old values, hive coverage, and image comparison pending) | `windows-lsadump` |
 | `windows.malware.direct_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.malware.indirect_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.malware.psxview` | Partial (physical EPROCESS candidate scan versus validated active list; not pool-tag PsScan and no PspCidTable/CSRSS/session/desktop/thread views; image comparison pending) | `windows-psxview` |
@@ -118,9 +118,9 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.orphan_kernel_threads` | Partial (Windows 7/XP pool candidates owned by PID 4 or active child processes; start addresses outside loaded module ranges; PDB pool scanning, state checks, and image comparison pending) | `windows-orphan-kernel-threads` |
 | `windows.pe_symbols` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.psxview.PsXView` | Partial (two views: physical EPROCESS candidate scan and active process list; remaining Volatility views and image comparison pending) | `windows-psxview` |
-| `windows.registry.cachedump` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.registry.cachedump` | Partial (same current NL$ cache decryption as the legacy alias; cache coverage and image comparison pending) | `windows-cachedump` |
 | `windows.registry.hashdump` | Partial (same local SAM hash decryption as the legacy alias; hive coverage and image comparison pending) | `windows-hashdump` |
-| `windows.registry.lsadump` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.registry.lsadump` | Partial (same named LSA CurrVal secret extraction as the legacy alias; secret schema and image comparison pending) | `windows-lsadump` |
 | `windows.skeleton_key_check` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.suspended_threads` | Partial (matching AMD64 PDB `_ETHREAD.Tcb.SuspendCount`/`_KTHREAD.State` filtering; module and symbol attribution, false-positive filtering, other layouts, and image comparison pending) | `windows-suspended-threads` |
 | `windows.suspicious_threads` | Partial (deprecated alias; same partial active-thread/VAD checks, with executable-path mismatch and image comparison pending) | `windows-suspicious-threads` |
@@ -316,9 +316,9 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `registry/dumpregistry.DumpRegistry` | Missing | `—` |
 | `registry/hivelist.HiveList` | Partial | `windows-registry-hives` |
 | `registry/hivescan.HiveScan` | Partial | `windows-registry-hives` |
-| `registry/lsadump.CacheDump` | Missing | `—` |
-| `registry/lsadump.HashDump` | Missing | `—` |
-| `registry/lsadump.LSADump` | Missing | `—` |
+| `registry/lsadump.CacheDump` | Partial (current NL$ cache entries; image comparison pending) | `windows-cachedump` |
+| `registry/lsadump.HashDump` | Partial (local SAM LM/NT hashes; hive coverage and image comparison pending) | `windows-hashdump` |
+| `registry/lsadump.LSADump` | Partial (named current LSA secrets; schema and image comparison pending) | `windows-lsadump` |
 | `registry/printkey.HiveDump` | Partial | `windows-registry` |
 | `registry/printkey.PrintKey` | Partial | `windows-registry` |
 | `registry/shellbags.ShellBags` | Partial | `windows-shellbags` |
