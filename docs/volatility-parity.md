@@ -308,7 +308,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `pooltracker.PoolPeek` | Missing | `—` |
 | `pooltracker.PoolTracker` | Missing | `—` |
 | `privileges.Privs` | Partial | `windows-privileges` |
-| `procdump.ProcDump` | Missing | `—` |
+| `procdump.ProcDump` | Partial (automatically reads AMD64 PEB.ImageBaseAddress and reconstructs process executables with missing-page manifests; x86, Volatility disk-layout/unsafe/memory modes, and image comparison pending) | `procdump` |
 | `pstree.PSTree` | Partial | `windows-pstree` (tree view; Volatility's extra process fields are not all present) |
 | `raw2dmp.Raw2dmp` | Missing | `—` |
 | `registry/amcache.AmCache` | Partial (bounded Amcache hive extraction from known registry branches; schema coverage and image comparison pending) | `windows-amcache` |

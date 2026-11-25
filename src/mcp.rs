@@ -148,6 +148,7 @@ use crate::windows_orphan_kernel_threads::scan_windows_orphan_kernel_threads;
 use crate::windows_peb_masquerade::scan_windows_peb_masquerade;
 use crate::windows_pedump::scan_windows_pe_dump;
 use crate::windows_privileges::scan_windows_privileges;
+use crate::windows_procdump::scan_windows_procdump;
 use crate::windows_processes::{scan_windows_processes, scan_windows_processes_with_pdb};
 use crate::windows_processghosting::scan_windows_processghosting;
 use crate::windows_psxview::scan_windows_psxview;
@@ -537,6 +538,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_pedump",
             "Reconstruct an in-memory PE at a supplied user-mode base in the selected Windows process or processes. Supply a new output directory; missing 4 KiB pages are zero-filled and listed in per-file manifests, and output section headers are adjusted to memory-layout addresses like Volatility PEDump. Supports AMD64 page tables; x86 and kernel-module mode are pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"base":{"type":"string","description":"Decimal or 0x-prefixed hexadecimal user-mode PE base"},"pid":{"type":"integer","minimum":0,"description":"Optional PID filter; omit to inspect all recovered active processes"},"output_directory":{"type":"string","description":"Directory for new dump and manifest files"},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":1000}},"required":["path","base","output_directory"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_procdump",
+            "Reconstruct each supported Windows process executable from PEB.ImageBaseAddress, writing a PE image and missing-page manifest into a new or existing output directory. Supports AMD64 page tables and optional PID filtering.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"output_directory":{"type":"string"},"pid":{"type":"integer","minimum":0},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":1000}},"required":["path","output_directory"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_peb_masquerade",
@@ -1928,6 +1934,23 @@ fn call_tool(params: &Value) -> Result<Value> {
             serde_json::to_value(scan_windows_pe_dump(
                 &image,
                 base,
+                pid,
+                output_directory,
+                max_results,
+            )?)?
+        }
+        "mae_procdump" => {
+            let path = required_str(&args, "path")?;
+            let output_directory = required_str(&args, "output_directory")?;
+            let pid = args.get("pid").and_then(Value::as_u64);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 10_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_procdump(
+                &image,
                 pid,
                 output_directory,
                 max_results,

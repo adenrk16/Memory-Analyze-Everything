@@ -846,6 +846,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "AMD64 process page tables and PE32/PE32+ headers are supported. Requires a caller-supplied base; module discovery, x86 process page tables, kernel-module mode, and image comparison are pending. Unreadable pages are zero-filled and reported; loader/runtime modifications mean the output is not a byte-identical disk image.",
         },
         ExtractorDescriptor {
+            id: "windows_procdump",
+            description: "Automatically dump Windows process executables using PEB.ImageBaseAddress.",
+            state: ExtractorState::Implemented,
+            limitations: "AMD64 process page tables only; relies on a readable PEB.ImageBaseAddress and the mapped-image reconstruction backend. x86, non-executable process images, missing-page recovery parity, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_dlldump",
             description: "Discover loader-listed Windows DLLs and export their in-memory PE images.",
             state: ExtractorState::Implemented,

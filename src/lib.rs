@@ -142,6 +142,7 @@ pub mod windows_orphan_kernel_threads;
 pub mod windows_peb_masquerade;
 pub mod windows_pedump;
 pub mod windows_privileges;
+pub mod windows_procdump;
 pub mod windows_processes;
 pub mod windows_processghosting;
 pub mod windows_psxview;
@@ -415,6 +416,9 @@ pub use windows_network::{
 };
 pub use windows_privileges::{
     WindowsPrivilege, WindowsPrivilegeProcess, WindowsPrivilegesResult, scan_windows_privileges,
+};
+pub use windows_procdump::{
+    WindowsProcDumpResult, extract_windows_procdump, scan_windows_procdump,
 };
 pub use windows_processes::{WindowsProcess, WindowsProcessResult, scan_windows_processes};
 pub use windows_registry::{

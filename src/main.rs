@@ -147,6 +147,7 @@ use mae::windows_orphan_kernel_threads::scan_windows_orphan_kernel_threads;
 use mae::windows_peb_masquerade::scan_windows_peb_masquerade;
 use mae::windows_pedump::scan_windows_pe_dump;
 use mae::windows_privileges::scan_windows_privileges;
+use mae::windows_procdump::scan_windows_procdump;
 use mae::windows_processes::{scan_windows_processes, scan_windows_processes_with_pdb};
 use mae::windows_processghosting::scan_windows_processghosting;
 use mae::windows_psxview::scan_windows_psxview;
@@ -1454,6 +1455,17 @@ enum Command {
         pid: Option<u64>,
         #[arg(long)]
         output_directory: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Reconstruct executable images from supported AMD64 Windows processes.
+    Procdump {
+        image: PathBuf,
+        output_directory: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
         #[arg(long, default_value_t = 1000)]
         max_results: usize,
         #[arg(long)]
@@ -7660,6 +7672,42 @@ fn main() -> Result<()> {
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::Procdump {
+            image,
+            output_directory,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_procdump(&image, pid, output_directory, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Executables dumped: {}", report.dumps.len());
+                for dump in &report.dumps {
+                    println!(
+                        "PID {} {} | {} | {} | SHA-256 {} | missing pages {}",
+                        dump.pid,
+                        dump.process_name,
+                        dump.output_file.display(),
+                        dump.pe_format,
+                        dump.sha256,
+                        dump.missing_page_count
+                    );
+                    println!("Manifest: {}", dump.manifest_file.display());
+                }
+                for process in &report.processes {
+                    if let Some(diagnostic) = &process.diagnostic {
+                        println!("PID {} {}: {diagnostic}", process.pid, process.process_name);
+                    }
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
             }
         }
