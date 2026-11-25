@@ -8,28 +8,42 @@ use std::path::Path;
 
 use crate::file_artifacts::scan_file_artifacts;
 use crate::image::{ImageFormat, ImageInfo, MemoryImage};
+use crate::linux_arp::scan_linux_arp_with_tasks;
+use crate::linux_aslr_shift::scan_linux_aslr_shift_with_tasks;
 use crate::linux_bash_history::scan_linux_bash_history_with_tasks;
 use crate::linux_boottime::scan_linux_boottime_with_tasks;
 use crate::linux_check_afinfo::scan_linux_check_afinfo_with_tasks;
 use crate::linux_check_creds::scan_linux_check_credentials;
+use crate::linux_check_fops::scan_linux_check_fops_with_context;
 use crate::linux_check_idt::scan_linux_check_idt_with_tasks;
+use crate::linux_check_modules::scan_linux_check_modules_with_context;
 use crate::linux_check_syscall::scan_linux_check_syscall_with_tasks;
+use crate::linux_check_tty::scan_linux_check_tty_with_context;
+use crate::linux_cpuinfo::scan_linux_cpuinfo_with_tasks;
 use crate::linux_dmesg::scan_linux_dmesg_with_tasks;
 use crate::linux_elfs::elfs_from_regions;
 use crate::linux_file_descriptors::scan_linux_file_descriptors;
 use crate::linux_find_file::scan_linux_find_files;
+use crate::linux_getcwd::scan_linux_getcwd_with_tasks;
 use crate::linux_hidden_modules::scan_linux_hidden_modules_from_modules;
+use crate::linux_info_regs::scan_linux_info_regs_with_tasks;
 use crate::linux_iomem::scan_linux_iomem_with_tasks;
 use crate::linux_kallsyms::scan_linux_kallsyms_with_tasks;
 use crate::linux_keyboard_notifiers::scan_linux_keyboard_notifiers_with_tasks;
-use crate::linux_kthreads::scan_linux_kthreads_with_tasks;
+use crate::linux_kthreads::scan_linux_kthreads_with_context;
+use crate::linux_ldrmodules::ldrmodules_from_regions;
 use crate::linux_malfind::scan_linux_malfind;
-use crate::linux_memory_regions::scan_linux_memory_regions_for_elfs;
+use crate::linux_memory_regions::scan_linux_loader_views;
 use crate::linux_modules::scan_linux_modules;
+use crate::linux_netfilter::scan_linux_netfilter_with_context;
 use crate::linux_network::scan_linux_network_with_context;
 use crate::linux_network_interfaces::scan_linux_network_interfaces_with_tasks;
+use crate::linux_pidhashtable::scan_linux_pidhashtable;
 use crate::linux_process_memory::scan_linux_process_memory;
+use crate::linux_process_spoofing::scan_linux_process_spoofing_with_context;
 use crate::linux_processes::scan_linux_processes;
+use crate::linux_psxview::compare_linux_process_views;
+use crate::linux_route_cache::scan_linux_route_cache_with_tasks;
 use crate::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
 use crate::linux_vmcoreinfo::scan_linux_vmcoreinfo;
 use crate::macos_dmesg::scan_macos_dmesg;
@@ -43,16 +57,20 @@ use crate::macos_processes::scan_macos_processes;
 use crate::search::SearchEncoding;
 use crate::windows_atoms::extract_windows_atoms;
 use crate::windows_auditpol::extract_windows_auditpol_from_hives;
+use crate::windows_bigpools::extract_windows_bigpools;
 use crate::windows_command_history::extract_windows_command_history;
 use crate::windows_command_lines::extract_windows_command_lines;
 use crate::windows_consoles::extract_windows_consoles_with_handles;
+use crate::windows_driver_irp::extract_windows_driver_irp_from_scans;
 use crate::windows_driver_objects::extract_windows_driver_objects;
 use crate::windows_envars::extract_windows_envars;
 use crate::windows_files::extract_windows_files;
 use crate::windows_handles::extract_windows_handles;
 use crate::windows_iehistory::extract_windows_iehistory;
 use crate::windows_kernel_modules::extract_windows_kernel_modules;
+use crate::windows_kpcrs::extract_windows_kpcrs;
 use crate::windows_malfind::extract_windows_malfind_from_regions;
+use crate::windows_mbrscan::scan_windows_mbrs;
 use crate::windows_memory_regions::extract_windows_memory_regions;
 use crate::windows_modules::extract_windows_modules;
 use crate::windows_mutants::extract_windows_mutants;
@@ -66,7 +84,9 @@ use crate::windows_shellbags::extract_windows_shellbags_from_hives;
 use crate::windows_shimcache::extract_windows_shimcache_from_hives;
 use crate::windows_shutdown_time::extract_windows_shutdown_time_from_hives;
 use crate::windows_sids::extract_windows_sids_with_hives;
+use crate::windows_svc_diff::diff_windows_services;
 use crate::windows_threads::extract_windows_threads;
+use crate::windows_unloaded_modules::extract_windows_unloaded_modules;
 use crate::windows_userassist::extract_windows_userassist_from_hives;
 
 #[derive(Clone, Debug, Serialize)]
@@ -295,6 +315,160 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
         Some("linux") => {
             let processes = scan_linux_processes(&image, 10_000)?;
             completed_checks.extend(processes.completed_checks.iter().cloned());
+            let route_cache = scan_linux_route_cache_with_tasks(&image, &processes, 10_000)?;
+            completed_checks.extend(route_cache.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: route_cache.extractor.to_string(),
+                status: route_cache.status.to_string(),
+                count: route_cache.route_count,
+                partial_count: route_cache.diagnostics.len(),
+                truncated: route_cache.truncated,
+                profile_source: route_cache.profile_source.clone(),
+                examples: route_cache
+                    .entries
+                    .iter()
+                    .take(10)
+                    .map(|entry| format!(
+                        "device={} destination={} gateway={}",
+                        entry.device.as_deref().unwrap_or("*"),
+                        entry.destination,
+                        entry.gateway
+                    ))
+                    .collect(),
+                limitations: route_cache
+                    .limitations
+                    .iter()
+                    .cloned()
+                    .chain(route_cache.diagnostics.iter().cloned())
+                    .collect(),
+            });
+            let info_regs = scan_linux_info_regs_with_tasks(&image, &processes, 10_000)?;
+            completed_checks.extend(info_regs.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: info_regs.extractor.to_string(),
+                status: info_regs.status.to_string(),
+                count: info_regs.recovered_task_count,
+                partial_count: info_regs.task_count.saturating_sub(info_regs.recovered_task_count),
+                truncated: info_regs.truncated,
+                profile_source: info_regs.profile_source.clone(),
+                examples: info_regs
+                    .tasks
+                    .iter()
+                    .filter(|task| task.status == "found")
+                    .take(10)
+                    .map(|task| format!(
+                        "pid={} tgid={} comm={} rip={:#x} rsp={:#x}",
+                        task.pid,
+                        task.tgid,
+                        task.comm,
+                        task.registers.iter().find(|(name, _)| name == "rip").map_or(0, |(_, value)| *value),
+                        task.registers.iter().find(|(name, _)| name == "rsp").map_or(0, |(_, value)| *value),
+                    ))
+                    .collect(),
+                limitations: info_regs.limitations.clone(),
+            });
+            let arp = scan_linux_arp_with_tasks(&image, &processes, 10_000)?;
+            completed_checks.extend(arp.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: arp.extractor.to_string(),
+                status: arp.status.to_string(),
+                count: arp.neighbor_count,
+                partial_count: arp.diagnostics.len(),
+                truncated: arp.truncated,
+                profile_source: arp.profile_source.clone(),
+                examples: arp
+                    .entries
+                    .iter()
+                    .take(10)
+                    .map(|entry| format!(
+                        "{} at {} on {} ({})",
+                        entry.ip_address, entry.mac_address, entry.device, entry.family
+                    ))
+                    .collect(),
+                limitations: arp
+                    .limitations
+                    .iter()
+                    .cloned()
+                    .chain(arp.diagnostics.iter().cloned())
+                    .collect(),
+            });
+            let cpuinfo = scan_linux_cpuinfo_with_tasks(&image, &processes, 256)?;
+            completed_checks.extend(cpuinfo.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: cpuinfo.extractor.to_string(),
+                status: cpuinfo.status.to_string(),
+                count: cpuinfo.cpus.iter().filter(|cpu| cpu.status == "found").count(),
+                partial_count: cpuinfo.cpus.iter().filter(|cpu| cpu.status != "found").count(),
+                truncated: cpuinfo.online_cpu_count > cpuinfo.result_limit,
+                profile_source: cpuinfo.profile_source.clone(),
+                examples: cpuinfo
+                    .cpus
+                    .iter()
+                    .filter(|cpu| cpu.status == "found")
+                    .take(10)
+                    .map(|cpu| format!(
+                        "processor={} vendor={} model={}",
+                        cpu.processor,
+                        cpu.vendor.as_deref().unwrap_or("unknown"),
+                        cpu.model.as_deref().unwrap_or("unknown")
+                    ))
+                    .collect(),
+                limitations: cpuinfo.limitations.clone(),
+            });
+            let getcwd = scan_linux_getcwd_with_tasks(&image, &processes, 10_000)?;
+            completed_checks.extend(getcwd.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: getcwd.extractor.to_string(),
+                status: getcwd.status.to_string(),
+                count: getcwd.resolved_count,
+                partial_count: getcwd.candidate_count.saturating_sub(getcwd.resolved_count),
+                truncated: getcwd.truncated,
+                profile_source: getcwd.profile_source.clone(),
+                examples: getcwd
+                    .processes
+                    .iter()
+                    .filter_map(|process| {
+                        process.cwd.as_ref().map(|cwd| {
+                            format!("pid={} tgid={} comm={} cwd={}", process.pid, process.tgid, process.comm, cwd)
+                        })
+                    })
+                    .take(10)
+                    .collect(),
+                limitations: getcwd.limitations.clone(),
+            });
+            let aslr = scan_linux_aslr_shift_with_tasks(&image, &processes)?;
+            completed_checks.extend(aslr.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: aslr.extractor.to_string(),
+                status: aslr.status.to_string(),
+                count: usize::from(aslr.virtual_shift.is_some() && aslr.physical_shift.is_some()),
+                partial_count: usize::from(aslr.status != "complete"),
+                truncated: false,
+                profile_source: aslr.profile_source.clone(),
+                examples: aslr.virtual_shift.zip(aslr.physical_shift).map(|(virtual_shift, physical_shift)| vec![
+                    format!("virtual_shift={virtual_shift:#x} physical_shift={physical_shift:#x} reference_base=0x{:x}", aslr.physical_shift_reference_virtual_base)
+                ]).unwrap_or_default(),
+                limitations: aslr.limitations.clone(),
+            });
+            let pid_table = scan_linux_pidhashtable(&image, &processes, 10_000)?;
+            let psxview = compare_linux_process_views(&processes, &pid_table, 10_000);
+            completed_checks.extend(psxview.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: psxview.extractor.to_string(),
+                status: psxview.status.to_string(),
+                count: psxview.row_count,
+                partial_count: psxview.candidate_absent_from_enumeration_views,
+                truncated: psxview.truncated,
+                profile_source: psxview.profile_source.clone(),
+                examples: psxview.rows.iter().take(10).map(|row| format!(
+                    "pid={} comm={} task={} candidate={} active={:?} init_pid_idr={:?} view={}",
+                    row.pid, row.comm,
+                    row.task_address.map_or_else(|| "unknown".to_string(), |address| format!("0x{address:x}")),
+                    row.task_scan_candidate, row.active_task_list_member,
+                    row.init_pid_namespace_idr_member, row.view_state
+                )).collect(),
+                limitations: psxview.limitations.clone(),
+            });
             let dmesg = scan_linux_dmesg_with_tasks(&image, &processes)?;
             completed_checks.extend(dmesg.completed_checks.iter().cloned());
             artifact_summaries.push(ArtifactSummary {
@@ -338,7 +512,38 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                     .collect(),
                 limitations: boottime.limitations.iter().map(|item| (*item).to_string()).collect(),
             });
-            let kthreads = scan_linux_kthreads_with_tasks(&image, &processes, 10_000)?;
+            let modules = scan_linux_modules(&image, 10_000)?;
+            let tty = scan_linux_check_tty_with_context(&image, &processes, &modules, 10_000)?;
+            completed_checks.extend(tty.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: tty.extractor.to_string(),
+                status: tty.status.to_string(),
+                count: tty.callback_count,
+                partial_count: tty.review_candidate_count,
+                truncated: tty.truncated,
+                profile_source: tty.profile_source.clone(),
+                examples: tty
+                    .callbacks
+                    .iter()
+                    .filter(|callback| callback.outside_known_ranges == Some(true))
+                    .take(10)
+                    .map(|callback| format!(
+                        "tty={} driver={} callback=0x{:x} resolution={}",
+                        callback.tty_name.as_deref().unwrap_or("unknown"),
+                        callback.driver_name.as_deref().unwrap_or("unknown"),
+                        callback.callback_address,
+                        callback.resolution
+                    ))
+                    .collect(),
+                limitations: tty
+                    .limitations
+                    .iter()
+                    .cloned()
+                    .chain(tty.diagnostics.iter().cloned())
+                    .collect(),
+            });
+            let kthreads =
+                scan_linux_kthreads_with_context(&image, &processes, &modules, 10_000)?;
             completed_checks.extend(kthreads.completed_checks.iter().cloned());
             artifact_summaries.push(ArtifactSummary {
                 extractor: kthreads.extractor.to_string(),
@@ -353,17 +558,36 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                     .take(10)
                     .map(|thread| {
                         format!(
-                            "tid={} name={} handler={}",
+                            "tid={} name={} handler={} module={} symbol={}",
                             thread.tid,
                             thread.name,
                             thread.handler_address.map_or_else(
                                 || "unavailable".to_string(),
                                 |address| format!("0x{address:x}")
-                            )
+                            ),
+                            thread.handler_module.as_deref().unwrap_or("unknown"),
+                            thread.handler_symbol.as_deref().unwrap_or("unknown")
                         )
                     })
                     .collect(),
                 limitations: kthreads.limitations.clone(),
+            });
+            let netfilter = scan_linux_netfilter_with_context(&image, &processes, &modules, 10_000)?;
+            completed_checks.extend(netfilter.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: netfilter.extractor.to_string(),
+                status: netfilter.status.to_string(),
+                count: netfilter.hook_count,
+                partial_count: netfilter.unresolved_handler_count,
+                truncated: netfilter.truncated,
+                profile_source: netfilter.profile_source.clone(),
+                examples: netfilter.hooks.iter().take(10).map(|hook| format!(
+                    "netns={} {} {} priority={} handler=0x{:x} module={} symbol={} resolution={}",
+                    hook.network_namespace_id, hook.protocol, hook.hook, hook.priority,
+                    hook.handler_address, hook.module.as_deref().unwrap_or("unknown"),
+                    hook.symbol.as_deref().unwrap_or("unknown"), hook.resolution
+                )).collect(),
+                limitations: netfilter.limitations.clone(),
             });
             let kallsyms = scan_linux_kallsyms_with_tasks(&image, &processes, 10_000)?;
             completed_checks.extend(kallsyms.completed_checks.iter().cloned());
@@ -589,6 +813,35 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                     }))
                     .collect(),
             });
+            let process_spoofing = scan_linux_process_spoofing_with_context(
+                &image,
+                &processes,
+                &process_memory,
+                None,
+                10_000,
+            )?;
+            completed_checks.extend(process_spoofing.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: process_spoofing.extractor.to_string(),
+                status: process_spoofing.status.to_string(),
+                count: process_spoofing.process_count,
+                partial_count: process_spoofing.incomplete_count,
+                truncated: process_spoofing.truncated,
+                profile_source: process_spoofing.profile_source.clone(),
+                examples: process_spoofing
+                    .findings
+                    .iter()
+                    .filter(|finding| finding.spoofing_suspected)
+                    .take(10)
+                    .map(|finding| format!("pid={} comm={} exe={} argv0={} cmdline_mismatch={} comm_mismatch={}", finding.pid, finding.comm, finding.executable_path.as_deref().unwrap_or("unknown"), finding.cmdline_basename.as_deref().unwrap_or("unknown"), finding.cmdline_spoofed.map_or_else(|| "unknown".into(), |value| value.to_string()), finding.comm_spoofed.map_or_else(|| "unknown".into(), |value| value.to_string())))
+                    .collect(),
+                limitations: process_spoofing
+                    .limitations
+                    .iter()
+                    .cloned()
+                    .chain(process_spoofing.findings.iter().filter_map(|finding| finding.diagnostic.as_ref().map(|diagnostic| format!("pid={}: {diagnostic}", finding.pid))))
+                    .collect(),
+            });
             let bash_history = scan_linux_bash_history_with_tasks(&image, &processes, None, 1000)?;
             completed_checks.extend(bash_history.completed_checks.iter().cloned());
             let mut history_examples = bash_history
@@ -684,8 +937,7 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
             // Large hosts can legitimately contain tens of thousands of VMAs.
             // The extractor enforces a 100,000-row bound; keep general analysis
             // aligned with that bound instead of silently truncating at 10,000.
-            let memory_regions =
-                scan_linux_memory_regions_for_elfs(&image, &processes, None, 100_000)?;
+            let memory_regions = scan_linux_loader_views(&image, &processes, 100_000)?;
             completed_checks.extend(memory_regions.completed_checks.iter().cloned());
             artifact_summaries.push(ArtifactSummary {
                 extractor: memory_regions.extractor.to_string(),
@@ -760,6 +1012,29 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                     })
                     .collect(),
                 limitations: elfs.limitations.clone(),
+            });
+
+            let ldrmodules = ldrmodules_from_regions(&memory_regions, None, 100_000);
+            completed_checks.extend(ldrmodules.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: ldrmodules.extractor.to_string(),
+                status: ldrmodules.status.to_string(),
+                count: ldrmodules.row_count,
+                partial_count: ldrmodules.vma_only_count + ldrmodules.loader_only_count,
+                truncated: ldrmodules.truncated,
+                profile_source: ldrmodules.profile_source.clone(),
+                examples: ldrmodules
+                    .processes
+                    .iter()
+                    .flat_map(|process| process.rows.iter())
+                    .filter(|row| row.view_state != "present_in_both_views")
+                    .take(10)
+                    .map(|row| format!(
+                        "pid={} load=0x{:x} state={} path={}",
+                        row.pid, row.load_address, row.view_state, row.path
+                    ))
+                    .collect(),
+                limitations: ldrmodules.limitations.clone(),
             });
 
             let malfind = scan_linux_malfind(&image, &processes, None, 10_000)?;
@@ -1021,7 +1296,31 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                     .collect(),
             });
 
-            let modules = scan_linux_modules(&image, 10_000)?;
+            let check_fops = scan_linux_check_fops_with_context(
+                &image,
+                &processes,
+                &modules,
+                &file_descriptors,
+                Some(&cached_files),
+                None,
+                10_000,
+            )?;
+            completed_checks.extend(check_fops.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: check_fops.extractor.to_string(),
+                status: check_fops.status.to_string(),
+                count: check_fops.function_pointers_checked,
+                partial_count: check_fops.finding_count,
+                truncated: check_fops.truncated,
+                profile_source: check_fops.profile_source.clone(),
+                examples: check_fops.findings.iter().take(10).map(|finding| format!(
+                    "{} file_operations.{}=0x{:x} module={} resolution={}",
+                    finding.object, finding.member, finding.handler_address,
+                    finding.module.as_deref().unwrap_or("unknown"), finding.resolution
+                )).collect(),
+                limitations: check_fops.limitations.clone(),
+            });
+
             completed_checks.extend(modules.completed_checks.iter().cloned());
             let mut module_limitations = modules
                 .limitations
@@ -1096,6 +1395,30 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                     })
                     .collect(),
                 limitations: hidden_modules.limitations.clone(),
+            });
+
+            let checked_modules =
+                scan_linux_check_modules_with_context(&image, &processes, &modules, 10_000)?;
+            completed_checks.extend(checked_modules.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: checked_modules.extractor.to_string(),
+                status: checked_modules.status.to_string(),
+                count: checked_modules.sysfs_module_count,
+                partial_count: checked_modules.candidate_count,
+                truncated: checked_modules.truncated,
+                profile_source: checked_modules.profile_source.clone(),
+                examples: checked_modules
+                    .unlisted_sysfs_modules
+                    .iter()
+                    .take(10)
+                    .cloned()
+                    .collect(),
+                limitations: checked_modules
+                    .limitations
+                    .iter()
+                    .cloned()
+                    .chain(checked_modules.diagnostic.iter().cloned())
+                    .collect(),
             });
 
             let network = scan_linux_network_with_context(
@@ -1414,6 +1737,60 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                     .map(|limitation| (*limitation).to_string())
                     .collect(),
             });
+            let unloaded_modules =
+                extract_windows_unloaded_modules(&image, &processes, 1024)?;
+            completed_checks.extend(unloaded_modules.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: unloaded_modules.extractor.to_string(),
+                status: unloaded_modules.status.to_string(),
+                count: unloaded_modules.modules.len(),
+                partial_count: unloaded_modules.diagnostics.len(),
+                truncated: unloaded_modules.truncated,
+                profile_source: unloaded_modules.symbol_source.clone(),
+                examples: unloaded_modules
+                    .modules
+                    .iter()
+                    .take(10)
+                    .map(|module| {
+                        format!(
+                            "name={} start=0x{:x} end=0x{:x} current_time={}",
+                            module.name,
+                            module.start_address,
+                            module.end_address,
+                            module.current_time
+                        )
+                    })
+                    .collect(),
+                limitations: unloaded_modules.limitations.clone(),
+            });
+            let kpcrs = extract_windows_kpcrs(&image, &processes, 256)?;
+            completed_checks.extend(kpcrs.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: kpcrs.extractor.to_string(),
+                status: kpcrs.status.to_string(),
+                count: kpcrs.processors.len(),
+                partial_count: kpcrs.diagnostics.len(),
+                truncated: kpcrs.truncated,
+                profile_source: kpcrs.symbol_source.clone(),
+                examples: kpcrs
+                    .processors
+                    .iter()
+                    .take(10)
+                    .map(|processor| {
+                        format!(
+                            "cpu={} kpcr=0x{:x} prcb=0x{:x} current_prcb={}",
+                            processor.processor_index,
+                            processor.kpcr_address,
+                            processor.prcb_address,
+                            processor.current_prcb_address.map_or_else(
+                                || "unavailable".to_string(),
+                                |address| format!("0x{address:x}")
+                            )
+                        )
+                    })
+                    .collect(),
+                limitations: kpcrs.limitations.clone(),
+            });
             let memory_regions =
                 extract_windows_memory_regions(&image, &processes, None, 100_000)?;
             completed_checks.extend(
@@ -1597,6 +1974,106 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                     .iter()
                     .map(|limitation| (*limitation).to_string())
                     .collect(),
+            });
+            let bigpools = extract_windows_bigpools(&image, &processes, &[], false, 100_000)?;
+            completed_checks.extend(bigpools.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: bigpools.extractor.to_string(),
+                status: bigpools.status.to_string(),
+                count: bigpools.entries.len(),
+                partial_count: bigpools
+                    .entries
+                    .iter()
+                    .filter(|entry| entry.pool_type.is_none())
+                    .count(),
+                truncated: bigpools.truncated,
+                profile_source: bigpools.symbol_source.clone(),
+                examples: bigpools
+                    .entries
+                    .iter()
+                    .take(10)
+                    .map(|entry| {
+                        format!(
+                            "allocation=0x{:x} tag={} size=0x{:x} status={} pool_type={}",
+                            entry.allocation_address,
+                            entry.tag,
+                            entry.number_of_bytes,
+                            entry.status,
+                            entry.pool_type.map_or_else(
+                                || "unknown".to_string(),
+                                |pool_type| pool_type.to_string()
+                            )
+                        )
+                    })
+                    .collect(),
+                limitations: bigpools.limitations.clone(),
+            });
+            let mbrs = scan_windows_mbrs(&image, 10_000)?;
+            completed_checks.extend(mbrs.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: mbrs.extractor.to_string(),
+                status: mbrs.status.to_string(),
+                count: mbrs.candidates.len(),
+                partial_count: 0,
+                truncated: mbrs.truncated,
+                profile_source: None,
+                examples: mbrs
+                    .candidates
+                    .iter()
+                    .take(10)
+                    .map(|candidate| {
+                        format!(
+                            "mbr_file_offset={} physical={} disk_signature=0x{:08x} partitions={}",
+                            candidate.mbr_file_offset.map_or_else(
+                                || "unknown".to_string(),
+                                |offset| format!("0x{offset:x}")
+                            ),
+                            candidate.mbr_physical_address.map_or_else(
+                                || "unknown".to_string(),
+                                |address| format!("0x{address:x}")
+                            ),
+                            candidate.disk_signature,
+                            candidate.partitions.len()
+                        )
+                    })
+                    .collect(),
+                limitations: mbrs.limitations.clone(),
+            });
+            let driver_irp = extract_windows_driver_irp_from_scans(
+                &image,
+                &processes,
+                &driver_objects,
+                &kernel_modules,
+                10_000,
+            )?;
+            completed_checks.extend(driver_irp.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: driver_irp.extractor.to_string(),
+                status: driver_irp.status.to_string(),
+                count: driver_irp.handlers.len(),
+                partial_count: driver_irp
+                    .handlers
+                    .iter()
+                    .filter(|handler| handler.handler_module.is_none())
+                    .count(),
+                truncated: driver_irp.truncated,
+                profile_source: driver_irp.selected_layout.map(str::to_string),
+                examples: driver_irp
+                    .handlers
+                    .iter()
+                    .take(10)
+                    .map(|handler| {
+                        format!(
+                            "driver={} irp={} address=0x{:x} module={} symbol={}",
+                            handler.driver_name.as_deref().unwrap_or("unknown"),
+                            handler.major_function,
+                            handler.handler_address,
+                            handler.handler_module.as_deref().unwrap_or("unknown"),
+                            handler.handler_symbol.as_deref().unwrap_or("unknown")
+                        )
+                    })
+                    .collect(),
+                limitations: driver_irp.limitations.clone(),
             });
             let handles = extract_windows_handles(&image, &processes, None, 100_000)?;
             completed_checks.extend(handles.completed_checks.iter().cloned());
@@ -2104,6 +2581,28 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                     .iter()
                     .map(|limitation| (*limitation).to_string())
                     .collect(),
+            });
+            let service_diff = diff_windows_services(&services);
+            completed_checks.extend(service_diff.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: service_diff.extractor.to_string(),
+                status: service_diff.status.to_string(),
+                count: service_diff.memory_only.len()
+                    + service_diff.registry_only.len()
+                    + service_diff.mismatches.len(),
+                partial_count: service_diff.mismatches.len(),
+                truncated: service_diff.truncated,
+                profile_source: services.selected_layout.map(str::to_string),
+                examples: service_diff
+                    .memory_only
+                    .iter()
+                    .take(5)
+                    .map(|service| format!("memory_only={} state={} path={}", service.service_name, service.state_name, service.binary_path.as_deref().unwrap_or("unknown")))
+                    .chain(service_diff.registry_only.iter().take(5).map(|service| format!("registry_only={} image_path={}", service.service_name, service.image_path.as_deref().unwrap_or("unknown"))))
+                    .chain(service_diff.mismatches.iter().take(5).map(|service| format!("service={} differing_fields={}", service.service_name, service.differing_fields.join(","))))
+                    .take(10)
+                    .collect(),
+                limitations: service_diff.limitations.clone(),
             });
             let histories = extract_windows_command_history(&image, &processes, 10_000)?;
             completed_checks.extend(histories.completed_checks.iter().map(|check| (*check).to_string()));

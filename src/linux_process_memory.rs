@@ -49,6 +49,7 @@ pub(crate) struct ProcessMemoryLayout {
     pub(crate) pointer_width: usize,
     pub(crate) task_mm: usize,
     pub(crate) mm_size: usize,
+    pub(crate) exe_file: Option<usize>,
     pub(crate) pgd: usize,
     pub(crate) heap_start: Option<usize>,
     pub(crate) heap_end: Option<usize>,
@@ -471,6 +472,7 @@ pub(crate) fn parse_process_memory_layout(profile: &LinuxProfile) -> Option<Proc
         pointer_width,
         task_mm,
         mm_size,
+        exe_file: get("mm_struct", "exe_file"),
         pgd: get("mm_struct", "pgd")?,
         arg_start: get("mm_struct", "arg_start")?,
         arg_end: get("mm_struct", "arg_end")?,
@@ -482,6 +484,11 @@ pub(crate) fn parse_process_memory_layout(profile: &LinuxProfile) -> Option<Proc
     if layout.mm_size == 0
         || layout.mm_size > 1024 * 1024
         || layout.task_mm >= task.size
+        || layout.exe_file.is_some_and(|offset| {
+            offset
+                .checked_add(pointer_width)
+                .is_none_or(|end| end > layout.mm_size)
+        })
         || [
             layout.pgd,
             layout.arg_start,

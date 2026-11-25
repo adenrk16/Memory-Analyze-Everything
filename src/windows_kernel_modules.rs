@@ -1,9 +1,11 @@
 use anyhow::Result;
 use memchr::memmem;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::collections::HashSet;
+use std::fs::OpenOptions;
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::image::MemoryImage;
 use crate::windows_processes::{WindowsProcessResult, scan_windows_processes};
@@ -25,6 +27,8 @@ const MODULE_LIMIT: usize = 16_384;
 const MODULE_ENTRY_SIZE: usize = 0xe0;
 const MAX_NAME_BYTES: usize = 4096;
 const MAX_IMAGE_SIZE: u32 = 1024 * 1024 * 1024;
+const MAX_MODULE_DUMP_SIZE: u32 = 256 * 1024 * 1024;
+const DUMP_CHUNK_SIZE: usize = 4096;
 
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
 pub struct WindowsKernelModule {
@@ -58,6 +62,42 @@ pub struct WindowsKernelModuleResult {
     pub limitations: Vec<&'static str>,
 }
 
+#[derive(Clone, Debug, Serialize)]
+pub struct WindowsKernelModuleDumpResult {
+    pub extractor: &'static str,
+    pub status: &'static str,
+    pub module_base: u64,
+    pub module_name: Option<String>,
+    pub image_size: u32,
+    pub bytes_written: u64,
+    pub destination: PathBuf,
+    pub manifest_path: PathBuf,
+    pub sha256: String,
+    pub missing_ranges: Vec<WindowsModuleMissingRange>,
+    pub module_list_status: &'static str,
+    pub completed_checks: Vec<String>,
+    pub limitations: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct WindowsModuleMissingRange {
+    pub output_offset: u64,
+    pub length: u64,
+}
+
+#[derive(Serialize)]
+struct WindowsKernelModuleDumpManifest<'a> {
+    format: &'static str,
+    module_base: u64,
+    module_name: Option<&'a str>,
+    image_size: u32,
+    bytes_written: u64,
+    sha256: &'a str,
+    missing_ranges: &'a [WindowsModuleMissingRange],
+    status: &'static str,
+    note: &'static str,
+}
+
 /// Find a supported Windows KDBG and follow its kernel driver list.
 pub fn scan_windows_kernel_modules(
     image: &MemoryImage,
@@ -65,6 +105,156 @@ pub fn scan_windows_kernel_modules(
 ) -> Result<WindowsKernelModuleResult> {
     let processes = scan_windows_processes(image, 100_000)?;
     extract_windows_kernel_modules(image, &processes, max_results)
+}
+
+/// Export a loaded AMD64 Windows kernel module's virtual image to a new file.
+/// Unreadable pages are zero-filled and recorded in an adjacent manifest.
+pub fn dump_windows_kernel_module(
+    image: &MemoryImage,
+    module_base: u64,
+    destination: impl AsRef<Path>,
+) -> Result<WindowsKernelModuleDumpResult> {
+    let destination = destination.as_ref().to_path_buf();
+    let manifest_path = destination.with_extension("mae.json");
+    if destination.exists() || manifest_path.exists() {
+        anyhow::bail!("output path or adjacent manifest already exists");
+    }
+    let processes = scan_windows_processes(image, 100_000)?;
+    if !matches!(
+        processes.selected_layout,
+        Some("Windows 6.1.7601 x64" | "PDB-derived AMD64 EPROCESS")
+    ) {
+        anyhow::bail!(
+            "kernel module dumping currently requires a supported AMD64 Windows process layout"
+        );
+    }
+    let Some(system) = processes.processes.iter().find(|process| process.pid == 4) else {
+        anyhow::bail!("System process page tables were not recovered");
+    };
+    let modules = extract_windows_kernel_modules(image, &processes, MODULE_LIMIT)?;
+    let Some(module) = modules
+        .modules
+        .iter()
+        .find(|module| module.dll_base == module_base)
+    else {
+        anyhow::bail!("no validated loaded kernel module was found at 0x{module_base:x}");
+    };
+    if module.size_of_image == 0 || module.size_of_image > MAX_MODULE_DUMP_SIZE {
+        anyhow::bail!("module image size is invalid or exceeds the 256 MiB dump limit");
+    }
+    module_base
+        .checked_add(u64::from(module.size_of_image))
+        .ok_or_else(|| anyhow::anyhow!("module virtual image range overflows"))?;
+    let mut output = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&destination)?;
+    let mut hasher = Sha256::new();
+    let mut missing_ranges = Vec::<WindowsModuleMissingRange>::new();
+    let mut offset = 0u64;
+    let mut pending_missing: Option<WindowsModuleMissingRange> = None;
+    while offset < u64::from(module.size_of_image) {
+        let length =
+            (u64::from(module.size_of_image) - offset).min(DUMP_CHUNK_SIZE as u64) as usize;
+        let virtual_address = module_base
+            .checked_add(offset)
+            .ok_or_else(|| anyhow::anyhow!("module virtual address overflows"))?;
+        let read = read_virtual_range_windows_x86_64(
+            image,
+            system.directory_table_base,
+            virtual_address,
+            length,
+        );
+        let bytes = match read {
+            Ok(bytes) if bytes.len() == length => {
+                if let Some(range) = pending_missing.take() {
+                    missing_ranges.push(range);
+                }
+                bytes
+            }
+            Ok(_) | Err(_) => {
+                let range = pending_missing.get_or_insert(WindowsModuleMissingRange {
+                    output_offset: offset,
+                    length: 0,
+                });
+                range.length = range.length.saturating_add(length as u64);
+                vec![0; length]
+            }
+        };
+        if let Err(error) = output.write_all(&bytes) {
+            let _ = std::fs::remove_file(&destination);
+            anyhow::bail!("failed writing module dump: {error}");
+        }
+        hasher.update(&bytes);
+        offset += length as u64;
+    }
+    if let Some(range) = pending_missing {
+        missing_ranges.push(range);
+    }
+    if let Err(error) = output.flush() {
+        let _ = std::fs::remove_file(&destination);
+        anyhow::bail!("failed flushing module dump: {error}");
+    }
+    let sha256 = format!("{:x}", hasher.finalize());
+    let status = if missing_ranges.is_empty() {
+        "complete"
+    } else {
+        "partial"
+    };
+    let manifest = WindowsKernelModuleDumpManifest {
+        format: "mae.windows_kernel_module_dump.v1",
+        module_base,
+        module_name: module.base_name.as_deref(),
+        image_size: module.size_of_image,
+        bytes_written: offset,
+        sha256: &sha256,
+        missing_ranges: &missing_ranges,
+        status,
+        note: "Bytes are laid out by virtual image offset. Missing ranges list output_offset and length in bytes and are zero-filled. This is not a disk-layout PE reconstruction.",
+    };
+    let manifest_bytes = serde_json::to_vec_pretty(&manifest)?;
+    let mut manifest_file = match OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&manifest_path)
+    {
+        Ok(file) => file,
+        Err(error) => {
+            let _ = std::fs::remove_file(&destination);
+            return Err(error.into());
+        }
+    };
+    if let Err(error) = manifest_file
+        .write_all(&manifest_bytes)
+        .and_then(|_| manifest_file.flush())
+    {
+        let _ = std::fs::remove_file(&destination);
+        let _ = std::fs::remove_file(&manifest_path);
+        anyhow::bail!("failed writing module dump manifest: {error}");
+    }
+    Ok(WindowsKernelModuleDumpResult {
+        extractor: "windows_kernel_module_dump",
+        status,
+        module_base,
+        module_name: module.base_name.clone(),
+        image_size: module.size_of_image,
+        bytes_written: offset,
+        destination,
+        manifest_path,
+        sha256,
+        missing_ranges,
+        module_list_status: modules.list_status,
+        completed_checks: vec![
+            "selected the module from the validated loaded-kernel-module list".into(),
+            "read or zero-filled each bounded virtual image page".into(),
+            "wrote a manifest recording image layout, missing ranges, and SHA-256".into(),
+        ],
+        limitations: vec![
+            "The output uses in-memory virtual image offsets, not PE disk-file section offsets or relocations.".into(),
+            "Unreadable pages are zero-filled and listed in the adjacent manifest; a partial dump is not a complete module.".into(),
+            "Only supported AMD64 Windows layouts are handled. Image comparison with Volatility is pending.".into(),
+        ],
+    })
 }
 
 /// Extract kernel modules from an existing Windows process scan.

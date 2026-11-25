@@ -6,34 +6,53 @@ use crate::analysis::analyze_image;
 use crate::extractors::registry;
 use crate::file_artifacts::{export_file_artifact, scan_file_artifacts};
 use crate::image::{MemoryImage, inspect_image};
+use crate::linux_arp::scan_linux_arp;
+use crate::linux_aslr_shift::scan_linux_aslr_shift;
 use crate::linux_banner::extract_linux_banners;
 use crate::linux_bash_history::{scan_linux_bash_hash, scan_linux_bash_history};
 use crate::linux_boottime::scan_linux_boottime;
 use crate::linux_check_afinfo::scan_linux_check_afinfo_with_tasks;
 use crate::linux_check_creds::scan_linux_check_credentials;
+use crate::linux_check_fops::scan_linux_check_fops;
 use crate::linux_check_idt::scan_linux_check_idt_with_tasks;
+use crate::linux_check_modules::scan_linux_check_modules;
 use crate::linux_check_syscall::scan_linux_check_syscall_with_tasks;
+use crate::linux_check_tty::scan_linux_check_tty;
+use crate::linux_cpuinfo::scan_linux_cpuinfo;
 use crate::linux_dmesg::scan_linux_dmesg;
+use crate::linux_ebpf::scan_linux_ebpf;
 use crate::linux_elfs::scan_linux_elfs;
 use crate::linux_file_descriptors::scan_linux_file_descriptors;
 use crate::linux_find_file::scan_linux_find_files;
+use crate::linux_ftrace::scan_linux_ftrace;
+use crate::linux_getcwd::scan_linux_getcwd;
 use crate::linux_hidden_modules::scan_linux_hidden_modules;
+use crate::linux_info_regs::scan_linux_info_regs;
 use crate::linux_iomem::scan_linux_iomem;
 use crate::linux_kallsyms::scan_linux_kallsyms;
 use crate::linux_keyboard_notifiers::scan_linux_keyboard_notifiers;
 use crate::linux_kthreads::scan_linux_kthreads;
+use crate::linux_ldrmodules::scan_linux_ldrmodules;
+use crate::linux_lime_info::scan_linux_lime_info;
 use crate::linux_malfind::scan_linux_malfind;
 use crate::linux_memory_regions::{
-    scan_linux_library_list, scan_linux_memory_regions, scan_linux_vma_regex,
+    dump_linux_memory_map, scan_linux_library_list, scan_linux_memmap, scan_linux_memory_regions,
+    scan_linux_vma_regex,
 };
 use crate::linux_modules::scan_linux_modules;
+use crate::linux_netfilter::scan_linux_netfilter;
 use crate::linux_network::{scan_linux_tcp, scan_linux_udp};
 use crate::linux_network_interfaces::scan_linux_network_interfaces;
 use crate::linux_page_cache::{export_linux_page_cache, scan_linux_page_cache};
+use crate::linux_perf_events::scan_linux_perf_events;
 use crate::linux_pidhashtable::scan_linux_pidhashtable;
 use crate::linux_process_memory::scan_linux_process_memory;
+use crate::linux_process_spoofing::scan_linux_process_spoofing;
 use crate::linux_processes::scan_linux_processes;
+use crate::linux_psxview::scan_linux_psxview;
 use crate::linux_ptrace::scan_linux_ptrace;
+use crate::linux_route_cache::scan_linux_route_cache;
+use crate::linux_tracepoints::scan_linux_tracepoints;
 use crate::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
 use crate::linux_vmcoreinfo::scan_linux_vmcoreinfo;
 use crate::macos_dmesg::scan_macos_dmesg;
@@ -52,16 +71,21 @@ use crate::search::{SearchEncoding, search_image};
 use crate::strings::extract_image_strings;
 use crate::windows_atoms::scan_windows_atoms;
 use crate::windows_auditpol::scan_windows_auditpol;
+use crate::windows_bigpools::scan_windows_bigpools;
 use crate::windows_command_history::scan_windows_command_history;
 use crate::windows_command_lines::scan_windows_command_lines;
 use crate::windows_consoles::scan_windows_consoles;
+use crate::windows_driver_irp::scan_windows_driver_irp;
 use crate::windows_driver_objects::scan_windows_driver_objects;
 use crate::windows_envars::scan_windows_envars;
 use crate::windows_files::scan_windows_files;
 use crate::windows_handles::scan_windows_handles;
 use crate::windows_iehistory::scan_windows_iehistory;
-use crate::windows_kernel_modules::scan_windows_kernel_modules;
+use crate::windows_kernel_modules::{dump_windows_kernel_module, scan_windows_kernel_modules};
+use crate::windows_kpcrs::scan_windows_kpcrs;
 use crate::windows_malfind::scan_windows_malfind;
+use crate::windows_mbrscan::scan_windows_mbrs;
+use crate::windows_memmap::scan_windows_memmap;
 use crate::windows_memory_regions::scan_windows_memory_regions;
 use crate::windows_modules::scan_windows_modules;
 use crate::windows_mutants::scan_windows_mutants;
@@ -75,8 +99,14 @@ use crate::windows_shellbags::scan_windows_shellbags;
 use crate::windows_shimcache::scan_windows_shimcache;
 use crate::windows_shutdown_time::scan_windows_shutdown_time;
 use crate::windows_sids::scan_windows_sids;
+use crate::windows_ssdt::scan_windows_ssdt;
+use crate::windows_svc_diff::scan_windows_svc_diff;
+use crate::windows_symlinkscan::scan_windows_symlinks;
 use crate::windows_threads::scan_windows_threads;
+use crate::windows_timers::scan_windows_timers;
+use crate::windows_unloaded_modules::scan_windows_unloaded_modules;
 use crate::windows_userassist::scan_windows_userassist;
+use crate::windows_vad_regex_scan::scan_windows_vad_regex;
 
 const SERVER_NAME: &str = "mae-codex";
 const SERVER_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -209,6 +239,21 @@ fn tool_definitions() -> Vec<Value> {
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":1000,"default":20}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
+            "mae_linux_lime_info",
+            "Report the physical start, inclusive end, and size of every validated segment in a little-endian LiME image, matching the fields exposed by Volatility 2 LiMEInfo.",
+            json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_aslr_shift",
+            "Report x86_64 Linux virtual and physical kernel relocation shifts after validating the exact-profile init_task symbol against the recovered PID 0 task and captured page tables. The physical shift is relative to 0xffffffff80000000; unsupported or mismatched layouts return no shift.",
+            json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_arp",
+            "Recover Linux IPv4 and IPv6 neighbor-cache entries from exact-profile neigh_tables and hash-bucket structures. Returns IP address, link-layer address, device name, kernel addresses, scan bounds, and partial-read diagnostics. Requires supported x86_64 layouts.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
             "mae_windows_processes",
             "Scan supported Windows 7/XP layouts, or automatically retrieve and verify the kernel PDB for an unsupported Windows image. PDB-derived AMD64 offsets support EPROCESS candidate scanning and a reciprocal active-list walk when PsActiveProcessHead, the kernel base, and System page tables validate; a crash-dump KDBG is used when present, while raw images can resolve the base from the matching in-memory PE CodeView identity. Remaining candidates are marked nonmembers only after complete closure. An optional PID returns only that candidate after the full scan; candidate_count preserves the unfiltered total.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pdb_path":{"type":"string","description":"Optional local PDB; it is used only after CodeView identity verification"},"pid":{"type":"integer","minimum":0,"description":"Optional PID filter applied after scanning all candidates"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
@@ -264,9 +309,19 @@ fn tool_definitions() -> Vec<Value> {
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":16384,"default":5000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
+            "mae_dump_windows_kernel_module",
+            "Export one validated loaded AMD64 Windows kernel module by its base address from mae_windows_kernel_modules. Supply a new destination path. Unreadable 4 KiB ranges are zero-filled and recorded in an adjacent .mae.json manifest; output is virtual image layout, not PE disk-file layout. Existing output or manifest paths are rejected.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"base":{"type":"string","description":"Decimal or 0x-prefixed hexadecimal module base"},"destination":{"type":"string","description":"New module image output path"}},"required":["path","base","destination"],"additionalProperties":false}),
+        ),
+        tool(
             "mae_windows_driver_objects",
             "Scan Windows 7 SP1 x64, XP SP3 x86, or the validated PDB-derived Windows 10 build 19041 and Windows 11 24H2 build 26100 paths for protected Driv-tag allocations containing validated Driver objects. Returns object offsets, start/size fields, names when available, pool metadata, and explicit limits; pool candidates may be stale and do not prove current loaded-driver membership.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_driver_irp",
+            "Enumerate the 28 IRP major dispatch handlers from validated Windows Driver object pool candidates. Returns driver object offsets and names, handler addresses, linked kernel-module attribution, and matching kernel PDB function names when available. Pool candidates may be stale or freed; supported layouts are Windows 7 x64, XP SP3 x86, and selected PDB-derived AMD64 builds.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_handles",
@@ -329,9 +384,54 @@ fn tool_definitions() -> Vec<Value> {
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
+            "mae_windows_bigpools",
+            "Enumerate Windows big-page pool allocations from PoolBigPageTable using an image-matched AMD64 PDB and PID 4 page tables. Returns allocation address, four-byte tag, pool type when described, allocation size, free/allocated status, and table bounds. Optionally filter by comma-separated tags or include freed entries. Counts are capped at one million entries and 64 MiB of table data.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"tags":{"type":"array","items":{"type":"string","minLength":4,"maxLength":4},"description":"Optional four-byte pool tags"},"include_free":{"type":"boolean","default":false},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_mbrscan",
+            "Scan captured memory bytes for potential 0x55aa Master Boot Records with nonzero boot code. Returns disk signatures, boot-code and full-MBR SHA-256 hashes, four partition records, physical offsets when mapped, and candidate bounds. A candidate does not prove the disk was booted; boot-code disassembly is not included.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_candidates":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
             "mae_windows_memory_regions",
             "Walk Windows 7/XP fixed VAD layouts or AMD64 VAD layouts derived from the matching kernel PDB. Returns virtual ranges, protection/commit data, mapped file names when readable, and per-process tree validation. VAD metadata does not establish that every region page is resident in the capture.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_memmap",
+            "Translate pages inside recovered Windows process VADs through supported x86/x64 page tables. Returns virtual and physical page addresses, source-image file offsets when captured, and per-process coverage. Supports Windows 7 SP1 x64, XP SP3 x86, and supported PDB-derived AMD64 VAD layouts; it does not create dump files or enumerate pages outside VAD ranges.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_vadregexscan",
+            "Search readable Windows process VADs with a Rust byte regular expression. Returns process IDs, virtual match addresses, region bounds, clipped context, per-process scan coverage, and unreadable or oversized-range diagnostics. Uses a per-VAD byte bound and a 1 GiB image-wide scan bound; matches do not cross VADs.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"pattern":{"type":"string","description":"Rust byte-regex pattern"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_region_bytes":{"type":"integer","minimum":4096,"maximum":67108864,"default":67108864},"context_limit":{"type":"integer","minimum":1,"maximum":1048576,"default":128},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path","pattern"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_ssdt",
+            "Enumerate the native AMD64 KiServiceTable using an image-matched kernel PDB and PID 4 page tables. Returns service index, resolved function address, loaded kernel module owner, and exact kernel PDB function name where available. The Win32k shadow table, x86 tables, and per-driver PDB names are not included.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"max_results":{"type":"integer","minimum":1,"maximum":4096,"default":4096}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_unloaded_modules",
+            "Recover historical unloaded kernel-module names, address ranges, and FILETIME values from MmUnloadedDrivers using an image-matched AMD64 PDB and PID 4 page tables. Counts above 1,024 are clamped as smeared data. x86 layouts and image comparison are not implemented.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"max_results":{"type":"integer","minimum":1,"maximum":1024,"default":1024}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_kpcrs",
+            "Enumerate AMD64 KPCR/PRCB addresses through KiProcessorBlock using _KPCR and _KPRCB layouts from an image-matched kernel PDB and PID 4 page tables. The processor count is capped at 256; x86 layouts and image comparison are not implemented.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"max_results":{"type":"integer","minimum":1,"maximum":256,"default":256}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_timers",
+            "Enumerate AMD64 per-CPU timer-table entries using an image-matched kernel PDB and validated KPCRs. Returns due time, period, signaled state, DPC routine, loaded-module attribution, and bounded list-integrity diagnostics. x86 layouts and image comparison are not implemented.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"max_results":{"type":"integer","minimum":1,"maximum":250000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_symlinkscan",
+            "Scan Symb and Symβ Windows kernel pool allocations for symbolic-link objects, validating object type through ObHeaderCookie and ObTypeIndexTable. Returns object name, target, pool offsets, and creation time when readable. Currently limited to validated AMD64 PDB layouts for Windows 10 build 19041 and Windows 11 build 26100; other builds return incomplete.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_malfind",
@@ -354,6 +454,11 @@ fn tool_definitions() -> Vec<Value> {
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
+            "mae_windows_svc_diff",
+            "Compare in-memory services.exe records with service keys in the active SYSTEM control set. Reports names found only in memory or registry and differences in available binary path, service type, and start type. Path comparison normalizes case, slash direction, and surrounding quotes but does not expand environment variables. Differences are review leads, not proof of hidden or malicious services.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
             "mae_linux_network_interfaces",
             "Recover Linux namespace-scoped network interfaces, link flags, MAC addresses, qdisc details, and IPv4/IPv6 addresses from exact-release ISF layouts. Reports bounded list/read diagnostics; the current traversal requires x86_64 page-table and KASLR resolution, and profile-dependent fields remain unavailable when absent.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":10000}},"required":["path"],"additionalProperties":false}),
@@ -365,7 +470,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_kthreads",
-            "Recover Linux task candidates with task_struct.mm == NULL and, when the exact profile provides the fields, their kthread.threadfn handler addresses. Returns active-list membership and read diagnostics. Currently x86_64 ISF only; module and symbol names are not resolved and image comparison with Volatility is pending.",
+            "Recover Linux task candidates with task_struct.mm == NULL and kthread.threadfn handler addresses. Returns active-list membership, exact core and module ELF symbol matches, validated module core-range attribution, and read diagnostics. Currently x86_64 ISF only; module symbols are capped at 4,096 entries and image comparison with Volatility is pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -399,6 +504,11 @@ fn tool_definitions() -> Vec<Value> {
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
+            "mae_linux_ldrmodules",
+            "Compare ELF mappings found at process VMA starts with dynamic-loader link_map entries, matched by process and load address. Returns both membership flags, paths, active-task state, and diagnostics. View differences are review leads rather than proof of concealed modules.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
             "mae_linux_ptrace",
             "Inspect active Linux tasks for ptrace relationships using task_struct.ptrace, parent, ptraced, and ptrace_entry fields from the exact profile. Returns tracer and tracee TIDs, raw flags, and diagnostics. Requires a complete active-task walk for complete coverage; image comparison with Volatility is pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
@@ -406,6 +516,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_linux_pidhashtable",
             "Enumerate tasks from the XArray-backed IDR in init_pid_ns and report task offsets, PID/TID, parent PID, comm, and active-list membership. Currently requires a profile-described XArray IDR; legacy pid_hash and radix-tree IDR layouts and nested PID namespaces are not covered.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_psxview",
+            "Compare Linux task_struct candidates with active task-list membership and the initial PID namespace's XArray IDR. Reports rows by task address and preserves unknown membership when a walk is incomplete. This is a two-view comparison, not a full reproduction of every Volatility psxview source; absent candidates are not proof of concealment.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -429,9 +544,39 @@ fn tool_definitions() -> Vec<Value> {
             json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
+            "mae_linux_check_tty",
+            "Inspect Linux TTY line-discipline receive_buf callbacks. Resolves exact core symbols and validated module core ranges where available; out-of-range callbacks are review candidates only after a complete active-module walk and are not proof of hooking. Returns TTY/device names, callback addresses, attribution, and diagnostics.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_tracepoints",
+            "Inspect the exact-profile Linux tracepoint linker section, decode native pointer or PREL32 entries, and report attached probe callback addresses and module core-range attribution. Currently supports x86_64 ISFs with tracepoint structure layouts; unresolved callback symbols and image comparison remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":250000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_ftrace",
+            "Inspect the exact-profile Linux ftrace_ops_list and each operation's function-filter hash. Returns callback addresses, decoded flags, filtered hook addresses, exact core-symbol matches, and module-range attribution. Currently supports x86_64 ISFs with ftrace structure layouts; callback module symbols and image comparison are pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_perf_events",
+            "Walk exact-profile per-task Linux perf_event_list records and return PMU names and attached BPF program names and addresses. Requires x86_64 task/perf/BPF layouts and validated kernel mappings; image comparison is pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":500000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_ebpf",
+            "Enumerate resident Linux eBPF programs from the exact-profile prog_idr XArray. Returns addresses, names, BPF tags, and profile-resolved program types where available. Currently supports x86_64 ISF layouts; legacy IDR layouts, detached programs, and image comparison are pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
             "mae_linux_check_afinfo",
             "Check initialized members of modern Linux network seq_operations globals against exact core kernel symbol addresses. Currently supports x86_64 and newer layouts; unresolved pointers are leads for review, not proof of hooking.",
             json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_check_fops",
+            "Inspect file_operations tables referenced by open descriptors and mounted inodes, comparing non-null handlers with relocated kernel text and validated module core ranges. Accepts an optional inode kernel address. procfs/proc-net entry walks and the full kernel slab file cache are not covered; outside-range results are review candidates, not proof of hooking.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"inode":{"type":"string","description":"Optional decimal or 0x-prefixed inode kernel address"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_hidden_modules",
@@ -504,6 +649,11 @@ fn tool_definitions() -> Vec<Value> {
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process leader PID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
+            "mae_linux_process_spoofing",
+            "Compare each active Linux process leader's executable-path basename, argv[0] basename, and 15-character comm value. Reports mismatches as review candidates, with per-process path and argument availability; mismatches do not prove malicious intent. Supports an optional PID filter.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process leader PID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
             "mae_linux_bash_history",
             "Recover Linux Bash command history from supported process heaps using exact-profile process page tables. Returns commands, Unix timestamps, process virtual addresses, per-process unreadable-page counts, bounds, and limitations. History records may be stale and do not prove that a command completed successfully.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":1,"description":"Optional recovered Bash process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
@@ -524,9 +674,39 @@ fn tool_definitions() -> Vec<Value> {
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
+            "mae_linux_dump_map",
+            "Export one complete Linux process VMA to a new local file. Supply a PID, decimal or 0x-prefixed VMA start address from mae_linux_memory_regions, and destination path. The VMA must fit within 256 MiB and every byte must be readable; existing files are never overwritten. Returns byte count, profile source, and SHA-256.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":1},"start":{"type":"string","description":"Decimal or 0x-prefixed hexadecimal VMA start address"},"destination":{"type":"string","description":"New output file path; existing files are rejected"}},"required":["path","pid","start","destination"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_memmap",
+            "Walk recovered Linux process VMAs and resolve virtual addresses through x86/x86_64 page tables. Returns physical address, leaf page size, permissions, mapping status, and whether the mapped physical byte is present in the image. Includes unmapped ranges and reports bounds and walk diagnostics; it does not dump page contents.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":1,"description":"Optional PID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
             "mae_linux_file_descriptors",
             "Enumerate open file descriptors for Linux process leaders using exact-profile files_struct and fdtable layouts. Returns FD numbers, file object offsets, optional dentry paths, file flags/mode/position, inode numbers, and per-process traversal status. Accepts an optional PID filter.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_getcwd",
+            "Recover current working directories from profile-described task_struct.fs and fs_struct.pwd values. Returns task IDs, active-list membership, fs and path addresses, reconstructed mount-aware paths, and per-task diagnostics. Requires x86_64 exact profiles; recovered candidates with unknown active-list membership remain identified as such.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_cpuinfo",
+            "Report online Linux processor vendor and model identifiers from exact-profile cpuinfo_x86 structures. Uses per-CPU cpu_info and __per_cpu_offset when available, or boot_cpu_data for the single-CPU fallback. Returns the online CPU count, source, profile, processor IDs, and incomplete-layout diagnostics.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":256,"default":256}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_info_regs",
+            "Read saved x86_64 context-switch register slots below each recovered task's thread_struct.sp0 using exact profile offsets and validated kernel page tables. These are saved task registers, not live CPU state. Returns per-task registers, active-list membership, and read diagnostics.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_route_cache",
+            "Recover IPv4 destination and gateway routes from legacy kernels exposing rt_hash_mask and rt_hash_table. Returns device names, route addresses, scan bounds, and diagnostics. Modern kernels removed this route cache and report unsupported.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_find_file",
@@ -547,6 +727,16 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_modules",
             "Scan for Linux kernel module structures using an exact-release local DWARF/ISF profile or an exact-banner x86/x86_64 ISF acquired from the MAE remote index. Returns module names, states, offsets, active-list membership, and profile-described section names/virtual addresses when the section layout and address translation validate. Partial or unavailable section records and candidate-scan limits remain explicit.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_check_modules",
+            "Compare Linux module names from the validated active modules list with the sysfs module_kset. Reports sysfs-only module candidates with list completeness and traversal diagnostics; candidates are not proof of concealment because stale kobjects may remain.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_netfilter",
+            "Enumerate modern per-network-namespace IPv4/IPv6 Linux netfilter hook registrations and resolve exact core symbols or validated module core ranges. Older global/list layouts, ARP, bridge, DECnet, and per-device NETDEV hooks are unsupported; unresolved handlers are investigative leads, not proof of malicious activity.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_tcp",
@@ -774,6 +964,26 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             serde_json::to_value(extract_linux_banners(&image, max_results)?)?
         }
+        "mae_linux_lime_info" => {
+            let path = required_str(&args, "path")?;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_lime_info(&image))?
+        }
+        "mae_linux_aslr_shift" => {
+            let path = required_str(&args, "path")?;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_aslr_shift(&image)?)?
+        }
+        "mae_linux_arp" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_arp(&image, max_results)?)?
+        }
         "mae_windows_processes" => {
             let path = required_str(&args, "path")?;
             let pid = args.get("pid").and_then(Value::as_u64);
@@ -912,6 +1122,13 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_kernel_modules(&image, max_results)?)?
         }
+        "mae_dump_windows_kernel_module" => {
+            let path = required_str(&args, "path")?;
+            let base = parse_address(required_str(&args, "base")?)?;
+            let destination = required_str(&args, "destination")?;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(dump_windows_kernel_module(&image, base, destination)?)?
+        }
         "mae_windows_driver_objects" => {
             let path = required_str(&args, "path")?;
             let max_results = args
@@ -921,6 +1138,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_driver_objects(&image, max_results)?)?
+        }
+        "mae_windows_driver_irp" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 1_000_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_driver_irp(&image, max_results)?)?
         }
         "mae_windows_handles" => {
             let path = required_str(&args, "path")?;
@@ -1006,6 +1233,16 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_services(&image, max_results)?)?
         }
+        "mae_windows_svc_diff" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_svc_diff(&image, max_results)?)?
+        }
         "mae_windows_auditpol" => {
             let path = required_str(&args, "path")?;
             let image = MemoryImage::open(path)?;
@@ -1048,6 +1285,48 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_atoms(&image, max_results)?)?
         }
+        "mae_windows_bigpools" => {
+            let path = required_str(&args, "path")?;
+            let tags = match args.get("tags") {
+                None => Vec::new(),
+                Some(value) => value
+                    .as_array()
+                    .ok_or_else(|| anyhow!("tags must be an array of four-byte strings"))?
+                    .iter()
+                    .map(|item| {
+                        item.as_str()
+                            .map(str::to_string)
+                            .ok_or_else(|| anyhow!("each pool tag must be a string"))
+                    })
+                    .collect::<Result<Vec<_>>>()?,
+            };
+            let include_free = args
+                .get("include_free")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_bigpools(
+                &image,
+                &tags,
+                include_free,
+                max_results,
+            )?)?
+        }
+        "mae_windows_mbrscan" => {
+            let path = required_str(&args, "path")?;
+            let max_candidates = args
+                .get("max_candidates")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_mbrs(&image, max_candidates)?)?
+        }
         "mae_windows_memory_regions" => {
             let path = required_str(&args, "path")?;
             let pid = args.get("pid").and_then(Value::as_u64);
@@ -1058,6 +1337,96 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_memory_regions(&image, pid, max_results)?)?
+        }
+        "mae_windows_memmap" => {
+            let path = required_str(&args, "path")?;
+            let pid = args.get("pid").and_then(Value::as_u64);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_memmap(&image, pid, max_results)?)?
+        }
+        "mae_windows_vadregexscan" => {
+            let path = required_str(&args, "path")?;
+            let pattern = required_str(&args, "pattern")?;
+            let pid = args.get("pid").and_then(Value::as_u64);
+            let max_region_bytes = args
+                .get("max_region_bytes")
+                .and_then(Value::as_u64)
+                .unwrap_or(64 * 1024 * 1024)
+                .clamp(4096, 64 * 1024 * 1024) as usize;
+            let context_limit = args
+                .get("context_limit")
+                .and_then(Value::as_u64)
+                .unwrap_or(128)
+                .clamp(1, 1024 * 1024) as usize;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_vad_regex(
+                &image,
+                pid,
+                pattern,
+                max_region_bytes,
+                context_limit,
+                max_results,
+            )?)?
+        }
+        "mae_windows_ssdt" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(4096)
+                .clamp(1, 4096) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_ssdt(&image, max_results)?)?
+        }
+        "mae_windows_unloaded_modules" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1024)
+                .clamp(1, 1024) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_unloaded_modules(&image, max_results)?)?
+        }
+        "mae_windows_kpcrs" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(256)
+                .clamp(1, 256) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_kpcrs(&image, max_results)?)?
+        }
+        "mae_windows_timers" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 250_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_timers(&image, max_results)?)?
+        }
+        "mae_windows_symlinkscan" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_symlinks(&image, max_results)?)?
         }
         "mae_windows_malfind" => {
             let path = required_str(&args, "path")?;
@@ -1218,6 +1587,20 @@ fn call_tool(params: &Value) -> Result<Value> {
             let tasks = scan_linux_processes(&image, 100_000)?;
             serde_json::to_value(scan_linux_library_list(&image, &tasks, pid, max_results)?)?
         }
+        "mae_linux_ldrmodules" => {
+            let path = required_str(&args, "path")?;
+            let pid = args
+                .get("pid")
+                .and_then(Value::as_u64)
+                .and_then(|pid| u32::try_from(pid).ok());
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_ldrmodules(&image, pid, max_results)?)?
+        }
         "mae_linux_ptrace" => {
             let path = required_str(&args, "path")?;
             let max_results = args
@@ -1239,6 +1622,16 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             let tasks = scan_linux_processes(&image, 100_000)?;
             serde_json::to_value(scan_linux_pidhashtable(&image, &tasks, max_results)?)?
+        }
+        "mae_linux_psxview" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_psxview(&image, max_results)?)?
         }
         "mae_linux_check_creds" => {
             let path = required_str(&args, "path")?;
@@ -1278,11 +1671,81 @@ fn call_tool(params: &Value) -> Result<Value> {
             let tasks = scan_linux_processes(&image, 100_000)?;
             serde_json::to_value(scan_linux_check_syscall_with_tasks(&image, &tasks)?)?
         }
+        "mae_linux_check_tty" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_check_tty(&image, max_results)?)?
+        }
+        "mae_linux_tracepoints" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 250_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_tracepoints(&image, max_results)?)?
+        }
+        "mae_linux_ftrace" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 1_000_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_ftrace(&image, max_results)?)?
+        }
+        "mae_linux_perf_events" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 500_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_perf_events(&image, max_results)?)?
+        }
+        "mae_linux_ebpf" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 1_000_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_ebpf(&image, max_results)?)?
+        }
         "mae_linux_check_afinfo" => {
             let path = required_str(&args, "path")?;
             let image = MemoryImage::open(path)?;
             let tasks = scan_linux_processes(&image, 100_000)?;
             serde_json::to_value(scan_linux_check_afinfo_with_tasks(&image, &tasks)?)?
+        }
+        "mae_linux_check_fops" => {
+            let path = required_str(&args, "path")?;
+            let inode = args
+                .get("inode")
+                .map(|value| match value {
+                    Value::String(address) => parse_address(address),
+                    Value::Number(address) => address
+                        .as_u64()
+                        .ok_or_else(|| anyhow!("inode must be an unsigned address")),
+                    _ => Err(anyhow!("inode must be a decimal or hexadecimal address")),
+                })
+                .transpose()?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_check_fops(&image, inode, max_results)?)?
         }
         "mae_linux_hidden_modules" => {
             let path = required_str(&args, "path")?;
@@ -1463,6 +1926,20 @@ fn call_tool(params: &Value) -> Result<Value> {
             let tasks = scan_linux_processes(&image, 100_000)?;
             serde_json::to_value(scan_linux_process_memory(&image, &tasks, pid, max_results)?)?
         }
+        "mae_linux_process_spoofing" => {
+            let path = required_str(&args, "path")?;
+            let pid = args
+                .get("pid")
+                .and_then(Value::as_u64)
+                .and_then(|pid| u32::try_from(pid).ok());
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_process_spoofing(&image, pid, max_results)?)?
+        }
         "mae_linux_bash_history" => {
             let path = required_str(&args, "path")?;
             let pid = args
@@ -1511,6 +1988,39 @@ fn call_tool(params: &Value) -> Result<Value> {
             let tasks = scan_linux_processes(&image, 100_000)?;
             serde_json::to_value(scan_linux_memory_regions(&image, &tasks, pid, max_results)?)?
         }
+        "mae_linux_dump_map" => {
+            let path = required_str(&args, "path")?;
+            let pid = args
+                .get("pid")
+                .and_then(Value::as_u64)
+                .and_then(|pid| u32::try_from(pid).ok())
+                .ok_or_else(|| anyhow!("pid must be a positive 32-bit integer"))?;
+            let start = match args.get("start") {
+                Some(Value::String(value)) => parse_address(value)?,
+                Some(Value::Number(value)) => value
+                    .as_u64()
+                    .ok_or_else(|| anyhow!("start must be an unsigned address"))?,
+                _ => return Err(anyhow!("start must be a decimal or hexadecimal address")),
+            };
+            let destination = required_str(&args, "destination")?;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(dump_linux_memory_map(&image, pid, start, destination)?)?
+        }
+        "mae_linux_memmap" => {
+            let path = required_str(&args, "path")?;
+            let pid = args
+                .get("pid")
+                .and_then(Value::as_u64)
+                .and_then(|pid| u32::try_from(pid).ok());
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            serde_json::to_value(scan_linux_memmap(&image, &tasks, pid, max_results)?)?
+        }
         "mae_linux_file_descriptors" => {
             let path = required_str(&args, "path")?;
             let pid = args
@@ -1530,6 +2040,46 @@ fn call_tool(params: &Value) -> Result<Value> {
                 pid,
                 max_results,
             )?)?
+        }
+        "mae_linux_getcwd" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_getcwd(&image, max_results)?)?
+        }
+        "mae_linux_cpuinfo" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(256)
+                .clamp(1, 256) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_cpuinfo(&image, max_results)?)?
+        }
+        "mae_linux_info_regs" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_info_regs(&image, max_results)?)?
+        }
+        "mae_linux_route_cache" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_route_cache(&image, max_results)?)?
         }
         "mae_linux_find_file" => {
             let path = required_str(&args, "path")?;
@@ -1594,6 +2144,26 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_linux_modules(&image, max_results)?)?
+        }
+        "mae_linux_check_modules" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_check_modules(&image, max_results)?)?
+        }
+        "mae_linux_netfilter" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_netfilter(&image, max_results)?)?
         }
         "mae_linux_tcp" => {
             let path = required_str(&args, "path")?;
@@ -1673,6 +2243,8 @@ fn tool_result_text(name: &str, output: &Value) -> String {
         fields.push(format!("summaries_needing_review={incomplete}"));
     } else if let Some(count) = output.get("count").and_then(Value::as_u64) {
         fields.push(format!("count={count}"));
+    } else if let Some(count) = output.get("difference_count").and_then(Value::as_u64) {
+        fields.push(format!("differences={count}"));
     } else {
         const ROW_COLLECTIONS: &[&str] = &[
             "tasks",
@@ -1697,6 +2269,11 @@ fn tool_result_text(name: &str, output: &Value) -> String {
             "threads",
             "atoms",
             "keys",
+            "processors",
+            "handlers",
+            "memory_only",
+            "registry_only",
+            "mismatches",
         ];
         if let Some((field, rows)) = ROW_COLLECTIONS.iter().find_map(|field| {
             output

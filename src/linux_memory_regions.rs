@@ -1,8 +1,12 @@
 use anyhow::Result;
 use regex::bytes::Regex;
 use serde::Serialize;
+use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 use std::fmt::Write as _;
+use std::fs::OpenOptions;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
@@ -12,7 +16,7 @@ use crate::linux_process_memory::{
 };
 use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, LinuxTask, parse_task_layout_from_profile,
-    visit_linux_profiles_with,
+    scan_linux_processes, visit_linux_profiles_with,
 };
 use crate::linux_vmcoreinfo::vmcoreinfo_la57_enabled;
 use crate::x86_paging::inspect_linux_page_mapping;
@@ -26,6 +30,67 @@ const MAX_NAME_BYTES: usize = 4096;
 const MAX_REGEX_VMA_BYTES: usize = 64 * 1024 * 1024;
 const MAX_DIRTY_PAGE_WALKS_PER_VMA: usize = 1_000_000;
 const MALFIND_PREVIEW_BYTES: usize = 64;
+const MAX_DUMP_MAP_BYTES: usize = 256 * 1024 * 1024;
+const MAX_MEMMAP_ROWS: usize = 100_000;
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxMemoryMapDumpResult {
+    pub extractor: &'static str,
+    pub status: &'static str,
+    pub pid: u32,
+    pub comm: Option<String>,
+    pub start: u64,
+    pub end: Option<u64>,
+    pub bytes_written: u64,
+    pub destination: PathBuf,
+    pub sha256: Option<String>,
+    pub profile_source: Option<String>,
+    pub diagnostic: Option<String>,
+    pub completed_checks: Vec<String>,
+    pub limitations: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxPageMapping {
+    pub pid: u32,
+    pub comm: String,
+    pub vma_start: u64,
+    pub vma_end: u64,
+    pub permissions: String,
+    pub virtual_address: u64,
+    pub physical_address: Option<u64>,
+    pub page_size: u64,
+    pub mapping_status: &'static str,
+    pub captured: Option<bool>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxMemmapProcessScan {
+    pub pid: u32,
+    pub comm: String,
+    pub status: &'static str,
+    pub mappings: Vec<LinuxPageMapping>,
+    pub diagnostic: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxMemmapResult {
+    pub extractor: &'static str,
+    pub status: &'static str,
+    pub kernel_release: Option<String>,
+    pub profile_source: Option<String>,
+    pub process_count: usize,
+    pub mapping_count: usize,
+    pub mapped_count: usize,
+    pub captured_count: usize,
+    pub unmapped_count: usize,
+    pub processes: Vec<LinuxMemmapProcessScan>,
+    pub result_limit: usize,
+    pub truncated: bool,
+    pub diagnostics: Vec<String>,
+    pub completed_checks: Vec<String>,
+    pub limitations: Vec<String>,
+}
 
 #[derive(Clone, Debug, Serialize)]
 pub struct LinuxMemoryRegion {
@@ -170,6 +235,7 @@ struct RegionLayout {
     task_mm: usize,
     mm_size: usize,
     mm_mmap: Option<usize>,
+    mm_rb_node: Option<usize>,
     mm_mt: Option<usize>,
     maple_tree_size: Option<usize>,
     maple_root: Option<usize>,
@@ -183,6 +249,10 @@ struct RegionLayout {
     vm_start: usize,
     vm_end: usize,
     vm_next: Option<usize>,
+    vm_rb: Option<usize>,
+    rb_node_size: Option<usize>,
+    rb_left: Option<usize>,
+    rb_right: Option<usize>,
     vm_flags: usize,
     vm_pgoff: usize,
     vm_file: usize,
@@ -204,8 +274,8 @@ struct RegionLayout {
     dentry_name: Option<usize>,
 }
 
-/// Traverse profile-described Linux VMA lists or x86_64 maple trees and return
-/// process memory map metadata.
+/// Traverse profile-described Linux VMA lists, red-black trees, or x86_64
+/// maple trees and return process memory map metadata.
 pub fn scan_linux_memory_regions(
     image: &MemoryImage,
     tasks: &LinuxProcessResult,
@@ -222,6 +292,562 @@ pub fn scan_linux_memory_regions(
         None,
         false,
     )
+}
+
+/// Enumerate profile-described VMA leaf mappings and their image residency.
+pub fn scan_linux_memmap(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    pid_filter: Option<u32>,
+    max_results: usize,
+) -> Result<LinuxMemmapResult> {
+    let max_results = max_results.clamp(1, MAX_MEMMAP_ROWS);
+    let maps = scan_linux_memory_regions(image, tasks, pid_filter, 100_000)?;
+    let Some(release) = tasks.kernel_release.as_deref() else {
+        return Ok(empty_memmap(
+            tasks,
+            max_results,
+            "blocked",
+            "Linux kernel release is unavailable",
+        ));
+    };
+    let banners = extract_linux_banners(image, 100)?;
+    let Some(banner) = banners.banners.first() else {
+        return Ok(empty_memmap(
+            tasks,
+            max_results,
+            "blocked",
+            "Linux kernel banner is unavailable",
+        ));
+    };
+    let mut result = None;
+    visit_linux_profiles_with(
+        release,
+        &banner.banner,
+        parse_region_layout,
+        |profile, layout| {
+            if tasks.profile_source.as_deref() != Some(profile.source.as_str()) {
+                return Ok(false);
+            }
+            let mut processes = Vec::new();
+            let mut diagnostics = Vec::new();
+            let mut truncated = false;
+            let mut total = 0usize;
+            let mut mapped = 0usize;
+            let mut captured = 0usize;
+            let mut unmapped = 0usize;
+            for memory_process in &maps.processes {
+                let Some(task) = tasks
+                    .tasks
+                    .iter()
+                    .find(|task| task.pid == memory_process.pid && task.pid == task.tgid)
+                else {
+                    diagnostics.push(format!(
+                        "PID {} has no matching task candidate",
+                        memory_process.pid
+                    ));
+                    processes.push(LinuxMemmapProcessScan {
+                        pid: memory_process.pid,
+                        comm: memory_process.comm.clone(),
+                        status: "incomplete",
+                        mappings: Vec::new(),
+                        diagnostic: Some("process task candidate was not found".into()),
+                    });
+                    continue;
+                };
+                if memory_process.status == "not_applicable" {
+                    processes.push(LinuxMemmapProcessScan {
+                        pid: task.pid,
+                        comm: task.comm.clone(),
+                        status: "not_applicable",
+                        mappings: Vec::new(),
+                        diagnostic: memory_process.diagnostic.clone(),
+                    });
+                    continue;
+                }
+                let Some((root, la57)) = process_user_page_table(image, tasks, task, &layout)
+                else {
+                    let diagnostic =
+                        "process page-table root or paging mode could not be validated".to_string();
+                    diagnostics.push(format!("PID {}: {diagnostic}", task.pid));
+                    processes.push(LinuxMemmapProcessScan {
+                        pid: task.pid,
+                        comm: task.comm.clone(),
+                        status: "incomplete",
+                        mappings: Vec::new(),
+                        diagnostic: Some(diagnostic),
+                    });
+                    continue;
+                };
+                let mut rows = Vec::new();
+                let mut process_incomplete = memory_process.status != "complete";
+                let mut process_diagnostic = memory_process.diagnostic.clone();
+                'regions: for region in &memory_process.regions {
+                    let mut cursor = region.start;
+                    while cursor < region.end {
+                        if total >= max_results {
+                            truncated = true;
+                            process_incomplete = true;
+                            process_diagnostic.get_or_insert_with(|| {
+                                "global page-mapping result limit reached".into()
+                            });
+                            break 'regions;
+                        }
+                        let item = match inspect_linux_page_mapping(
+                            image,
+                            root,
+                            cursor,
+                            layout.pointer_width,
+                            la57,
+                        ) {
+                            Ok(Some(mapping)) => {
+                                mapped += 1;
+                                let present = image
+                                    .read_page_frame_range(mapping.physical_address, 1)
+                                    .is_ok();
+                                if present {
+                                    captured += 1;
+                                }
+                                LinuxPageMapping {
+                                    pid: task.pid,
+                                    comm: task.comm.clone(),
+                                    vma_start: region.start,
+                                    vma_end: region.end,
+                                    permissions: region.permissions.clone(),
+                                    virtual_address: cursor,
+                                    physical_address: Some(mapping.physical_address),
+                                    page_size: mapping.page_size,
+                                    mapping_status: if present {
+                                        "mapped_and_captured"
+                                    } else {
+                                        "mapped_not_captured"
+                                    },
+                                    captured: Some(present),
+                                }
+                            }
+                            Ok(None) => {
+                                unmapped += 1;
+                                LinuxPageMapping {
+                                    pid: task.pid,
+                                    comm: task.comm.clone(),
+                                    vma_start: region.start,
+                                    vma_end: region.end,
+                                    permissions: region.permissions.clone(),
+                                    virtual_address: cursor,
+                                    physical_address: None,
+                                    page_size: 4096,
+                                    mapping_status: "unmapped",
+                                    captured: None,
+                                }
+                            }
+                            Err(error) => {
+                                let diagnostic = format!(
+                                    "page-table walk failed at virtual address 0x{cursor:x}: {error}"
+                                );
+                                process_diagnostic.get_or_insert_with(|| diagnostic.clone());
+                                diagnostics.push(format!("PID {}: {diagnostic}", task.pid));
+                                process_incomplete = true;
+                                rows.push(LinuxPageMapping {
+                                    pid: task.pid,
+                                    comm: task.comm.clone(),
+                                    vma_start: region.start,
+                                    vma_end: region.end,
+                                    permissions: region.permissions.clone(),
+                                    virtual_address: cursor,
+                                    physical_address: None,
+                                    page_size: 4096,
+                                    mapping_status: "unreadable_page_tables",
+                                    captured: None,
+                                });
+                                total += 1;
+                                break 'regions;
+                            }
+                        };
+                        let step = item.page_size.max(4096);
+                        rows.push(item);
+                        total += 1;
+                        let next_boundary = (cursor / step)
+                            .checked_add(1)
+                            .and_then(|page| page.checked_mul(step));
+                        let Some(next) = next_boundary.map(|boundary| boundary.min(region.end))
+                        else {
+                            process_diagnostic
+                                .get_or_insert_with(|| "page-mapping address overflowed".into());
+                            process_incomplete = true;
+                            break 'regions;
+                        };
+                        if next <= cursor {
+                            process_diagnostic.get_or_insert_with(|| {
+                                "page-mapping walker did not advance".into()
+                            });
+                            process_incomplete = true;
+                            break 'regions;
+                        }
+                        cursor = next;
+                    }
+                }
+                processes.push(LinuxMemmapProcessScan {
+                    pid: task.pid,
+                    comm: task.comm.clone(),
+                    status: if process_incomplete {
+                        "incomplete"
+                    } else {
+                        "complete"
+                    },
+                    mappings: rows,
+                    diagnostic: process_diagnostic,
+                });
+                if truncated {
+                    break;
+                }
+            }
+            let incomplete = maps.status != "found"
+                || processes
+                    .iter()
+                    .any(|process| process.status == "incomplete");
+            let status = if truncated || incomplete {
+                "incomplete"
+            } else if total == 0 {
+                "not_found"
+            } else {
+                "complete"
+            };
+            result = Some(LinuxMemmapResult {
+            extractor: "linux_memmap",
+            status,
+            kernel_release: tasks.kernel_release.clone(),
+            profile_source: Some(profile.source.clone()),
+            process_count: processes.len(),
+            mapping_count: total,
+            mapped_count: mapped,
+            captured_count: captured,
+            unmapped_count: unmapped,
+            processes,
+            result_limit: max_results,
+            truncated,
+            diagnostics,
+            completed_checks: vec![
+                "walked profile-described process VMAs and process page tables".into(),
+                format!("returned {total} leaf mapping records; {mapped} mapped, {captured} physically captured, {unmapped} unmapped"),
+            ],
+            limitations: vec![
+                "This reports one record per valid leaf page or huge-page mapping, plus one record per 4 KiB unmapped range; it does not dump page contents.".into(),
+                "Only process mappings discovered by the supported exact-profile VMA walker are included; unsupported architectures and VMA layouts remain unavailable.".into(),
+                "Physical addresses can be mapped but absent from the captured image; captured tests only whether the mapped physical byte at the reported virtual address is readable, not whether the full page is present.".into(),
+                "Image comparison with Volatility is pending.".into(),
+            ],
+        });
+            Ok(true)
+        },
+    )?;
+    Ok(result.unwrap_or_else(|| {
+        empty_memmap(
+            tasks,
+            max_results,
+            "unsupported",
+            "selected profile lacks a supported VMA and process page-table layout",
+        )
+    }))
+}
+
+/// Dump one fully readable, bounded Linux process VMA to a new output file.
+/// Existing destination paths are never overwritten.
+pub fn dump_linux_memory_map(
+    image: &MemoryImage,
+    pid: u32,
+    start: u64,
+    destination: impl AsRef<Path>,
+) -> Result<LinuxMemoryMapDumpResult> {
+    let destination = destination.as_ref().to_path_buf();
+    if destination.exists() {
+        anyhow::bail!("destination already exists: {}", destination.display());
+    }
+    let tasks = scan_linux_processes(image, 100_000)?;
+    let Some(task) = tasks
+        .tasks
+        .iter()
+        .find(|task| task.pid == pid && task.pid == task.tgid)
+    else {
+        return Ok(map_dump_result(
+            pid,
+            None,
+            start,
+            None,
+            destination,
+            tasks.profile_source,
+            "incomplete",
+            "PID was not recovered as a process leader; absence is not established",
+        ));
+    };
+    let comm = task.comm.clone();
+    let maps = scan_linux_memory_regions(image, &tasks, Some(pid), 100_000)?;
+    let region = maps
+        .processes
+        .iter()
+        .find(|process| process.pid == pid)
+        .and_then(|process| process.regions.iter().find(|region| region.start == start));
+    let Some(region) = region else {
+        return Ok(map_dump_result(
+            pid,
+            Some(comm),
+            start,
+            None,
+            destination,
+            maps.profile_source,
+            "incomplete",
+            "no VMA with the requested start address was recovered",
+        ));
+    };
+    let end = region.end;
+    let Some(length) = usize::try_from(region.size)
+        .ok()
+        .filter(|length| *length > 0)
+    else {
+        return Ok(map_dump_result(
+            pid,
+            Some(comm),
+            start,
+            Some(end),
+            destination,
+            maps.profile_source,
+            "incomplete",
+            "VMA size is zero or cannot be represented on this host",
+        ));
+    };
+    if length > MAX_DUMP_MAP_BYTES {
+        return Ok(map_dump_result(
+            pid,
+            Some(comm),
+            start,
+            Some(end),
+            destination,
+            maps.profile_source,
+            "incomplete",
+            "VMA exceeds the 256 MiB dump limit",
+        ));
+    }
+    let banners = extract_linux_banners(image, 100)?;
+    let Some(banner) = banners.banners.first() else {
+        return Ok(map_dump_result(
+            pid,
+            Some(comm),
+            start,
+            Some(end),
+            destination,
+            maps.profile_source,
+            "blocked",
+            "Linux kernel banner is unavailable for exact-profile matching",
+        ));
+    };
+    let Some(release) = tasks.kernel_release.as_deref() else {
+        return Ok(map_dump_result(
+            pid,
+            Some(comm),
+            start,
+            Some(end),
+            destination,
+            maps.profile_source,
+            "blocked",
+            "Linux kernel release is unavailable",
+        ));
+    };
+    let mut result = None;
+    visit_linux_profiles_with(
+        release,
+        &banner.banner,
+        parse_region_layout,
+        |profile, layout| {
+            if tasks.profile_source.as_deref() != Some(profile.source.as_str()) {
+                return Ok(false);
+            }
+            result = Some(dump_map_with_profile(
+                image,
+                &tasks,
+                task,
+                &layout,
+                &profile.source,
+                start,
+                end,
+                destination.clone(),
+            ));
+            Ok(true)
+        },
+    )?;
+    Ok(result.unwrap_or_else(|| {
+        map_dump_result(
+            pid,
+            Some(comm),
+            start,
+            Some(end),
+            destination,
+            maps.profile_source,
+            "unsupported",
+            "the selected profile does not expose a compatible process page-table layout",
+        )
+    }))
+}
+
+fn dump_map_with_profile(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    task: &LinuxTask,
+    layout: &RegionLayout,
+    profile_source: &str,
+    start: u64,
+    end: u64,
+    destination: PathBuf,
+) -> LinuxMemoryMapDumpResult {
+    let fail = |status, diagnostic: &str| {
+        map_dump_result(
+            task.pid,
+            Some(task.comm.clone()),
+            start,
+            Some(end),
+            destination.clone(),
+            Some(profile_source.to_string()),
+            status,
+            diagnostic,
+        )
+    };
+    let Some(direct_map) = infer_direct_map_base(&tasks.tasks) else {
+        return fail("incomplete", "kernel direct-map base could not be inferred");
+    };
+    let Some(task_physical) = task
+        .physical_address
+        .or_else(|| task.kernel_virtual_address?.checked_sub(direct_map))
+    else {
+        return fail(
+            "incomplete",
+            "process task_struct physical address is unavailable",
+        );
+    };
+    let Some(mm_field_end) = layout.task_mm.checked_add(layout.pointer_width) else {
+        return fail("unsupported", "task_struct.mm field offset overflows");
+    };
+    let Ok(task_bytes) = image.read_page_frame_range(task_physical, mm_field_end) else {
+        return fail("incomplete", "process task_struct.mm bytes are unavailable");
+    };
+    let Some(mm) = read_pointer(&task_bytes, layout.task_mm, layout.pointer_width)
+        .filter(|pointer| *pointer != 0)
+    else {
+        return fail("incomplete", "process mm_struct pointer is unavailable");
+    };
+    let Some(mm_physical) = mm.checked_sub(direct_map) else {
+        return fail(
+            "incomplete",
+            "mm_struct pointer is outside the inferred direct map",
+        );
+    };
+    let Ok(mm_bytes) = image.read_page_frame_range(mm_physical, layout.mm_size) else {
+        return fail("incomplete", "mm_struct bytes are unavailable");
+    };
+    let Some(pgd_offset) = layout.mm_pgd else {
+        return fail("unsupported", "profile does not describe mm_struct.pgd");
+    };
+    let Some(pgd) =
+        read_pointer(&mm_bytes, pgd_offset, layout.pointer_width).filter(|pointer| *pointer != 0)
+    else {
+        return fail("incomplete", "process page-table root is unavailable");
+    };
+    let Some(root) = pgd.checked_sub(direct_map) else {
+        return fail(
+            "incomplete",
+            "process page-table root is outside the inferred direct map",
+        );
+    };
+    let Some(length) = usize::try_from(end.checked_sub(start).unwrap_or(0)).ok() else {
+        return fail("incomplete", "VMA byte range is invalid");
+    };
+    let known_kernel_mapping = task.kernel_virtual_address.zip(Some(task_physical));
+    let Some(bytes) = read_user_range(
+        image,
+        root,
+        layout.pointer_width,
+        start,
+        end,
+        length,
+        known_kernel_mapping,
+    ) else {
+        return fail(
+            "incomplete",
+            "one or more VMA pages are unavailable or page-table translation failed",
+        );
+    };
+    let mut output = match OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&destination)
+    {
+        Ok(file) => file,
+        Err(error) => {
+            return fail(
+                "incomplete",
+                &format!("could not create destination file: {error}"),
+            );
+        }
+    };
+    if let Err(error) = output.write_all(&bytes).and_then(|_| output.flush()) {
+        let _ = std::fs::remove_file(&destination);
+        return fail(
+            "incomplete",
+            &format!("could not write the complete VMA: {error}"),
+        );
+    }
+    let sha256 = format!("{:x}", Sha256::digest(&bytes));
+    LinuxMemoryMapDumpResult {
+        extractor: "linux_dump_map",
+        status: "complete",
+        pid: task.pid,
+        comm: Some(task.comm.clone()),
+        start,
+        end: Some(end),
+        bytes_written: bytes.len() as u64,
+        destination,
+        sha256: Some(sha256),
+        profile_source: Some(profile_source.to_string()),
+        diagnostic: None,
+        completed_checks: vec![
+            "selected VMA from the exact-profile process memory map".into(),
+            "translated and read the complete VMA through the process page tables".into(),
+            "created a new output file and calculated its SHA-256 digest".into(),
+        ],
+        limitations: vec![
+            "A VMA is dumped only when every requested byte is readable; missing pages do not get zero-filled.".into(),
+            "Mappings larger than 256 MiB are not dumped.".into(),
+            "The output contains the selected mapped bytes and is not a reconstructed executable or proof that the mapping was executed.".into(),
+            "Image comparison with Volatility is pending.".into(),
+        ],
+    }
+}
+
+fn map_dump_result(
+    pid: u32,
+    comm: Option<String>,
+    start: u64,
+    end: Option<u64>,
+    destination: PathBuf,
+    profile_source: Option<String>,
+    status: &'static str,
+    diagnostic: &str,
+) -> LinuxMemoryMapDumpResult {
+    LinuxMemoryMapDumpResult {
+        extractor: "linux_dump_map",
+        status,
+        pid,
+        comm,
+        start,
+        end,
+        bytes_written: 0,
+        destination,
+        sha256: None,
+        profile_source,
+        diagnostic: Some(diagnostic.to_string()),
+        completed_checks: Vec::new(),
+        limitations: vec![
+            "No output file is written unless the complete selected VMA has been read.".into(),
+            "Mappings larger than 256 MiB are not dumped.".into(),
+        ],
+    }
 }
 
 pub(crate) fn scan_linux_memory_regions_for_malfind(
@@ -258,6 +884,15 @@ pub(crate) fn scan_linux_memory_regions_for_elfs(
         None,
         false,
     )
+}
+
+/// Walk VMAs once while collecting both ELF-at-start and loader link-map views.
+pub(crate) fn scan_linux_loader_views(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    max_results: usize,
+) -> Result<LinuxMemoryRegionResult> {
+    scan_linux_memory_regions_inner(image, tasks, None, max_results, true, true, None, false)
 }
 
 /// Recover dynamic-loader link maps from ELF program headers at Linux VMA
@@ -566,7 +1201,7 @@ fn scan_linux_memory_regions_inner(
                 truncated,
                 completed_checks: vec![
                     "Linux task_struct.mm and mm_struct offsets loaded from an exact-release DWARF profile or exact-banner ISF".into(),
-                    "walked legacy VMA lists or bounded x86_64 maple trees and checked map_count where available".into(),
+                    "walked legacy VMA lists, bounded VMA red-black trees, or bounded x86_64 maple trees and checked map_count where available".into(),
                     format!("traversed memory maps for {process_count} process leaders and recovered {region_count} regions"),
                 ],
                 limitations: vec![
@@ -599,7 +1234,7 @@ fn scan_linux_memory_regions_inner(
         Some(release.to_string()),
         None,
         tasks,
-        "no exact-compatible profile exposed a supported Linux VMA list or maple-tree layout",
+        "no exact-compatible profile exposed a supported Linux VMA list, red-black tree, or maple-tree layout",
     ))
 }
 
@@ -760,6 +1395,99 @@ fn collect_maple_vma_addresses(
     (addresses, None)
 }
 
+fn collect_rb_vma_addresses(
+    image: &MemoryImage,
+    root: u64,
+    layout: &RegionLayout,
+    direct_map_base: u64,
+) -> (Vec<u64>, Option<String>) {
+    let (Some(vm_rb), Some(rb_node_size), Some(left_offset), Some(right_offset)) = (
+        layout.vm_rb,
+        layout.rb_node_size,
+        layout.rb_left,
+        layout.rb_right,
+    ) else {
+        return (
+            Vec::new(),
+            Some("profile has an incomplete VMA red-black tree layout".into()),
+        );
+    };
+    if root < 4096 {
+        return (Vec::new(), None);
+    }
+
+    // In-order traversal emits nodes by vm_start for the kernel's VMA tree.
+    let mut addresses = Vec::new();
+    let mut pending = Vec::new();
+    let mut current = root;
+    let mut visited = HashSet::new();
+    while current >= 4096 || !pending.is_empty() {
+        while current >= 4096 {
+            if visited.len() >= MAX_VMAS_PER_PROCESS || !visited.insert(current) {
+                return (
+                    addresses,
+                    Some("VMA red-black tree repeated a node or exceeded its safety bound".into()),
+                );
+            }
+            pending.push(current);
+            let Some(address) = current.checked_sub(direct_map_base) else {
+                return (
+                    addresses,
+                    Some("VMA red-black node is outside the inferred direct map".into()),
+                );
+            };
+            let Ok(node) = image.read_page_frame_range(address, rb_node_size) else {
+                return (
+                    addresses,
+                    Some(format!(
+                        "VMA red-black node at 0x{current:x} is absent from the image"
+                    )),
+                );
+            };
+            let Some(left) = read_pointer(&node, left_offset, layout.pointer_width) else {
+                return (
+                    addresses,
+                    Some("VMA red-black node has an unreadable left pointer".into()),
+                );
+            };
+            current = left;
+        }
+
+        let Some(node_address) = pending.pop() else {
+            break;
+        };
+        let Some(vma_address) = node_address.checked_sub(vm_rb as u64) else {
+            return (
+                addresses,
+                Some("VMA red-black container offset underflowed".into()),
+            );
+        };
+        addresses.push(vma_address);
+        let Some(address) = node_address.checked_sub(direct_map_base) else {
+            return (
+                addresses,
+                Some("VMA red-black node is outside the inferred direct map".into()),
+            );
+        };
+        let Ok(node) = image.read_page_frame_range(address, rb_node_size) else {
+            return (
+                addresses,
+                Some(format!(
+                    "VMA red-black node at 0x{node_address:x} is absent from the image"
+                )),
+            );
+        };
+        let Some(right) = read_pointer(&node, right_offset, layout.pointer_width) else {
+            return (
+                addresses,
+                Some("VMA red-black node has an unreadable right pointer".into()),
+            );
+        };
+        current = right;
+    }
+    (addresses, None)
+}
+
 fn scan_process_regions(
     image: &MemoryImage,
     task: &LinuxTask,
@@ -849,39 +1577,49 @@ fn scan_process_regions(
     } else {
         None
     };
-    let (mut vma_addresses, mut diagnostic) =
-        if let (Some(mmap_offset), Some(next_offset)) = (layout.mm_mmap, layout.vm_next) {
-            let Some(head) = read_pointer(&mm_bytes, mmap_offset, layout.pointer_width) else {
-                return empty(
-                    "incomplete",
-                    expected_count,
-                    Some("mm_struct.mmap is unreadable".into()),
-                );
-            };
-            collect_legacy_vma_addresses(image, head, next_offset, layout, direct_map_base)
-        } else if let (Some(tree_offset), Some(root_offset)) = (layout.mm_mt, layout.maple_root) {
-            let Some(root_field) = tree_offset.checked_add(root_offset) else {
-                return empty(
-                    "incomplete",
-                    expected_count,
-                    Some("mm_struct.mm_mt.ma_root offset overflowed".into()),
-                );
-            };
-            let Some(root) = read_pointer(&mm_bytes, root_field, layout.pointer_width) else {
-                return empty(
-                    "incomplete",
-                    expected_count,
-                    Some("mm_struct.mm_mt.ma_root is unreadable".into()),
-                );
-            };
-            collect_maple_vma_addresses(image, root, layout, direct_map_base)
-        } else {
+    let (mut vma_addresses, mut diagnostic) = if let (Some(mmap_offset), Some(next_offset)) =
+        (layout.mm_mmap, layout.vm_next)
+    {
+        let Some(head) = read_pointer(&mm_bytes, mmap_offset, layout.pointer_width) else {
             return empty(
                 "incomplete",
                 expected_count,
-                Some("profile has neither a VMA list nor a supported maple tree layout".into()),
+                Some("mm_struct.mmap is unreadable".into()),
             );
         };
+        collect_legacy_vma_addresses(image, head, next_offset, layout, direct_map_base)
+    } else if let Some(root_offset) = layout.mm_rb_node.filter(|_| supports_rb_vma_layout(layout)) {
+        let Some(root) = read_pointer(&mm_bytes, root_offset, layout.pointer_width) else {
+            return empty(
+                "incomplete",
+                expected_count,
+                Some("mm_struct.mm_rb.rb_node is unreadable".into()),
+            );
+        };
+        collect_rb_vma_addresses(image, root, layout, direct_map_base)
+    } else if let (Some(tree_offset), Some(root_offset)) = (layout.mm_mt, layout.maple_root) {
+        let Some(root_field) = tree_offset.checked_add(root_offset) else {
+            return empty(
+                "incomplete",
+                expected_count,
+                Some("mm_struct.mm_mt.ma_root offset overflowed".into()),
+            );
+        };
+        let Some(root) = read_pointer(&mm_bytes, root_field, layout.pointer_width) else {
+            return empty(
+                "incomplete",
+                expected_count,
+                Some("mm_struct.mm_mt.ma_root is unreadable".into()),
+            );
+        };
+        collect_maple_vma_addresses(image, root, layout, direct_map_base)
+    } else {
+        return empty(
+                "incomplete",
+                expected_count,
+                Some("profile has neither a VMA list, a supported red-black tree, nor a supported maple tree layout".into()),
+            );
+    };
     if vma_addresses.len() > max_regions {
         vma_addresses.truncate(max_regions);
         diagnostic.get_or_insert_with(|| "per-process memory-region result limit reached".into());
@@ -1234,6 +1972,60 @@ fn resolve_linux_la57(
         (true, false) => Some(false),
         (false, true) => Some(true),
         _ => None,
+    }
+}
+
+fn process_user_page_table(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    task: &LinuxTask,
+    layout: &RegionLayout,
+) -> Option<(u64, bool)> {
+    let direct_map = infer_direct_map_base(&tasks.tasks)?;
+    let task_physical = task
+        .physical_address
+        .or_else(|| task.kernel_virtual_address?.checked_sub(direct_map))?;
+    let task_field_end = layout.task_mm.checked_add(layout.pointer_width)?;
+    let task_bytes = image
+        .read_page_frame_range(task_physical, task_field_end)
+        .ok()?;
+    let mm = read_pointer(&task_bytes, layout.task_mm, layout.pointer_width)?;
+    if mm == 0 {
+        return None;
+    }
+    let mm_physical = mm.checked_sub(direct_map)?;
+    let mm_bytes = image
+        .read_page_frame_range(mm_physical, layout.mm_size)
+        .ok()?;
+    let pgd_offset = layout.mm_pgd?;
+    let pgd = read_pointer(&mm_bytes, pgd_offset, layout.pointer_width)?;
+    let root = pgd.checked_sub(direct_map)?;
+    let la57 = resolve_linux_la57(image, root, layout.pointer_width, task)?;
+    Some((root, la57))
+}
+
+fn empty_memmap(
+    tasks: &LinuxProcessResult,
+    result_limit: usize,
+    status: &'static str,
+    diagnostic: &str,
+) -> LinuxMemmapResult {
+    LinuxMemmapResult {
+        extractor: "linux_memmap",
+        status,
+        kernel_release: tasks.kernel_release.clone(),
+        profile_source: tasks.profile_source.clone(),
+        process_count: 0,
+        mapping_count: 0,
+        mapped_count: 0,
+        captured_count: 0,
+        unmapped_count: 0,
+        processes: Vec::new(),
+        result_limit,
+        truncated: false,
+        diagnostics: vec![diagnostic.into()],
+        completed_checks: Vec::new(),
+        limitations: vec!["No page-mapping conclusion is made unless the profile, VMA layout, and process page tables validate.".into()],
     }
 }
 
@@ -1669,6 +2461,30 @@ fn read_u64(bytes: &[u8], offset: usize) -> Option<u64> {
     ))
 }
 
+fn supports_rb_vma_layout(layout: &RegionLayout) -> bool {
+    let (Some(root), Some(vm_rb), Some(node_size), Some(left), Some(right)) = (
+        layout.mm_rb_node,
+        layout.vm_rb,
+        layout.rb_node_size,
+        layout.rb_left,
+        layout.rb_right,
+    ) else {
+        return false;
+    };
+    root.checked_add(layout.pointer_width)
+        .is_some_and(|end| end <= layout.mm_size)
+        && node_size > 0
+        && node_size <= 4096
+        && vm_rb
+            .checked_add(node_size)
+            .is_some_and(|end| end <= layout.vma_size)
+        && [left, right].into_iter().all(|offset| {
+            offset
+                .checked_add(layout.pointer_width)
+                .is_some_and(|end| end <= node_size)
+        })
+}
+
 fn parse_region_layout(profile: &LinuxProfile) -> Option<RegionLayout> {
     let task = parse_task_layout_from_profile(profile)?;
     let get = |structure: &str, member: &str| {
@@ -1705,6 +2521,9 @@ fn parse_region_layout(profile: &LinuxProfile) -> Option<RegionLayout> {
         task_mm: get("task_struct", "mm")?,
         mm_size: size("mm_struct")?,
         mm_mmap: get("mm_struct", "mmap"),
+        mm_rb_node: get("mm_struct", "mm_rb")
+            .zip(get("rb_root", "rb_node"))
+            .and_then(|(root, node)| root.checked_add(node)),
         mm_mt: get("mm_struct", "mm_mt"),
         maple_tree_size: size("maple_tree"),
         maple_root: get("maple_tree", "ma_root"),
@@ -1720,6 +2539,10 @@ fn parse_region_layout(profile: &LinuxProfile) -> Option<RegionLayout> {
         vm_start: get("vm_area_struct", "vm_start")?,
         vm_end: get("vm_area_struct", "vm_end")?,
         vm_next: get("vm_area_struct", "vm_next"),
+        vm_rb: get("vm_area_struct", "vm_rb"),
+        rb_node_size: size("rb_node"),
+        rb_left: get("rb_node", "rb_left"),
+        rb_right: get("rb_node", "rb_right"),
         vm_flags: get("vm_area_struct", "vm_flags")?,
         vm_pgoff: get("vm_area_struct", "vm_pgoff")?,
         vm_file: get("vm_area_struct", "vm_file")?,
@@ -1742,6 +2565,7 @@ fn parse_region_layout(profile: &LinuxProfile) -> Option<RegionLayout> {
         dentry_name: get("dentry", "d_name")
             .and_then(|offset| get("qstr", "name").and_then(|name| offset.checked_add(name))),
     };
+    let rb_layout_valid = supports_rb_vma_layout(&layout);
     if !matches!(layout.pointer_width, 4 | 8)
         || layout.mm_size == 0
         || layout.mm_size > 1024 * 1024
@@ -1751,7 +2575,7 @@ fn parse_region_layout(profile: &LinuxProfile) -> Option<RegionLayout> {
             .task_mm
             .checked_add(layout.pointer_width)
             .is_none_or(|end| end > task.size)
-        || [layout.mm_mmap, layout.mm_mt]
+        || [layout.mm_mmap, layout.mm_rb_node, layout.mm_mt]
             .into_iter()
             .flatten()
             .any(|offset| {
@@ -1767,8 +2591,12 @@ fn parse_region_layout(profile: &LinuxProfile) -> Option<RegionLayout> {
                     .checked_add(size)
                     .is_none_or(|end| end > layout.mm_size)
             })
-        || (layout.mm_mmap.is_some() && layout.vm_next.is_none())
+        || (layout.mm_mmap.is_some()
+            && layout.vm_next.is_none()
+            && layout.mm_rb_node.is_none()
+            && layout.mm_mt.is_none())
         || (layout.mm_mmap.is_none()
+            && layout.mm_rb_node.is_none()
             && (layout.pointer_width != 8
                 || layout.mm_mt.is_none()
                 || layout.maple_tree_size.is_none()
@@ -1777,6 +2605,10 @@ fn parse_region_layout(profile: &LinuxProfile) -> Option<RegionLayout> {
                         .checked_add(layout.pointer_width)
                         .is_none_or(|end| end > layout.maple_tree_size.unwrap_or(0))
                 })))
+        || (layout.mm_mmap.is_none()
+            && layout.mm_mt.is_none()
+            && layout.mm_rb_node.is_some()
+            && !rb_layout_valid)
         || [
             Some(layout.vm_start),
             Some(layout.vm_end),
@@ -2148,6 +2980,7 @@ mod tests {
             task_mm: 0,
             mm_size: 0,
             mm_mmap: None,
+            mm_rb_node: None,
             mm_mt: None,
             maple_tree_size: None,
             maple_root: None,
@@ -2160,6 +2993,10 @@ mod tests {
             vm_start: 0,
             vm_end: 8,
             vm_next: None,
+            vm_rb: None,
+            rb_node_size: None,
+            rb_left: None,
+            rb_right: None,
             vm_flags: 16,
             vm_pgoff: 24,
             vm_file: 32,

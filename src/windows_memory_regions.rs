@@ -876,7 +876,7 @@ fn walk_process_vads(
     })
 }
 
-fn read_process_range(
+pub(crate) fn read_process_range(
     image: &MemoryImage,
     process: &WindowsProcess,
     x64: bool,

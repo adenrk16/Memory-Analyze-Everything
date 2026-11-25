@@ -4,34 +4,53 @@ use mae::analysis::save_analysis_report;
 use mae::extractors::registry;
 use mae::file_artifacts::{export_file_artifact, scan_file_artifacts};
 use mae::image::{MemoryImage, inspect_image};
+use mae::linux_arp::scan_linux_arp;
+use mae::linux_aslr_shift::scan_linux_aslr_shift;
 use mae::linux_banner::extract_linux_banners;
 use mae::linux_bash_history::{scan_linux_bash_hash, scan_linux_bash_history};
 use mae::linux_boottime::scan_linux_boottime;
 use mae::linux_check_afinfo::scan_linux_check_afinfo;
 use mae::linux_check_creds::scan_linux_check_credentials;
+use mae::linux_check_fops::scan_linux_check_fops;
 use mae::linux_check_idt::scan_linux_check_idt;
+use mae::linux_check_modules::scan_linux_check_modules;
 use mae::linux_check_syscall::scan_linux_check_syscall;
+use mae::linux_check_tty::scan_linux_check_tty;
+use mae::linux_cpuinfo::scan_linux_cpuinfo;
 use mae::linux_dmesg::scan_linux_dmesg;
+use mae::linux_ebpf::scan_linux_ebpf;
 use mae::linux_elfs::scan_linux_elfs;
 use mae::linux_file_descriptors::scan_linux_file_descriptors;
 use mae::linux_find_file::scan_linux_find_files;
+use mae::linux_ftrace::scan_linux_ftrace;
+use mae::linux_getcwd::scan_linux_getcwd;
 use mae::linux_hidden_modules::scan_linux_hidden_modules;
+use mae::linux_info_regs::scan_linux_info_regs;
 use mae::linux_iomem::scan_linux_iomem;
 use mae::linux_kallsyms::scan_linux_kallsyms;
 use mae::linux_keyboard_notifiers::scan_linux_keyboard_notifiers;
 use mae::linux_kthreads::scan_linux_kthreads;
+use mae::linux_ldrmodules::scan_linux_ldrmodules;
+use mae::linux_lime_info::scan_linux_lime_info;
 use mae::linux_malfind::scan_linux_malfind;
 use mae::linux_memory_regions::{
-    scan_linux_library_list, scan_linux_memory_regions, scan_linux_vma_regex,
+    dump_linux_memory_map, scan_linux_library_list, scan_linux_memmap, scan_linux_memory_regions,
+    scan_linux_vma_regex,
 };
 use mae::linux_modules::scan_linux_modules;
+use mae::linux_netfilter::scan_linux_netfilter;
 use mae::linux_network::{scan_linux_tcp, scan_linux_udp};
 use mae::linux_network_interfaces::scan_linux_network_interfaces;
 use mae::linux_page_cache::{export_linux_page_cache, scan_linux_page_cache};
+use mae::linux_perf_events::scan_linux_perf_events;
 use mae::linux_pidhashtable::scan_linux_pidhashtable;
 use mae::linux_process_memory::scan_linux_process_memory;
+use mae::linux_process_spoofing::scan_linux_process_spoofing;
 use mae::linux_processes::scan_linux_processes;
+use mae::linux_psxview::scan_linux_psxview;
 use mae::linux_ptrace::scan_linux_ptrace;
+use mae::linux_route_cache::scan_linux_route_cache;
+use mae::linux_tracepoints::scan_linux_tracepoints;
 use mae::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
 use mae::linux_vmcoreinfo::scan_linux_vmcoreinfo;
 use mae::macos_dmesg::scan_macos_dmesg;
@@ -51,16 +70,21 @@ use mae::search::{SearchEncoding, search_image};
 use mae::strings::{StringEncoding, extract_image_strings};
 use mae::windows_atoms::scan_windows_atoms;
 use mae::windows_auditpol::scan_windows_auditpol;
+use mae::windows_bigpools::scan_windows_bigpools;
 use mae::windows_command_history::scan_windows_command_history;
 use mae::windows_command_lines::scan_windows_command_lines;
 use mae::windows_consoles::scan_windows_consoles;
+use mae::windows_driver_irp::scan_windows_driver_irp;
 use mae::windows_driver_objects::scan_windows_driver_objects;
 use mae::windows_envars::scan_windows_envars;
 use mae::windows_files::scan_windows_files;
 use mae::windows_handles::scan_windows_handles;
 use mae::windows_iehistory::scan_windows_iehistory;
-use mae::windows_kernel_modules::scan_windows_kernel_modules;
+use mae::windows_kernel_modules::{dump_windows_kernel_module, scan_windows_kernel_modules};
+use mae::windows_kpcrs::scan_windows_kpcrs;
 use mae::windows_malfind::scan_windows_malfind;
+use mae::windows_mbrscan::scan_windows_mbrs;
+use mae::windows_memmap::scan_windows_memmap;
 use mae::windows_memory_regions::scan_windows_memory_regions;
 use mae::windows_modules::scan_windows_modules;
 use mae::windows_mutants::scan_windows_mutants;
@@ -74,9 +98,15 @@ use mae::windows_shellbags::scan_windows_shellbags;
 use mae::windows_shimcache::scan_windows_shimcache;
 use mae::windows_shutdown_time::scan_windows_shutdown_time;
 use mae::windows_sids::scan_windows_sids;
+use mae::windows_ssdt::scan_windows_ssdt;
+use mae::windows_svc_diff::scan_windows_svc_diff;
 use mae::windows_symbols::inspect_windows_symbols;
+use mae::windows_symlinkscan::scan_windows_symlinks;
 use mae::windows_threads::scan_windows_threads;
+use mae::windows_timers::scan_windows_timers;
+use mae::windows_unloaded_modules::scan_windows_unloaded_modules;
 use mae::windows_userassist::scan_windows_userassist;
+use mae::windows_vad_regex_scan::scan_windows_vad_regex;
 use mae::{analyze_image, mcp};
 use serde::Serialize;
 use std::path::PathBuf;
@@ -155,6 +185,26 @@ enum Command {
     LinuxBanner {
         image: PathBuf,
         #[arg(long, default_value_t = 20)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Report physical-memory ranges from a LiME image.
+    LinuxLimeInfo {
+        image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover profile-validated Linux kernel virtual and physical relocation shifts.
+    LinuxAslrShift {
+        image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect the Linux IPv4 and IPv6 neighbor caches.
+    LinuxArp {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -332,6 +382,16 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Compare Linux executable paths, argv[0], and comm for spoofing leads.
+    LinuxProcessSpoofing {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u32>,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
     /// Recover Linux Bash command history from validated process heap records.
     LinuxBashHistory {
         image: PathBuf,
@@ -381,6 +441,29 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Dump a complete Linux process VMA to a new output file.
+    LinuxDumpMap {
+        image: PathBuf,
+        #[arg(long)]
+        pid: u32,
+        /// Decimal or 0x-prefixed hexadecimal VMA start address.
+        #[arg(long)]
+        start: String,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Resolve Linux process VMA pages to physical addresses.
+    LinuxMemmap {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
     /// Scan Linux process VMAs with a Rust byte regular expression.
     LinuxVmaRegexScan {
         image: PathBuf,
@@ -404,6 +487,16 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Compare Linux ELF mappings with the dynamic loader's link_map list.
+    LinuxLdrModules {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
     /// Inspect active Linux tasks for ptrace tracer and tracee relationships.
     LinuxPtrace {
         image: PathBuf,
@@ -414,6 +507,15 @@ enum Command {
     },
     /// Enumerate tasks through the initial PID namespace's XArray IDR.
     LinuxPidHashTable {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Compare Linux task candidates with active-list and PID-table views.
+    #[command(name = "linux-psxview")]
+    LinuxPsxView {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -450,9 +552,60 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Inspect Linux TTY line-discipline receive_buf callbacks.
+    LinuxCheckTty {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect Linux tracepoint probe callbacks.
+    LinuxTracepoints {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect registered Linux ftrace operations and function filters.
+    LinuxFtrace {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List Linux perf events and attached BPF program metadata.
+    LinuxPerfEvents {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Enumerate Linux eBPF programs from the kernel prog_idr.
+    LinuxEbpf {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
     /// Inspect Linux network protocol operation pointers.
     LinuxCheckAfinfo {
         image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect referenced Linux file_operations handlers against kernel text and modules.
+    LinuxCheckFops {
+        image: PathBuf,
+        /// Optional decimal or 0x-prefixed inode kernel address.
+        #[arg(long)]
+        inode: Option<String>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
         #[arg(long)]
         json: bool,
     },
@@ -478,6 +631,38 @@ enum Command {
         #[arg(long)]
         pid: Option<u32>,
         #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover current working directories from Linux fs_struct.pwd values.
+    LinuxGetcwd {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover saved Linux x86_64 context-switch registers for each task.
+    LinuxInfoRegs {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect the legacy Linux IPv4 route cache.
+    LinuxRouteCache {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Report Linux processor vendor and model identifiers.
+    LinuxCpuinfo {
+        image: PathBuf,
+        #[arg(long, default_value_t = 256)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -521,6 +706,22 @@ enum Command {
     LinuxModules {
         image: PathBuf,
         #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Compare the active Linux modules list with sysfs module_kset.
+    LinuxCheckModules {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Enumerate modern Linux IPv4/IPv6 netfilter hook registrations.
+    LinuxNetfilter {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -675,10 +876,29 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Export a loaded AMD64 Windows kernel module's virtual image.
+    WindowsKernelModuleDump {
+        image: PathBuf,
+        /// Decimal or 0x-prefixed hexadecimal module base from windows-kernel-modules.
+        #[arg(long)]
+        base: String,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
     /// Scan protected Windows kernel pools for Driver object candidates.
     WindowsDriverObjects {
         image: PathBuf,
         #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect Windows driver IRP major-function dispatch routines.
+    WindowsDriverIrp {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -747,6 +967,14 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Compare in-memory Windows services with active SYSTEM registry configuration.
+    WindowsSvcDiff {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
     /// Decode configured Windows audit categories from the SECURITY hive.
     WindowsAuditpol {
         image: PathBuf,
@@ -767,6 +995,26 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Enumerate big-page pool allocations using the matching kernel PDB.
+    WindowsBigPools {
+        image: PathBuf,
+        #[arg(long, value_delimiter = ',')]
+        tags: Vec<String>,
+        #[arg(long)]
+        include_free: bool,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan captured memory for potential MBRs and partition tables.
+    WindowsMbrScan {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_candidates: usize,
+        #[arg(long)]
+        json: bool,
+    },
     /// Find Windows CodeView PDB identities and optionally verify a local PDB.
     WindowsSymbols {
         image: PathBuf,
@@ -781,6 +1029,71 @@ enum Command {
         #[arg(long)]
         pid: Option<u64>,
         #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Resolve pages in Windows process VADs to physical and image-file offsets.
+    WindowsMemmap {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan Windows process VADs with a Rust byte regular expression.
+    WindowsVadRegexScan {
+        image: PathBuf,
+        pattern: String,
+        #[arg(long)]
+        pid: Option<u64>,
+        #[arg(long, default_value_t = 64 * 1024 * 1024)]
+        max_region_bytes: usize,
+        #[arg(long, default_value_t = 128)]
+        context_limit: usize,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Enumerate the native Windows AMD64 system service table.
+    WindowsSsdt {
+        image: PathBuf,
+        #[arg(long, default_value_t = 4096)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List historical unloaded Windows kernel modules from MmUnloadedDrivers.
+    WindowsUnloadedModules {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1024)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List Windows AMD64 KPCR and PRCB addresses from KiProcessorBlock.
+    WindowsKpcrs {
+        image: PathBuf,
+        #[arg(long, default_value_t = 256)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Enumerate AMD64 per-CPU Windows kernel timers.
+    WindowsTimers {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan supported Windows pools for validated symbolic-link objects.
+    WindowsSymlinkScan {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -1072,6 +1385,117 @@ fn main() -> Result<()> {
                 }
             }
         }
+        Command::LinuxLimeInfo { image, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_lime_info(&image);
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                for segment in report.segments {
+                    println!(
+                        "0x{:016x} 0x{:016x} 0x{:x}",
+                        segment.memory_start, segment.memory_end, segment.size
+                    );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxAslrShift { image, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_aslr_shift(&image)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source {
+                    println!("Profile: {source}");
+                }
+                println!("Architecture: {}", report.architecture.unwrap_or("unknown"));
+                println!(
+                    "Profile init_task: {}",
+                    report
+                        .profile_init_task
+                        .map_or_else(|| "unknown".into(), |value| format!("0x{value:x}"))
+                );
+                println!(
+                    "Runtime init_task: {}",
+                    report
+                        .runtime_init_task
+                        .map_or_else(|| "unknown".into(), |value| format!("0x{value:x}"))
+                );
+                println!(
+                    "Physical init_task: {}",
+                    report
+                        .physical_init_task
+                        .map_or_else(|| "unknown".into(), |value| format!("0x{value:x}"))
+                );
+                println!(
+                    "Virtual shift: {}",
+                    report
+                        .virtual_shift
+                        .map_or_else(|| "unknown".into(), |value| format!("{value:#x}"))
+                );
+                println!(
+                    "Physical shift: {}",
+                    report
+                        .physical_shift
+                        .map_or_else(|| "unknown".into(), |value| format!("{value:#x}"))
+                );
+                println!(
+                    "Physical-shift reference base: 0x{:x}",
+                    report.physical_shift_reference_virtual_base
+                );
+                if let Some(diagnostic) = report.diagnostic {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxArp {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_arp(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Kernel release: {}",
+                    report.kernel_release.as_deref().unwrap_or("unknown")
+                );
+                println!(
+                    "Profile: {}",
+                    report.profile_source.as_deref().unwrap_or("unknown")
+                );
+                println!("Neighbor tables: {}", report.table_count);
+                println!("Buckets scanned: {}", report.bucket_count);
+                println!("Entries: {}", report.neighbor_count);
+                println!("IP address                         MAC address         Device");
+                for entry in report.entries {
+                    println!(
+                        "{:<35} {:<19} {}",
+                        entry.ip_address, entry.mac_address, entry.device
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
         Command::LinuxProcesses {
             image,
             max_results,
@@ -1255,7 +1679,7 @@ fn main() -> Result<()> {
                 println!("Kernel-thread candidates: {}", report.total_thread_count);
                 for thread in report.threads {
                     println!(
-                        "tid={} name={} active={:?} handler={} physical={:?} diagnostic={}",
+                        "tid={} name={} active={:?} handler={} module={} module_base={} symbol={} resolution={} physical={:?} diagnostic={}",
                         thread.tid,
                         thread.name,
                         thread.active_list_member,
@@ -1263,6 +1687,13 @@ fn main() -> Result<()> {
                             || "unavailable".to_string(),
                             |address| format!("0x{address:016x}")
                         ),
+                        thread.handler_module.as_deref().unwrap_or("unknown"),
+                        thread.handler_module_base.map_or_else(
+                            || "unknown".to_string(),
+                            |address| format!("0x{address:016x}")
+                        ),
+                        thread.handler_symbol.as_deref().unwrap_or("unknown"),
+                        thread.handler_resolution,
                         thread.task_physical_address,
                         thread.diagnostic.as_deref().unwrap_or("none")
                     );
@@ -1733,6 +2164,55 @@ fn main() -> Result<()> {
                 }
             }
         }
+        Command::LinuxProcessSpoofing {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_process_spoofing(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source {
+                    println!("Profile: {source}");
+                }
+                println!(
+                    "Process leaders: {} ({} incomplete, {} spoofing candidates)",
+                    report.process_count, report.incomplete_count, report.suspicious_count
+                );
+                for finding in report.findings {
+                    println!(
+                        "PID {} comm={} exe={} argv0={} cmdline_mismatch={} comm_mismatch={} deleted={} status={}",
+                        finding.pid,
+                        finding.comm,
+                        finding.executable_path.as_deref().unwrap_or("unknown"),
+                        finding.cmdline_basename.as_deref().unwrap_or("unknown"),
+                        finding
+                            .cmdline_spoofed
+                            .map_or_else(|| "unknown".into(), |v| v.to_string()),
+                        finding
+                            .comm_spoofed
+                            .map_or_else(|| "unknown".into(), |v| v.to_string()),
+                        finding
+                            .executable_deleted
+                            .map_or_else(|| "unknown".into(), |v| v.to_string()),
+                        finding.status
+                    );
+                    if let Some(diagnostic) = finding.diagnostic {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
         Command::LinuxBashHistory {
             image,
             pid,
@@ -1901,6 +2381,96 @@ fn main() -> Result<()> {
                 }
             }
         }
+        Command::LinuxDumpMap {
+            image,
+            pid,
+            start,
+            output,
+            json,
+        } => {
+            let start = parse_file_offset(&start)?;
+            let image = MemoryImage::open(image)?;
+            let report = dump_linux_memory_map(&image, pid, start, output)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("PID: {}", report.pid);
+                println!(
+                    "VMA: 0x{:x}-{}",
+                    report.start,
+                    report
+                        .end
+                        .map_or_else(|| "unknown".into(), |end| format!("0x{end:x}"))
+                );
+                println!("Bytes written: {}", report.bytes_written);
+                println!("Destination: {}", report.destination.display());
+                if let Some(sha256) = report.sha256 {
+                    println!("SHA-256: {sha256}");
+                }
+                if let Some(diagnostic) = report.diagnostic {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxMemmap {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            let report = scan_linux_memmap(&image, &tasks, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source {
+                    println!("Profile: {source}");
+                }
+                println!("Processes: {}", report.process_count);
+                println!(
+                    "Mappings: {} (mapped={}, captured={}, unmapped={})",
+                    report.mapping_count,
+                    report.mapped_count,
+                    report.captured_count,
+                    report.unmapped_count
+                );
+                for process in report.processes {
+                    for mapping in process.mappings {
+                        println!(
+                            "PID={} {} VA=0x{:x} PA={} page_size={} state={} perms={}",
+                            mapping.pid,
+                            mapping.comm,
+                            mapping.virtual_address,
+                            mapping.physical_address.map_or_else(
+                                || "unmapped".into(),
+                                |address| format!("0x{address:x}")
+                            ),
+                            mapping.page_size,
+                            mapping.mapping_status,
+                            mapping.permissions
+                        );
+                    }
+                    if let Some(diagnostic) = process.diagnostic {
+                        println!("PID {}: {diagnostic}", process.pid);
+                    }
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
         Command::LinuxVmaRegexScan {
             image,
             pattern,
@@ -1968,6 +2538,59 @@ fn main() -> Result<()> {
                 }
             }
         }
+        Command::LinuxLdrModules {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_ldrmodules(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Kernel release: {}",
+                    report.kernel_release.as_deref().unwrap_or("unknown")
+                );
+                println!(
+                    "Profile: {}",
+                    report.profile_source.as_deref().unwrap_or("unknown")
+                );
+                println!(
+                    "Active task list: {} ({})",
+                    report.active_list_status,
+                    report
+                        .active_list_count
+                        .map_or_else(|| "unknown".into(), |count| count.to_string())
+                );
+                println!(
+                    "Rows: {} (VMA-only {}, loader-only {})",
+                    report.row_count, report.vma_only_count, report.loader_only_count
+                );
+                for process in report.processes {
+                    for row in process.rows {
+                        println!(
+                            "PID {} ({}) load=0x{:x} VMA={} loader={} {} {}",
+                            row.pid,
+                            row.comm,
+                            row.load_address,
+                            row.in_vma_view,
+                            row.in_loader_view,
+                            row.view_state,
+                            row.path
+                        );
+                    }
+                    if let Some(diagnostic) = process.diagnostic {
+                        println!("PID {}: {diagnostic}", process.pid);
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
         Command::LinuxPtrace {
             image,
             max_results,
@@ -2021,6 +2644,49 @@ fn main() -> Result<()> {
                         task.parent_pid,
                         task.comm,
                         task.active_list_member
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxPsxView {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_psxview(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Candidate scan: {}", report.candidate_scan_status);
+                println!("Active task list: {}", report.active_list_status);
+                println!("PID namespace table: {}", report.pid_table_status);
+                println!("Cross-view rows: {}", report.row_count);
+                println!(
+                    "Candidates absent from enumeration views: {}",
+                    report.candidate_absent_from_enumeration_views
+                );
+                for row in report.rows {
+                    println!(
+                        "PID={} TGID={:?} COMM={} task={} candidate={} active={:?} init_pid_idr={:?} state={}",
+                        row.pid,
+                        row.tgid,
+                        row.comm,
+                        row.task_address.map_or_else(
+                            || "unknown".to_string(),
+                            |address| format!("0x{address:x}")
+                        ),
+                        row.task_scan_candidate,
+                        row.active_task_list_member,
+                        row.init_pid_namespace_idr_member,
+                        row.view_state
                     );
                 }
                 for diagnostic in report.diagnostics {
@@ -2149,6 +2815,219 @@ fn main() -> Result<()> {
                 }
             }
         }
+        Command::LinuxCheckTty {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_check_tty(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Kernel release: {}",
+                    report.kernel_release.as_deref().unwrap_or("unknown")
+                );
+                println!(
+                    "Profile: {}",
+                    report.profile_source.as_deref().unwrap_or("unknown")
+                );
+                println!("TTY drivers: {}", report.driver_count);
+                println!("TTYs inspected: {}", report.tty_count);
+                println!("Review candidates: {}", report.review_candidate_count);
+                println!("Driver            TTY              Callback          Resolution");
+                for callback in report.callbacks {
+                    println!(
+                        "{:<18} {:<17} 0x{:016x} {} {}",
+                        callback.driver_name.as_deref().unwrap_or("unknown"),
+                        callback.tty_name.as_deref().unwrap_or("unknown"),
+                        callback.callback_address,
+                        callback.resolution,
+                        callback
+                            .symbol
+                            .as_deref()
+                            .or(callback.module.as_deref())
+                            .unwrap_or("")
+                    );
+                    if let Some(diagnostic) = callback.diagnostic {
+                        println!("  {diagnostic}");
+                    }
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxTracepoints {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_tracepoints(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Kernel release: {}",
+                    report.kernel_release.as_deref().unwrap_or("unknown")
+                );
+                println!("Tracepoints: {}", report.tracepoint_count);
+                println!("Attached probes: {}", report.probe_count);
+                for probe in &report.probes {
+                    println!(
+                        "{} at 0x{:016x}: callback=0x{:016x} priority={} module={} module_base={}",
+                        probe.tracepoint_name,
+                        probe.tracepoint_address,
+                        probe.probe_address,
+                        probe
+                            .probe_priority
+                            .map_or_else(|| "unknown".to_string(), |value| value.to_string()),
+                        probe.module_name.as_deref().unwrap_or("unknown"),
+                        probe.module_address.map_or_else(
+                            || "unknown".to_string(),
+                            |value| format!("0x{value:016x}")
+                        ),
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxFtrace {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_ftrace(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Kernel release: {}",
+                    report.kernel_release.as_deref().unwrap_or("unknown")
+                );
+                println!("Ftrace operations: {}", report.operation_count);
+                println!("Filtered hook addresses: {}", report.hook_count);
+                for operation in &report.operations {
+                    println!(
+                        "ops=0x{:016x} callback=0x{:016x} symbol={} module={} flags={:#x} hooks={} filter={}",
+                        operation.address,
+                        operation.callback_address,
+                        operation.callback_symbol.as_deref().unwrap_or("unknown"),
+                        operation.module_name.as_deref().unwrap_or("unknown"),
+                        operation.flags,
+                        operation.hooked_addresses.len(),
+                        operation.filter_status,
+                    );
+                    for address in &operation.hooked_addresses {
+                        println!("  hook=0x{address:016x}");
+                    }
+                    if !operation.hooked_symbols.is_empty() {
+                        println!(
+                            "  resolved core symbols: {}",
+                            operation.hooked_symbols.join(", ")
+                        );
+                    }
+                    if let Some(diagnostic) = &operation.diagnostic {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxPerfEvents {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_perf_events(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Kernel release: {}",
+                    report.kernel_release.as_deref().unwrap_or("unknown")
+                );
+                println!("Tasks checked: {}", report.task_count);
+                println!("Perf events: {}", report.event_count);
+                for event in &report.events {
+                    println!(
+                        "PID {} {} event={} program={} full_name={} address={}",
+                        event.pid,
+                        event.task_name,
+                        event.event_name.as_deref().unwrap_or("unknown"),
+                        event.program_name.as_deref().unwrap_or("unknown"),
+                        event.full_program_name.as_deref().unwrap_or("unknown"),
+                        event.program_address.map_or_else(
+                            || "unknown".to_string(),
+                            |address| format!("0x{address:016x}")
+                        ),
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxEbpf {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_ebpf(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Kernel release: {}",
+                    report.kernel_release.as_deref().unwrap_or("unknown")
+                );
+                println!("Programs: {}", report.program_count);
+                println!("XArray nodes: {}", report.xarray_node_count);
+                for program in &report.programs {
+                    println!(
+                        "0x{:016x} name={} tag={} type={}",
+                        program.address,
+                        program.name.as_deref().unwrap_or("unknown"),
+                        program.tag.as_deref().unwrap_or("unknown"),
+                        program.program_type.as_deref().unwrap_or_else(|| program
+                            .program_type_value
+                            .map_or("unknown", |_| "unresolved")),
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
         Command::LinuxCheckAfinfo { image, json } => {
             let image = MemoryImage::open(image)?;
             let report = scan_linux_check_afinfo(&image)?;
@@ -2175,6 +3054,49 @@ fn main() -> Result<()> {
                         finding.handler_address,
                         finding.resolution
                     );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxCheckFops {
+            image,
+            inode,
+            max_results,
+            json,
+        } => {
+            let inode = inode.as_deref().map(parse_file_offset).transpose()?;
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_check_fops(&image, inode, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source {
+                    println!("Profile: {source}");
+                }
+                println!("Operations tables: {}", report.operations_tables_checked);
+                println!(
+                    "Function pointers checked: {}",
+                    report.function_pointers_checked
+                );
+                println!("Handler candidates: {}", report.finding_count);
+                for finding in report.findings {
+                    println!(
+                        "{} file_operations.{}=0x{:x} module={} resolution={}",
+                        finding.object,
+                        finding.member,
+                        finding.handler_address,
+                        finding.module.as_deref().unwrap_or("unknown"),
+                        finding.resolution
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
@@ -2282,6 +3204,178 @@ fn main() -> Result<()> {
                     if let Some(diagnostic) = process.diagnostic {
                         println!("PID {}: {diagnostic}", process.pid);
                     }
+                }
+            }
+        }
+        Command::LinuxGetcwd {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_getcwd(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Kernel release: {}",
+                    report.kernel_release.as_deref().unwrap_or("unknown")
+                );
+                println!(
+                    "Profile: {}",
+                    report.profile_source.as_deref().unwrap_or("unknown")
+                );
+                println!(
+                    "Resolved: {}/{}",
+                    report.resolved_count, report.candidate_count
+                );
+                println!("PID      TGID     Process              CWD");
+                for process in report.processes {
+                    println!(
+                        "{:<8} {:<8} {:<20} {}",
+                        process.pid,
+                        process.tgid,
+                        process.comm,
+                        process.cwd.as_deref().unwrap_or("<unavailable>")
+                    );
+                    if let Some(diagnostic) = process.diagnostic {
+                        println!("  {diagnostic}");
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxCpuinfo {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_cpuinfo(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Kernel release: {}",
+                    report.kernel_release.as_deref().unwrap_or("unknown")
+                );
+                println!(
+                    "Profile: {}",
+                    report.profile_source.as_deref().unwrap_or("unknown")
+                );
+                println!("Source: {}", report.source.unwrap_or("unknown"));
+                println!("Online CPUs: {}", report.online_cpu_count);
+                println!("Processor  Vendor            Model");
+                for cpu in report.cpus {
+                    println!(
+                        "{:<11} {:<17} {}",
+                        cpu.processor,
+                        cpu.vendor.as_deref().unwrap_or("<unavailable>"),
+                        cpu.model.as_deref().unwrap_or("<unavailable>")
+                    );
+                    if let Some(diagnostic) = cpu.diagnostic {
+                        println!("  {diagnostic}");
+                    }
+                }
+                if let Some(diagnostic) = report.diagnostic {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxInfoRegs {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_info_regs(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Kernel release: {}",
+                    report.kernel_release.as_deref().unwrap_or("unknown")
+                );
+                println!(
+                    "Profile: {}",
+                    report.profile_source.as_deref().unwrap_or("unknown")
+                );
+                println!("Register source: {}", report.register_source);
+                println!(
+                    "Recovered tasks: {}/{}",
+                    report.recovered_task_count, report.task_count
+                );
+                for task in report.tasks {
+                    println!(
+                        "PID {} TGID {} {} active={:?}",
+                        task.pid, task.tgid, task.comm, task.active_list_member
+                    );
+                    if let Some(stack_pointer) = task.stack_pointer {
+                        println!("  thread.sp0: 0x{stack_pointer:x}");
+                    }
+                    for (register, value) in task.registers {
+                        println!("  {register:8} 0x{value:016x}");
+                    }
+                    if let Some(diagnostic) = task.diagnostic {
+                        println!("  {diagnostic}");
+                    }
+                }
+                if let Some(diagnostic) = report.diagnostic {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxRouteCache {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_route_cache(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Kernel release: {}",
+                    report.kernel_release.as_deref().unwrap_or("unknown")
+                );
+                println!(
+                    "Profile: {}",
+                    report.profile_source.as_deref().unwrap_or("unknown")
+                );
+                println!(
+                    "Hash mask: {}",
+                    report
+                        .hash_mask
+                        .map_or_else(|| "unknown".into(), |mask| mask.to_string())
+                );
+                println!("Buckets: {}", report.bucket_count);
+                println!("Interface        Destination      Gateway");
+                for entry in report.entries {
+                    println!(
+                        "{:<16} {:<16} {}",
+                        entry.device.as_deref().unwrap_or("*"),
+                        entry.destination,
+                        entry.gateway
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
                 }
             }
         }
@@ -2456,6 +3550,87 @@ fn main() -> Result<()> {
                         module.validation,
                         module.name
                     );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxCheckModules {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_check_modules(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source {
+                    println!("Profile: {source}");
+                }
+                println!(
+                    "Active modules: {} ({})",
+                    report.active_list_status,
+                    report
+                        .active_module_count
+                        .map_or_else(|| "unknown".into(), |n| n.to_string())
+                );
+                println!(
+                    "Sysfs modules: {} ({})",
+                    report.sysfs_list_status, report.sysfs_module_count
+                );
+                println!("Sysfs-only candidates: {}", report.candidate_count);
+                for name in report.unlisted_sysfs_modules {
+                    println!("{name}");
+                }
+                if let Some(diagnostic) = report.diagnostic {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxNetfilter {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_netfilter(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source {
+                    println!("Profile: {source}");
+                }
+                println!("Network namespaces: {}", report.network_namespace_count);
+                println!("Hook registrations: {}", report.hook_count);
+                println!("Unresolved handlers: {}", report.unresolved_handler_count);
+                for hook in report.hooks {
+                    println!(
+                        "netns={} {} {} priority={} handler=0x{:x} module={} symbol={} resolution={}",
+                        hook.network_namespace_id,
+                        hook.protocol,
+                        hook.hook,
+                        hook.priority,
+                        hook.handler_address,
+                        hook.module.as_deref().unwrap_or("unknown"),
+                        hook.symbol.as_deref().unwrap_or("unknown"),
+                        hook.resolution
+                    );
+                }
+                if let Some(diagnostic) = report.diagnostic {
+                    println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
@@ -3111,6 +4286,253 @@ fn main() -> Result<()> {
                 }
             }
         }
+        Command::WindowsMemmap {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_memmap(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                println!("Processes: {}", report.process_count);
+                println!(
+                    "Pages: {} (mapped={}, captured={}, unmapped={})",
+                    report.mapping_count,
+                    report.mapped_count,
+                    report.captured_count,
+                    report.unmapped_count
+                );
+                println!(
+                    "PID      Image name       Virtual            Physical           Image offset"
+                );
+                for mapping in &report.mappings {
+                    println!(
+                        "{:<8} {:<16} 0x{:016x} {} {}",
+                        mapping.pid,
+                        mapping.process_image_name,
+                        mapping.virtual_address,
+                        mapping
+                            .physical_address
+                            .map_or_else(|| "unmapped".into(), |value| format!("0x{value:016x}")),
+                        mapping
+                            .image_file_offset
+                            .map_or_else(|| "not-captured".into(), |value| format!("0x{value:x}"))
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsVadRegexScan {
+            image,
+            pattern,
+            pid,
+            max_region_bytes,
+            context_limit,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_vad_regex(
+                &image,
+                pid,
+                &pattern,
+                max_region_bytes,
+                context_limit,
+                max_results,
+            )?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Matches: {}", report.hit_count);
+                for process in &report.processes {
+                    for hit in &process.hits {
+                        println!(
+                            "PID {} ({}) 0x{:x}: {}",
+                            process.pid, process.process_image_name, hit.virtual_address, hit.text
+                        );
+                    }
+                    if let Some(diagnostic) = &process.diagnostic {
+                        println!("PID {}: {diagnostic}", process.pid);
+                    }
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsSsdt {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_ssdt(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(base) = report.kernel_base {
+                    println!("Kernel base: 0x{base:016x}");
+                }
+                if let Some(table) = report.service_table_address {
+                    println!("KiServiceTable: 0x{table:016x}");
+                }
+                println!("Services: {}", report.service_count);
+                println!("Index    Address            Module               Symbol");
+                for entry in &report.entries {
+                    println!(
+                        "{:<8} 0x{:016x} {:<20} {}",
+                        entry.service_index,
+                        entry.address,
+                        entry.module.as_deref().unwrap_or("unknown"),
+                        entry.symbol.as_deref().unwrap_or("unknown")
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsUnloadedModules {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_unloaded_modules(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(base) = report.kernel_base {
+                    println!("Kernel base: 0x{base:016x}");
+                }
+                if let Some(count) = report.reported_count {
+                    println!("Reported count: {count}");
+                }
+                println!("Name                 Start              End                Current time");
+                for module in &report.modules {
+                    println!(
+                        "{:<20} 0x{:016x} 0x{:016x} {}",
+                        module.name, module.start_address, module.end_address, module.current_time
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsKpcrs {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_kpcrs(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(base) = report.kernel_base {
+                    println!("Kernel base: 0x{base:016x}");
+                }
+                if let Some(count) = report.reported_processor_count {
+                    println!("Processors: {count}");
+                }
+                println!("CPU      KPCR               PRCB               Current PRCB");
+                for processor in &report.processors {
+                    println!(
+                        "{:<8} 0x{:016x} 0x{:016x} {}",
+                        processor.processor_index,
+                        processor.kpcr_address,
+                        processor.prcb_address,
+                        processor.current_prcb_address.map_or_else(
+                            || "unavailable".to_string(),
+                            |address| format!("0x{address:016x}")
+                        )
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsTimers {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_timers(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Timers: {}", report.timers.len());
+                println!(
+                    "Timer table entries per CPU: {}",
+                    report.timer_table_entries_per_cpu
+                );
+                for timer in &report.timers {
+                    println!(
+                        "CPU {} timer=0x{:016x} due={} period={}ms signaled={} DPC={} routine={} owner={} symbol={}",
+                        timer.processor_index,
+                        timer.timer_address,
+                        timer.due_time_signed,
+                        timer.period_ms,
+                        timer.signaled_state,
+                        timer
+                            .dpc_address
+                            .map_or_else(|| "-".to_string(), |address| format!("0x{address:016x}")),
+                        timer
+                            .deferred_routine
+                            .map_or_else(|| "-".to_string(), |address| format!("0x{address:016x}")),
+                        timer.module.as_deref().unwrap_or("unknown"),
+                        timer.symbol.as_deref().unwrap_or("unknown"),
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsSymlinkScan {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_symlinks(&image, max_results)?;
+            emit(&report, json)?;
+        }
         Command::WindowsMalfind {
             image,
             max_results,
@@ -3216,6 +4638,35 @@ fn main() -> Result<()> {
                 }
             }
         }
+        Command::WindowsKernelModuleDump {
+            image,
+            base,
+            output,
+            json,
+        } => {
+            let base = parse_file_offset(&base)?;
+            let image = MemoryImage::open(image)?;
+            let report = dump_windows_kernel_module(&image, base, output)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Module: {}",
+                    report.module_name.as_deref().unwrap_or("<unnamed>")
+                );
+                println!("Base: 0x{:x}", report.module_base);
+                println!("Image size: {}", report.image_size);
+                println!("Bytes written: {}", report.bytes_written);
+                println!("Missing ranges: {}", report.missing_ranges.len());
+                println!("Destination: {}", report.destination.display());
+                println!("Manifest: {}", report.manifest_path.display());
+                println!("SHA-256: {}", report.sha256);
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
         Command::WindowsDriverObjects {
             image,
             max_results,
@@ -3248,6 +4699,41 @@ fn main() -> Result<()> {
                     report.scanned_pool_tags, report.pool_candidates, report.rejected_candidates
                 );
                 for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsDriverIrp {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_driver_irp(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Driver objects: {}", report.drivers_scanned);
+                println!("Dispatch handlers: {}", report.handlers.len());
+                println!(
+                    "Offset             Driver              IRP                             Address           Module / symbol"
+                );
+                for handler in &report.handlers {
+                    println!(
+                        "0x{:016x} {:<19} {:<31} 0x{:016x} {}/{}",
+                        handler.driver_object_file_offset,
+                        handler.driver_name.as_deref().unwrap_or("<unnamed>"),
+                        handler.major_function,
+                        handler.handler_address,
+                        handler.handler_module.as_deref().unwrap_or("<unknown>"),
+                        handler.handler_symbol.as_deref().unwrap_or("<unknown>")
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in &report.limitations {
                     println!("Limitation: {limitation}");
                 }
             }
@@ -3613,6 +5099,89 @@ fn main() -> Result<()> {
                 }
             }
         }
+        Command::WindowsBigPools {
+            image,
+            tags,
+            include_free,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_bigpools(&image, &tags, include_free, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(base) = report.kernel_base {
+                    println!("Kernel base: 0x{base:016x}");
+                }
+                if let Some(count) = report.reported_entry_count {
+                    println!("Reported table entries: {count}");
+                }
+                println!("Allocation           Tag  Pool type  Bytes      Status");
+                for entry in &report.entries {
+                    println!(
+                        "0x{:016x} {:<4} {:<10} 0x{:x} {}",
+                        entry.allocation_address,
+                        entry.tag,
+                        entry
+                            .pool_type
+                            .map_or_else(|| "unknown".to_string(), |value| value.to_string()),
+                        entry.number_of_bytes,
+                        entry.status
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsMbrScan {
+            image,
+            max_candidates,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_mbrs(&image, max_candidates)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Candidates: {}", report.candidates.len());
+                for candidate in &report.candidates {
+                    println!(
+                        "MBR file={} physical={} disk_signature=0x{:08x} sha256={}",
+                        candidate.mbr_file_offset.map_or_else(
+                            || "unknown".to_string(),
+                            |offset| format!("0x{offset:x}")
+                        ),
+                        candidate.mbr_physical_address.map_or_else(
+                            || "unknown".to_string(),
+                            |address| format!("0x{address:x}")
+                        ),
+                        candidate.disk_signature,
+                        candidate.mbr_sha256
+                    );
+                    for partition in &candidate.partitions {
+                        println!(
+                            "  partition={} bootable={} type=0x{:02x} ({}) start_lba={} sectors={}",
+                            partition.index,
+                            partition.bootable,
+                            partition.partition_type,
+                            partition.partition_type_name.unwrap_or("unknown"),
+                            partition.starting_lba,
+                            partition.sector_count
+                        );
+                    }
+                }
+                for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
         Command::WindowsSymbols { image, pdb, json } => {
             let image = MemoryImage::open(image)?;
             let report = inspect_windows_symbols(&image, pdb.as_deref())?;
@@ -3705,6 +5274,39 @@ fn main() -> Result<()> {
                     report.scanned_tags, report.candidate_records, report.rejected_candidates
                 );
                 for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsSvcDiff {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_svc_diff(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Matched services: {}", report.matched_service_count);
+                println!("Memory only: {}", report.memory_only.len());
+                println!("Registry only: {}", report.registry_only.len());
+                println!("Configuration mismatches: {}", report.mismatches.len());
+                for service in &report.memory_only {
+                    println!("Memory-only service: {}", service.service_name);
+                }
+                for service in &report.registry_only {
+                    println!("Registry-only service: {}", service.service_name);
+                }
+                for mismatch in &report.mismatches {
+                    println!(
+                        "Mismatch: {} fields={}",
+                        mismatch.service_name,
+                        mismatch.differing_fields.join(",")
+                    );
+                }
+                for limitation in &report.limitations {
                     println!("Limitation: {limitation}");
                 }
             }

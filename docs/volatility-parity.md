@@ -27,7 +27,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | Volatility 3 plugin | MAE status | MAE path |
 |---|---|---|
 | `windows.amcache.Amcache` | Missing | `—` |
-| `windows.bigpools.BigPools` | Missing | `—` |
+| `windows.bigpools.BigPools` | Partial (AMD64 PDB-backed `PoolBigPageTable`; one-million-entry/64 MiB bounds, x86 layouts and image comparison pending) | `windows-big-pools` |
 | `windows.callbacks.Callbacks` | Missing | `—` |
 | `windows.cmdline.CmdLine` | Partial | `windows-command-lines` |
 | `windows.crashinfo.Crashinfo` | Partial | `inspect` (dump metadata only) |
@@ -35,7 +35,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.desktops.Desktops` | Missing | `—` |
 | `windows.devicetree.DeviceTree` | Missing | `—` |
 | `windows.dlllist.DllList` | Partial | `windows-modules` |
-| `windows.driverirp.DriverIrp` | Missing | `—` |
+| `windows.driverirp.DriverIrp` | Partial (28 dispatch slots from validated Driver object pool candidates; module attribution and kernel PDB names when available; stale candidates and image comparison remain) | `windows-driver-irp` |
 | `windows.drivermodule.DriverModule` | Partial | `windows-kernel-modules` |
 | `windows.driverscan.DriverScan` | Partial | `windows-driver-objects` |
 | `windows.dumpfiles.DumpFiles` | Partial | `windows-files; files; extract-file` |
@@ -47,7 +47,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.hollowprocesses.HollowProcesses` | Missing | `—` |
 | `windows.info.Info` | Partial | `inspect; windows-symbols` |
 | `windows.joblinks.JobLinks` | Missing | `—` |
-| `windows.kpcrs.KPCRs` | Partial | `processes; windows-network` (KPCR evidence is internal, not a standalone report) |
+| `windows.kpcrs.KPCRs` | Partial (AMD64 KPCR/PRCB enumeration via `KiProcessorBlock` and matching PDB; x86 and image comparison pending) | `windows-kpcrs; analyze` |
 | `windows.ldrmodules.LdrModules` | Partial | `windows-modules` |
 | `windows.malfind.Malfind` | Partial | `windows-malfind` |
 | `windows.malware.drivermodule.DriverModule` | Partial | `windows-kernel-modules` |
@@ -56,9 +56,9 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.malware.malfind.Malfind` | Partial | `windows-malfind` |
 | `windows.malware.pebmasquerade.PebMasquerade` | Missing | `—` |
 | `windows.malware.processghosting.ProcessGhosting` | Missing | `—` |
-| `windows.malware.svcdiff.SvcDiff` | Partial | `windows-services` (no list-versus-scan diff) |
-| `windows.mbrscan.MBRScan` | Missing | `—` |
-| `windows.memmap.Memmap` | Missing | `—` |
+| `windows.malware.svcdiff.SvcDiff` | Partial (in-memory SCM versus active SYSTEM service registry; differs from Volatility's pool-scan versus active-list comparison) | `windows-svc-diff` |
+| `windows.mbrscan.MBRScan` | Partial (signature/boot-code validation, partition fields and hashes; no disassembly or boot-code dump, image comparison pending) | `windows-mbr-scan` |
+| `windows.memmap.Memmap` | Partial (physical mapping for pages inside recovered VADs; no pages outside VADs, per-process dump output, or image comparison) | `windows-memmap` |
 | `windows.modscan.ModScan` | Partial | `windows-kernel-modules` |
 | `windows.modules.Modules` | Partial | `windows-kernel-modules` |
 | `windows.mutantscan.MutantScan` | Partial | `windows-mutants` |
@@ -80,18 +80,18 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.scheduled_tasks.ScheduledTasks` | Missing | `—` |
 | `windows.sessions.Sessions` | Missing | `—` |
 | `windows.shimcachemem.ShimcacheMem` | Partial | `windows-shimcache` |
-| `windows.ssdt.SSDT` | Missing | `—` |
+| `windows.ssdt.SSDT` | Partial (native AMD64 KiServiceTable via matching PDB; no x86 or Win32k shadow table, driver PDB names, or image comparison) | `windows-ssdt` |
 | `windows.statistics.Statistics` | Missing | `—` |
 | `windows.strings.Strings` | Partial | `strings` (no process mapping) |
-| `windows.svcdiff.SvcDiff` | Missing | `—` |
+| `windows.svcdiff.SvcDiff` | Partial (in-memory SCM versus active SYSTEM service registry; differs from Volatility's pool-scan versus active-list comparison) | `windows-svc-diff` |
 | `windows.svclist.SvcList` | Partial | `windows-services` |
 | `windows.svcscan.SvcScan` | Partial | `windows-services` |
-| `windows.symlinkscan.SymlinkScan` | Missing | `—` |
-| `windows.timers.Timers` | Missing | `—` |
+| `windows.symlinkscan.SymlinkScan` | Partial | `windows_symlinkscan` |
+| `windows.timers.Timers` | Partial (AMD64 per-CPU timer tables via matching PDB, validated KPCRs, and PID 4 page tables; x86 layouts and image comparison pending) | `windows-timers` |
 | `windows.truecrypt.Passphrase` | Missing | `—` |
-| `windows.unloadedmodules.UnloadedModules` | Missing | `—` |
+| `windows.unloadedmodules.UnloadedModules` | Partial (AMD64 MmUnloadedDrivers array via matching PDB; x86 layouts and image comparison pending) | `windows-unloaded-modules` |
 | `windows.vadinfo.VadInfo` | Partial | `windows-memory-regions` |
-| `windows.vadregexscan.VadRegExScan` | Missing | `—` |
+| `windows.vadregexscan.VadRegExScan` | Partial (byte-regex scanning of fully readable supported VADs; per-region and 1 GiB image bounds, no cross-VAD matches or image comparison) | `windows-vad-regex-scan` |
 | `windows.vadwalk.VadWalk` | Partial | `windows-memory-regions` |
 | `windows.virtmap.VirtMap` | Missing | `—` |
 | `windows.windows.Windows` | Missing | `—` |
@@ -124,8 +124,8 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.skeleton_key_check` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.suspended_threads` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.suspicious_threads` | Missing (Volatility dependency unavailable in inventory host) | `—` |
-| `windows.thrdscan` | Missing (Volatility dependency unavailable in inventory host) | `—` |
-| `windows.threads` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.thrdscan` | Partial (Windows 7 SP1 x64 and XP SP3 x86 pool-tag scans plus PDB-derived AMD64 ETHREAD lists; broader builds and image comparison are pending) | `windows-threads` |
+| `windows.threads` | Partial (PDB-derived AMD64 process thread-list traversal plus Windows 7 SP1 x64 and XP SP3 x86 pool scans; broader builds and image comparison are pending) | `windows-threads` |
 | `windows.unhooked_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.vadyarascan` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.verinfo` | Missing (Volatility dependency unavailable in inventory host) | `—` |
@@ -140,9 +140,9 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.check_afinfo.Check_afinfo` | Partial (modern x86_64 seq_operations globals; no old afinfo layouts, module lookup, or image comparison) | `linux-check-afinfo` |
 | `linux.check_creds.Check_creds` | Partial (active-task shared credential pointers; no image comparison) | `linux-check-creds` |
 | `linux.check_idt.Check_idt` | Partial (x86_64 IDT handler decoding and exact core-symbol matches; no module lookup or image comparison) | `linux-check-idt` |
-| `linux.check_modules.Check_modules` | Missing | `—` |
+| `linux.check_modules.Check_modules` | Partial (x86_64 module_kset walk with Volatility's kobject reference-count threshold, compared by name with a complete active module list; image comparison pending) | `linux-check-modules` |
 | `linux.check_syscall.Check_syscall` | Partial (x86_64 syscall table handlers and exact core-symbol matches; no module lookup or image comparison) | `linux-check-syscall` |
-| `linux.ebpf.EBPF` | Missing | `—` |
+| `linux.ebpf.EBPF` | Partial (x86_64 prog_idr XArray and profile-described program names, tags, and types; image comparison pending) | `linux-ebpf` |
 | `linux.elfs.Elfs` | Partial (per-process VMA start ELF ident; no program-header validation, dump, or image comparison) | `linux-elfs` |
 | `linux.envars.Envars` | Partial | `linux-process-memory` |
 | `linux.graphics.fbdev.Fbdev` | Missing | `—` |
@@ -153,27 +153,27 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.kallsyms.Kallsyms` | Partial (core symbols only; no module/BPF/ftrace symbols or image comparison) | `linux-kallsyms` |
 | `linux.keyboard_notifiers.Keyboard_notifiers` | Partial (x86_64 atomic notifier chain walk and exact core-symbol matches; no module lookup or image comparison) | `linux-keyboard-notifiers` |
 | `linux.kmsg.Kmsg` | Partial | `linux-dmesg` |
-| `linux.kthreads.Kthreads` | Partial (x86_64; handler addresses only; no module/symbol lookup or image comparison) | `linux-kthreads` |
+| `linux.kthreads.Kthreads` | Partial (x86_64 exact core/module symbol matches and validated module-range attribution; symbol scans capped at 4,096 entries, function-interior resolution and image comparison pending) | `linux-kthreads` |
 | `linux.library_list.LibraryList` | Partial (ELF dynamic-table/link_map traversal; no image comparison) | `linux-library-list` |
 | `linux.lsmod.Lsmod` | Partial | `linux-modules` |
 | `linux.lsof.Lsof` | Partial | `linux-files` |
 | `linux.malfind.Malfind` | Partial (RWX, anonymous RX, and first executable dirty page; no disassembly/dump or image comparison) | `linux-malfind` |
 | `linux.malware.check_afinfo.Check_afinfo` | Partial (modern x86_64 seq_operations globals; no old afinfo layouts, module lookup, or image comparison) | `linux-check-afinfo` |
-| `linux.malware.check_creds.Check_creds` | Missing | `—` |
+| `linux.malware.check_creds.Check_creds` | Partial (active-task shared credential pointers; no image comparison) | `linux-check-creds` |
 | `linux.malware.check_idt.Check_idt` | Partial (x86_64 IDT handler decoding and exact core-symbol matches; no module lookup or image comparison) | `linux-check-idt` |
-| `linux.malware.check_modules.Check_modules` | Partial | `linux-modules` (active-list cross-check; not sysfs comparison) |
+| `linux.malware.check_modules.Check_modules` | Partial (x86_64 module_kset walk with Volatility's kobject reference-count threshold, compared by name with a complete active module list; image comparison pending) | `linux-check-modules` |
 | `linux.malware.check_syscall.Check_syscall` | Partial (x86_64 syscall table handlers and exact core-symbol matches; no module lookup or image comparison) | `linux-check-syscall` |
 | `linux.malware.hidden_modules.Hidden_modules` | Partial (validated candidates absent from the active list; Volatility module-allocation bounds/alignment and image comparison are pending) | `linux-hidden-modules` |
 | `linux.malware.keyboard_notifiers.Keyboard_notifiers` | Partial (x86_64 atomic notifier chain walk and exact core-symbol matches; no module lookup or image comparison) | `linux-keyboard-notifiers` |
 | `linux.malware.malfind.Malfind` | Partial (RWX, anonymous RX, and first executable dirty page; no disassembly/dump or image comparison) | `linux-malfind` |
 | `linux.malware.modxview.Modxview` | Partial | `linux-modules` (active-list cross-check; not kallsyms cross-view) |
-| `linux.malware.netfilter.Netfilter` | Missing | `—` |
-| `linux.malware.process_spoofing.ProcessSpoofing` | Missing | `—` |
-| `linux.malware.tty_check.Tty_Check` | Missing | `—` |
+| `linux.malware.netfilter.Netfilter` | Partial (modern x86_64 IPv4/IPv6 per-network-namespace hook arrays; older layouts, ARP, bridge, DECnet, NETDEV hooks, and image comparison are pending) | `linux-netfilter` |
+| `linux.malware.process_spoofing.ProcessSpoofing` | Partial (exact-profile executable path, argv[0], and comm comparisons for active leaders; mount namespace path semantics and image comparison pending) | `linux-process-spoofing` |
+| `linux.malware.tty_check.Tty_Check` | Partial (enumerates configured TTYs and reports `receive_buf`, driver/module attribution, and exact core/module symbol matches; module symbols require profile-described kallsyms and are capped at 4,096 entries per module; x86 layouts and image comparison pending) | `linux-check-tty` |
 | `linux.module_extract.ModuleExtract` | Missing | `—` |
 | `linux.modxview.Modxview` | Partial | `linux-modules` (active-list cross-check; not kallsyms cross-view) |
 | `linux.mountinfo.MountInfo` | Partial | `linux-find-files` |
-| `linux.netfilter.Netfilter` | Partial | `linux-tcp; linux-udp (no netfilter table scan)` |
+| `linux.netfilter.Netfilter` | Partial (modern x86_64 IPv4/IPv6 per-network-namespace hook arrays; older layouts, ARP, bridge, DECnet, NETDEV hooks, and image comparison are pending) | `linux-netfilter` |
 | `linux.pagecache.Files` | Partial | `linux-page-cache; linux-export-cached-file` |
 | `linux.pagecache.InodePages` | Partial | `linux-page-cache` |
 | `linux.pagecache.RecoverFs` | Missing | `—` |
@@ -187,10 +187,10 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.ptrace.Ptrace` | Partial (profile-described task relationships; no image comparison) | `linux-ptrace` |
 | `linux.sockscan.Sockscan` | Partial | `linux-tcp; linux-udp; linux-unix-sockets` |
 | `linux.sockstat.Sockstat` | Partial | `linux-tcp; linux-udp; linux-unix-sockets` |
-| `linux.tracing.ftrace.CheckFtrace` | Missing | `—` |
-| `linux.tracing.perf_events.PerfEvents` | Missing | `—` |
-| `linux.tracing.tracepoints.CheckTracepoints` | Missing | `—` |
-| `linux.tty_check.tty_check` | Missing | `—` |
+| `linux.tracing.ftrace.CheckFtrace` | Partial (x86_64 ftrace operations, function-filter hashes, callback/module attribution; image comparison pending) | `linux-ftrace` |
+| `linux.tracing.perf_events.PerfEvents` | Partial (x86_64 profile-described per-task perf-event lists and BPF program names; image comparison pending) | `linux-perf-events` |
+| `linux.tracing.tracepoints.CheckTracepoints` | Partial (x86_64 exact-profile tracepoint section and attached probe callbacks; callback symbol names and image comparison pending) | `linux-tracepoints` |
+| `linux.tty_check.tty_check` | Partial (deprecated alias of the malware plugin; MAE reports configured TTY callbacks and exact core/module symbol matches, with x86 layouts and image comparison pending) | `linux-check-tty` |
 | `linux.vmaregexscan.VmaRegExScan` | Partial (Rust regex syntax; 64 MiB per-VMA scan cap; no image comparison) | `linux-vma-regex-scan` |
 | `linux.vmcoreinfo.VMCoreInfo` | Partial (validated ELF-note scan; file offsets, no image comparison) | `linux-vmcoreinfo` |
 | `linux.vmayarascan` | Missing (Volatility dependency unavailable in inventory host) | `—` |
@@ -291,14 +291,14 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `malware/psxview.PsXview` | Partial | `processes (not cross-view comparison)` |
 | `malware/servicediff.ServiceDiff` | Missing | `—` |
 | `malware/svcscan.SvcScan` | Partial | `windows-services` |
-| `malware/threads.Threads` | Missing | `—` |
+| `malware/threads.Threads` | Partial (Windows 7 SP1 x64 and XP SP3 x86 pool-tag scans plus PDB-derived AMD64 ETHREAD lists; broader builds and image comparison are pending) | `windows-threads` |
 | `malware/timers.Timers` | Missing | `—` |
 | `mbrparser.MBRParser` | Missing | `—` |
 | `mftparser.MFTParser` | Missing | `—` |
-| `moddump.ModDump` | Missing | `—` |
+| `moddump.ModDump` | Partial (AMD64 loaded kernel module virtual image export with zero-filled unreadable pages and a missing-range manifest; no PE disk-layout reconstruction, XP x86 support, or image comparison) | `windows-kernel-module-dump` |
 | `modscan.ModScan` | Partial | `windows-kernel-modules` |
 | `modscan.ThrdScan` | Missing | `—` |
-| `modules.Modules` | Partial | `windows-kernel-modules` |
+| `modules.Modules` | Partial (loaded list through `windows-kernel-modules`; AMD64 unloaded-driver ring through `windows-unloaded-modules`; x86 unloaded-driver layouts and image comparison pending) | `windows-kernel-modules; windows-unloaded-modules` |
 | `modules.UnloadedModules` | Missing | `—` |
 | `multiscan.MultiScan` | Missing | `—` |
 | `netscan.Netscan` | Partial | `windows-network` |
@@ -327,20 +327,20 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `registry/userassist.UserAssist` | Partial | `windows-user-assist` |
 | `sockets.Sockets` | Partial | `windows-network` |
 | `sockscan.SockScan` | Missing | `—` |
-| `ssdt.SSDT` | Missing | `—` |
+| `ssdt.SSDT` | Partial (native AMD64 KiServiceTable via matching PDB; Volatility 2 x86 and shadow/descriptor-table discovery, driver PDB names, and image comparison pending) | `windows-ssdt` |
 | `strings.Strings` | Partial | `strings (no process mapping)` |
 | `taskmods.DllList` | Partial | `windows-modules` |
 | `taskmods.MemDump` | Partial | `read-process-memory (bounded read only)` |
-| `taskmods.MemMap` | Partial | `windows-memory-regions` |
+| `taskmods.MemMap` | Partial (physical mapping for pages inside recovered VADs; no pages outside VADs, per-process dump output, or image comparison) | `windows-memmap` |
 | `taskmods.PSList` | Partial | `processes` |
 | `tcaudit.TrueCryptMaster` | Missing | `—` |
 | `tcaudit.TrueCryptPassphrase` | Missing | `—` |
 | `tcaudit.TrueCryptSummary` | Missing | `—` |
 | `timeliner.TimeLiner` | Missing | `—` |
 | `vadinfo.VADDump` | Missing | `—` |
-| `vadinfo.VADInfo` | Missing | `—` |
-| `vadinfo.VADTree` | Missing | `—` |
-| `vadinfo.VADWalk` | Missing | `—` |
+| `vadinfo.VADInfo` | Partial (Windows 7/XP fixed layouts and supported PDB-derived AMD64 VAD structures; broader legacy layouts and image comparison pending) | `windows-memory-regions` |
+| `vadinfo.VADTree` | Partial (process VAD ranges are enumerated, but the tree visualization and Volatility-specific node details are not reproduced) | `windows-memory-regions` |
+| `vadinfo.VADWalk` | Partial (supported Windows VAD layouts; no full Volatility output parity or image comparison) | `windows-memory-regions` |
 | `vboxinfo.QemuInfo` | Missing | `—` |
 | `vboxinfo.VBoxInfo` | Missing | `—` |
 | `verinfo.VerInfo` | Missing | `—` |
@@ -353,40 +353,40 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | Volatility 2 command class | MAE status | MAE path |
 |---|---|---|
 | `linux/apihooks.linux_apihooks` | Missing | `—` |
-| `linux/arp.linux_arp` | Missing | `—` |
-| `linux/aslr_shift.linux_aslr_shift` | Missing | `—` |
+| `linux/arp.linux_arp` | Partial (x86_64 exact-profile IPv4/IPv6 neighbor hash-table traversal with device and MAC fields; legacy array and linked table heads supported; image comparison pending) | `linux-arp` |
+| `linux/aslr_shift.linux_aslr_shift` | Partial (validated x86_64 init_task virtual/physical shifts relative to the conventional 0xffffffff80000000 link base; 32-bit layouts and image comparison pending) | `linux-aslr-shift` |
 | `linux/banner.linux_banner` | Partial | `linux-banner` |
 | `linux/bash.linux_bash` | Partial | `linux-bash-history` |
 | `linux/bash_hash.linux_bash_hash` | Partial | `linux-bash-hash` |
 | `linux/check_afinfo.linux_check_afinfo` | Partial (modern x86_64 seq_operations globals; no old afinfo layouts, module lookup, or image comparison) | `linux-check-afinfo` |
 | `linux/check_creds.linux_check_creds` | Partial (active-task shared credential pointers; no image comparison) | `linux-check-creds` |
 | `linux/check_evt_arm.linux_check_evt_arm` | Missing | `—` |
-| `linux/check_fops.linux_check_fop` | Missing | `—` |
+| `linux/check_fops.linux_check_fop` | Partial (x86_64 open-file and mounted-inode file_operations handlers compared with kernel text and validated module ranges; procfs walks, kernel slab file-cache scanning, and image comparison pending) | `linux-check-fops` |
 | `linux/check_idt.linux_check_idt` | Partial (x86_64 IDT handler decoding and exact core-symbol matches; no module lookup or image comparison) | `linux-check-idt` |
 | `linux/check_inline_kernel.linux_check_inline_kernel` | Missing | `—` |
-| `linux/check_modules.linux_check_modules` | Partial | `linux-modules (not sysfs comparison)` |
+| `linux/check_modules.linux_check_modules` | Partial (x86_64 module_kset walk with Volatility's kobject reference-count threshold, compared by name with a complete active module list; image comparison pending) | `linux-check-modules` |
 | `linux/check_syscall.linux_check_syscall` | Partial (x86_64 syscall table handlers and exact core-symbol matches; no module lookup or image comparison) | `linux-check-syscall` |
 | `linux/check_syscall_arm.linux_check_syscall_arm` | Missing | `—` |
-| `linux/cpuinfo.linux_cpuinfo` | Missing | `—` |
+| `linux/cpuinfo.linux_cpuinfo` | Partial (x86_64 exact-profile online CPU bitmap and cpuinfo_x86 vendor/model fields; per-CPU path or boot_cpu_data fallback; image comparison pending) | `linux-cpuinfo` |
 | `linux/dentry_cache.linux_dentry_cache` | Missing | `—` |
 | `linux/dmesg.linux_dmesg` | Partial | `linux-dmesg` |
-| `linux/dump_map.linux_dump_map` | Missing | `—` |
-| `linux/elfs.linux_elfs` | Partial | `files (not per-process mapped ELF enumeration)` |
+| `linux/dump_map.linux_dump_map` | Partial (exports one selected, fully readable VMA up to 256 MiB; incomplete maps, zero-filled missing pages, automatic per-process dump sets, and image comparison are not implemented) | `linux-dump-map` |
+| `linux/elfs.linux_elfs` | Partial (valid ELF identification headers at per-process VMA starts; no program-header validation, mapped-file dump, or image comparison) | `linux-elfs` |
 | `linux/enumerate_files.linux_enumerate_files` | Partial | `linux-find-files` |
 | `linux/find_file.linux_find_file` | Partial | `linux-find-files` |
-| `linux/getcwd.linux_getcwd` | Missing | `—` |
+| `linux/getcwd.linux_getcwd` | Partial (x86_64 exact-profile `task_struct.fs` and `fs_struct.pwd` paths for recovered task candidates; image comparison pending) | `linux-getcwd` |
 | `linux/hidden_modules.linux_hidden_modules` | Partial (validated candidates absent from the active list; Volatility module-allocation bounds/alignment and image comparison are pending) | `linux-hidden-modules` |
 | `linux/ifconfig.linux_ifconfig` | Partial (x86_64 ISF path; no image comparison yet) | `linux-network-interfaces` |
-| `linux/info_regs.linux_info_regs` | Missing | `—` |
+| `linux/info_regs.linux_info_regs` | Partial (x86_64 saved context-switch register slots read below profile-described `thread_struct.sp0`; x86 layout and image comparison pending) | `linux-info-regs` |
 | `linux/iomem.linux_iomem` | Partial (x86_64 only; i386 layout is unsupported) | `linux-iomem` |
 | `linux/kernel_opened_files.linux_kernel_opened_files` | Missing | `—` |
 | `linux/keyboard_notifiers.linux_keyboard_notifiers` | Partial (x86_64 atomic notifier chain walk and exact core-symbol matches; no module lookup or image comparison) | `linux-keyboard-notifiers` |
 | `linux/ld_env.linux_dynamic_env` | Missing | `—` |
-| `linux/ldrmodules.linux_ldrmodules` | Missing | `—` |
+| `linux/ldrmodules.linux_ldrmodules` | Partial (x86/x86_64 ELF-at-VMA-start view compared with dynamic-loader link_map by process/load address; image comparison pending) | `linux-ldr-modules` |
 | `linux/libc_env.linux_bash_env` | Missing | `—` |
-| `linux/library_list.linux_library_list` | Missing | `—` |
+| `linux/library_list.linux_library_list` | Partial (ELF dynamic tables and loader link_map traversal through process page tables; Volatility 2 row parity and image comparison pending) | `linux-library-list` |
 | `linux/librarydump.linux_librarydump` | Missing | `—` |
-| `linux/lime.LiMEInfo` | Missing | `—` |
+| `linux/lime.LiMEInfo` | Implemented, parity pending | `linux-lime-info; mae_linux_lime_info` |
 | `linux/linux_strings.linux_strings` | Missing | `—` |
 | `linux/linux_truecrypt.linux_truecrypt_passphrase` | Missing | `—` |
 | `linux/linux_volshell.linux_volshell` | Missing | `—` |
@@ -398,31 +398,31 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/malfind.linux_malfind` | Partial (RWX, anonymous RX, and first executable dirty page; no disassembly/dump or image comparison) | `linux-malfind` |
 | `linux/mount.linux_mount` | Partial | `linux-find-files (mount-related paths)` |
 | `linux/mount_cache.linux_mount_cache` | Missing | `—` |
-| `linux/netfilter.linux_netfilter` | Missing | `—` |
+| `linux/netfilter.linux_netfilter` | Partial (modern x86_64 IPv4/IPv6 per-network-namespace hook arrays; older layouts, ARP, bridge, DECnet, NETDEV hooks, and image comparison are pending) | `linux-netfilter` |
 | `linux/netscan.linux_netscan` | Partial | `linux-tcp; linux-udp` |
 | `linux/netstat.linux_netstat` | Partial | `linux-tcp; linux-udp; linux-unix-sockets` |
 | `linux/pidhashtable.linux_pidhashtable` | Partial (XArray-backed initial PID namespace enumeration; no legacy pid_hash/radix-tree path or image comparison) | `linux-pid-hash-table` |
 | `linux/pkt_queues.linux_pkt_queues` | Missing | `—` |
 | `linux/plthook.linux_plthook` | Missing | `—` |
 | `linux/proc_maps.linux_proc_maps` | Partial | `linux-memory-regions` |
-| `linux/proc_maps_rb.linux_proc_maps_rb` | Missing | `—` |
+| `linux/proc_maps_rb.linux_proc_maps_rb` | Partial (profile-described VMA red-black tree traversal; same rows are exposed through `linux-memory-regions`, without a separate Volatility-compatible command or image comparison) | `linux-memory-regions` |
 | `linux/procdump.linux_procdump` | Missing | `—` |
 | `linux/process_hollow.linux_process_hollow` | Missing | `—` |
 | `linux/psaux.linux_psaux` | Partial | `linux-process-memory` |
 | `linux/psenv.linux_psenv` | Partial | `linux-process-memory` |
-| `linux/pslist.linux_memmap` | Missing | `—` |
+| `linux/pslist.linux_memmap` | Partial (VMA virtual addresses resolved to physical leaf mappings with capture-byte availability; no page-content export or image comparison) | `linux-memmap` |
 | `linux/pslist.linux_pslist` | Partial | `linux-processes` |
 | `linux/pslist_cache.linux_pslist_cache` | Missing | `—` |
 | `linux/psscan.linux_psscan` | Partial | `linux-processes` |
 | `linux/pstree.linux_pstree` | Partial | `linux-pstree` (process leaders; Volatility 2 credential columns and full task tree semantics are not all present) |
-| `linux/psxview.linux_psxview` | Missing | `—` |
+| `linux/psxview.linux_psxview` | Partial (physical task candidates compared with the active task list and initial PID namespace XArray IDR; other Volatility views, legacy IDR layouts, nested namespaces, and image comparison are pending) | `linux-psxview` |
 | `linux/recover_filesystem.linux_recover_filesystem` | Missing | `—` |
-| `linux/route_cache.linux_route_cache` | Missing | `—` |
+| `linux/route_cache.linux_route_cache` | Partial (legacy x86_64 `rt_hash_mask`/`rt_hash_table` IPv4 route-chain traversal; unsupported when symbols are absent, including modern kernels after route-cache removal; image comparison pending) | `linux-route-cache` |
 | `linux/sk_buff_cache.linux_sk_buff_cache` | Missing | `—` |
 | `linux/slab_info.linux_slabinfo` | Missing | `—` |
-| `linux/threads.linux_threads` | Missing | `—` |
+| `linux/threads.linux_threads` | Partial (profile-validated task scan including process threads; output does not match all Volatility fields or layouts) | `linux-processes` |
 | `linux/tmpfs.linux_tmpfs` | Missing | `—` |
-| `linux/tty_check.linux_check_tty` | Missing | `—` |
+| `linux/tty_check.linux_check_tty` | Partial (x86_64 ISF tty driver/line-discipline callbacks compared with exact core/module symbols and validated module ranges; exact module symbol lookup requires profile-described kallsyms and is capped at 4,096 symbols per module; image comparison pending) | `linux-check-tty` |
 | `linux/vma_cache.linux_vma_cache` | Missing | `—` |
 
 ### Mac (77 command classes)

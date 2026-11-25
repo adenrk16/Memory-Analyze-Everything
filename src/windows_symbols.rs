@@ -20,6 +20,7 @@ const DBI_STREAM_INDEX: u16 = 3;
 const S_PUB32: u16 = 0x110e;
 const GSI_HEADER_VERSION: u32 = 0xf12f_091a;
 const MAX_PUBLIC_SYMBOL_ADDRESS_ENTRIES: usize = 2_000_000;
+const MAX_PDB_FUNCTION_SYMBOLS_SCANNED: usize = 5_000_000;
 
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
 pub struct WindowsCodeViewRecord {
@@ -1451,6 +1452,65 @@ fn find_data_symbol_rva<'a, S: std::io::Read + std::io::Seek + std::fmt::Debug +
         return find_public_symbol_rva(pdb, requested_name);
     }
     Ok(None)
+}
+
+/// Resolve one global data/public symbol RVA from an already image-matched PDB.
+pub fn read_windows_pdb_symbol_rva(path: &Path, requested_name: &str) -> Result<Option<u32>> {
+    let file = File::open(path).with_context(|| format!("cannot open PDB {}", path.display()))?;
+    let mut pdb =
+        PDB::open(file).with_context(|| format!("cannot parse PDB {}", path.display()))?;
+    find_data_symbol_rva(&mut pdb, requested_name)
+}
+
+/// Build a bounded exact-address index of public code and global procedures
+/// from an image-matched PDB.
+pub fn read_windows_pdb_function_names(
+    path: &Path,
+    requested_rvas: &[u32],
+) -> Result<(std::collections::HashMap<u32, String>, bool)> {
+    let file = File::open(path).with_context(|| format!("cannot open PDB {}", path.display()))?;
+    let mut pdb =
+        PDB::open(file).with_context(|| format!("cannot parse PDB {}", path.display()))?;
+    let address_map = pdb.address_map().context("cannot read PDB address map")?;
+    let symbols = pdb
+        .global_symbols()
+        .context("cannot read PDB global symbols")?;
+    let mut iterator = symbols.iter();
+    let requested = requested_rvas
+        .iter()
+        .copied()
+        .collect::<std::collections::HashSet<_>>();
+    let mut functions = std::collections::HashMap::new();
+    let mut scanned = 0usize;
+    while scanned < MAX_PDB_FUNCTION_SYMBOLS_SCANNED
+        && functions.len() < requested.len()
+        && let Some(symbol) = iterator.next()?
+    {
+        scanned += 1;
+        let Ok(data) = symbol.parse() else {
+            continue;
+        };
+        let symbol = match data {
+            SymbolData::Public(data) if data.code || data.function => {
+                Some((data.name.to_string().into_owned(), data.offset))
+            }
+            SymbolData::Procedure(data) if data.global => {
+                Some((data.name.to_string().into_owned(), data.offset))
+            }
+            _ => None,
+        };
+        let Some((name, offset)) = symbol.filter(|(name, _)| !name.is_empty()) else {
+            continue;
+        };
+        if let Some(rva) = offset.to_rva(&address_map)
+            && requested.contains(&rva.0)
+        {
+            functions.entry(rva.0).or_insert(name);
+        }
+    }
+    let truncated =
+        scanned == MAX_PDB_FUNCTION_SYMBOLS_SCANNED && functions.len() < requested.len();
+    Ok((functions, truncated))
 }
 
 /// Resolve a public symbol through the PDB public address map. `pdb`'s public

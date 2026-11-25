@@ -22,6 +22,7 @@ const MAX_PATH_BYTES: usize = 4096;
 pub struct LinuxFileDescriptor {
     pub fd: u32,
     pub file_object: u64,
+    pub file_operations: Option<u64>,
     pub socket_kernel_address: Option<u64>,
     pub object_file_offset: Option<u64>,
     pub path: Option<String>,
@@ -78,6 +79,7 @@ struct FileLayout {
     fdtable_max_fds: usize,
     fdtable_fd: usize,
     file_size: usize,
+    file_operations: Option<usize>,
     file_private_data: Option<usize>,
     socket_size: Option<usize>,
     socket_sk: Option<usize>,
@@ -474,6 +476,10 @@ fn scan_process_files(
         result.descriptors.push(LinuxFileDescriptor {
             fd: fd as u32,
             file_object: file,
+            file_operations: layout
+                .file_operations
+                .and_then(|offset| read_pointer(&file_bytes, offset, layout.pointer_width))
+                .filter(|pointer| *pointer != 0),
             socket_kernel_address,
             object_file_offset: image.page_frame_to_file_offset(file_offset),
             path_status: if path.as_deref().is_some_and(|path| {
@@ -548,6 +554,7 @@ fn parse_file_layout(profile: &LinuxProfile) -> Option<FileLayout> {
         fdtable_max_fds: get("fdtable", "max_fds")?,
         fdtable_fd: get("fdtable", "fd")?,
         file_size,
+        file_operations: get("file", "f_op"),
         file_private_data: get("file", "private_data"),
         socket_size: size("socket"),
         socket_sk: get("socket", "sk"),
@@ -612,6 +619,11 @@ fn parse_file_layout(profile: &LinuxProfile) -> Option<FileLayout> {
                 .checked_add(pointer_width)
                 .is_none_or(|end| end > file_size)
         })
+        || layout.file_operations.is_some_and(|offset| {
+            offset
+                .checked_add(pointer_width)
+                .is_none_or(|end| end > file_size)
+        })
         || [layout.file_flags, layout.file_mode]
             .into_iter()
             .flatten()
@@ -652,6 +664,118 @@ fn parse_file_layout(profile: &LinuxProfile) -> Option<FileLayout> {
                     .checked_add(pointer_width)
                     .is_none_or(|end| end > size)
             })
+    {
+        return None;
+    }
+    Some(layout)
+}
+
+/// Recover the kernel path for a profile-described `struct file` pointer.
+/// This is shared by focused extractors such as Linux executable-name checks.
+pub(crate) fn recover_file_path_from_address(
+    image: &MemoryImage,
+    file_address: u64,
+    direct_map_base: u64,
+    profile: &LinuxProfile,
+) -> Option<String> {
+    let layout = parse_file_layout(profile)?;
+    let file_physical = file_address.checked_sub(direct_map_base)?;
+    let file = image
+        .read_page_frame_range(file_physical, layout.file_size)
+        .ok()?;
+    let dentry = read_pointer(&file, layout.file_dentry?, layout.pointer_width)?;
+    if dentry == 0 {
+        return None;
+    }
+    let mount = layout
+        .file_mount
+        .and_then(|offset| read_pointer(&file, offset, layout.pointer_width))
+        .filter(|address| *address != 0);
+    read_dentry_path(image, dentry, mount, &layout, direct_map_base).0
+}
+
+/// Reconstruct a profile-described `struct path` from its dentry and vfsmount pointers.
+pub(crate) fn recover_path_components(
+    image: &MemoryImage,
+    dentry: u64,
+    mount: u64,
+    direct_map_base: u64,
+    profile: &LinuxProfile,
+) -> Option<String> {
+    let layout = parse_mount_path_layout(profile)?;
+    read_dentry_path(image, dentry, Some(mount), &layout, direct_map_base).0
+}
+
+fn parse_mount_path_layout(profile: &LinuxProfile) -> Option<FileLayout> {
+    let get = |structure: &str, member: &str| {
+        profile
+            .isf
+            .as_ref()
+            .and_then(|isf| isf_member_offset(isf, structure, member))
+            .or_else(|| dwarf_member_offset(&profile.dwarf, structure, member))
+    };
+    let size = |structure: &str| {
+        profile
+            .isf
+            .as_ref()
+            .and_then(|isf| isf_structure_size(isf, structure))
+            .or_else(|| dwarf_structure_size(&profile.dwarf, structure))
+    };
+    let pointer_width = profile
+        .isf
+        .as_ref()
+        .and_then(crate::linux_processes::isf_pointer_width)
+        .or_else(|| parse_task_layout_from_profile(profile).map(|layout| layout.pointer_width))?;
+    let qstr = get("dentry", "d_name")?;
+    let layout = FileLayout {
+        pointer_width,
+        task_mm: 0,
+        task_files: 0,
+        files_size: 0,
+        files_fdt: None,
+        files_fdtab: None,
+        fdtable_size: 0,
+        fdtable_max_fds: 0,
+        fdtable_fd: 0,
+        file_size: 0,
+        file_operations: None,
+        file_private_data: None,
+        socket_size: None,
+        socket_sk: None,
+        file_mount: None,
+        file_dentry: None,
+        file_flags: None,
+        file_mode: None,
+        file_position: None,
+        dentry_size: size("dentry"),
+        dentry_parent: get("dentry", "d_parent"),
+        dentry_inode: None,
+        dentry_name_len: get("qstr", "len").and_then(|offset| qstr.checked_add(offset)),
+        dentry_name: get("qstr", "name").and_then(|offset| qstr.checked_add(offset)),
+        mount_size: size("vfsmount"),
+        mount_parent: get("vfsmount", "mnt_parent"),
+        mount_mountpoint: get("vfsmount", "mnt_mountpoint"),
+        mount_root: get("vfsmount", "mnt_root"),
+        mount_container_size: size("mount"),
+        mount_container_vfsmount: get("mount", "mnt"),
+        mount_container_parent: get("mount", "mnt_parent"),
+        mount_container_mountpoint: get("mount", "mnt_mountpoint"),
+        inode_size: None,
+        inode_number: None,
+        inode_mode: None,
+    };
+    if !matches!(pointer_width, 4 | 8)
+        || layout.dentry_size.is_none()
+        || layout.dentry_parent.is_none()
+        || layout.dentry_name_len.is_none()
+        || layout.dentry_name.is_none()
+        || layout.mount_size.is_none()
+        || layout.mount_root.is_none()
+        || (layout.mount_parent.is_none() || layout.mount_mountpoint.is_none())
+            && (layout.mount_container_size.is_none()
+                || layout.mount_container_vfsmount.is_none()
+                || layout.mount_container_parent.is_none()
+                || layout.mount_container_mountpoint.is_none())
     {
         return None;
     }

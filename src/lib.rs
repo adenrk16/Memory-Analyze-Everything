@@ -2,33 +2,51 @@ pub mod analysis;
 pub mod extractors;
 pub mod file_artifacts;
 pub mod image;
+pub mod linux_arp;
+pub mod linux_aslr_shift;
 pub mod linux_banner;
 pub mod linux_bash_history;
 pub mod linux_boottime;
 pub mod linux_check_afinfo;
 pub mod linux_check_creds;
+pub mod linux_check_fops;
 pub mod linux_check_idt;
+pub mod linux_check_modules;
 pub mod linux_check_syscall;
+pub mod linux_check_tty;
+pub mod linux_cpuinfo;
 pub mod linux_credentials;
 pub mod linux_dmesg;
+pub mod linux_ebpf;
 pub mod linux_elfs;
 pub mod linux_file_descriptors;
 pub mod linux_find_file;
+pub mod linux_ftrace;
+pub mod linux_getcwd;
 pub mod linux_hidden_modules;
+pub mod linux_info_regs;
 pub mod linux_iomem;
 pub mod linux_kallsyms;
 pub mod linux_keyboard_notifiers;
 pub mod linux_kthreads;
+pub mod linux_ldrmodules;
+pub mod linux_lime_info;
 pub mod linux_malfind;
 pub mod linux_memory_regions;
 pub mod linux_modules;
+pub mod linux_netfilter;
 pub mod linux_network;
 pub mod linux_network_interfaces;
 pub mod linux_page_cache;
+pub mod linux_perf_events;
 pub mod linux_pidhashtable;
 pub mod linux_process_memory;
+pub mod linux_process_spoofing;
 pub mod linux_processes;
+pub mod linux_psxview;
 pub mod linux_ptrace;
+pub mod linux_route_cache;
+pub mod linux_tracepoints;
 pub mod linux_unix_sockets;
 pub mod linux_vmcoreinfo;
 pub mod macos_dmesg;
@@ -47,16 +65,21 @@ pub mod search;
 pub mod strings;
 pub mod windows_atoms;
 pub mod windows_auditpol;
+pub mod windows_bigpools;
 pub mod windows_command_history;
 pub mod windows_command_lines;
 pub mod windows_consoles;
+pub mod windows_driver_irp;
 pub mod windows_driver_objects;
 pub mod windows_envars;
 pub mod windows_files;
 pub mod windows_handles;
 pub mod windows_iehistory;
 pub mod windows_kernel_modules;
+pub mod windows_kpcrs;
 pub mod windows_malfind;
+pub mod windows_mbrscan;
+pub mod windows_memmap;
 pub mod windows_memory_regions;
 pub mod windows_modules;
 pub mod windows_mutants;
@@ -71,9 +94,15 @@ pub mod windows_shimcache;
 pub mod windows_shimcache_mem;
 pub mod windows_shutdown_time;
 pub mod windows_sids;
+pub mod windows_ssdt;
+pub mod windows_svc_diff;
 pub mod windows_symbols;
+pub mod windows_symlinkscan;
 pub mod windows_threads;
+pub mod windows_timers;
+pub mod windows_unloaded_modules;
 pub mod windows_userassist;
+pub mod windows_vad_regex_scan;
 pub mod windows_x86_paging;
 pub mod x86_paging;
 
@@ -83,6 +112,8 @@ pub use file_artifacts::{
     scan_file_artifacts,
 };
 pub use image::{ImageFormat, MemoryImage, inspect_image};
+pub use linux_arp::{LinuxArpResult, scan_linux_arp};
+pub use linux_aslr_shift::{LinuxAslrShiftResult, scan_linux_aslr_shift};
 pub use linux_banner::{LinuxBanner, LinuxBannerResult, extract_linux_banners};
 pub use linux_bash_history::{
     LinuxBashHashEntry, LinuxBashHashProcess, LinuxBashHashResult, LinuxBashHistoryEntry,
@@ -95,30 +126,46 @@ pub use linux_check_creds::{
     LinuxCheckCredentialsResult, LinuxSharedCredentialGroup, LinuxSharedCredentialTask,
     scan_linux_check_credentials,
 };
+pub use linux_check_fops::{
+    LinuxCheckFopsResult, LinuxFileOperationFinding, scan_linux_check_fops,
+};
 pub use linux_check_idt::{LinuxCheckIdtResult, LinuxIdtEntry, scan_linux_check_idt};
+pub use linux_check_modules::{LinuxCheckModulesResult, scan_linux_check_modules};
 pub use linux_check_syscall::{
     LinuxCheckSyscallResult, LinuxSyscallHandler, LinuxSyscallTable, scan_linux_check_syscall,
 };
+pub use linux_check_tty::{LinuxCheckTtyResult, LinuxTtyCallback, scan_linux_check_tty};
+pub use linux_cpuinfo::{LinuxCpuInfoResult, scan_linux_cpuinfo};
 pub use linux_credentials::LinuxCredentials;
 pub use linux_dmesg::{LinuxDmesgResult, scan_linux_dmesg};
+pub use linux_ebpf::{LinuxEbpfProgram, LinuxEbpfResult, scan_linux_ebpf};
 pub use linux_file_descriptors::{
     LinuxFileDescriptor, LinuxFileDescriptorResult, LinuxProcessFiles, scan_linux_file_descriptors,
 };
 pub use linux_find_file::{LinuxCachedFile, LinuxFindFileResult, scan_linux_find_files};
+pub use linux_ftrace::{LinuxFtraceOperation, LinuxFtraceResult, scan_linux_ftrace};
+pub use linux_getcwd::{LinuxGetcwdResult, scan_linux_getcwd};
 pub use linux_hidden_modules::{
     LinuxHiddenModuleCandidate, LinuxHiddenModulesResult, scan_linux_hidden_modules,
 };
+pub use linux_info_regs::{LinuxInfoRegsResult, scan_linux_info_regs};
 pub use linux_keyboard_notifiers::{
     LinuxKeyboardNotifier, LinuxKeyboardNotifiersResult, scan_linux_keyboard_notifiers,
 };
+pub use linux_ldrmodules::{
+    LinuxLdrModulesResult, LinuxLoaderModuleProcess, LinuxLoaderModuleRow, scan_linux_ldrmodules,
+};
+pub use linux_lime_info::{LinuxLimeInfoResult, LinuxLimeSegment, scan_linux_lime_info};
 pub use linux_malfind::{LinuxMalfindFinding, LinuxMalfindResult, scan_linux_malfind};
 pub use linux_memory_regions::{
-    LinuxLibraryListResult, LinuxLibraryMap, LinuxLibraryProcessScan, LinuxMemoryRegion,
-    LinuxMemoryRegionResult, LinuxProcessRegexScan, LinuxProcessRegionScan, LinuxVmaRegexHit,
-    LinuxVmaRegexScanResult, scan_linux_library_list, scan_linux_memory_regions,
-    scan_linux_vma_regex,
+    LinuxLibraryListResult, LinuxLibraryMap, LinuxLibraryProcessScan, LinuxMemmapProcessScan,
+    LinuxMemmapResult, LinuxMemoryMapDumpResult, LinuxMemoryRegion, LinuxMemoryRegionResult,
+    LinuxPageMapping, LinuxProcessRegexScan, LinuxProcessRegionScan, LinuxVmaRegexHit,
+    LinuxVmaRegexScanResult, dump_linux_memory_map, scan_linux_library_list, scan_linux_memmap,
+    scan_linux_memory_regions, scan_linux_vma_regex,
 };
 pub use linux_modules::{LinuxModule, LinuxModuleResult, scan_linux_modules};
+pub use linux_netfilter::{LinuxNetfilterHook, LinuxNetfilterResult, scan_linux_netfilter};
 pub use linux_network::{
     LinuxNetworkResult, LinuxTcpResult, LinuxTcpSocket, LinuxUdpResult, LinuxUdpSocket,
     scan_linux_network, scan_linux_tcp, scan_linux_udp,
@@ -127,10 +174,17 @@ pub use linux_page_cache::{
     LinuxCachedPage, LinuxMissingPageRange, LinuxPageCacheExport, LinuxPageCacheResult,
     export_linux_page_cache, scan_linux_page_cache,
 };
+pub use linux_perf_events::{LinuxPerfEvent, LinuxPerfEventsResult, scan_linux_perf_events};
 pub use linux_process_memory::{
     LinuxProcessMemory, LinuxProcessMemoryResult, scan_linux_process_memory,
 };
+pub use linux_process_spoofing::{
+    LinuxProcessSpoofingFinding, LinuxProcessSpoofingResult, scan_linux_process_spoofing,
+};
 pub use linux_processes::{LinuxProcessResult, LinuxTask, scan_linux_processes};
+pub use linux_psxview::{LinuxPsxViewResult, LinuxPsxViewRow, scan_linux_psxview};
+pub use linux_route_cache::{LinuxRouteCacheResult, scan_linux_route_cache};
+pub use linux_tracepoints::{LinuxTracepointProbe, LinuxTracepointsResult, scan_linux_tracepoints};
 pub use linux_unix_sockets::{
     LinuxUnixSocket, LinuxUnixSocketOwner, LinuxUnixSocketResult, scan_linux_unix_sockets,
     scan_linux_unix_sockets_with_descriptors,
@@ -155,6 +209,9 @@ pub use windows_auditpol::{
     WindowsAuditPolicy, WindowsAuditPolicyResult, WindowsAuditPolicySetting,
     extract_windows_auditpol_from_hives, scan_windows_auditpol,
 };
+pub use windows_bigpools::{
+    WindowsBigPoolEntry, WindowsBigPoolsResult, extract_windows_bigpools, scan_windows_bigpools,
+};
 pub use windows_command_history::{
     WindowsCommandHistory, WindowsCommandHistoryCommand, WindowsCommandHistoryResult,
     extract_windows_command_history, scan_windows_command_history,
@@ -167,6 +224,10 @@ pub use windows_consoles::{
     WindowsConsole, WindowsConsoleAttachedProcess, WindowsConsoleCommand, WindowsConsoleHistory,
     WindowsConsoleResult, WindowsConsoleScreen, extract_windows_consoles,
     extract_windows_consoles_with_handles, scan_windows_consoles,
+};
+pub use windows_driver_irp::{
+    WindowsDriverIrp, WindowsDriverIrpResult, extract_windows_driver_irp_from_scans,
+    scan_windows_driver_irp,
 };
 pub use windows_driver_objects::{
     WindowsDriverObjectCandidate, WindowsDriverObjectResult, extract_windows_driver_objects,
@@ -184,12 +245,20 @@ pub use windows_iehistory::{
     scan_windows_iehistory,
 };
 pub use windows_kernel_modules::{
-    WindowsKernelModule, WindowsKernelModuleResult, extract_windows_kernel_modules,
+    WindowsKernelModule, WindowsKernelModuleDumpResult, WindowsKernelModuleResult,
+    WindowsModuleMissingRange, dump_windows_kernel_module, extract_windows_kernel_modules,
     scan_windows_kernel_modules,
 };
+pub use windows_kpcrs::{WindowsKpcr, WindowsKpcrsResult, scan_windows_kpcrs};
 pub use windows_malfind::{
     WindowsMalfindCandidate, WindowsMalfindResult, extract_windows_malfind,
     extract_windows_malfind_from_regions, scan_windows_malfind,
+};
+pub use windows_mbrscan::{
+    WindowsMbrCandidate, WindowsMbrPartition, WindowsMbrScanResult, scan_windows_mbrs,
+};
+pub use windows_memmap::{
+    WindowsMemmapProcessScan, WindowsMemmapResult, WindowsPageMapping, scan_windows_memmap,
 };
 pub use windows_memory_regions::{
     WindowsMemoryRegion, WindowsMemoryRegionResult, WindowsProcessRegionScan,
@@ -225,6 +294,20 @@ pub use windows_shutdown_time::{
     scan_windows_shutdown_time,
 };
 pub use windows_sids::{WindowsSid, WindowsSidProcess, WindowsSidsResult, scan_windows_sids};
+pub use windows_ssdt::{WindowsSsdtEntry, WindowsSsdtResult, scan_windows_ssdt};
+pub use windows_svc_diff::{
+    WindowsServiceMismatch, WindowsSvcDiffResult, diff_windows_services, extract_windows_svc_diff,
+    scan_windows_svc_diff,
+};
+pub use windows_symlinkscan::{WindowsSymlink, WindowsSymlinkScanResult, scan_windows_symlinks};
 pub use windows_threads::{
     WindowsThreadCandidate, WindowsThreadResult, extract_windows_threads, scan_windows_threads,
+};
+pub use windows_timers::{WindowsTimer, WindowsTimersResult, scan_windows_timers};
+pub use windows_unloaded_modules::{
+    WindowsUnloadedModule, WindowsUnloadedModulesResult, scan_windows_unloaded_modules,
+};
+pub use windows_vad_regex_scan::{
+    WindowsVadRegexHit, WindowsVadRegexProcessScan, WindowsVadRegexScanResult,
+    scan_windows_vad_regex,
 };
