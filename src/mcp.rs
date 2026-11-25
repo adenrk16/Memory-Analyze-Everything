@@ -190,7 +190,7 @@ use crate::windows_lsadump::scan_windows_lsadump;
 use crate::windows_malfind::scan_windows_malfind;
 use crate::windows_mbrscan::scan_windows_mbrs;
 use crate::windows_memmap::scan_windows_memmap;
-use crate::windows_memory_regions::scan_windows_memory_regions;
+use crate::windows_memory_regions::scan_windows_memory_regions_filtered;
 use crate::windows_mftscan::scan_windows_mft_with_options;
 use crate::windows_modules::scan_windows_modules;
 use crate::windows_mutants::scan_windows_mutants;
@@ -872,8 +872,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_memory_regions",
-            "Walk Windows 7/XP fixed VAD layouts or AMD64 VAD layouts derived from the matching kernel PDB. Returns virtual ranges, protection/commit data, mapped file names when readable, and per-process tree validation. VAD metadata does not establish that every region page is resident in the capture.",
-            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
+            "Walk Windows 7/XP fixed VAD layouts or AMD64 VAD layouts derived from the matching kernel PDB. Returns virtual ranges, protection/commit data, parent VAD pointers, mapped file names when readable, and per-process tree validation. Optionally filter by PID or a virtual address to return only its containing VAD. VAD metadata does not establish that every region page is resident in the capture.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"address":{"type":"string","description":"Optional decimal or 0x-prefixed virtual address; returns only its containing VAD"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_memmap",
@@ -2928,13 +2928,23 @@ fn call_tool(params: &Value) -> Result<Value> {
         "mae_windows_memory_regions" => {
             let path = required_str(&args, "path")?;
             let pid = args.get("pid").and_then(Value::as_u64);
+            let address = args
+                .get("address")
+                .and_then(Value::as_str)
+                .map(parse_address)
+                .transpose()?;
             let max_results = args
                 .get("max_results")
                 .and_then(Value::as_u64)
                 .unwrap_or(5000)
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_windows_memory_regions(&image, pid, max_results)?)?
+            serde_json::to_value(scan_windows_memory_regions_filtered(
+                &image,
+                pid,
+                address,
+                max_results,
+            )?)?
         }
         "mae_windows_memmap" => {
             let path = required_str(&args, "path")?;

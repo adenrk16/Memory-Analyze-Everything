@@ -90,7 +90,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.timers.Timers` | Partial (AMD64 per-CPU timer tables via matching PDB, validated KPCRs, and PID 4 page tables; x86 layouts and image comparison pending) | `windows-timers` |
 | `windows.truecrypt.Passphrase` | Partial (scans loaded AMD64/x86 `truecrypt.sys` `.data` section for printable cached Password structures with Volatility's three-zero-padding check; reports NUL termination and image comparison pending) | `windows-truecrypt-passphrase` |
 | `windows.unloadedmodules.UnloadedModules` | Partial (AMD64 MmUnloadedDrivers array via matching PDB; x86 layouts and image comparison pending) | `windows-unloaded-modules` |
-| `windows.vadinfo.VadInfo` | Partial (VAD metadata enumeration; bounded per-VAD export now available, but full field parity and image comparison remain pending) | `windows-memory-regions; windows-vad-dump` |
+| `windows.vadinfo.VadInfo` | Partial (VAD metadata now includes parent pointers and PID/address filtering; bounded per-VAD export is available, while full field parity and image comparison remain pending) | `windows-memory-regions; windows-vad-dump` |
 | `windows.vadregexscan.VadRegExScan` | Partial (byte-regex scanning of fully readable supported VADs; per-region and 1 GiB image bounds, no cross-VAD matches or image comparison) | `windows-vad-regex-scan` |
 | `windows.vadwalk.VadWalk` | Partial | `windows-memory-regions` |
 | `windows.virtmap.VirtMap` | Partial (AMD64 matching-PDB `_MI_VISIBLE_STATE.SystemVaRegions`, embedded `SystemVaType`, or standalone `MiSystemVaType` with `_MI_SYSTEM_VA_TYPE` labels; x86 layouts and image comparison pending) | `windows-virtmap` |

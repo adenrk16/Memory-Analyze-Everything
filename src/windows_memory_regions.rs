@@ -19,6 +19,7 @@ pub struct WindowsMemoryRegion {
     pub process_image_name: String,
     pub process_object_file_offset: u64,
     pub vad_node_virtual_address: u64,
+    pub parent_vad_node_virtual_address: Option<u64>,
     pub mapped_file_name: Option<String>,
     pub vad_tag: String,
     pub start_address: u64,
@@ -46,6 +47,7 @@ pub struct WindowsMemoryRegionResult {
     pub extractor: &'static str,
     pub status: &'static str,
     pub selected_layout: Option<&'static str>,
+    pub address_filter: Option<u64>,
     pub regions: Vec<WindowsMemoryRegion>,
     pub processes: Vec<WindowsProcessRegionScan>,
     pub result_limit: usize,
@@ -61,7 +63,24 @@ pub fn scan_windows_memory_regions(
     max_results: usize,
 ) -> Result<WindowsMemoryRegionResult> {
     let processes = scan_windows_processes(image, 100_000)?;
-    extract_windows_memory_regions(image, &processes, pid_filter, max_results)
+    extract_windows_memory_regions_filtered(image, &processes, pid_filter, None, max_results)
+}
+
+/// Scan Windows VADs with an optional process virtual-address filter.
+pub fn scan_windows_memory_regions_filtered(
+    image: &MemoryImage,
+    pid_filter: Option<u64>,
+    address_filter: Option<u64>,
+    max_results: usize,
+) -> Result<WindowsMemoryRegionResult> {
+    let processes = scan_windows_processes(image, 100_000)?;
+    extract_windows_memory_regions_filtered(
+        image,
+        &processes,
+        pid_filter,
+        address_filter,
+        max_results,
+    )
 }
 
 /// Extract VAD regions from an already completed EPROCESS scan.
@@ -71,12 +90,24 @@ pub fn extract_windows_memory_regions(
     pid_filter: Option<u64>,
     max_results: usize,
 ) -> Result<WindowsMemoryRegionResult> {
+    extract_windows_memory_regions_filtered(image, process_result, pid_filter, None, max_results)
+}
+
+/// Extract VAD regions, optionally returning only the VAD that contains one address.
+pub fn extract_windows_memory_regions_filtered(
+    image: &MemoryImage,
+    process_result: &WindowsProcessResult,
+    pid_filter: Option<u64>,
+    address_filter: Option<u64>,
+    max_results: usize,
+) -> Result<WindowsMemoryRegionResult> {
     let max_results = max_results.clamp(1, 100_000);
     let Some(layout) = process_result.selected_layout else {
         return Ok(WindowsMemoryRegionResult {
             extractor: "windows_memory_regions",
             status: "blocked",
             selected_layout: None,
+            address_filter,
             regions: Vec::new(),
             processes: Vec::new(),
             result_limit: max_results,
@@ -98,6 +129,7 @@ pub fn extract_windows_memory_regions(
             extractor: "windows_memory_regions",
             status: "blocked",
             selected_layout: Some(layout),
+            address_filter,
             regions: Vec::new(),
             processes: Vec::new(),
             result_limit: max_results,
@@ -156,6 +188,7 @@ pub fn extract_windows_memory_regions(
                 None
             },
             paging_mode,
+            address_filter,
         ) {
             Ok(walk) => {
                 let region_count = walk.regions.len();
@@ -194,12 +227,19 @@ pub fn extract_windows_memory_regions(
     let incomplete_process_scan = process_result.status != "found" || process_result.truncated;
     Ok(WindowsMemoryRegionResult {
         extractor: "windows_memory_regions",
-        status: if truncated || incomplete_process_scan || partial_processes || regions.is_empty() {
+        status: if truncated || incomplete_process_scan || partial_processes {
             "incomplete"
+        } else if regions.is_empty() {
+            if address_filter.is_some() {
+                "not_found"
+            } else {
+                "incomplete"
+            }
         } else {
             "found"
         },
         selected_layout: Some(layout),
+        address_filter,
         regions,
         processes: process_scans,
         result_limit: max_results,
@@ -290,6 +330,7 @@ fn walk_process_vads_pdb(
     process: &WindowsProcess,
     max_results: usize,
     layout: &crate::windows_symbols::WindowsPdbVadLayout,
+    address_filter: Option<u64>,
 ) -> Result<VadWalkOutcome> {
     let eprocess_vad_root = layout
         .eprocess_vad_root
@@ -504,6 +545,9 @@ fn walk_process_vads_pdb(
                     .get(charge_high_offset as usize)
                     .context("CommitChargeHigh is truncated")?,
             ) << 32);
+        if address_filter.is_some_and(|address| address < start_address || address > end_address) {
+            continue;
+        }
         let vad_tag = String::from_utf8_lossy(&tag).trim().to_string();
         let mapped_file_name = if !private_memory && vad_tag != "VadS" {
             read_pdb_mapped_file_name(image, process, node, layout)
@@ -517,6 +561,7 @@ fn walk_process_vads_pdb(
             process_image_name: process.image_name.clone(),
             process_object_file_offset: process.file_offset,
             vad_node_virtual_address: node,
+            parent_vad_node_virtual_address: (parent_value & !3 != 0).then_some(parent_value & !3),
             mapped_file_name,
             vad_tag,
             start_address,
@@ -663,9 +708,10 @@ fn walk_process_vads(
     max_results: usize,
     pdb_layout: Option<&crate::windows_symbols::WindowsPdbVadLayout>,
     paging_mode: Option<WindowsX86PagingMode>,
+    address_filter: Option<u64>,
 ) -> Result<VadWalkOutcome> {
     if let Some(pdb_layout) = pdb_layout {
-        return walk_process_vads_pdb(image, process, max_results, pdb_layout);
+        return walk_process_vads_pdb(image, process, max_results, pdb_layout, address_filter);
     }
     let (left_offset, right_offset, start_offset, end_offset, flags_offset, eprocess_vad_offset) =
         if x64 {
@@ -835,11 +881,17 @@ fn walk_process_vads(
         } else {
             "VadMappedOrUnknown".to_string()
         };
+        if address_filter.is_some_and(|address| address < start_address || address > end_address) {
+            continue;
+        }
+        let parent_offset = if x64 { 0 } else { 8 };
+        let parent_value = read_pointer(&bytes, parent_offset, if x64 { 8 } else { 4 })?;
         regions.push(WindowsMemoryRegion {
             pid: process.pid,
             process_image_name: process.image_name.clone(),
             process_object_file_offset: process.file_offset,
             vad_node_virtual_address: node,
+            parent_vad_node_virtual_address: (parent_value & !3 != 0).then_some(parent_value & !3),
             mapped_file_name: if !private_memory && tag.as_slice() != b"VadS" {
                 read_mapped_file_name(image, process, node, x64, paging_mode)
                     .ok()
@@ -1209,7 +1261,7 @@ mod tests {
             physical_candidate_scan_member: None,
             active_list_member: None,
         };
-        let regions = walk_process_vads(&image, &process, true, 10, None, None)
+        let regions = walk_process_vads(&image, &process, true, 10, None, None, None)
             .unwrap()
             .regions;
         assert_eq!(regions.len(), 2);
@@ -1222,7 +1274,7 @@ mod tests {
         assert!(!regions[0].private_memory);
         assert!(regions[0].committed);
         assert_eq!(regions[0].commit_charge_pages, 0x40);
-        let limited = walk_process_vads(&image, &process, true, 1, None, None).unwrap();
+        let limited = walk_process_vads(&image, &process, true, 1, None, None, None).unwrap();
         assert_eq!(limited.regions.len(), 1);
         assert!(limited.truncated);
     }

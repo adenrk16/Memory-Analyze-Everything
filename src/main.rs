@@ -186,7 +186,7 @@ use mae::windows_lsadump::scan_windows_lsadump;
 use mae::windows_malfind::scan_windows_malfind;
 use mae::windows_mbrscan::scan_windows_mbrs;
 use mae::windows_memmap::scan_windows_memmap;
-use mae::windows_memory_regions::scan_windows_memory_regions;
+use mae::windows_memory_regions::scan_windows_memory_regions_filtered;
 use mae::windows_mftscan::scan_windows_mft_with_options;
 use mae::windows_modules::scan_windows_modules;
 use mae::windows_mutants::scan_windows_mutants;
@@ -2495,6 +2495,9 @@ enum Command {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u64>,
+        /// Optional decimal or 0x-prefixed virtual address; return only its containing VAD.
+        #[arg(long)]
+        address: Option<String>,
         #[arg(long, default_value_t = 5000)]
         max_results: usize,
         #[arg(long)]
@@ -9962,11 +9965,13 @@ fn main() -> Result<()> {
         Command::WindowsMemoryRegions {
             image,
             pid,
+            address,
             max_results,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_windows_memory_regions(&image, pid, max_results)?;
+            let address = address.as_deref().map(parse_file_offset).transpose()?;
+            let report = scan_windows_memory_regions_filtered(&image, pid, address, max_results)?;
             if json {
                 emit(&report, true)?;
             } else {
@@ -9974,19 +9979,25 @@ fn main() -> Result<()> {
                 if let Some(layout) = report.selected_layout {
                     println!("Layout: {layout}");
                 }
+                if let Some(address) = report.address_filter {
+                    println!("Address filter: 0x{address:x}");
+                }
                 println!(
-                    "PID      Image name       Start              End                Size       Protection                  Type"
+                    "PID      Image name       Start              End                Size       Protection                  Type              Parent"
                 );
                 for region in &report.regions {
                     println!(
-                        "{:<8} {:<16} 0x{:016x} 0x{:016x} 0x{:08x} {:<27} {}",
+                        "{:<8} {:<16} 0x{:016x} 0x{:016x} 0x{:08x} {:<27} {:<16} {}",
                         region.pid,
                         region.process_image_name,
                         region.start_address,
                         region.end_address,
                         region.size_bytes,
                         region.protection,
-                        region.vad_type
+                        region.vad_type,
+                        region
+                            .parent_vad_node_virtual_address
+                            .map_or_else(|| "-".to_string(), |parent| format!("0x{parent:x}"))
                     );
                 }
                 for process in &report.processes {
