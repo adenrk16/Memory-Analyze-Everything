@@ -513,7 +513,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_slabinfo",
             description: "Summarize legacy Linux SLAB cache object and slab counts.",
             state: ExtractorState::Implemented,
-            limitations: "Supports x86_64 legacy SLAB cache_chain/kmem_list3 layouts from exact-release ISF or DWARF profiles and validated kernel page tables. SLUB is detected but not decoded; cache summary fields only are provided, and object recovery, x86 layouts, and image comparison are pending.",
+            limitations: "Supports legacy SLAB cache_chain/kmem_list3 layouts from exact-release ISF or DWARF profiles on x86_64 and a 32-bit direct-map path anchored to an active init_task. The 32-bit path is not image-validated. SLUB is detected but not decoded; cache summary fields only are provided, and object recovery and image comparison are pending.",
         },
         ExtractorDescriptor {
             id: "linux_iomem",

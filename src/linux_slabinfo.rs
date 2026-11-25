@@ -179,7 +179,7 @@ fn parse_layout(profile: &LinuxProfile) -> Option<Layout> {
         .as_ref()
         .and_then(isf_pointer_width)
         .or_else(|| dwarf_structure_size(&profile.dwarf, "list_head").map(|size| size / 2))?;
-    if pointer_width != 8 {
+    if !matches!(pointer_width, 4 | 8) {
         return None;
     }
     let member = |structure: &str, field: &str| -> Option<usize> {
@@ -277,19 +277,39 @@ fn scan_legacy_slab(
     max_results: usize,
 ) -> LinuxSlabInfoResult {
     let direct_map = infer_direct_map_base(tasks);
-    let Some((root, cache_chain)) =
+    let resolved = if layout.pointer_width == 8 {
         resolve_kernel_symbol_runtime(image, profile, tasks, direct_map, "cache_chain")
-    else {
+    } else {
+        let init_symbol = linux_symbol_address(profile, "init_task");
+        let init_runtime = tasks
+            .iter()
+            .find(|task| task.pid == 0 && task.tgid == 0 && task.active_list_member == Some(true))
+            .and_then(|task| task.kernel_virtual_address);
+        let slide = init_symbol
+            .zip(init_runtime)
+            .and_then(|(symbol, runtime)| runtime.checked_sub(symbol))
+            .unwrap_or(0);
+        linux_symbol_address(profile, "cache_chain")
+            .and_then(|symbol| symbol.checked_add(slide))
+            .filter(|address| kernel_pointer(*address, layout.pointer_width))
+            .map(|address| (0, address))
+    };
+    let Some((root, cache_chain)) = resolved else {
         return blocked(
             Some(release.to_string()),
             Some(profile.source.clone()),
             max_results,
-            "cache_chain could not be relocated through validated kernel page tables.",
+            "cache_chain could not be resolved through the supported kernel mapping.",
         );
     };
-    let Some(cache_head) =
-        read_kernel_virtual_range(image, root, direct_map, cache_chain, layout.list_size)
-    else {
+    let Some(cache_head) = read_kernel_range(
+        image,
+        root,
+        direct_map,
+        cache_chain,
+        layout.list_size,
+        layout.pointer_width,
+    ) else {
         return blocked(
             Some(release.to_string()),
             Some(profile.source.clone()),
@@ -297,7 +317,8 @@ fn scan_legacy_slab(
             "cache_chain list head is not readable.",
         );
     };
-    let Some(mut cache_node) = read_u64(&cache_head, layout.list_next) else {
+    let Some(mut cache_node) = read_pointer(&cache_head, layout.list_next, layout.pointer_width)
+    else {
         return blocked(
             Some(release.to_string()),
             Some(profile.source.clone()),
@@ -305,7 +326,7 @@ fn scan_legacy_slab(
             "cache_chain next pointer is truncated.",
         );
     };
-    let Some(cache_tail) = read_u64(&cache_head, layout.list_prev) else {
+    let Some(cache_tail) = read_pointer(&cache_head, layout.list_prev, layout.pointer_width) else {
         return blocked(
             Some(release.to_string()),
             Some(profile.source.clone()),
@@ -325,7 +346,7 @@ fn scan_legacy_slab(
             diagnostics.push(format!("cache result limit {max_results} reached"));
             break;
         }
-        if !kernel_pointer(cache_node) || !seen.insert(cache_node) {
+        if !kernel_pointer(cache_node, layout.pointer_width) || !seen.insert(cache_node) {
             diagnostics.push(format!(
                 "cache_chain contains invalid or repeated node 0x{cache_node:x}"
             ));
@@ -335,16 +356,23 @@ fn scan_legacy_slab(
             diagnostics.push("cache list node underflows its kmem_cache structure".into());
             break;
         };
-        let Some(cache_bytes) =
-            read_kernel_virtual_range(image, root, direct_map, cache_address, layout.cache_size)
-        else {
+        let Some(cache_bytes) = read_kernel_range(
+            image,
+            root,
+            direct_map,
+            cache_address,
+            layout.cache_size,
+            layout.pointer_width,
+        ) else {
             diagnostics.push(format!("kmem_cache at 0x{cache_address:x} is unreadable"));
             break;
         };
-        let Some(next_node) = read_u64(&cache_bytes, layout.cache_next) else {
+        let Some(next_node) = read_pointer(&cache_bytes, layout.cache_next, layout.pointer_width)
+        else {
             break;
         };
-        let Some(prev_node) = read_u64(&cache_bytes, layout.cache_prev) else {
+        let Some(prev_node) = read_pointer(&cache_bytes, layout.cache_prev, layout.pointer_width)
+        else {
             break;
         };
         if prev_node != previous_node {
@@ -353,20 +381,29 @@ fn scan_legacy_slab(
             ));
             break;
         }
-        let name_pointer = read_u64(&cache_bytes, layout.cache_name).unwrap_or_default();
-        let name = read_kernel_c_string(image, root, direct_map, name_pointer, MAX_NAME_BYTES)
-            .unwrap_or_else(|| format!("<unreadable@0x{name_pointer:x}>"));
+        let name_pointer =
+            read_pointer(&cache_bytes, layout.cache_name, layout.pointer_width).unwrap_or_default();
+        let name = read_kernel_c_string(
+            image,
+            root,
+            direct_map,
+            name_pointer,
+            MAX_NAME_BYTES,
+            layout.pointer_width,
+        )
+        .unwrap_or_else(|| format!("<unreadable@0x{name_pointer:x}>"));
         let buffer_size =
             u64::from(read_u32(&cache_bytes, layout.cache_buffer_size).unwrap_or_default());
         let objects_per_slab =
             u64::from(read_u32(&cache_bytes, layout.cache_num).unwrap_or_default());
         let gfporder = u64::from(read_u32(&cache_bytes, layout.cache_gfporder).unwrap_or_default());
         let nodelists_base = if layout.nodelists_pointer {
-            read_u64(&cache_bytes, layout.cache_nodelists).unwrap_or_default()
+            read_pointer(&cache_bytes, layout.cache_nodelists, layout.pointer_width)
+                .unwrap_or_default()
         } else {
             cache_address + layout.cache_nodelists as u64
         };
-        if !kernel_pointer(nodelists_base) {
+        if !kernel_pointer(nodelists_base, layout.pointer_width) {
             diagnostics.push(format!(
                 "cache {name} has invalid nodelists pointer 0x{nodelists_base:x}"
             ));
@@ -457,13 +494,17 @@ fn scan_legacy_slab(
         truncated,
         diagnostics,
         completed_checks: vec![
-            "relocated cache_chain through the matched Linux profile and captured kernel page tables".into(),
+            if layout.pointer_width == 8 {
+                "relocated cache_chain through the matched Linux profile and captured kernel page tables".into()
+            } else {
+                "resolved cache_chain from the exact profile and active init_task physical-to-virtual mapping".into()
+            },
             "walked linked kmem_cache records and counted full, partial, and free slab lists".into(),
             "computed active and total object counts using the Volatility 2 SLAB formulas".into(),
         ],
         limitations: vec![
             "Only the legacy SLAB cache_chain/kmem_list3 allocator is supported. SLUB's slab_caches path is detected but not decoded.",
-            "The implementation reports cache summary fields only; object enumeration, unallocated-object recovery, x86 layouts, and image comparison remain pending.",
+            "The implementation reports cache summary fields only; object enumeration, unallocated-object recovery, and image comparison remain pending.",
         ]
         .into_iter()
         .map(str::to_string)
@@ -480,37 +521,57 @@ fn count_slab_list(
     count_inuse: bool,
 ) -> ListCount {
     let mut result = ListCount::default();
-    let Some(head_bytes) =
-        read_kernel_virtual_range(image, root, direct_map, head, layout.list_size)
-    else {
+    let Some(head_bytes) = read_kernel_range(
+        image,
+        root,
+        direct_map,
+        head,
+        layout.list_size,
+        layout.pointer_width,
+    ) else {
         return result;
     };
-    let Some(mut node) = read_u64(&head_bytes, layout.list_next) else {
+    let Some(mut node) = read_pointer(&head_bytes, layout.list_next, layout.pointer_width) else {
         return result;
     };
-    let Some(tail) = read_u64(&head_bytes, layout.list_prev) else {
+    let Some(tail) = read_pointer(&head_bytes, layout.list_prev, layout.pointer_width) else {
         return result;
     };
     let sentinel = head;
     let mut previous = head;
     let mut seen = std::collections::HashSet::new();
     while node != sentinel {
-        if !kernel_pointer(node) || !seen.insert(node) || result.count >= MAX_SLABS_PER_CACHE as u64
+        if !kernel_pointer(node, layout.pointer_width)
+            || !seen.insert(node)
+            || result.count >= MAX_SLABS_PER_CACHE as u64
         {
             return result;
         }
         let Some(slab_address) = node.checked_sub(layout.slab_list as u64) else {
             return result;
         };
-        let Some(slab_bytes) =
-            read_kernel_virtual_range(image, root, direct_map, slab_address, layout.slab_size)
-        else {
+        let Some(slab_bytes) = read_kernel_range(
+            image,
+            root,
+            direct_map,
+            slab_address,
+            layout.slab_size,
+            layout.pointer_width,
+        ) else {
             return result;
         };
-        let Some(next) = read_u64(&slab_bytes, layout.slab_list + layout.list_next) else {
+        let Some(next) = read_pointer(
+            &slab_bytes,
+            layout.slab_list + layout.list_next,
+            layout.pointer_width,
+        ) else {
             return result;
         };
-        let Some(prev) = read_u64(&slab_bytes, layout.slab_list + layout.list_prev) else {
+        let Some(prev) = read_pointer(
+            &slab_bytes,
+            layout.slab_list + layout.list_prev,
+            layout.pointer_width,
+        ) else {
             return result;
         };
         if prev != previous {
@@ -535,8 +596,9 @@ fn read_kernel_c_string(
     direct_map: Option<u64>,
     address: u64,
     max_len: usize,
+    pointer_width: usize,
 ) -> Option<String> {
-    if !kernel_pointer(address) {
+    if !kernel_pointer(address, pointer_width) {
         return None;
     }
     let mut bytes = Vec::new();
@@ -544,7 +606,7 @@ fn read_kernel_c_string(
         let current = address.checked_add(bytes.len() as u64)?;
         let page_remaining = 4096 - (current as usize & 4095);
         let count = page_remaining.min(max_len - bytes.len());
-        let chunk = read_kernel_virtual_range(image, root, direct_map, current, count)?;
+        let chunk = read_kernel_range(image, root, direct_map, current, count, pointer_width)?;
         let end = chunk
             .iter()
             .position(|byte| *byte == 0)
@@ -587,12 +649,40 @@ fn blocked(
         extractor: "linux_slabinfo", status: "blocked", kernel_release: release, profile_source: source,
         slab_implementation: None, caches: Vec::new(), cache_count: 0, result_limit: max_results,
         truncated: false, diagnostics: vec![diagnostic.into()], completed_checks: Vec::new(),
-        limitations: vec!["Requires an exact-release Linux profile with the SLAB cache_chain and kernel page-table evidence.".into()],
+        limitations: vec!["Requires an exact-release Linux profile with the SLAB cache_chain and a validated x86_64 page-table or 32-bit direct-map mapping.".into()],
     }
 }
 
-fn kernel_pointer(address: u64) -> bool {
-    address >= 0xffff_8000_0000_0000 && address < 0xffff_ffff_ffff_f000
+fn read_kernel_range(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: Option<u64>,
+    address: u64,
+    length: usize,
+    pointer_width: usize,
+) -> Option<Vec<u8>> {
+    if pointer_width == 8 {
+        read_kernel_virtual_range(image, root, direct_map, address, length)
+    } else {
+        let physical = address.checked_sub(direct_map?)?;
+        image.read_physical_range(physical, length).ok()
+    }
+}
+
+fn kernel_pointer(address: u64, pointer_width: usize) -> bool {
+    match pointer_width {
+        4 => address >= 0x8000_0000 && address <= u32::MAX as u64 && address & 3 == 0,
+        8 => address >= 0xffff_8000_0000_0000 && address < 0xffff_ffff_ffff_f000,
+        _ => false,
+    }
+}
+
+fn read_pointer(bytes: &[u8], offset: usize, pointer_width: usize) -> Option<u64> {
+    match pointer_width {
+        4 => Some(u64::from(read_u32(bytes, offset)?)),
+        8 => read_u64(bytes, offset),
+        _ => None,
+    }
 }
 
 fn read_u32(bytes: &[u8], offset: usize) -> Option<u32> {

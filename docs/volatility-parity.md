@@ -419,7 +419,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/recover_filesystem.linux_recover_filesystem` | Partial (mounted regular files reconstructed into a bounded archive; unlinked inode recovery, metadata, and image comparison pending) | `linux-recover-fs` |
 | `linux/route_cache.linux_route_cache` | Partial (legacy x86_64 `rt_hash_mask`/`rt_hash_table` IPv4 route-chain traversal; unsupported when symbols are absent, including modern kernels after route-cache removal; image comparison pending) | `linux-route-cache` |
 | `linux/sk_buff_cache.linux_sk_buff_cache` | Missing | `—` |
-| `linux/slab_info.linux_slabinfo` | Partial (x86_64 legacy SLAB cache summaries from exact-release ISF/DWARF profiles; SLUB and image comparison pending) | `linux-slabinfo` |
+| `linux/slab_info.linux_slabinfo` | Partial (legacy SLAB cache summaries from exact-release ISF/DWARF profiles; x86_64 page-table path and 32-bit direct-map path implemented, with x86 validation, SLUB, and image comparison pending) | `linux-slabinfo` |
 | `linux/threads.linux_threads` | Partial (profile-validated task scan including process threads; output does not match all Volatility fields or layouts) | `linux-processes` |
 | `linux/tmpfs.linux_tmpfs` | Missing | `—` |
 | `linux/tty_check.linux_check_tty` | Partial (x86_64 ISF tty driver/line-discipline callbacks compared with exact core/module symbols and validated module ranges; exact module symbol lookup requires profile-described kallsyms and is capped at 4,096 symbols per module; image comparison pending) | `linux-check-tty` |
