@@ -74,6 +74,7 @@ use crate::macos_process_environment::scan_macos_process_environment;
 use crate::macos_processes::scan_macos_processes;
 use crate::macos_socket_filters::scan_macos_socket_filters;
 use crate::macos_sysctl::scan_macos_sysctl;
+use crate::macos_trustedbsd::scan_macos_trustedbsd;
 use crate::process_tree::{
     scan_linux_process_tree, scan_macos_process_tree, scan_windows_process_tree,
 };
@@ -811,6 +812,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_socket_filters",
             "Walk the ISF-described macOS sock_filter_head list and report non-null callbacks from the 15 standard socket-filter operations, names, and first socket associations. Requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; kext attribution and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_filters":{"type":"integer","minimum":1,"maximum":4096,"default":4096},"max_handlers":{"type":"integer","minimum":1,"maximum":61440,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_trustedbsd",
+            "Walk the ISF-described mac_policy_list and each loaded policy's mac_policy_ops callbacks, reporting non-null members and exact kernel symbol matches. Requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; kext attribution and image comparison remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_policies":{"type":"integer","minimum":1,"maximum":4096,"default":4096},"max_handlers":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_pstree",
@@ -2479,6 +2485,26 @@ fn call_tool(params: &Value) -> Result<Value> {
             serde_json::to_value(scan_macos_socket_filters(
                 &image,
                 max_filters,
+                max_handlers,
+                None,
+            )?)?
+        }
+        "mae_macos_trustedbsd" => {
+            let path = required_str(&args, "path")?;
+            let max_policies = args
+                .get("max_policies")
+                .and_then(Value::as_u64)
+                .unwrap_or(4096)
+                .clamp(1, 4096) as usize;
+            let max_handlers = args
+                .get("max_handlers")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_trustedbsd(
+                &image,
+                max_policies,
                 max_handlers,
                 None,
             )?)?

@@ -220,7 +220,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `mac.pstree.PsTree` | Partial | `macos-pstree` (tree view; Volatility's extra UID/GID fields are not all present) |
 | `mac.socket_filters.Socket_filters` | Partial (ISF-described filter callbacks; kext attribution and image comparison pending) | `macos-socket-filters` |
 | `mac.timers.Timers` | Missing | `—` |
-| `mac.trustedbsd.Trustedbsd` | Missing | `—` |
+| `mac.trustedbsd.Trustedbsd` | Partial (ISF-described policy callback tables; kext attribution and image comparison pending) | `macos-trustedbsd` |
 | `mac.vfsevents.VFSevents` | Missing | `—` |
 
 ## Volatility 2.6.1 plugin classes (pinned source inventory)
@@ -503,7 +503,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/threads.mac_threads` | Missing | `—` |
 | `mac/threads_simple.mac_threads_simple` | Missing | `—` |
 | `mac/timers.mac_timers` | Missing | `—` |
-| `mac/trustedbsd.mac_trustedbsd` | Missing | `—` |
+| `mac/trustedbsd.mac_trustedbsd` | Partial (ISF-described policy callback tables; kext attribution and image comparison pending) | `macos-trustedbsd` |
 | `mac/version.mac_version` | Missing | `—` |
 | `mac/vfsevents.mac_vfsevents` | Missing | `—` |
 

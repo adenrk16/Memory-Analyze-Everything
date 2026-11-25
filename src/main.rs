@@ -72,6 +72,7 @@ use mae::macos_process_environment::scan_macos_process_environment;
 use mae::macos_processes::scan_macos_processes;
 use mae::macos_socket_filters::scan_macos_socket_filters;
 use mae::macos_sysctl::scan_macos_sysctl;
+use mae::macos_trustedbsd::scan_macos_trustedbsd;
 use mae::process_memory_read::read_process_memory;
 use mae::process_tree::{
     ProcessTreeResult, scan_linux_process_tree, scan_macos_process_tree, scan_windows_process_tree,
@@ -386,6 +387,16 @@ enum Command {
         image: PathBuf,
         #[arg(long, default_value_t = 4096)]
         max_filters: usize,
+        #[arg(long, default_value_t = 10000)]
+        max_handlers: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List loaded macOS TrustedBSD policies and their non-null callbacks.
+    MacosTrustedbsd {
+        image: PathBuf,
+        #[arg(long, default_value_t = 4096)]
+        max_policies: usize,
         #[arg(long, default_value_t = 10000)]
         max_handlers: usize,
         #[arg(long)]
@@ -2514,6 +2525,49 @@ fn main() -> Result<()> {
                             .map(|address| format!("0x{address:016x}"))
                             .unwrap_or_else(|| "-".to_string()),
                         format!("0x{:016x}", entry.handler_address),
+                        entry.handler_symbol.as_deref().unwrap_or("-")
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosTrustedbsd {
+            image,
+            max_policies,
+            max_handlers,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_trustedbsd(&image, max_policies, max_handlers, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                if let Some(source) = report.symbol_source {
+                    println!("Symbols: {source}");
+                }
+                println!(
+                    "Policies: {} of {} slots",
+                    report.policies_seen, report.policy_slot_count
+                );
+                println!("Callbacks: {}", report.handlers.len());
+                println!(
+                    "Policy             Member                       Handler           Kernel symbol"
+                );
+                for entry in report.handlers {
+                    println!(
+                        "{:<18} {:<28} 0x{:016x} {}",
+                        entry.policy_name,
+                        entry.member,
+                        entry.handler_address,
                         entry.handler_symbol.as_deref().unwrap_or("-")
                     );
                 }

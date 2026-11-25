@@ -20,6 +20,8 @@ The macOS Bash history extractor scans bounded writable private regions in activ
 
 `mae macos-socket-filters <image>` walks the ISF-described socket-filter list and reports non-null callbacks for the 15 standard filter operations, along with the filter name and first associated socket. Kext attribution, later socket entries, additional macOS releases, and image comparison remain pending.
 
+`mae macos-trustedbsd <image>` walks the ISF-described mac_policy_list and each policy's mac_policy_ops table, reporting non-null callback members and exact kernel symbol matches. Kext attribution, additional macOS releases, and image comparison remain pending; non-null callbacks alone do not prove malicious hooks.
+
 ## Beta installation
 
 See [INSTALL.md](../INSTALL.md) for prerequisites, build steps, Codex setup, a local MCP install smoke, and beta feedback guidance. The repository contains source and reference fixtures, not memory images. Linux x86_64 is the validated host platform for this beta.
