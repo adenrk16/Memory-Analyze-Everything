@@ -387,7 +387,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/library_list.linux_library_list` | Partial (ELF dynamic tables and loader link_map traversal through process page tables; Volatility 2 row parity and image comparison pending) | `linux-library-list` |
 | `linux/librarydump.linux_librarydump` | Missing | `—` |
 | `linux/lime.LiMEInfo` | Implemented, parity pending | `linux-lime-info; mae_linux_lime_info` |
-| `linux/linux_strings.linux_strings` | Missing | `—` |
+| `linux/linux_strings.linux_strings` | Partial (maps captured physical strings to profile-derived process user virtual mappings; kernel/module mappings and image comparison pending) | `linux-strings` |
 | `linux/linux_truecrypt.linux_truecrypt_passphrase` | Missing | `—` |
 | `linux/linux_volshell.linux_volshell` | Missing | `—` |
 | `linux/linux_yarascan.linux_yarascan` | Partial (YARA-X scan over mapped image chunks; process-VMA semantics and image comparison pending) | `yara-scan` |

@@ -61,6 +61,7 @@ use crate::linux_psxview::scan_linux_psxview;
 use crate::linux_ptrace::scan_linux_ptrace;
 use crate::linux_recover_fs::scan_linux_recover_fs;
 use crate::linux_route_cache::scan_linux_route_cache;
+use crate::linux_strings::scan_linux_strings;
 use crate::linux_tracepoints::scan_linux_tracepoints;
 use crate::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
 use crate::linux_vma_yara::scan_linux_vma_yara;
@@ -696,6 +697,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_processes",
             "Recover Linux task_struct candidates using exact-release symbols, plus a process_groups view grouped by TGID with recovered leaders, thread IDs, and active-list counts. Includes raw UID/GID and real/effective/saved/filesystem IDs plus profile-sized inheritable, permitted, effective, bounding, and ambient capability sets when available; capability names are decoded from their raw masks. Also returns parent PIDs and kernel virtual addresses from supported x86/x86_64 init_task.tasks walks; partial scans preserve validated entries and mark other membership unknown.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}} ,"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_strings",
+            "Extract printable strings from captured Linux image bytes and map their physical pages back to profile-derived process virtual addresses. Returns file/physical offsets, PID, process name, virtual address, encoding, diagnostics, and limits. Only captured process user mappings are attributed; kernel/module mappings and uncaptured pages remain outside this implementation.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"min_chars":{"type":"integer","minimum":2,"maximum":1024,"default":8},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000},"encoding":{"type":"string","enum":["ascii","utf16le","both"],"default":"both"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_iomem",
@@ -2241,6 +2247,49 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_linux_processes(&image, max_results)?)?
+        }
+        "mae_linux_strings" => {
+            let path = required_str(&args, "path")?;
+            let pid = match args.get("pid") {
+                Some(value) => Some(
+                    u32::try_from(
+                        value
+                            .as_u64()
+                            .ok_or_else(|| anyhow!("pid must be a non-negative integer"))?,
+                    )
+                    .map_err(|_| anyhow!("pid exceeds the supported u32 range"))?,
+                ),
+                None => None,
+            };
+            let min_chars = args
+                .get("min_chars")
+                .and_then(Value::as_u64)
+                .unwrap_or(8)
+                .clamp(2, 1024) as usize;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 100_000) as usize;
+            let encoding = args
+                .get("encoding")
+                .and_then(Value::as_str)
+                .unwrap_or("both");
+            let (ascii, utf16le) = match encoding {
+                "ascii" => (true, false),
+                "utf16le" => (false, true),
+                "both" => (true, true),
+                _ => return Err(anyhow!("encoding must be ascii, utf16le, or both")),
+            };
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_strings(
+                &image,
+                pid,
+                min_chars,
+                max_results,
+                ascii,
+                utf16le,
+            )?)?
         }
         "mae_linux_iomem" => {
             let path = required_str(&args, "path")?;

@@ -12,6 +12,8 @@
 
 `mae machoinfo <image>` recognizes little-endian 32-bit or 64-bit Mach-O memory dumps and reports header metadata plus `LC_SEGMENT`/`LC_SEGMENT_64` file offsets, memory addresses, sizes, protections, and section counts. Other load commands are counted and skipped. The detector recognizes the Mach-O container without treating file offsets as physical addresses; virtual-layer construction, big-endian/fat Mach-O support, and Volatility comparison remain pending.
 
+`mae linux-strings <image>` scans captured image bytes for printable ASCII and/or UTF-16LE strings, then maps captured physical pages back to profile-described Linux process virtual addresses. Rows retain file and physical offsets, PID, process name, virtual address, and encoding. `--pid`, `--min-chars`, `--max-results`, and `--encoding` bound and filter output. This does not yet attribute kernel or loaded-module mappings; unavailable process profiles, partial page walks, and result limits keep the report incomplete.
+
 `mae linux-vma-yara-scan <image> <rules.yar>` compiles YARA rules with YARA-X and scans readable Linux process VMAs through profile-described x86/x86_64 page tables. It returns rule and pattern names, process IDs, virtual addresses, and per-process scan coverage. VMAs larger than 64 MiB or with unreadable pages are marked incomplete; chunk-boundary matches require sufficient overlap. The MCP equivalent is `mae_linux_vmayarascan`.
 
 This document keeps the project's exhaustive feature notes and corpus comparisons out of the main README. For a quick overview and install path, start with [README.md](../README.md) and [INSTALL.md](../INSTALL.md). The notes below include development and validation details; they are not a promise that every image layout is supported.

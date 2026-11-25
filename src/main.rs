@@ -59,6 +59,7 @@ use mae::linux_psxview::scan_linux_psxview;
 use mae::linux_ptrace::scan_linux_ptrace;
 use mae::linux_recover_fs::scan_linux_recover_fs;
 use mae::linux_route_cache::scan_linux_route_cache;
+use mae::linux_strings::scan_linux_strings;
 use mae::linux_tracepoints::scan_linux_tracepoints;
 use mae::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
 use mae::linux_vma_yara::scan_linux_vma_yara;
@@ -315,6 +316,20 @@ enum Command {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Map captured Linux image strings back to process virtual addresses.
+    LinuxStrings {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u32>,
+        #[arg(long, default_value_t = 8)]
+        min_chars: usize,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long, value_enum, default_value_t = EncodingArg::Both)]
+        encoding: EncodingArg,
         #[arg(long)]
         json: bool,
     },
@@ -2374,6 +2389,64 @@ fn main() -> Result<()> {
                         ),
                         task.comm
                     );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxStrings {
+            image,
+            pid,
+            min_chars,
+            max_results,
+            encoding,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let (ascii, utf16le) = encoding.string_flags();
+            let report = scan_linux_strings(
+                &image,
+                pid,
+                min_chars.clamp(2, 1024),
+                max_results,
+                ascii,
+                utf16le,
+            )?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                println!(
+                    "Strings scanned: {}; process-attributed: {}; rows: {}",
+                    report.scanned_string_count, report.attributed_string_count, report.row_count
+                );
+                println!(
+                    "File Offset        Physical Address  PID      Virtual Address    Encoding  String"
+                );
+                for row in &report.rows {
+                    let encoding = match row.encoding {
+                        StringEncoding::Ascii => "ASCII",
+                        StringEncoding::Utf16Le => "UTF16LE",
+                    };
+                    println!(
+                        "0x{:016x} {:>16} {:>8} {:>18} {:<8} {}",
+                        row.file_offset,
+                        row.physical_address
+                            .map_or_else(|| "unknown".to_string(), |value| format!("0x{value:x}")),
+                        row.process_id
+                            .map_or_else(|| "unmapped".to_string(), |value| value.to_string()),
+                        row.virtual_address
+                            .map_or_else(|| "unknown".to_string(), |value| format!("0x{value:x}")),
+                        encoding,
+                        row.text
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

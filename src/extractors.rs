@@ -84,6 +84,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Searches for the exact ASCII Linux banner prefix; no virtual-address translation.",
         },
         ExtractorDescriptor {
+            id: "linux_strings",
+            description: "Extract image strings and attribute captured physical pages to Linux process virtual mappings.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses exact-profile task, VMA, and page-table walks. Only captured user process mappings are attributed; kernel and module mappings, uncaptured pages, and Volatility image comparison are pending.",
+        },
+        ExtractorDescriptor {
             id: "linux_aslr_shift",
             description: "Report Linux x86_64 virtual and physical kernel relocation shifts validated through init_task.",
             state: ExtractorState::Implemented,
