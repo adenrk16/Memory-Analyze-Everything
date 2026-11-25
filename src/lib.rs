@@ -145,6 +145,7 @@ pub mod windows_atoms;
 pub mod windows_auditpol;
 pub mod windows_bigpools;
 pub mod windows_bioskbd;
+pub mod windows_cache_files;
 pub mod windows_cachedump;
 pub mod windows_callbacks;
 pub mod windows_certificates;

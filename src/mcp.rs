@@ -887,7 +887,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_dumpfiles",
-            "Export committed named file-backed process VADs through each process page table into new files in the requested output directory. Missing pages are zero-filled and reported. This does not include Cache Manager SharedCacheMap/private cache views or unmapped file content; it is partial Volatility DumpFiles coverage.",
+            "Export committed named file-backed process VADs and resident DataSectionObject/ImageSectionObject pages found through PDB-described ControlArea/Subsection/MMPTE chains. Reports output paths, file offsets, hashes, and unavailable pages. Verified PDB-derived AMD64 layouts only; SharedCacheMap/VACB views, fixed/x86 layouts, and unmapped content remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"output_directory":{"type":"string"},"max_vads":{"type":"integer","minimum":1,"maximum":10000,"default":256},"max_vad_size":{"type":"integer","minimum":1,"maximum":1073741824,"default":1073741824}},"required":["path","output_directory"],"additionalProperties":false}),
         ),
         tool(

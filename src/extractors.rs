@@ -115,9 +115,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "windows_dumpfiles",
-            description: "Export committed named file-backed Windows process VAD pages in one VAD traversal.",
+            description: "Export committed file-backed Windows VAD pages and resident PDB-described DataSectionObject/ImageSectionObject cache pages.",
             state: ExtractorState::Implemented,
-            limitations: "Exports resident mapped file-backed process VAD pages, zero-filling missing pages. It does not enumerate Cache Manager SharedCacheMap/private cache views or unmapped content, so it is partial Volatility DumpFiles coverage.",
+            limitations: "Exports mapped VAD pages and resident ControlArea/Subsection pages for DataSectionObject and ImageSectionObject on verified PDB-derived AMD64 layouts. SharedCacheMap/VACB, fixed/x86 layouts, and unmapped content remain pending.",
         },
         ExtractorDescriptor {
             id: "processes",

@@ -6,6 +6,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use crate::image::MemoryImage;
+use crate::windows_cache_files::{WindowsCachedSectionDump, dump_windows_cached_sections};
 use crate::windows_memory_regions::{
     WindowsMemoryRegion, extract_windows_memory_regions, pdb_vad_supported,
 };
@@ -43,6 +44,10 @@ pub struct WindowsDumpFilesResult {
     pub mapped_vad_count: usize,
     pub dump_count: usize,
     pub dumps: Vec<WindowsVadDump>,
+    pub cache_section_status: &'static str,
+    pub cache_sections_found: usize,
+    pub cache_dump_count: usize,
+    pub cache_dumps: Vec<WindowsCachedSectionDump>,
     pub result_limit: usize,
     pub truncated: bool,
     pub diagnostics: Vec<String>,
@@ -251,10 +256,38 @@ pub fn dump_windows_mapped_files_from_processes(
             candidates.len()
         ));
     }
+    let (cache_section_status, cache_sections_found, cache_dumps) =
+        match dump_windows_cached_sections(
+            image,
+            processes,
+            output_directory.as_ref(),
+            max_vads,
+            max_vad_size,
+        ) {
+            Ok(cache_report) => {
+                diagnostics.extend(
+                    cache_report
+                        .diagnostics
+                        .into_iter()
+                        .map(|d| format!("Cache sections: {d}")),
+                );
+                (
+                    cache_report.status,
+                    cache_report.cache_sections_found,
+                    cache_report.dumps,
+                )
+            }
+            Err(error) => {
+                diagnostics.push(format!("Cache-section extraction failed: {error:#}"));
+                ("error", 0, Vec::new())
+            }
+        };
     let status = if truncated
         || !diagnostics.is_empty()
         || vad_scan.status != "found"
         || dumps.iter().any(|dump| dump.status != "complete")
+        || matches!(cache_section_status, "blocked" | "incomplete" | "error")
+        || cache_dumps.iter().any(|dump| dump.status != "complete")
     {
         "incomplete"
     } else if dumps.is_empty() {
@@ -269,12 +302,16 @@ pub fn dump_windows_mapped_files_from_processes(
         mapped_vad_count: candidates.len(),
         dump_count: dumps.len(),
         dumps,
+        cache_section_status,
+        cache_sections_found,
+        cache_dump_count: cache_dumps.len(),
+        cache_dumps,
         result_limit: max_vads,
         truncated,
         diagnostics,
         limitations: vec![
             "Exports committed named file-backed VAD pages through their owning process page tables, zero-filling and recording unavailable pages.",
-            "This does not enumerate Cache Manager SharedCacheMap/private cache views or recover file bytes not mapped in an active process; it is partial Volatility DumpFiles coverage.",
+            "PDB-derived AMD64 DataSectionObject/ImageSectionObject resident pages are also exported. SharedCacheMap/VACB views, x86/fixed layouts, and unmapped file content remain pending.",
             "Supports Windows 7 SP1 x64, XP SP3 x86, and supported PDB-derived AMD64 VAD layouts. Output is a memory-range dump, not reconstructed from original file offsets.",
         ],
     })
@@ -398,6 +435,10 @@ fn empty_dump_files(
         mapped_vad_count: 0,
         dump_count: 0,
         dumps: Vec::new(),
+        cache_section_status: "not_attempted",
+        cache_sections_found: 0,
+        cache_dump_count: 0,
+        cache_dumps: Vec::new(),
         result_limit: limit,
         truncated: false,
         diagnostics: vec![diagnostic.to_owned()],

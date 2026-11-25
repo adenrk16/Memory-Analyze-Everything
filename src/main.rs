@@ -10042,6 +10042,25 @@ fn main() -> Result<()> {
                         dump.missing_page_count
                     );
                 }
+                println!(
+                    "Cache sections: {} ({})  Cache dumps written: {}",
+                    report.cache_sections_found,
+                    report.cache_section_status,
+                    report.cache_dump_count
+                );
+                for dump in report.cache_dumps {
+                    println!(
+                        "{} {} | file object {:#x} | {} bytes | {} resident pages, {} unavailable | SHA-256 {}",
+                        dump.cache_kind,
+                        dump.file_name.as_deref().unwrap_or("unnamed file"),
+                        dump.file_object_virtual_address,
+                        dump.declared_size,
+                        dump.resident_pages_written,
+                        dump.unavailable_pages,
+                        dump.sha256
+                    );
+                    println!("  Output: {}", dump.output_file.display());
+                }
                 for diagnostic in report.diagnostics {
                     println!("Diagnostic: {diagnostic}");
                 }
