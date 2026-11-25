@@ -13,6 +13,7 @@ use mae::linux_aslr_shift::scan_linux_aslr_shift;
 use mae::linux_banner::extract_linux_banners;
 use mae::linux_bash_history::{scan_linux_bash_hash, scan_linux_bash_history};
 use mae::linux_boottime::scan_linux_boottime;
+use mae::linux_capabilities::scan_linux_capabilities;
 use mae::linux_check_afinfo::scan_linux_check_afinfo;
 use mae::linux_check_creds::scan_linux_check_credentials;
 use mae::linux_check_fops::scan_linux_check_fops;
@@ -362,6 +363,16 @@ enum Command {
     /// Recover Linux task_struct candidates using a locally matched DWARF profile.
     LinuxProcesses {
         image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List per-task Linux capability sets.
+    LinuxCapabilities {
+        image: PathBuf,
+        #[arg(long = "pid", value_delimiter = ',')]
+        pids: Vec<u32>,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -3012,6 +3023,75 @@ fn main() -> Result<()> {
                         ),
                         task.comm
                     );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxCapabilities {
+            image,
+            pids,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_capabilities(
+                &image,
+                (!pids.is_empty()).then_some(pids.as_slice()),
+                max_results,
+            )?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source {
+                    println!("Profile: {source}");
+                }
+                println!(
+                    "Active task list: status={} count={}",
+                    report.active_list_status,
+                    report
+                        .active_list_count
+                        .map_or_else(|| "unknown".to_string(), |count| count.to_string())
+                );
+                println!(
+                    "Name                 TID      PID      PPID     EUID     Inheritable  Permitted  Effective  Bounding   Ambient"
+                );
+                for row in report.rows {
+                    let show = |set: Option<&mae::linux_credentials::LinuxCapabilitySet>| {
+                        set.map_or_else(
+                            || "?".to_string(),
+                            |set| {
+                                if set.names.is_empty() {
+                                    "-".to_string()
+                                } else {
+                                    set.names.join(",")
+                                }
+                            },
+                        )
+                    };
+                    println!(
+                        "{:<20} {:<8} {:<8} {:<8} {:<8} {:<12} {:<10} {:<10} {:<10} {}",
+                        row.name,
+                        row.tid,
+                        row.pid,
+                        row.parent_pid
+                            .map_or_else(|| "?".to_string(), |pid| pid.to_string()),
+                        row.effective_uid
+                            .map_or_else(|| "?".to_string(), |uid| uid.to_string()),
+                        show(row.cap_inheritable.as_ref()),
+                        show(row.cap_permitted.as_ref()),
+                        show(row.cap_effective.as_ref()),
+                        show(row.cap_bounding.as_ref()),
+                        show(row.cap_ambient.as_ref())
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

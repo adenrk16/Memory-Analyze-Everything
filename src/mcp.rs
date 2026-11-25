@@ -15,6 +15,7 @@ use crate::linux_aslr_shift::scan_linux_aslr_shift;
 use crate::linux_banner::extract_linux_banners;
 use crate::linux_bash_history::{scan_linux_bash_hash, scan_linux_bash_history};
 use crate::linux_boottime::scan_linux_boottime;
+use crate::linux_capabilities::scan_linux_capabilities;
 use crate::linux_check_afinfo::scan_linux_check_afinfo_with_tasks;
 use crate::linux_check_creds::scan_linux_check_credentials;
 use crate::linux_check_fops::scan_linux_check_fops;
@@ -922,6 +923,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_processes",
             "Recover Linux task_struct candidates using exact-release symbols, plus a process_groups view grouped by TGID with recovered leaders, thread IDs, and active-list counts. Includes raw UID/GID and real/effective/saved/filesystem IDs plus profile-sized inheritable, permitted, effective, bounding, and ambient capability sets when available; capability names are decoded from their raw masks. Also returns parent PIDs and kernel virtual addresses from supported x86/x86_64 init_task.tasks walks; partial scans preserve validated entries and mark other membership unknown.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}} ,"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_capabilities",
+            "List profile-described Linux capability sets for recovered tasks, including name, TID, TGID, PPID, EUID, inheritable, permitted, effective, bounding, and ambient sets. Accepts an optional PID array and result bound. Missing sets remain null when unavailable from the profile or captured credential structure.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pids":{"type":"array","items":{"type":"integer","minimum":0},"description":"Optional task IDs to include"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_strings",
@@ -2968,6 +2974,35 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_linux_processes(&image, max_results)?)?
+        }
+        "mae_linux_capabilities" => {
+            let path = required_str(&args, "path")?;
+            let pids = args
+                .get("pids")
+                .and_then(Value::as_array)
+                .map(|values| {
+                    values
+                        .iter()
+                        .map(|value| {
+                            value
+                                .as_u64()
+                                .and_then(|pid| u32::try_from(pid).ok())
+                                .context("pids must contain unsigned 32-bit integers")
+                        })
+                        .collect::<anyhow::Result<Vec<_>>>()
+                })
+                .transpose()?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_capabilities(
+                &image,
+                pids.as_deref().filter(|pids| !pids.is_empty()),
+                max_results,
+            )?)?
         }
         "mae_linux_strings" => {
             let path = required_str(&args, "path")?;

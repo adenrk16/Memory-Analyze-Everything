@@ -11,6 +11,7 @@ pub mod linux_aslr_shift;
 pub mod linux_banner;
 pub mod linux_bash_history;
 pub mod linux_boottime;
+pub mod linux_capabilities;
 pub mod linux_check_afinfo;
 pub mod linux_check_creds;
 pub mod linux_check_fops;

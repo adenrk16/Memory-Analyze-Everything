@@ -38,6 +38,7 @@ pub(crate) struct LinuxCredentialLayout {
     task_size: usize,
     pointer_width: usize,
     credential_pointer: Option<usize>,
+    real_credential_pointer: Option<usize>,
     credential_size: usize,
     fields: [Option<usize>; 8],
     capability_fields: [Option<(usize, usize)>; 5],
@@ -56,6 +57,9 @@ impl LinuxCredentialLayout {
             "uid", "gid", "euid", "egid", "suid", "sgid", "fsuid", "fsgid",
         ];
         let credential_pointer = offset("task_struct", "cred");
+        let real_credential_pointer = credential_pointer
+            .map(|_| offset("task_struct", "real_cred").or(credential_pointer))
+            .flatten();
         let (source, structure, credential_size) = if credential_pointer.is_some() {
             let size = profile
                 .isf
@@ -98,6 +102,11 @@ impl LinuxCredentialLayout {
                     .checked_add(task.pointer_width)
                     .is_none_or(|end| end > task.size)
             })
+            || real_credential_pointer.is_some_and(|pointer| {
+                pointer
+                    .checked_add(task.pointer_width)
+                    .is_none_or(|end| end > task.size)
+            })
         {
             return None;
         }
@@ -106,6 +115,7 @@ impl LinuxCredentialLayout {
             task_size: task.size,
             pointer_width: task.pointer_width,
             credential_pointer,
+            real_credential_pointer,
             credential_size,
             fields,
             capability_fields,
@@ -135,6 +145,18 @@ pub(crate) fn read_linux_credentials(
     } else {
         task_bytes.to_vec()
     };
+    let capability_bytes = if let Some(pointer_offset) = layout.real_credential_pointer {
+        read_pointer(task_bytes, pointer_offset, layout.pointer_width)
+            .filter(|pointer| is_kernel_pointer(*pointer, layout.pointer_width))
+            .and_then(|pointer| pointer.checked_sub(direct_map_base?))
+            .and_then(|physical| {
+                image
+                    .read_page_frame_range(physical, layout.credential_size)
+                    .ok()
+            })
+    } else {
+        Some(bytes.clone())
+    };
     let mut values = layout.fields.map(|offset| {
         offset.and_then(|offset| {
             let value = bytes.get(offset..offset.checked_add(4)?)?;
@@ -150,31 +172,41 @@ pub(crate) fn read_linux_credentials(
         sgid: values[5].take(),
         fsuid: values[6].take(),
         fsgid: values[7].take(),
-        cap_inheritable: read_capability(
-            &bytes,
-            layout.capability_fields[0],
-            Some(max_capability_bit(kernel_release)),
-        ),
-        cap_permitted: read_capability(
-            &bytes,
-            layout.capability_fields[1],
-            Some(max_capability_bit(kernel_release)),
-        ),
-        cap_effective: read_capability(
-            &bytes,
-            layout.capability_fields[2],
-            Some(max_capability_bit(kernel_release)),
-        ),
-        cap_bounding: read_capability(
-            &bytes,
-            layout.capability_fields[3],
-            Some(max_capability_bit(kernel_release)),
-        ),
-        cap_ambient: read_capability(
-            &bytes,
-            layout.capability_fields[4],
-            Some(max_capability_bit(kernel_release)),
-        ),
+        cap_inheritable: capability_bytes.as_deref().and_then(|bytes| {
+            read_capability(
+                bytes,
+                layout.capability_fields[0],
+                Some(max_capability_bit(kernel_release)),
+            )
+        }),
+        cap_permitted: capability_bytes.as_deref().and_then(|bytes| {
+            read_capability(
+                bytes,
+                layout.capability_fields[1],
+                Some(max_capability_bit(kernel_release)),
+            )
+        }),
+        cap_effective: capability_bytes.as_deref().and_then(|bytes| {
+            read_capability(
+                bytes,
+                layout.capability_fields[2],
+                Some(max_capability_bit(kernel_release)),
+            )
+        }),
+        cap_bounding: capability_bytes.as_deref().and_then(|bytes| {
+            read_capability(
+                bytes,
+                layout.capability_fields[3],
+                Some(max_capability_bit(kernel_release)),
+            )
+        }),
+        cap_ambient: capability_bytes.as_deref().and_then(|bytes| {
+            read_capability(
+                bytes,
+                layout.capability_fields[4],
+                Some(max_capability_bit(kernel_release)),
+            )
+        }),
         source: layout.source,
     })
 }
@@ -451,6 +483,7 @@ mod tests {
             task_size: 64,
             pointer_width: 4,
             credential_pointer: None,
+            real_credential_pointer: None,
             credential_size: 64,
             fields: fields.map(Some),
             capability_fields: [None; 5],
@@ -484,6 +517,7 @@ mod tests {
             task_size: 64,
             pointer_width: 8,
             credential_pointer: Some(16),
+            real_credential_pointer: None,
             credential_size: 32,
             fields: fields.map(Some),
             capability_fields: [None; 5],

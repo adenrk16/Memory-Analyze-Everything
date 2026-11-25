@@ -120,6 +120,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Windows uses fixed Windows 7 SP1 x64 and XP SP3 x86 layouts or AMD64 layouts derived from a matching verified kernel PDB; PDB active-list membership requires a validated kernel base, System page tables, and PsActiveProcessHead evidence, using KDBG when present or the in-memory PE CodeView identity for supported raw images. Linux uses exact-release DWARF or exact-banner ISF profiles. Linux credential IDs are raw kernel IDs without user-namespace translation; capability sets are decoded only when exact profile field widths are available. Candidate scans may include stale records, and hidden-process coverage is not complete.",
         },
         ExtractorDescriptor {
+            id: "linux_capabilities",
+            description: "Report profile-described capability sets for recovered Linux tasks.",
+            state: ExtractorState::Implemented,
+            limitations: "Reuses exact-release Linux task and credential recovery; reports TID, TGID, PPID, EUID, and inheritable/permitted/effective/bounding/ambient sets. Credentials remain in raw kernel ID space, unsupported capability fields remain unavailable, Intel x86/x86_64 only, and image comparison is pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_pstree",
             description: "Render recovered Windows EPROCESS candidates as a parent/child tree.",
             state: ExtractorState::Implemented,
