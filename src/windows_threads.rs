@@ -339,7 +339,8 @@ pub(crate) fn format_filetime(filetime: u64) -> String {
     let hour = seconds_of_day / 3600;
     let minute = seconds_of_day % 3600 / 60;
     let second = seconds_of_day % 60;
-    format!("{year:04}-{month:02}-{day:02} {hour:02}:{minute:02}:{second:02} UTC+0000")
+    let microseconds = filetime % 10_000_000 / 10;
+    format!("{year:04}-{month:02}-{day:02} {hour:02}:{minute:02}:{second:02}.{microseconds:06} UTC")
 }
 
 fn civil_from_days(days_since_unix_epoch: i64) -> (i64, i64, i64) {
@@ -790,7 +791,7 @@ mod tests {
     fn formats_windows_filetime_as_volatility_utc_text() {
         assert_eq!(
             format_filetime(132_106_992_710_000_000),
-            "2019-08-19 14:41:11 UTC+0000"
+            "2019-08-19 14:41:11.000000 UTC"
         );
         assert_eq!(format_filetime(0), "");
     }
