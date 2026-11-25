@@ -434,7 +434,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/apihooks_kernel.mac_apihooks_kernel` | Missing | `—` |
 | `mac/arp.mac_arp` | Partial (ISF-described llinfo_arp list and linked IPv4 route records with link-layer gateways and interfaces; normalized time/expiry/delta, broader releases, and image comparison pending) | `macos-arp` |
 | `mac/bash.mac_bash` | Partial (timestamped history entries recovered from active Bash-family process memory; supported shell structure layouts and image comparison pending) | `macos-bash` |
-| `mac/bash_env.mac_bash_env` | Missing | `—` |
+| `mac/bash_env.mac_bash_env` | Partial (deprecated Volatility 2 view mapped to initial-stack environment recovery; Bash-specific runtime tables and image comparison pending) | `macos_bash_env` / `macos-process-environment` |
 | `mac/bash_hash.mac_bash_hash` | Partial (recovers 64-bucket command-to-path tables from writable private x86_64 Bash process regions; heap-only discovery, other Bash/macOS versions, and image comparison pending) | `macos-bash-hash` |
 | `mac/calendar.mac_calendar` | Missing | `—` |
 | `mac/check_fop.mac_check_fop` | Missing | `—` |
@@ -454,8 +454,8 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/dmesg.mac_dmesg` | Implemented, parity pending | `macos-dmesg` |
 | `mac/dump_files.mac_dump_file` | Missing | `—` |
 | `mac/dump_map.mac_dump_maps` | Partial (exports one selected x86_64 process vm_map region with unreadable pages zero-filled and reported; automatic all-map output, other architectures, and image comparison pending) | `macos-dump-map` |
-| `mac/find_aslr_shift.mac_find_aslr_shift` | Missing | `—` |
-| `mac/get_profile.mac_get_profile` | Missing | `—` |
+| `mac/find_aslr_shift.mac_find_aslr_shift` | Partial (reports validated KASLR slide derived from a locally available exact-banner ISF; historical profile catalog and Catfish-based detection pending) | `macos-profile` / `macos_find_aslr_shift` |
+| `mac/get_profile.mac_get_profile` | Partial (identifies a locally available exact-banner ISF after validating Darwin banner, kernel version fields, and BootPML4-derived slide; Volatility 2 profile catalog and Catfish-based guesses pending) | `macos-profile` / `macos_get_profile` |
 | `mac/gkextmap.mac_lsmod_kext_map` | Missing | `—` |
 | `mac/ifconfig.mac_ifconfig` | Partial (x86_64 profile only; no image comparison yet) | `macos-ifconfig` |
 | `mac/interest_handlers.mac_interest_handlers` | Missing | `—` |

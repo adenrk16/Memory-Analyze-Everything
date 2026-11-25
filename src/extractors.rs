@@ -174,6 +174,24 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Scans mapped image bytes without symbols. A recovered banner is embedded evidence and does not prove it is the active kernel version; repeated cached or stale copies are retained. The extractor provides Volatility 2 mac_version-style version strings, not machine CPU or RAM inventory.",
         },
         ExtractorDescriptor {
+            id: "macos_profile",
+            description: "Identify the exact macOS ISF matching the embedded Darwin banner and report the validated kernel slide.",
+            state: ExtractorState::Implemented,
+            limitations: "Identifies only locally available exact-banner ISFs and validates the derived slide using kernel version fields and BootPML4. It does not search Volatility 2's full historical profile catalog or use Catfish-based guesses; broader releases and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
+            id: "macos_get_profile",
+            description: "Volatility 2 compatibility name for exact-banner macOS profile identification.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses the macos_profile path and identifies only locally available exact-banner ISFs; historical profile catalog and Catfish-based guesses are not implemented.",
+        },
+        ExtractorDescriptor {
+            id: "macos_find_aslr_shift",
+            description: "Volatility 2 compatibility name for the validated exact-profile macOS KASLR slide.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses the macos_profile path and reports a slide only when an exact-banner ISF and kernel version fields validate; broader release coverage is pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_machine_info",
             description: "Read the profile-described XNU machine_info record for kernel version, RAM, and CPU counts.",
             state: ExtractorState::Implemented,
@@ -322,6 +340,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             description: "Recover initial macOS process environment strings from profile-described user-stack memory.",
             state: ExtractorState::Implemented,
             limitations: "Validated on Mavericks 10.9.3 x64 against Volatility 2 mac_psenv: 50 active-process rows match exactly, while other populated rows can differ because Volatility may read runtime dynamic values and MAE reports the initial stack. This path does not scan runtime changes or shell-specific Bash variable tables. Only 64-bit user page tables are supported, and missing pages remain unavailable.",
+        },
+        ExtractorDescriptor {
+            id: "macos_bash_env",
+            description: "Compatibility name for the deprecated Volatility 2 mac_bash_env view, backed by the macOS process environment extractor.",
+            state: ExtractorState::Implemented,
+            limitations: "Reports initial-stack environment values through the existing macos_process_environment path. It does not reproduce Bash-specific runtime tables, and image comparison remains pending.",
         },
         ExtractorDescriptor {
             id: "macos_memory_regions",

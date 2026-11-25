@@ -26,6 +26,10 @@
 
 `mae macos-version <image>` scans mapped image bytes for printable Darwin kernel version banners and reports file offsets and physical addresses when available. It does not require symbols or page tables. Repeated banners can be copied or stale data; the extractor does not establish which banner belongs to the active kernel.
 
+`mae macos-profile <image>` identifies a locally available ISF whose embedded Darwin banner and major/minor version values exactly match the image, then reports the validated KASLR slide and symbol path. The legacy `mac-get-profile`, `mac_get_profile`, `mac-find-aslr-shift`, and `mac_find_aslr_shift` names map to the same checks. It does not search Volatility 2's full historical profile catalog or use Catfish-based guesses; unsupported releases remain unidentified. The MCP compatibility tools are `mae_macos_get_profile` and `mae_macos_find_aslr_shift`.
+
+The legacy `mac-bash-env` and `mac_bash_env` command names alias `macos-process-environment`, matching Volatility 2's deprecated plugin redirect to `mac_psenv`. This recovers initial-stack environment values; runtime and Bash-specific environment tables remain outside this path. The MCP compatibility name is `mae_macos_bash_env`.
+
 `mae macos-machine-info <image>` reads XNU's profile-described `machine_info` record and reports kernel major/minor version, RAM bytes, and maximum, physical, and logical CPU counts. It requires an exact-banner macOS ISF and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; broader releases and image comparison remain pending.
 
 `mae macos-boot-args <image>` reads the profile-described `_PE_state.bootArgs` pointer and returns the `boot_args.CommandLine` kernel boot arguments. It requires an exact-banner macOS ISF and captured x86_64 kernel page tables. The legacy Volatility 2 alias is `mac-print-boot-cmdline`; the MCP tool is `mae_macos_boot_args`.

@@ -101,6 +101,7 @@ pub mod macos_pid_hash;
 pub mod macos_process_arguments;
 pub mod macos_process_environment;
 pub mod macos_processes;
+pub mod macos_profile;
 pub mod macos_psxview;
 pub mod macos_routes;
 pub mod macos_sessions;

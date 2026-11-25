@@ -106,6 +106,7 @@ use mae::macos_pid_hash::scan_macos_pid_hash;
 use mae::macos_process_arguments::scan_macos_process_arguments;
 use mae::macos_process_environment::scan_macos_process_environment;
 use mae::macos_processes::scan_macos_processes;
+use mae::macos_profile::scan_macos_profile;
 use mae::macos_psxview::scan_macos_psxview;
 use mae::macos_routes::scan_macos_routes;
 use mae::macos_sessions::scan_macos_sessions;
@@ -705,6 +706,13 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Identify the exact matching macOS kernel profile and KASLR slide.
+    #[command(aliases = ["mac-get-profile", "mac_get_profile", "mac-find-aslr-shift", "mac_find_aslr_shift"])]
+    MacosProfile {
+        image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
     /// Read macOS kernel version, RAM, and CPU counts from the matched ISF.
     MacosMachineInfo {
         image: PathBuf,
@@ -719,6 +727,7 @@ enum Command {
         json: bool,
     },
     /// Recover initial process environment strings through macOS user page tables.
+    #[command(aliases = ["mac-bash-env", "mac_bash_env"])]
     MacosProcessEnvironment {
         image: PathBuf,
         #[arg(long)]
@@ -4426,6 +4435,32 @@ fn main() -> Result<()> {
                             .map_or_else(|| "unknown".into(), |address| format!("0x{address:x}")),
                         item.banner
                     );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosProfile { image, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_profile(&image, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Kernel: {}",
+                    report
+                        .kernel_banner
+                        .as_deref()
+                        .unwrap_or("<not identified>")
+                );
+                println!("Profile match: {}", report.profile_match);
+                if let Some(source) = report.symbol_source {
+                    println!("ISF: {source}");
+                }
+                if let Some(slide) = report.kaslr_slide {
+                    println!("KASLR slide: 0x{slide:x}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

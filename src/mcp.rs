@@ -108,6 +108,7 @@ use crate::macos_pid_hash::scan_macos_pid_hash;
 use crate::macos_process_arguments::scan_macos_process_arguments;
 use crate::macos_process_environment::scan_macos_process_environment;
 use crate::macos_processes::scan_macos_processes;
+use crate::macos_profile::scan_macos_profile;
 use crate::macos_psxview::scan_macos_psxview;
 use crate::macos_routes::scan_macos_routes;
 use crate::macos_sessions::scan_macos_sessions;
@@ -1249,6 +1250,21 @@ fn tool_definitions() -> Vec<Value> {
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100,"default":20}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
+            "mae_macos_profile",
+            "Identify a local exact-banner macOS ISF and report the validated KASLR slide, Darwin banner, and symbol source. It does not use Volatility 2's historical profile catalog or Catfish-based profile guesses; broader macOS release coverage remains pending.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a macOS memory image"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_get_profile",
+            "Compatibility alias for Volatility 2 mac_get_profile. Identifies a locally available exact-banner macOS ISF and reports its validated KASLR slide; historical profile catalog and Catfish-based guesses are not implemented.",
+            json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_find_aslr_shift",
+            "Compatibility alias for Volatility 2 mac_find_aslr_shift. Reports the kernel slide validated from a locally available exact-banner ISF. Unsupported releases remain unidentified.",
+            json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
             "mae_macos_machine_info",
             "Read macOS kernel major/minor version, RAM size, and maximum/physical/logical CPU counts from the exact-banner ISF-described machine_info structure through captured x86_64 kernel page tables.",
             json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
@@ -1261,6 +1277,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_macos_process_environment",
             "Recover initial macOS process environment strings from bounded user-stack memory through profile-described x86_64 task page tables. Variables are reported by name/value; missing pages remain unavailable. This does not scan runtime changes or shell-specific variable tables and is validated on Mavericks 10.9.3 x64.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional active process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_bash_env",
+            "Compatibility alias for the deprecated Volatility 2 mac_bash_env plugin. Recovers the initial environment strings from the process stack through x86_64 task page tables; it does not scan runtime changes or shell-specific variable tables.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional active process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -3866,6 +3887,11 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_version(&image, max_results)?)?
         }
+        "mae_macos_profile" | "mae_macos_get_profile" | "mae_macos_find_aslr_shift" => {
+            let path = required_str(&args, "path")?;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_profile(&image, None)?)?
+        }
         "mae_macos_machine_info" => {
             let path = required_str(&args, "path")?;
             let image = MemoryImage::open(path)?;
@@ -3876,7 +3902,7 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_boot_args(&image, None)?)?
         }
-        "mae_macos_process_environment" => {
+        "mae_macos_process_environment" | "mae_macos_bash_env" => {
             let path = required_str(&args, "path")?;
             let pid = match args.get("pid").and_then(Value::as_i64) {
                 Some(pid) => {
