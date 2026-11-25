@@ -1753,6 +1753,7 @@ enum Command {
         json: bool,
     },
     /// Compare in-memory Windows services with active SYSTEM registry configuration.
+    #[command(alias = "servicediff")]
     WindowsSvcDiff {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]

@@ -289,7 +289,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `malware/malfind.Malfind` | Partial | `windows-malfind` |
 | `malware/malfind.YaraScan` | Partial (YARA-X scan over mapped image chunks; exact pool/process layer semantics and image comparison pending) | `yara-scan` |
 | `malware/psxview.PsXview` | Partial (physical EPROCESS candidate scan versus active process list only; missing the additional Volatility views and image comparison) | `windows-psxview` |
-| `malware/servicediff.ServiceDiff` | Missing | `—` |
+| `malware/servicediff.ServiceDiff` | Partial (compares in-memory services.exe records with active SYSTEM service keys; reports additional mismatch classes beyond upstream's registry-only missing services; supported layouts and image comparison pending) | `servicediff; windows-svc-diff` |
 | `malware/svcscan.SvcScan` | Partial | `windows-services` |
 | `malware/threads.Threads` | Partial (Windows 7 SP1 x64 and XP SP3 x86 pool-tag scans plus PDB-derived AMD64 ETHREAD lists; broader builds and image comparison are pending) | `windows-threads` |
 | `malware/timers.Timers` | Missing | `—` |

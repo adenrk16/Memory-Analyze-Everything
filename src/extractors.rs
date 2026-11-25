@@ -951,7 +951,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_svc_diff",
             description: "Compare in-memory SCM records with active SYSTEM service configuration.",
             state: ExtractorState::Implemented,
-            limitations: "Compares recovered services.exe records with active ControlSet service keys and available image path, service type, and start type values. This is not Volatility's pool-scan versus active-list comparison. Path normalization does not expand environment variables or device paths, and differences are leads for review, not proof of hidden services.",
+            limitations: "Compares recovered services.exe records with active ControlSet service keys and available image path, display name, service type, and start type values. This covers Volatility 2 ServiceDiff's in-memory SCM versus registry comparison but also emits additional mismatch classes; supported layouts are Windows 7 SP1 x64, XP SP3 x86, Windows 10 build 19041, and Windows 11 build 26100. Path normalization does not expand environment variables or device paths, and differences are leads for review, not proof of hidden services.",
         },
         ExtractorDescriptor {
             id: "windows_memory_regions",
