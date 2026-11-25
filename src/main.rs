@@ -68,6 +68,7 @@ use mae::linux_sk_buff_cache::scan_linux_sk_buff_cache;
 use mae::linux_slabinfo::scan_linux_slabinfo;
 use mae::linux_strings::scan_linux_strings;
 use mae::linux_tracepoints::scan_linux_tracepoints;
+use mae::linux_truecrypt::scan_linux_truecrypt_passphrases;
 use mae::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
 use mae::linux_vma_cache::scan_linux_vma_cache;
 use mae::linux_vma_yara::scan_linux_vma_yara;
@@ -777,6 +778,14 @@ enum Command {
         /// Include objects marked free by legacy SLAB metadata.
         #[arg(long)]
         unallocated: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan truecrypt process heaps for cached passphrase structures.
+    LinuxTruecryptPassphrase {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
         #[arg(long)]
         json: bool,
     },
@@ -4429,6 +4438,38 @@ fn main() -> Result<()> {
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxTruecryptPassphrase {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_truecrypt_passphrases(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("TrueCrypt processes: {}", report.process_count);
+                println!("Passphrase candidates: {}", report.passphrase_count);
+                for process in report.processes {
+                    for passphrase in process.passphrases {
+                        println!(
+                            "PID {} {} at 0x{:x}: {}",
+                            passphrase.pid,
+                            passphrase.comm,
+                            passphrase.signature_address,
+                            passphrase.passphrase
+                        );
+                    }
+                    if let Some(diagnostic) = process.diagnostic {
+                        println!("PID {}: {diagnostic}", process.pid);
+                    }
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
             }
         }

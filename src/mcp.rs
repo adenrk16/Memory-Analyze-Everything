@@ -70,6 +70,7 @@ use crate::linux_sk_buff_cache::scan_linux_sk_buff_cache;
 use crate::linux_slabinfo::scan_linux_slabinfo;
 use crate::linux_strings::scan_linux_strings;
 use crate::linux_tracepoints::scan_linux_tracepoints;
+use crate::linux_truecrypt::scan_linux_truecrypt_passphrases;
 use crate::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
 use crate::linux_vma_cache::scan_linux_vma_cache;
 use crate::linux_vma_yara::scan_linux_vma_yara;
@@ -1263,6 +1264,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_mount_cache",
             "Enumerate mount or vfsmount objects from legacy Linux SLAB caches with profile-available device, filesystem, flags, parent, root, reconstructed path, and read-only metadata. Set unallocated=true to include objects marked free by SLAB metadata. SLUB and mount-namespace visibility are unsupported.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000},"unallocated":{"type":"boolean","default":false,"description":"Include objects marked free by legacy SLAB metadata"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_truecrypt_passphrase",
+            "Scan recovered [heap] VMAs of active process leaders named truecrypt for Volatility-compatible PASSPHRASE structures. Returns candidate passphrase bytes, addresses, heap coverage, and diagnostics. Heap scans are capped at 64 MiB.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_dentry_cache",
@@ -3840,6 +3846,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 max_results,
                 include_unallocated,
             )?)?
+        }
+        "mae_linux_truecrypt_passphrase" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 10_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_truecrypt_passphrases(&image, max_results)?)?
         }
         "mae_linux_dentry_cache" => {
             let path = required_str(&args, "path")?;

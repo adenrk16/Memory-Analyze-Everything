@@ -576,6 +576,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Enumerates mount and vfsmount objects from the legacy mount or mnt_cache SLAB cache. Reports profile-available device/filesystem metadata, reconstructed mount paths, raw dentry addresses, and read-only state; SLUB, namespace visibility, and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "linux_truecrypt_passphrase",
+            description: "Recover cached TrueCrypt passphrase structures from active process heaps.",
+            state: ExtractorState::Implemented,
+            limitations: "Scans recovered [heap] VMAs for process leaders named truecrypt and validates the profile-independent pointer/MaxLength/Length structure used by Volatility 2. Only MaxLength 64 and heaps up to 64 MiB are covered; unsupported layouts, unreadable pages, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "linux_sk_buff_cache",
             description: "Recover packet bytes from allocated or SLAB-marked unallocated sk_buff objects.",
             state: ExtractorState::Implemented,

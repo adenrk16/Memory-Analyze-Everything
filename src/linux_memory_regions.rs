@@ -335,6 +335,7 @@ pub fn scan_linux_memory_regions(
         None,
         false,
         None,
+        None,
     )
 }
 
@@ -910,6 +911,7 @@ pub(crate) fn scan_linux_memory_regions_for_malfind(
         None,
         true,
         None,
+        None,
     )
 }
 
@@ -929,6 +931,7 @@ pub(crate) fn scan_linux_memory_regions_for_elfs(
         None,
         false,
         None,
+        None,
     )
 }
 
@@ -936,6 +939,16 @@ pub(crate) fn scan_linux_memory_regions_for_yara(
     image: &MemoryImage,
     tasks: &LinuxProcessResult,
     pid_filter: Option<u32>,
+    scan_vma: &mut dyn FnMut(u32, u32, &str, u64, &[u8]) -> bool,
+) -> Result<LinuxMemoryRegionResult> {
+    scan_linux_memory_regions_for_yara_filtered(image, tasks, pid_filter, None, scan_vma)
+}
+
+pub(crate) fn scan_linux_memory_regions_for_yara_filtered(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    pid_filter: Option<u32>,
+    scan_filter: Option<&dyn Fn(u32, u64, u64) -> bool>,
     scan_vma: &mut dyn FnMut(u32, u32, &str, u64, &[u8]) -> bool,
 ) -> Result<LinuxMemoryRegionResult> {
     let scan_vma = RefCell::new(scan_vma);
@@ -949,6 +962,7 @@ pub(crate) fn scan_linux_memory_regions_for_yara(
         None,
         false,
         Some(&scan_vma),
+        scan_filter,
     )
 }
 
@@ -968,6 +982,7 @@ pub(crate) fn scan_linux_loader_views(
         None,
         false,
         None,
+        None,
     )
 }
 
@@ -981,7 +996,7 @@ pub fn scan_linux_library_list(
 ) -> Result<LinuxLibraryListResult> {
     let max_results = max_results.clamp(1, 100_000);
     let mut regions = scan_linux_memory_regions_inner(
-        image, tasks, pid_filter, 100_000, false, true, None, false, None,
+        image, tasks, pid_filter, 100_000, false, true, None, false, None, None,
     )?;
     let mut remaining = max_results;
     let mut truncated = false;
@@ -1404,7 +1419,7 @@ fn scan_linux_elfdump(
     }
     let tasks = scan_linux_processes(image, 100_000)?;
     let maps = scan_linux_memory_regions_inner(
-        image, &tasks, pid_filter, 100_000, true, false, None, false, None,
+        image, &tasks, pid_filter, 100_000, true, false, None, false, None, None,
     )?;
     let Some(release) = tasks.kernel_release.as_deref() else {
         let mut empty = librarydump_empty(
@@ -1685,6 +1700,7 @@ pub fn scan_linux_vma_regex(
         Some((&regex, context_limit, max_results)),
         false,
         None,
+        None,
     )?;
     let mut remaining = max_results;
     let mut truncated = false;
@@ -1754,6 +1770,7 @@ fn scan_linux_memory_regions_inner(
     regex_scan: Option<(&Regex, usize, usize)>,
     inspect_malfind: bool,
     scan_vma: Option<&RefCell<&mut dyn FnMut(u32, u32, &str, u64, &[u8]) -> bool>>,
+    scan_vma_filter: Option<&dyn Fn(u32, u64, u64) -> bool>,
 ) -> Result<LinuxMemoryRegionResult> {
     let max_results = max_results.clamp(1, 100_000);
     let Some(release) = tasks.kernel_release.as_deref() else {
@@ -1826,6 +1843,7 @@ fn scan_linux_memory_regions_inner(
                     &mut remaining_regex_hits,
                     inspect_malfind,
                     scan_vma,
+                    scan_vma_filter,
                 );
                 total_regions = total_regions.saturating_add(scan.regions.len());
                 if total_regions >= max_results {
@@ -2163,6 +2181,7 @@ fn scan_process_regions(
     remaining_regex_hits: &mut Option<usize>,
     inspect_malfind: bool,
     scan_vma: Option<&RefCell<&mut dyn FnMut(u32, u32, &str, u64, &[u8]) -> bool>>,
+    scan_vma_filter: Option<&dyn Fn(u32, u64, u64) -> bool>,
 ) -> LinuxProcessRegionScan {
     let empty = |status, expected_region_count, diagnostic| LinuxProcessRegionScan {
         pid: task.pid,
@@ -2546,7 +2565,7 @@ fn scan_process_regions(
                 }
             }
         }
-        if scan_vma.is_some() {
+        if scan_vma.is_some() && scan_vma_filter.is_none_or(|filter| filter(task.pid, start, end)) {
             let Some(root) = user_root else {
                 diagnostic.get_or_insert_with(|| {
                     format!("process page-table root is unavailable for VMA 0x{start:x}-0x{end:x}")

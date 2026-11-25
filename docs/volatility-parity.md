@@ -388,7 +388,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/librarydump.linux_librarydump` | Partial (rebuilds loaded ELF images from PT_LOAD mappings with ASLR load bias; zero-fills unreadable 4 KiB chunks and reports them; image comparison pending) | `linux-librarydump` |
 | `linux/lime.LiMEInfo` | Implemented, parity pending | `linux-lime-info; mae_linux_lime_info` |
 | `linux/linux_strings.linux_strings` | Partial (maps captured physical strings to profile-derived process user virtual mappings; kernel/module mappings and image comparison pending) | `linux-strings` |
-| `linux/linux_truecrypt.linux_truecrypt_passphrase` | Missing | `—` |
+| `linux/linux_truecrypt.linux_truecrypt_passphrase` | Partial (scans truecrypt process heaps for bounded PASSPHRASE structures; unsupported versions and image comparison pending) | `linux-truecrypt-passphrase` |
 | `linux/linux_volshell.linux_volshell` | Missing | `—` |
 | `linux/linux_yarascan.linux_yarascan` | Partial (YARA-X scan over mapped image chunks; process-VMA semantics and image comparison pending) | `yara-scan` |
 | `linux/list_raw.linux_list_raw` | Partial (walks legacy `packet_sklist` and matches socket inode numbers to process descriptors; per-network-namespace lists and image comparison pending) | `linux-list-raw` |
