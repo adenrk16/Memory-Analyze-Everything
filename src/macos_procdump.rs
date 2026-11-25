@@ -159,7 +159,7 @@ pub fn dump_macos_process_executables(
     })
 }
 
-fn dump_one(
+pub(crate) fn dump_one(
     image: &MemoryImage,
     root: u64,
     pid: i32,
@@ -304,7 +304,7 @@ fn dump_one(
     })
 }
 
-fn dyld_process_root(image: &MemoryImage, source: &str) -> Result<Option<u64>> {
+pub(crate) fn dyld_process_root(image: &MemoryImage, source: &str) -> Result<Option<u64>> {
     Ok(
         crate::macos_processes::scan_macos_processes(
             image,
@@ -315,7 +315,7 @@ fn dyld_process_root(image: &MemoryImage, source: &str) -> Result<Option<u64>> {
     )
 }
 
-fn process_user_root(
+pub(crate) fn process_user_root(
     image: &MemoryImage,
     kernel_root: u64,
     proc: u64,
@@ -337,7 +337,7 @@ fn process_user_root(
     Ok(root)
 }
 
-fn user_root_offsets(isf: &Value) -> Result<(u64, u64, u64, u64, u64, u32)> {
+pub(crate) fn user_root_offsets(isf: &Value) -> Result<(u64, u64, u64, u64, u64, u32)> {
     let proc = isf
         .pointer("/user_types/proc/fields")
         .context("ISF has no proc fields")?;

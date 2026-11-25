@@ -463,7 +463,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/kevents.mac_kevents` | Partial (ISF-described per-process klist walks and recognized filter flags; image comparison pending) | `macos-kevents` |
 | `mac/keychaindump.mac_keychaindump` | Missing | `—` |
 | `mac/ldrmodules.mac_ldrmodules` | Partial (Mavericks 10.9.3 x64 Mach-O headers at vm_map range starts joined with dyld images by PID/load address; vnode-pager paths resolved where readable; other pager types, other releases, and image comparison pending) | `macos-ldrmodules` |
-| `mac/librarydump.mac_librarydump` | Missing | `—` |
+| `mac/librarydump.mac_librarydump` | Partial (exports dyld-reported 64-bit Mach-O image segments for each process or a caller-supplied base; hidden/manual images, disk-layout reconstruction, other architectures, and image comparison pending) | `macos-librarydump` |
 | `mac/list_files.mac_list_files` | Partial (ISF-described mount vnode lists and parent paths; image comparison pending) | `macos-list-files` |
 | `mac/list_kauth_listeners.mac_list_kauth_listeners` | Partial (ISF-described scope listener arrays; callback attribution and image comparison pending) | `macos-kauth` |
 | `mac/list_kauth_scopes.mac_list_kauth_scopes` | Partial (ISF-described scope list; callback attribution and image comparison pending) | `macos-kauth` |

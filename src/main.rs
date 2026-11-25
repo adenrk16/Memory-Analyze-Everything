@@ -95,6 +95,7 @@ use mae::macos_kauth::scan_macos_kauth;
 use mae::macos_kernel_tables::scan_macos_kernel_tables;
 use mae::macos_kevents::scan_macos_kevents;
 use mae::macos_ldrmodules::scan_macos_ldrmodules;
+use mae::macos_librarydump::dump_macos_libraries;
 use mae::macos_list_files::scan_macos_list_files;
 use mae::macos_list_raw::scan_macos_list_raw;
 use mae::macos_lsmod::scan_macos_lsmod;
@@ -544,6 +545,25 @@ enum Command {
     #[command(aliases = ["mac-devfs", "mac_devfs"])]
     MacosDevfs {
         image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Export dyld-reported Mach-O images from macOS processes.
+    #[command(aliases = ["mac-librarydump", "mac_librarydump"])]
+    MacosLibrarydump {
+        image: PathBuf,
+        #[arg(long)]
+        output_dir: PathBuf,
+        #[arg(long)]
+        pid: Option<i32>,
+        #[arg(
+            long,
+            value_name = "ADDRESS",
+            help = "Optional decimal or 0x-prefixed image base"
+        )]
+        base: Option<String>,
         #[arg(long, default_value_t = 1000)]
         max_results: usize,
         #[arg(long)]
@@ -3705,6 +3725,44 @@ fn main() -> Result<()> {
                 }
                 for diagnostic in report.diagnostics {
                     println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosLibrarydump {
+            image,
+            output_dir,
+            pid,
+            base,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let base = base.as_deref().map(parse_file_offset).transpose()?;
+            let report = dump_macos_libraries(&image, &output_dir, pid, base, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Library dumps: {}", report.library_count);
+                for dump in report.dumps {
+                    println!(
+                        "PID {} {} base=0x{:x} {} bytes={} status={}",
+                        dump.pid,
+                        dump.process_name,
+                        dump.image_load_address,
+                        dump.output_path.display(),
+                        dump.bytes_written,
+                        dump.status
+                    );
+                    if let Some(diagnostic) = dump.diagnostic {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
+                    for (start, end) in dump.missing_ranges {
+                        println!("  missing 0x{start:x}-0x{end:x}");
+                    }
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

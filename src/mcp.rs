@@ -98,6 +98,7 @@ use crate::macos_kauth::scan_macos_kauth;
 use crate::macos_kernel_tables::scan_macos_kernel_tables;
 use crate::macos_kevents::scan_macos_kevents;
 use crate::macos_ldrmodules::scan_macos_ldrmodules;
+use crate::macos_librarydump::dump_macos_libraries;
 use crate::macos_list_files::scan_macos_list_files;
 use crate::macos_list_raw::scan_macos_list_raw;
 use crate::macos_lsmod::scan_macos_lsmod;
@@ -1146,6 +1147,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_devfs",
             "Inspect active-mount character and block device vnodes, resolve their major/minor numbers, read the indexed cdevsw callbacks, and attribute handlers to exact kernel symbols or linked kmods when possible. Callback presence is reported for investigation and is not by itself proof of hooking. Requires matching macOS symbols and captured x86_64 kernel page tables.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":1000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_librarydump",
+            "Export all dyld-reported 64-bit Mach-O images from selected macOS processes, or attempt one supplied image base in each process. Dumps contain concatenated in-memory segment bytes, SHA-256 hashes, and zero-filled missing-range reports; each image is capped at 512 MiB. Requires exact-banner symbols and captured x86_64 process page tables.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"output_dir":{"type":"string"},"pid":{"type":"integer","minimum":0},"base":{"type":"string","description":"Optional decimal or 0x-prefixed image base"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path","output_dir"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_procdump",
@@ -3662,6 +3668,35 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 1_000_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_devfs(&image, max_results, None)?)?
+        }
+        "mae_macos_librarydump" => {
+            let path = required_str(&args, "path")?;
+            let output_dir = required_str(&args, "output_dir")?;
+            let pid = match args.get("pid").and_then(Value::as_i64) {
+                Some(pid) => {
+                    Some(i32::try_from(pid).context("pid must fit in a signed 32-bit integer")?)
+                }
+                None => None,
+            };
+            let base = args
+                .get("base")
+                .and_then(Value::as_str)
+                .map(parse_address)
+                .transpose()?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(dump_macos_libraries(
+                &image,
+                Path::new(output_dir),
+                pid,
+                base,
+                max_results,
+                None,
+            )?)?
         }
         "mae_macos_procdump" => {
             let path = required_str(&args, "path")?;

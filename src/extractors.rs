@@ -234,6 +234,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Examines only character/block device vnodes found through active mount lists, joins major numbers to profile-described cdevsw entries, and attributes exact kernel symbols or loaded kmods when available. Callback presence is not proof of hooking. Exact-banner Mavericks 10.9.3 x64 profile currently; image comparison pending.",
         },
         ExtractorDescriptor {
+            id: "macos_librarydump",
+            description: "Export dyld-reported Mach-O images from selected macOS processes.",
+            state: ExtractorState::Implemented,
+            limitations: "Dumps active dyld-reported images or a caller-supplied base, using concatenated mapped segment memory rather than disk layout; per-image output is capped at 512 MiB. Unreadable pages are zero-filled and reported. Hidden/manual mappings, other architectures, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_mounts",
             description: "Walk the profile-described macOS mountlist TAILQ and report active mounts.",
             state: ExtractorState::Implemented,
