@@ -16,7 +16,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `configwriter.ConfigWriter` | Missing | — |
 | `frameworkinfo.FrameworkInfo` | Partial (reports MAE build target, version, and registered extractor inventory; it does not enumerate Volatility-style interface subclasses) | `framework-info` |
 | `isfinfo.IsfInfo` | Partial (ISF metadata and top-level symbol/type counts; image compatibility and nested layout validation pending) | `isf-info` |
-| `layerwriter.LayerWriter` | Missing | — |
+| `layerwriter.LayerWriter` | Partial (lists and exports MAE's primary raw or mapped physical layer, zero-filling unmapped gaps; virtual layers and image comparison pending) | `layerwriter` |
 | `regexscan.RegExScan` | Partial (Rust regex syntax; no look-around/backreferences; no image comparison) | `regex-scan` |
 | `timeliner.Timeliner` | Partial (chronologically combines Windows MFT, registry, thread, unloaded-module, network, and session timestamps; Linux Bash history/boot time and macOS Bash history; process and remaining OS sources plus image comparison pending) | `timeliner` |
 | `vmscan.Vmscan` | Partial (validates page-start VMCS candidates for the five bundled Intel revisions with abort, link-pointer, CR4, and CR3 checks; image comparison pending) | `vmscan` |

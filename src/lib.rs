@@ -4,6 +4,7 @@ pub mod file_artifacts;
 pub mod framework_info;
 pub mod image;
 pub mod isf_info;
+pub mod layer_writer;
 pub mod linux_arp;
 pub mod linux_aslr_shift;
 pub mod linux_banner;

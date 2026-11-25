@@ -8,6 +8,7 @@ use crate::file_artifacts::{export_file_artifact, scan_file_artifacts};
 use crate::framework_info::framework_info;
 use crate::image::{MemoryImage, inspect_image};
 use crate::isf_info::inspect_isf;
+use crate::layer_writer::{list_layers, write_layer};
 use crate::linux_arp::scan_linux_arp;
 use crate::linux_aslr_shift::scan_linux_aslr_shift;
 use crate::linux_banner::extract_linux_banners;
@@ -254,6 +255,16 @@ fn tool_definitions() -> Vec<Value> {
             "mae_inspect_image",
             "Identify a memory image's size and recognized container signature. This is a fast, read-only first step.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_layerwriter_list",
+            "List MAE's primary raw or mapped physical memory layer, including its size and range count. This does not write a file.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"}},"required":["path"],"additionalProperties":false}),
+        ),
+        write_tool(
+            "mae_layerwriter",
+            "Export MAE's primary raw or mapped physical memory layer to a new local file. Mapped physical gaps are zero-filled; raw copies are labeled when physical mapping is unavailable. Existing destinations are rejected and output is capped at 1 TiB.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"destination":{"type":"string","description":"New local output file path; existing files are rejected"},"block_size":{"type":"integer","minimum":1,"maximum":134217728,"default":5242880}},"required":["path","destination"],"additionalProperties":false}),
         ),
         tool(
             "mae_framework_info",
@@ -1154,6 +1165,21 @@ fn call_tool(params: &Value) -> Result<Value> {
         "mae_inspect_image" => {
             let path = required_str(&args, "path")?;
             serde_json::to_value(inspect_image(path)?)?
+        }
+        "mae_layerwriter_list" => {
+            let image = MemoryImage::open(required_str(&args, "path")?)?;
+            serde_json::to_value(list_layers(&image))?
+        }
+        "mae_layerwriter" => {
+            let path = required_str(&args, "path")?;
+            let destination = required_str(&args, "destination")?;
+            let block_size =
+                args.get("block_size")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(crate::layer_writer::DEFAULT_BLOCK_SIZE as u64)
+                    .clamp(1, crate::layer_writer::MAX_BLOCK_SIZE as u64) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(write_layer(&image, destination, block_size)?)?
         }
         "mae_framework_info" => serde_json::to_value(framework_info())?,
         "mae_timeliner" => {

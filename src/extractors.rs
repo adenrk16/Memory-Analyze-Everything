@@ -36,6 +36,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Maps little-endian LiME, ELF core, Windows full dumps, x86/x64 Windows bitmap dumps, and VMware .vmem images with sibling .vmsn/.vmss metadata. A .vmem without metadata remains byte-scannable without physical addresses; unknown formats are treated as raw bytes. Other container types are unsupported.",
         },
         ExtractorDescriptor {
+            id: "layerwriter",
+            description: "List and export MAE's primary raw or mapped physical memory layer.",
+            state: ExtractorState::Implemented,
+            limitations: "Exports mapped physical ranges into a flat address-space file with zero-filled gaps, or copies raw bytes when no physical map is available. Does not export symbol-mapped virtual layers; output is capped at 1 TiB. Volatility image comparison is pending.",
+        },
+        ExtractorDescriptor {
             id: "vmscan",
             description: "Scan mapped physical pages for known Intel VMCS structures and validate VMCS control fields.",
             state: ExtractorState::Implemented,

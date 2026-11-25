@@ -6,6 +6,7 @@ use mae::file_artifacts::{export_file_artifact, scan_file_artifacts};
 use mae::framework_info::framework_info;
 use mae::image::{MemoryImage, inspect_image};
 use mae::isf_info::inspect_isf;
+use mae::layer_writer::{DEFAULT_BLOCK_SIZE, list_layers, write_layer};
 use mae::linux_arp::scan_linux_arp;
 use mae::linux_aslr_shift::scan_linux_aslr_shift;
 use mae::linux_banner::extract_linux_banners;
@@ -190,6 +191,22 @@ enum Command {
     /// Identify an image format and report its size.
     Inspect {
         image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List or export the primary memory layer as a flat file.
+    #[command(name = "layerwriter")]
+    LayerWriter {
+        image: PathBuf,
+        /// List the available memory layer and its mapped range.
+        #[arg(long, conflicts_with = "output")]
+        list: bool,
+        /// Output file (created only if it does not already exist).
+        #[arg(long, value_name = "PATH")]
+        output: Option<PathBuf>,
+        /// Number of source bytes copied per write operation.
+        #[arg(long, default_value_t = DEFAULT_BLOCK_SIZE)]
+        block_size: usize,
         #[arg(long)]
         json: bool,
     },
@@ -1828,6 +1845,45 @@ fn main() -> Result<()> {
                 println!("Read only:   {}", info.read_only);
                 for evidence in info.format_evidence {
                     println!("Evidence:    {evidence}");
+                }
+            }
+        }
+        Command::LayerWriter {
+            image,
+            list,
+            output,
+            block_size,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            if list {
+                let layer = list_layers(&image);
+                if json {
+                    emit(&layer, true)?;
+                } else {
+                    println!("Layer:         {}", layer.name);
+                    println!("Type:          {}", layer.layer_type);
+                    println!("Size:          {} bytes", layer.size);
+                    println!("Mapped ranges: {}", layer.mapped_ranges);
+                }
+            } else {
+                let layer = list_layers(&image);
+                let destination =
+                    output.unwrap_or_else(|| PathBuf::from(format!("{}.raw", layer.name)));
+                let report = write_layer(&image, &destination, block_size)?;
+                if json {
+                    emit(&report, true)?;
+                } else {
+                    println!("Status:       {}", report.status);
+                    println!(
+                        "Layer:        {} ({})",
+                        report.layer.name, report.layer.layer_type
+                    );
+                    println!("Output:       {}", report.destination.display());
+                    println!("Bytes:        {}", report.bytes_written);
+                    for limitation in report.limitations {
+                        println!("Limitation:   {limitation}");
+                    }
                 }
             }
         }
