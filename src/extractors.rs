@@ -103,9 +103,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "windows_psxview",
-            description: "Compare physical Windows EPROCESS candidates with ActiveProcessLinks membership.",
+            description: "Compare physical Windows EPROCESS candidates with ActiveProcessLinks and PspCidTable membership.",
             state: ExtractorState::Implemented,
-            limitations: "Exposes two views: the raw physical EPROCESS candidate scan and the validated active process list. The candidate scan is not Volatility's pool-tag PsScan; PspCidTable, CSRSS, session, desktop, and thread-owner views are not included. Divergence can reflect smear or termination as well as hiding; image comparison is pending.",
+            limitations: "Exposes the physical EPROCESS candidate scan, validated active process list, and candidate membership in PspCidTable when an identity-matched AMD64 PDB provides the required symbols and fields. PspCidTable does not independently recover objects, and is unknown when unavailable or incomplete. The candidate scan is not Volatility's pool-tag PsScan; CSRSS, session, desktop, and thread-owner views are not included. Divergence can reflect smear or termination as well as hiding; image comparison is pending.",
         },
         ExtractorDescriptor {
             id: "windows_vad_dump",

@@ -8476,17 +8476,21 @@ fn main() -> Result<()> {
             } else {
                 println!("Status: {}", report.status);
                 println!(
-                    "Physical candidate scan: {}; active process list: {}",
-                    report.physical_candidate_scan_status, report.active_process_list_status
+                    "Physical candidate scan: {}; active process list: {}; PspCidTable: {}",
+                    report.physical_candidate_scan_status,
+                    report.active_process_list_status,
+                    report.psp_cid_table_status
                 );
-                println!("PID      Candidate  Active  Assessment           Image name");
+                println!("PID      Candidate  Active  CID     Assessment           Image name");
                 for row in &report.rows {
                     println!(
-                        "{:<8} {:<10} {:<7} {:<21} {}",
+                        "{:<8} {:<10} {:<7} {:<7} {:<21} {}",
                         row.pid,
                         row.physical_candidate_scan
                             .map_or_else(|| "unknown".to_string(), |value| value.to_string()),
                         row.active_process_list
+                            .map_or_else(|| "unknown".to_string(), |value| value.to_string()),
+                        row.psp_cid_table
                             .map_or_else(|| "unknown".to_string(), |value| value.to_string()),
                         row.assessment,
                         row.image_name

@@ -1,8 +1,13 @@
-use anyhow::Result;
+use anyhow::{Context, Result};
 use serde::Serialize;
+use std::collections::HashMap;
+use std::path::Path;
 
 use crate::image::MemoryImage;
+use crate::windows_kernel_modules::discover_pdb_kernel_base;
 use crate::windows_processes::{WindowsProcess, WindowsProcessResult, scan_windows_processes};
+use crate::windows_symbols::read_windows_pdb_symbol_rva;
+use crate::x86_paging::read_virtual_range_windows_x86_64;
 
 const MAX_RESULTS: usize = 100_000;
 
@@ -15,6 +20,7 @@ pub struct WindowsPsxviewRow {
     pub process_virtual_address: Option<u64>,
     pub physical_candidate_scan: Option<bool>,
     pub active_process_list: Option<bool>,
+    pub psp_cid_table: Option<bool>,
     pub assessment: &'static str,
 }
 
@@ -27,6 +33,7 @@ pub struct WindowsPsxviewResult {
     pub physical_candidate_scan_status: &'static str,
     pub active_process_list_status: &'static str,
     pub active_process_list_count: Option<usize>,
+    pub psp_cid_table_status: &'static str,
     pub result_limit: usize,
     pub truncated: bool,
     pub diagnostics: Vec<String>,
@@ -39,35 +46,59 @@ pub fn scan_windows_psxview(
     max_results: usize,
 ) -> Result<WindowsPsxviewResult> {
     let processes = scan_windows_processes(image, MAX_RESULTS)?;
-    extract_windows_psxview(&processes, max_results)
+    let cid_view = scan_psp_cid_table(image, &processes)?;
+    extract_windows_psxview_with_cid(&processes, max_results, cid_view)
 }
 
 pub fn extract_windows_psxview(
     processes: &WindowsProcessResult,
     max_results: usize,
 ) -> Result<WindowsPsxviewResult> {
+    extract_windows_psxview_with_cid(
+        processes,
+        max_results,
+        PspCidView::unavailable("not_scanned", "image access was not supplied"),
+    )
+}
+
+fn extract_windows_psxview_with_cid(
+    processes: &WindowsProcessResult,
+    max_results: usize,
+    cid_view: PspCidView,
+) -> Result<WindowsPsxviewResult> {
     let max_results = max_results.clamp(1, MAX_RESULTS);
     let mut rows = processes
         .processes
         .iter()
-        .map(process_row)
+        .map(|process| {
+            process_row(
+                process,
+                cid_view.membership.get(&process.file_offset).copied(),
+            )
+        })
         .collect::<Vec<_>>();
     rows.sort_unstable_by_key(|row| (row.pid, row.process_object_file_offset));
     let truncated = processes.truncated || rows.len() > max_results;
     rows.truncate(max_results);
-    let diagnostics = processes
+    let mut diagnostics = processes
         .active_list_diagnostic
         .iter()
         .cloned()
         .collect::<Vec<_>>();
-    let status =
-        if processes.status != "found" || processes.active_list_status != "complete" || truncated {
-            "incomplete"
-        } else if rows.is_empty() {
-            "not_found"
-        } else {
-            "found"
-        };
+    if let Some(diagnostic) = cid_view.diagnostic.as_ref() {
+        diagnostics.push(diagnostic.clone());
+    }
+    let status = if processes.status != "found"
+        || processes.active_list_status != "complete"
+        || cid_view.status != "complete"
+        || truncated
+    {
+        "incomplete"
+    } else if rows.is_empty() {
+        "not_found"
+    } else {
+        "found"
+    };
     Ok(WindowsPsxviewResult {
         extractor: "windows-psxview",
         status,
@@ -82,29 +113,41 @@ pub fn extract_windows_psxview(
         },
         active_process_list_status: processes.active_list_status,
         active_process_list_count: processes.active_list_count,
+        psp_cid_table_status: cid_view.status,
         result_limit: max_results,
         truncated,
         diagnostics,
         completed_checks: vec![
             "validated physical EPROCESS candidate scan results were compared with active process-list membership".into(),
             "active-list membership is true/false only after a complete list walk; otherwise it remains unknown".into(),
+            "PspCidTable membership was compared with candidate EPROCESS virtual addresses when the matching PDB and table layout were available".into(),
         ],
         limitations: vec![
             "The physical view is MAE's validated EPROCESS candidate scan, not Volatility's pool-tag PsScan implementation.",
-            "Only the physical candidate scan and active EPROCESS list are compared; PspCidTable, CSRSS handles, session, desktop, and thread-owner views are not included.",
+            "PspCidTable checks candidate EPROCESS objects only; it does not independently recover process objects found only in the table. CSRSS, session, desktop, and thread-owner views are not included.",
+            "PspCidTable validation currently requires an identity-matched AMD64 kernel PDB with public PspCidTable and HANDLE_TABLE fields.",
             "An active-list-only or candidate-only process can result from capture smear, termination, corruption, or a hidden process and requires corroboration.",
             "Image-backed parity with Volatility 3 PsXView is pending.",
         ],
     })
 }
 
-fn process_row(process: &WindowsProcess) -> WindowsPsxviewRow {
+fn process_row(process: &WindowsProcess, psp_cid_table: Option<bool>) -> WindowsPsxviewRow {
     let physical_candidate_scan = process.physical_candidate_scan_member;
     let active_process_list = process.active_list_member;
-    let assessment = match (physical_candidate_scan, active_process_list) {
-        (Some(true), Some(true)) => "both_views",
-        (Some(true), Some(false)) => "candidate_scan_only",
-        (Some(false), Some(true)) => "active_list_only",
+    let assessment = match (physical_candidate_scan, active_process_list, psp_cid_table) {
+        (Some(true), Some(true), None) => "candidate_and_active",
+        (Some(true), Some(false), None) => "candidate_scan_only",
+        (Some(false), Some(true), None) => "active_list_only",
+        (Some(false), Some(false), None) => "no_view",
+        (Some(true), Some(true), Some(true)) => "all_views",
+        (Some(true), Some(false), Some(false)) => "candidate_scan_only",
+        (Some(false), Some(true), Some(false)) => "active_list_only",
+        (Some(false), Some(false), Some(true)) => "psp_cid_table_only",
+        (Some(true), Some(true), Some(false)) => "candidate_and_active",
+        (Some(true), Some(false), Some(true)) => "candidate_and_cid_table",
+        (Some(false), Some(true), Some(true)) => "active_and_cid_table",
+        (Some(false), Some(false), Some(false)) => "no_view",
         _ => "membership_unknown",
     };
     WindowsPsxviewRow {
@@ -115,6 +158,249 @@ fn process_row(process: &WindowsProcess) -> WindowsPsxviewRow {
         process_virtual_address: process.kernel_virtual_address,
         physical_candidate_scan,
         active_process_list,
+        psp_cid_table,
         assessment,
     }
+}
+
+struct PspCidView {
+    status: &'static str,
+    membership: HashMap<u64, bool>,
+    diagnostic: Option<String>,
+}
+
+impl PspCidView {
+    fn unavailable(status: &'static str, diagnostic: &str) -> Self {
+        Self {
+            status,
+            membership: HashMap::new(),
+            diagnostic: Some(diagnostic.to_string()),
+        }
+    }
+}
+
+fn scan_psp_cid_table(image: &MemoryImage, processes: &WindowsProcessResult) -> Result<PspCidView> {
+    const MAX_CID_SLOTS: u64 = 1_048_576;
+    let Some(layout) = processes.handle_layout.as_ref() else {
+        return Ok(PspCidView::unavailable(
+            "blocked",
+            "matching PDB does not provide a bounded HANDLE_TABLE layout",
+        ));
+    };
+    let Some(pdb_path) = processes.symbol_source.as_deref().map(Path::new) else {
+        return Ok(PspCidView::unavailable(
+            "blocked",
+            "identity-matched kernel PDB is unavailable",
+        ));
+    };
+    let (Some(table_code_offset), Some(next_handle_offset), Some(body_offset)) = (
+        layout.table_code,
+        layout.next_handle_needing_pool,
+        layout.body,
+    ) else {
+        return Ok(PspCidView::unavailable(
+            "blocked",
+            "PDB HANDLE_TABLE or OBJECT_HEADER fields are incomplete",
+        ));
+    };
+    if layout.handle_entry_size != 0x10 || layout.object_pointer_bit >= 64 {
+        return Ok(PspCidView::unavailable(
+            "blocked",
+            "PDB handle-entry shape is outside the supported AMD64 layout",
+        ));
+    }
+    let Some(system_dtb) = processes
+        .processes
+        .iter()
+        .find(|process| process.pid == 4)
+        .map(|process| process.directory_table_base)
+        .filter(|dtb| *dtb != 0)
+    else {
+        return Ok(PspCidView::unavailable(
+            "blocked",
+            "System process page-table root is unavailable",
+        ));
+    };
+    let Some(symbol_rva) = read_windows_pdb_symbol_rva(pdb_path, "PspCidTable")? else {
+        return Ok(PspCidView::unavailable(
+            "blocked",
+            "matching kernel PDB does not expose PspCidTable",
+        ));
+    };
+    let Some(kernel_base) = discover_pdb_kernel_base(image, processes, system_dtb)? else {
+        return Ok(PspCidView::unavailable(
+            "blocked",
+            "kernel image base could not be validated against the selected PDB",
+        ));
+    };
+    let symbol_address = kernel_base
+        .checked_add(u64::from(symbol_rva))
+        .context("PspCidTable symbol address overflows")?;
+    let table_address = read_pointer(image, system_dtb, symbol_address)?;
+    if !is_kernel_pointer(table_address) || table_address & 7 != 0 {
+        return Ok(PspCidView::unavailable(
+            "incomplete",
+            "PspCidTable is null or not a valid kernel pointer",
+        ));
+    }
+    let table = match read_virtual_range_windows_x86_64(
+        image,
+        system_dtb,
+        table_address,
+        usize::try_from(layout.handle_table_size).unwrap_or(0),
+    ) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            return Ok(PspCidView::unavailable(
+                "incomplete",
+                &format!("PspCidTable header is unreadable: {error:#}"),
+            ));
+        }
+    };
+    let table_code = read_u64(&table, table_code_offset as usize).unwrap_or(0);
+    let next_handle = read_u32(&table, next_handle_offset as usize).unwrap_or(0);
+    let level = (table_code & 7) as u8;
+    let root = table_code & !7;
+    if level > 2 || !is_kernel_pointer(root) || (level != 0 && root & 0xfff != 0) {
+        return Ok(PspCidView::unavailable(
+            "incomplete",
+            "PspCidTable TableCode has an invalid level or root pointer",
+        ));
+    }
+    let slot_count = u64::from(next_handle).div_ceil(4);
+    let scan_count = slot_count.min(MAX_CID_SLOTS);
+    let mut membership = HashMap::new();
+    let mut diagnostic = None;
+    for process in &processes.processes {
+        let Some(process_address) = process.kernel_virtual_address else {
+            diagnostic.get_or_insert_with(|| {
+                format!(
+                    "kernel virtual address for PID {} is unavailable",
+                    process.pid
+                )
+            });
+            continue;
+        };
+        if process.pid % 4 != 0 {
+            diagnostic.get_or_insert_with(|| {
+                format!("PID {} is not aligned to a CID table slot", process.pid)
+            });
+            continue;
+        }
+        let slot = process.pid / 4;
+        if slot >= scan_count {
+            diagnostic.get_or_insert_with(|| {
+                format!(
+                    "PID {} is outside the inspected PspCidTable extent",
+                    process.pid
+                )
+            });
+            continue;
+        }
+        let leaf_index = slot / 256;
+        let leaf = match handle_leaf_page(image, system_dtb, root, level, leaf_index) {
+            Ok(Some(leaf)) => leaf,
+            Ok(None) => {
+                diagnostic.get_or_insert_with(|| {
+                    format!("PspCidTable entry page for PID {} is absent", process.pid)
+                });
+                continue;
+            }
+            Err(error) => {
+                diagnostic.get_or_insert_with(|| {
+                    format!(
+                        "PspCidTable entry page for PID {} is unreadable: {error:#}",
+                        process.pid
+                    )
+                });
+                continue;
+            }
+        };
+        let entry_address = leaf
+            .checked_add((slot % 256) * layout.handle_entry_size)
+            .context("PspCidTable entry address overflows")?;
+        let entry = match read_virtual_range_windows_x86_64(
+            image,
+            system_dtb,
+            entry_address,
+            layout.handle_entry_size as usize,
+        ) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                diagnostic.get_or_insert_with(|| {
+                    format!(
+                        "PspCidTable entry for PID {} is unreadable: {error:#}",
+                        process.pid
+                    )
+                });
+                continue;
+            }
+        };
+        let encoded = read_u64(&entry, 0).unwrap_or(0);
+        let object_header =
+            ((((encoded >> layout.object_pointer_bit) << 4) as i64) << 16 >> 16) as u64;
+        let object_body = object_header.checked_add(body_offset);
+        membership.insert(process.file_offset, object_body == Some(process_address));
+    }
+    if slot_count > MAX_CID_SLOTS {
+        diagnostic.get_or_insert_with(|| {
+            format!("PspCidTable extent reached the {MAX_CID_SLOTS}-slot inspection bound")
+        });
+    }
+    Ok(PspCidView {
+        status: if diagnostic.is_some() {
+            "incomplete"
+        } else {
+            "complete"
+        },
+        membership,
+        diagnostic,
+    })
+}
+
+fn handle_leaf_page(
+    image: &MemoryImage,
+    dtb: u64,
+    root: u64,
+    level: u8,
+    leaf_index: u64,
+) -> Result<Option<u64>> {
+    let page = match level {
+        0 if leaf_index == 0 => root,
+        0 => return Ok(None),
+        1 => read_pointer(image, dtb, root + leaf_index * 8)?,
+        2 => {
+            let directory = read_pointer(image, dtb, root + (leaf_index / 512) * 8)?;
+            if directory == 0 {
+                return Ok(None);
+            }
+            read_pointer(image, dtb, directory + (leaf_index % 512) * 8)?
+        }
+        _ => return Ok(None),
+    };
+    if page == 0 || !is_kernel_pointer(page) || (level != 0 && page & 0xfff != 0) {
+        return Ok(None);
+    }
+    Ok(Some(page))
+}
+
+fn read_pointer(image: &MemoryImage, dtb: u64, address: u64) -> Result<u64> {
+    let bytes = read_virtual_range_windows_x86_64(image, dtb, address, 8)?;
+    Ok(read_u64(&bytes, 0).unwrap_or(0))
+}
+
+fn read_u32(bytes: &[u8], offset: usize) -> Option<u32> {
+    Some(u32::from_le_bytes(
+        bytes.get(offset..offset.checked_add(4)?)?.try_into().ok()?,
+    ))
+}
+
+fn read_u64(bytes: &[u8], offset: usize) -> Option<u64> {
+    Some(u64::from_le_bytes(
+        bytes.get(offset..offset.checked_add(8)?)?.try_into().ok()?,
+    ))
+}
+
+fn is_kernel_pointer(address: u64) -> bool {
+    address >= 0xffff_8000_0000_0000
 }

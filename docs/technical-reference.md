@@ -183,7 +183,7 @@ The first working slice provides:
 - a Codex stdio MCP server and Codex skill for these operations.
 
 
-The `windows-psxview` command and `mae_windows_psxview` tool produce a two-view process matrix from the physical EPROCESS candidate scan and `ActiveProcessLinks` membership. It marks candidate-only and active-list-only rows and leaves membership unknown unless the active list closes successfully. This is partial PsXView coverage: the physical scan is not Volatility's pool-tag PsScan, and the PspCidTable, CSRSS-handle, and thread-owner views remain pending.
+The `windows-psxview` command and `mae_windows_psxview` tool compare the physical EPROCESS candidate scan and `ActiveProcessLinks` membership, plus candidate membership in `PspCidTable` when an identity-matched AMD64 PDB provides the required symbol and structure fields. Unavailable or incomplete views remain unknown. PspCidTable checks candidates but does not recover processes independently; the physical scan is not Volatility's pool-tag PsScan, and CSRSS, session, desktop, and thread-owner views remain pending.
 
 `mae_windows_processes` accepts an optional PID filter for focused follow-up questions. MAE still scans the full candidate set and reports its unfiltered `candidate_count`; the MCP text summary retains the layout, active-list status and diagnostic, and a bounded process example.
 

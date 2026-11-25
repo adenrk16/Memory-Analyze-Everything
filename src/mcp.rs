@@ -427,7 +427,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_psxview",
-            "Compare each validated Windows EPROCESS physical candidate with its membership in the reciprocal ActiveProcessLinks list. Returns both view bits and flags candidate-only/active-only rows. Only these two views are implemented; the physical scan is not Volatility's pool-tag PsScan, and PspCidTable/CSRSS/session/desktop/thread views remain pending.",
+            "Compare validated Windows EPROCESS physical candidates with reciprocal ActiveProcessLinks and, when supported by the identity-matched AMD64 PDB, PspCidTable membership. Returns a three-view matrix with unknown membership preserved when a walk is unavailable or incomplete. PspCidTable checks candidates but does not independently recover objects; the physical scan is not Volatility's pool-tag PsScan, and CSRSS/session/desktop/thread views remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
