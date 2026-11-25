@@ -107,6 +107,142 @@ pub fn read_windows_pdb_type_layouts(
     Ok(output)
 }
 
+/// Read named PDB enumerations from an already identity-verified PDB.
+pub fn read_windows_pdb_enum_values(
+    path: &Path,
+    requested_names: &[&str],
+) -> Result<std::collections::HashMap<String, std::collections::HashMap<u64, String>>> {
+    let file = File::open(path).with_context(|| format!("cannot open PDB {}", path.display()))?;
+    let mut pdb =
+        PDB::open(file).with_context(|| format!("cannot parse PDB {}", path.display()))?;
+    let info = pdb
+        .type_information()
+        .context("cannot read PDB type information")?;
+    let mut finder = info.finder();
+    let mut iterator = info.iter();
+    let mut candidates = std::collections::HashMap::<String, (u16, TypeIndex)>::new();
+    while let Some(item) = iterator.next()? {
+        finder.update(&iterator);
+        let Ok(TypeData::Enumeration(enumeration)) = item.parse() else {
+            continue;
+        };
+        let name = enumeration.name.to_string().into_owned();
+        if requested_names.contains(&name.as_str()) && !enumeration.properties.forward_reference() {
+            if candidates
+                .get(&name)
+                .is_none_or(|(count, _)| enumeration.count > *count)
+            {
+                candidates.insert(name, (enumeration.count, enumeration.fields));
+            }
+        }
+    }
+
+    let mut output = std::collections::HashMap::new();
+    for (name, (_, mut fields)) in candidates {
+        let mut values = std::collections::HashMap::new();
+        let mut visited = std::collections::HashSet::new();
+        for _ in 0..128 {
+            if !visited.insert(fields) {
+                break;
+            }
+            let TypeData::FieldList(list) = finder.find(fields)?.parse()? else {
+                break;
+            };
+            for field in list.fields {
+                if let TypeData::Enumerate(enumerate) = field
+                    && let Some(value) = enum_variant_u64(enumerate.value)
+                {
+                    values.insert(value, enumerate.name.to_string().into_owned());
+                }
+            }
+            let Some(next) = list.continuation else {
+                break;
+            };
+            fields = next;
+        }
+        output.insert(name, values);
+    }
+    Ok(output)
+}
+
+/// Read the element count of a fixed-size array member from a complete PDB type.
+pub fn read_windows_pdb_array_member_count(
+    path: &Path,
+    owner_name: &str,
+    member_name: &str,
+    element_size: u64,
+) -> Result<Option<u64>> {
+    if element_size == 0 {
+        return Ok(None);
+    }
+    let file = File::open(path).with_context(|| format!("cannot open PDB {}", path.display()))?;
+    let mut pdb =
+        PDB::open(file).with_context(|| format!("cannot parse PDB {}", path.display()))?;
+    let info = pdb
+        .type_information()
+        .context("cannot read PDB type information")?;
+    let mut finder = info.finder();
+    let mut iterator = info.iter();
+    let mut candidate = None::<(u64, TypeIndex)>;
+    while let Some(item) = iterator.next()? {
+        finder.update(&iterator);
+        let Ok(TypeData::Class(class)) = item.parse() else {
+            continue;
+        };
+        if class.name.to_string() == owner_name
+            && !class.properties.forward_reference()
+            && let Some(fields) = class.fields
+            && candidate.is_none_or(|(size, _)| class.size > size)
+        {
+            candidate = Some((class.size, fields));
+        }
+    }
+    let Some((_, mut fields)) = candidate else {
+        return Ok(None);
+    };
+    let mut visited = std::collections::HashSet::new();
+    for _ in 0..128 {
+        if !visited.insert(fields) {
+            break;
+        }
+        let TypeData::FieldList(list) = finder.find(fields)?.parse()? else {
+            break;
+        };
+        for field in list.fields {
+            if let TypeData::Member(member) = field
+                && member.name.to_string() == member_name
+                && let Ok(TypeData::Array(array)) = finder
+                    .find(member.field_type)
+                    .and_then(|member_type| member_type.parse())
+                && let Some(total_size) = array.dimensions.last().copied()
+            {
+                let total_size = u64::from(total_size);
+                if total_size % element_size == 0 {
+                    return Ok(Some(total_size / element_size));
+                }
+            }
+        }
+        let Some(next) = list.continuation else {
+            break;
+        };
+        fields = next;
+    }
+    Ok(None)
+}
+
+fn enum_variant_u64(value: pdb::Variant) -> Option<u64> {
+    match value {
+        pdb::Variant::U8(value) => Some(u64::from(value)),
+        pdb::Variant::U16(value) => Some(u64::from(value)),
+        pdb::Variant::U32(value) => Some(u64::from(value)),
+        pdb::Variant::U64(value) => Some(value),
+        pdb::Variant::I8(value) => u64::try_from(value).ok(),
+        pdb::Variant::I16(value) => u64::try_from(value).ok(),
+        pdb::Variant::I32(value) => u64::try_from(value).ok(),
+        pdb::Variant::I64(value) => u64::try_from(value).ok(),
+    }
+}
+
 fn collect_named_members(
     finder: &pdb::TypeFinder<'_>,
     mut field_index: TypeIndex,

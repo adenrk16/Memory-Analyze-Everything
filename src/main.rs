@@ -133,6 +133,7 @@ use mae::windows_unloaded_modules::scan_windows_unloaded_modules;
 use mae::windows_userassist::scan_windows_userassist;
 use mae::windows_vad_dump::dump_windows_vad;
 use mae::windows_vad_regex_scan::scan_windows_vad_regex;
+use mae::windows_virtmap::scan_windows_virtmap;
 use mae::{analyze_image, mcp};
 use serde::Serialize;
 use std::path::PathBuf;
@@ -849,6 +850,12 @@ enum Command {
     },
     /// Count Windows mapped and nonpresent pages from the system page tables.
     WindowsStatistics {
+        image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Enumerate Windows system virtual-address regions using a matching kernel PDB.
+    WindowsVirtmap {
         image: PathBuf,
         #[arg(long)]
         json: bool,
@@ -4382,6 +4389,37 @@ fn main() -> Result<()> {
                 println!("Page tables read: {}", report.page_tables_read);
                 if report.truncated {
                     println!("Scan truncated: yes");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsVirtmap { image, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_virtmap(&image)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                if let Some(base) = report.kernel_base {
+                    println!("Kernel base: 0x{base:x}");
+                }
+                println!("Region                    Start               End                 Size");
+                for region in &report.regions {
+                    println!(
+                        "{:<25} 0x{:016x} 0x{:016x} 0x{:016x}",
+                        region.region_type,
+                        region.start_address,
+                        region.end_address_exclusive,
+                        region.size_bytes
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

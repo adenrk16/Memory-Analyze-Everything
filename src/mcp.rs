@@ -133,6 +133,7 @@ use crate::windows_unloaded_modules::scan_windows_unloaded_modules;
 use crate::windows_userassist::scan_windows_userassist;
 use crate::windows_vad_dump::dump_windows_vad;
 use crate::windows_vad_regex_scan::scan_windows_vad_regex;
+use crate::windows_virtmap::scan_windows_virtmap;
 
 const SERVER_NAME: &str = "mae-codex";
 const SERVER_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -292,6 +293,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_windows_statistics",
             "Walk supported Windows System page tables and count mapping extents, covered 4 KiB pages, large-page mappings, nonpresent entries, unreadable ranges, and page tables read. Supports Windows 7/AMD64 and XP x86 with KPCR-validated PAE mode. Mapping-extent counts use Volatility's counting unit; 4 KiB coverage totals are also provided. Nonpresent entries are grouped rather than split into pagefile, transition, or other states; the traversal is capped at 500,000 page tables.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_virtmap",
+            "Enumerate Windows system virtual-address regions using an image-matched AMD64 kernel PDB. Returns the region enum label, start address, end address (exclusive), and byte size. Currently requires _MI_VISIBLE_STATE.SystemVaRegions; older SystemVaType layouts are not yet supported.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -1203,6 +1209,11 @@ fn call_tool(params: &Value) -> Result<Value> {
             let path = required_str(&args, "path")?;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_statistics(&image)?)?
+        }
+        "mae_windows_virtmap" => {
+            let path = required_str(&args, "path")?;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_virtmap(&image)?)?
         }
         "mae_windows_command_lines" => {
             let path = required_str(&args, "path")?;

@@ -744,6 +744,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Supports Windows 7 SP1 x64, PDB-derived AMD64, and XP SP2/SP3 x86 with KPCR-validated PAE mode. Nonpresent PTEs are not split into pagefile, transition, and other states. Mapping-extent counts match Volatility's unit; separate 4 KiB coverage counts are also provided. Traversal is capped at 500,000 page tables, and image comparison is pending.",
         },
         ExtractorDescriptor {
+            id: "windows_virtmap",
+            description: "Enumerate named Windows system virtual-address regions from a matching kernel PDB.",
+            state: ExtractorState::Implemented,
+            limitations: "Currently supports AMD64 PDBs with _MI_VISIBLE_STATE.SystemVaRegions and _MI_SYSTEM_VA_TYPE. Older SystemVaType/MiSystemVaType layouts and image comparison are pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_memmap",
             description: "Translate Windows process VAD virtual pages to physical addresses and captured image offsets.",
             state: ExtractorState::Implemented,
