@@ -126,6 +126,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Scans mapped image bytes without symbols. A recovered banner is embedded evidence and does not prove it is the active kernel version; repeated cached or stale copies are retained. The extractor provides Volatility 2 mac_version-style version strings, not machine CPU or RAM inventory.",
         },
         ExtractorDescriptor {
+            id: "macos_machine_info",
+            description: "Read the profile-described XNU machine_info record for kernel version, RAM, and CPU counts.",
+            state: ExtractorState::Implemented,
+            limitations: "Requires an exact-banner macOS ISF and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; broader releases and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_lsmod",
             description: "Walk the profile-described macOS kmod_info list and report kernel modules.",
             state: ExtractorState::Implemented,

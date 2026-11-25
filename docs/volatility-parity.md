@@ -475,7 +475,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/mac_strings.mac_strings` | Missing | `—` |
 | `mac/mac_volshell.mac_volshell` | Missing | `—` |
 | `mac/mac_yarascan.mac_yarascan` | Partial (YARA-X scan over mapped image chunks; process-VMA semantics and image comparison pending) | `yara-scan` |
-| `mac/machine_info.mac_machine_info` | Partial (kernel version banners are recovered; RAM size and CPU counts are not) | `macos-version` |
+| `mac/machine_info.mac_machine_info` | Partial (kernel version, RAM size, and CPU counts from exact-banner ISF-described `machine_info`; initial Mavericks x64 path only, image comparison pending) | `macos-machine-info` |
 | `mac/malfind.mac_malfind` | Partial (ISF-described executable mappings, vnode-pager backing paths, and process-page samples; disassembly and image comparison pending) | `macos-malfind` |
 | `mac/memdump.mac_memdump` | Missing | `—` |
 | `mac/moddump.mac_moddump` | Missing | `—` |

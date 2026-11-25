@@ -68,6 +68,7 @@ use mae::macos_kevents::scan_macos_kevents;
 use mae::macos_list_files::scan_macos_list_files;
 use mae::macos_lsmod::scan_macos_lsmod;
 use mae::macos_lsof::scan_macos_lsof;
+use mae::macos_machine_info::scan_macos_machine_info;
 use mae::macos_malfind::scan_macos_malfind;
 use mae::macos_memory_regions::scan_macos_memory_regions;
 use mae::macos_mounts::scan_macos_mounts;
@@ -507,6 +508,12 @@ enum Command {
         image: PathBuf,
         #[arg(long, default_value_t = 20)]
         max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Read macOS kernel version, RAM, and CPU counts from the matched ISF.
+    MacosMachineInfo {
+        image: PathBuf,
         #[arg(long)]
         json: bool,
     },
@@ -3031,6 +3038,31 @@ fn main() -> Result<()> {
                             .map_or_else(|| "unknown".into(), |address| format!("0x{address:x}")),
                         item.banner
                     );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosMachineInfo { image, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_machine_info(&image, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(machine) = report.machine {
+                    println!(
+                        "Kernel version: {}.{}",
+                        machine.major_version, machine.minor_version
+                    );
+                    println!("Memory size: {} bytes", machine.memory_size_bytes);
+                    println!("Maximum CPUs: {}", machine.max_cpus);
+                    println!("Physical CPUs: {}", machine.physical_cpus);
+                    println!("Logical CPUs: {}", machine.logical_cpus);
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

@@ -4,6 +4,8 @@
 
 `mae macos-version <image>` scans mapped image bytes for printable Darwin kernel version banners and reports file offsets and physical addresses when available. It does not require symbols or page tables. Repeated banners can be copied or stale data; the extractor does not establish which banner belongs to the active kernel.
 
+`mae macos-machine-info <image>` reads XNU's profile-described `machine_info` record and reports kernel major/minor version, RAM bytes, and maximum, physical, and logical CPU counts. It requires an exact-banner macOS ISF and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; broader releases and image comparison remain pending.
+
 This document keeps the project's exhaustive feature notes and corpus comparisons out of the main README. For a quick overview and install path, start with [README.md](../README.md) and [INSTALL.md](../INSTALL.md). The notes below include development and validation details; they are not a promise that every image layout is supported.
 
 MAE is a standalone memory analysis framework with Codex as its only supported AI agent. Its Rust engine reads memory-image files without modifying them; explicit artifact export writes selected results to a new destination. A Codex-local MCP server exposes focused tools, and a Codex skill guides evidence-first analysis.

@@ -70,6 +70,7 @@ use crate::macos_kevents::scan_macos_kevents;
 use crate::macos_list_files::scan_macos_list_files;
 use crate::macos_lsmod::scan_macos_lsmod;
 use crate::macos_lsof::scan_macos_lsof;
+use crate::macos_machine_info::scan_macos_machine_info;
 use crate::macos_malfind::scan_macos_malfind;
 use crate::macos_memory_regions::scan_macos_memory_regions;
 use crate::macos_mounts::scan_macos_mounts;
@@ -891,6 +892,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_version",
             "Recover Darwin kernel version banner strings from mapped image bytes without requiring symbols. Returns image offsets and physical addresses when available. Banners can be stale or copied data and do not prove which kernel was active.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100,"default":20}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_machine_info",
+            "Read macOS kernel major/minor version, RAM size, and maximum/physical/logical CPU counts from the exact-banner ISF-described machine_info structure through captured x86_64 kernel page tables.",
+            json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_process_environment",
@@ -2682,6 +2688,11 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_version(&image, max_results)?)?
         }
+        "mae_macos_machine_info" => {
+            let path = required_str(&args, "path")?;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_machine_info(&image, None)?)?
+        }
         "mae_macos_process_environment" => {
             let path = required_str(&args, "path")?;
             let pid = match args.get("pid").and_then(Value::as_i64) {
@@ -3508,9 +3519,10 @@ mod tests {
         assert!(names.contains(&"mae_windows_shimcache"));
         assert!(names.contains(&"mae_windows_shellbags"));
         assert!(names.contains(&"mae_windows_iehistory"));
-        assert_eq!(names.len(), 68);
+        assert_eq!(names.len(), 69);
         assert!(names.contains(&"mae_macos_network"));
         assert!(names.contains(&"mae_macos_version"));
+        assert!(names.contains(&"mae_macos_machine_info"));
         assert!(names.contains(&"mae_linux_dmesg"));
         assert!(names.contains(&"mae_list_extractors"));
         assert!(names.contains(&"mae_windows_processes"));
