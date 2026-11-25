@@ -77,6 +77,7 @@ pub mod windows_envars;
 pub mod windows_files;
 pub mod windows_handles;
 pub mod windows_iehistory;
+pub mod windows_joblinks;
 pub mod windows_kernel_modules;
 pub mod windows_kpcrs;
 pub mod windows_malfind;

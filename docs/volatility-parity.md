@@ -46,7 +46,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.handles.Handles` | Partial | `windows-handles` |
 | `windows.hollowprocesses.HollowProcesses` | Missing | `—` |
 | `windows.info.Info` | Partial | `inspect; windows-symbols` |
-| `windows.joblinks.JobLinks` | Missing | `—` |
+| `windows.joblinks.JobLinks` | Partial (matching AMD64 PDB `_EPROCESS.Job` and `_EJOB.ProcessListHead` traversal with reciprocal-link, ownership, cycle, and count checks; process session IDs, image paths, x86/fixed layouts, and image comparison pending) | `windows-joblinks` |
 | `windows.kpcrs.KPCRs` | Partial (AMD64 KPCR/PRCB enumeration via `KiProcessorBlock` and matching PDB; x86 and image comparison pending) | `windows-kpcrs; analyze` |
 | `windows.ldrmodules.LdrModules` | Partial | `windows-modules` |
 | `windows.malfind.Malfind` | Partial | `windows-malfind` |

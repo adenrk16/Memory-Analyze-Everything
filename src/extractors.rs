@@ -552,6 +552,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses validated active EPROCESS membership when available and reads USERNAME, USERDOMAIN, SESSIONNAME, and creation time from supported process layouts. Session IDs require an identity-matched PDB _EPROCESS.Session and _MM_SESSION_SPACE.SessionId, with the upstream offset-8 fallback on Windows 11 24H2; GUI session-space enumeration and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "windows_joblinks",
+            description: "Enumerate Windows job objects and their linked processes.",
+            state: ExtractorState::Implemented,
+            limitations: "Requires an identity-matched AMD64 kernel PDB with complete _EPROCESS/_EJOB layouts and readable PID 4 page tables. Validates ProcessListHead links, owning-job pointers, PIDs, cycles, and member bounds. Process session IDs, image paths, x86/fixed-layout fallbacks, and image comparison are pending; process/job membership does not establish behavior.",
+        },
+        ExtractorDescriptor {
             id: "windows_auditpol",
             description: "Decode configured Windows audit categories from SECURITY\\Policy\\PolAdtEv.",
             state: ExtractorState::Implemented,

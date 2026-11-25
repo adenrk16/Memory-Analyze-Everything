@@ -82,6 +82,7 @@ use mae::windows_envars::scan_windows_envars;
 use mae::windows_files::scan_windows_files;
 use mae::windows_handles::scan_windows_handles;
 use mae::windows_iehistory::scan_windows_iehistory;
+use mae::windows_joblinks::scan_windows_joblinks;
 use mae::windows_kernel_modules::{dump_windows_kernel_module, scan_windows_kernel_modules};
 use mae::windows_kpcrs::scan_windows_kpcrs;
 use mae::windows_malfind::scan_windows_malfind;
@@ -990,6 +991,16 @@ enum Command {
     },
     /// List processes with recovered Windows session and environment context.
     WindowsSessions {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Enumerate Windows jobs and their linked EPROCESS members.
+    WindowsJoblinks {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u64>,
@@ -5186,6 +5197,40 @@ fn main() -> Result<()> {
                     for diagnostic in &row.diagnostics {
                         println!("  Diagnostic: {diagnostic}");
                     }
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsJoblinks {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_joblinks(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Jobs found: {}", report.jobs_found);
+                println!("Active process list: {}", report.active_list_status);
+                for row in &report.rows {
+                    println!(
+                        "{} | PID {} {} | parent {} | Job 0x{:x} | session {:?} | list {}",
+                        row.row_type,
+                        row.pid,
+                        row.image_name,
+                        row.parent_pid,
+                        row.job_address,
+                        row.job_session_id,
+                        row.list_status
+                    );
                 }
                 for diagnostic in &report.diagnostics {
                     println!("Diagnostic: {diagnostic}");

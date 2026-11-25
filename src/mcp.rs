@@ -83,6 +83,7 @@ use crate::windows_envars::scan_windows_envars;
 use crate::windows_files::scan_windows_files;
 use crate::windows_handles::scan_windows_handles;
 use crate::windows_iehistory::scan_windows_iehistory;
+use crate::windows_joblinks::scan_windows_joblinks;
 use crate::windows_kernel_modules::{dump_windows_kernel_module, scan_windows_kernel_modules};
 use crate::windows_kpcrs::scan_windows_kpcrs;
 use crate::windows_malfind::scan_windows_malfind;
@@ -376,6 +377,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_windows_sessions",
             "List Windows processes with recovered session IDs, SESSIONNAME, USERNAME/USERDOMAIN, and process creation times. Uses the validated active EPROCESS list and resolves session IDs through _EPROCESS.Session into _MM_SESSION_SPACE.SessionId, including the documented Windows 11 24H2 offset-8 fallback. Returns field-level diagnostics and limitations; GUI session enumeration is not included.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_joblinks",
+            "Enumerate Windows EJOB objects referenced by active processes and traverse each EJOB ProcessListHead using identity-matched AMD64 PDB layouts. Returns job session/count fields when readable, member rows, list validation status, and diagnostics. Requires PID 4 page tables and complete _EPROCESS/_EJOB layouts; process session IDs, image paths, and image comparison are not included.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -1293,6 +1299,17 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_sessions(&image, pid, max_results)?)?
+        }
+        "mae_windows_joblinks" => {
+            let path = required_str(&args, "path")?;
+            let pid = args.get("pid").and_then(Value::as_u64);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_joblinks(&image, pid, max_results)?)?
         }
         "mae_windows_services" => {
             let path = required_str(&args, "path")?;
