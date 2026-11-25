@@ -428,7 +428,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_iehistory",
-            "Recover resident Internet Explorer URL cache records from Windows 7 SP1 x64 or XP SP3 x86 process memory. Returns process IDs, URLs, cache filenames, FILETIME values, record addresses, source offsets, bounded response previews, and limitations. URL cache records may be stale and do not prove a user viewed the content.",
+            "Recover resident Internet Explorer URL and DEST cache records from Windows 7 SP1 x64 or XP SP3 x86 process memory. Returns process IDs, cache types, URLs and DEST titles, cache filenames, FILETIME values, record addresses, source offsets, bounded response previews, and limitations. Deleted LEAK and redirected REDR records are not included; cache records may be stale and do not prove a user viewed the content.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

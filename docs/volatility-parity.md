@@ -269,7 +269,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `hibinfo.HibInfo` | Missing | `—` |
 | `hpakinfo.HPAKExtract` | Missing | `—` |
 | `hpakinfo.HPAKInfo` | Missing | `—` |
-| `iehistory.IEHistory` | Missing | `—` |
+| `iehistory.IEHistory` | Partial (resident URL records match all 104 unique Windows 7 and 18 XP Volatility 2.6.1 records in supplied captures; DEST URL/title extraction added but image comparison pending; LEAK/REDR optional scans and newer Windows layouts pending) | `windows-iehistory` |
 | `imagecopy.ImageCopy` | Partial (exports mapped physical ranges as a flat raw address-space file with zero-filled gaps; unsupported physical maps and image comparison pending) | `layerwriter` |
 | `imageinfo.ImageInfo` | Partial (container format, physical ranges, Windows dump architecture, DTB, and KDBG; profile suggestions and broader format metadata pending) | `inspect` |
 | `joblinks.JobLinks` | Partial (matching AMD64 PDB `_EPROCESS.Job` and `_EJOB.ProcessListHead` traversal with reciprocal-link, ownership, cycle, and count checks; process session IDs, image paths, x86/fixed layouts, and image comparison pending) | `windows-joblinks` |

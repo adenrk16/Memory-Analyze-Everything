@@ -6383,12 +6383,22 @@ fn main() -> Result<()> {
                 if let Some(layout) = report.selected_layout {
                     println!("Layout: {layout}");
                 }
-                println!("IE URL cache records: {}", report.records.len());
-                println!("PID  Process             Last accessed                  URL");
+                println!("IE cache records: {}", report.records.len());
+                println!(
+                    "PID  Type Process             Last accessed                  URL / title"
+                );
                 for record in &report.records {
                     println!(
-                        "{:<4} {:<19} {:016x} {}",
-                        record.pid, record.process_name, record.last_accessed_filetime, record.url
+                        "{:<4} {:<4} {:<19} {:016x} {}{}",
+                        record.pid,
+                        record.cache_type,
+                        record.process_name,
+                        record.last_accessed_filetime,
+                        record.url,
+                        record
+                            .title
+                            .as_ref()
+                            .map_or_else(String::new, |title| format!(" | {title}"))
                     );
                 }
                 for check in &report.completed_checks {
