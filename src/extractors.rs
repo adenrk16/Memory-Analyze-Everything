@@ -384,6 +384,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses user page tables and the Volatility DT_PLTGOT second-entry method. Missing dynamic tables, inaccessible pages, malformed link maps, architectures beyond x86/x86_64, and image comparison with Volatility remain limitations.",
         },
         ExtractorDescriptor {
+            id: "linux_plthook",
+            description: "Inspect Linux ELF PLT relocations for GOT targets outside executable mappings.",
+            state: ExtractorState::Implemented,
+            limitations: "Checks little-endian ELF64 R_X86_64_JUMP_SLOT relocations only. Targets outside executable VMAs are review leads; lazy binding, IFUNCs, JIT mappings, inaccessible pages, other architectures, and image comparison remain limitations.",
+        },
+        ExtractorDescriptor {
             id: "linux_ldrmodules",
             description: "Compare ELF mappings found in process VMAs with dynamic-loader link_map entries.",
             state: ExtractorState::Implemented,

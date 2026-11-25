@@ -267,9 +267,10 @@ pub use linux_malfind::{LinuxMalfindFinding, LinuxMalfindResult, scan_linux_malf
 pub use linux_memory_regions::{
     LinuxLibraryDumpFile, LinuxLibraryDumpResult, LinuxLibraryListResult, LinuxLibraryMap,
     LinuxLibraryProcessScan, LinuxMemmapProcessScan, LinuxMemmapResult, LinuxMemoryMapDumpResult,
-    LinuxMemoryRegion, LinuxMemoryRegionResult, LinuxPageMapping, LinuxProcessRegexScan,
-    LinuxProcessRegionScan, LinuxVmaRegexHit, LinuxVmaRegexScanResult, dump_linux_memory_map,
-    scan_linux_library_list, scan_linux_librarydump, scan_linux_memmap, scan_linux_memory_regions,
+    LinuxMemoryRegion, LinuxMemoryRegionResult, LinuxPageMapping, LinuxPltHook,
+    LinuxPltHookProcess, LinuxPltHookResult, LinuxProcessRegexScan, LinuxProcessRegionScan,
+    LinuxVmaRegexHit, LinuxVmaRegexScanResult, dump_linux_memory_map, scan_linux_library_list,
+    scan_linux_librarydump, scan_linux_memmap, scan_linux_memory_regions, scan_linux_plthook,
     scan_linux_procdump, scan_linux_vma_regex,
 };
 pub use linux_module_extract::{

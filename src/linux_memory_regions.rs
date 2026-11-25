@@ -3,7 +3,7 @@ use regex::bytes::Regex;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use std::fs::OpenOptions;
 use std::io::Write;
@@ -175,6 +175,47 @@ pub struct LinuxLibraryListResult {
     pub result_limit: usize,
     pub truncated: bool,
     pub completed_checks: Vec<String>,
+    pub limitations: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxPltHook {
+    pub pid: u32,
+    pub tgid: u32,
+    pub comm: String,
+    pub module_path: String,
+    pub symbol: String,
+    pub relocation_address: u64,
+    pub target_address: Option<u64>,
+    pub target_module: Option<String>,
+    pub status: &'static str,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxPltHookProcess {
+    pub pid: u32,
+    pub tgid: u32,
+    pub comm: String,
+    pub status: &'static str,
+    pub relocations_checked: usize,
+    pub hooks: Vec<LinuxPltHook>,
+    pub diagnostic: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxPltHookResult {
+    pub extractor: &'static str,
+    pub status: &'static str,
+    pub kernel_release: Option<String>,
+    pub profile_source: Option<String>,
+    pub pid_filter: Option<u32>,
+    pub process_count: usize,
+    pub relocations_checked: usize,
+    pub hook_count: usize,
+    pub processes: Vec<LinuxPltHookProcess>,
+    pub result_limit: usize,
+    pub truncated: bool,
+    pub diagnostics: Vec<String>,
     pub limitations: Vec<String>,
 }
 
@@ -1079,6 +1120,549 @@ pub fn scan_linux_library_list(
         completed_checks,
         limitations,
     })
+}
+
+/// Inspect x86_64 ELF PLT relocations and flag resolved GOT targets that do
+/// not land inside any executable VMA of the same process.
+pub fn scan_linux_plthook(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    pid_filter: Option<u32>,
+    max_results: usize,
+) -> Result<LinuxPltHookResult> {
+    const MAX_RELOCATIONS_PER_IMAGE: usize = 1_000_000;
+    const MAX_HOOKS: usize = 100_000;
+    const MAX_DYNAMIC_BYTES: usize = 1024 * 1024;
+    let max_results = max_results.clamp(1, MAX_HOOKS);
+    let maps = scan_linux_memory_regions(image, tasks, pid_filter, 100_000)?;
+    let mut output = None;
+    let Some(release) = tasks.kernel_release.as_deref() else {
+        return Ok(empty_linux_plthook(
+            tasks,
+            pid_filter,
+            max_results,
+            "blocked",
+            "Linux kernel release is unavailable",
+        ));
+    };
+    let banners = extract_linux_banners(image, 100)?;
+    let Some(banner) = banners.banners.first() else {
+        return Ok(empty_linux_plthook(
+            tasks,
+            pid_filter,
+            max_results,
+            "blocked",
+            "Linux kernel banner is unavailable",
+        ));
+    };
+    visit_linux_profiles_with(
+        release,
+        &banner.banner,
+        parse_region_layout,
+        |profile, layout| {
+            if tasks.profile_source.as_deref() != Some(profile.source.as_str()) {
+                return Ok(false);
+            }
+            let mut processes = Vec::new();
+            let mut diagnostics = Vec::new();
+            let mut total_checked = 0usize;
+            let mut total_hooks = 0usize;
+            let mut truncated = maps.truncated;
+            for process in &maps.processes {
+                if pid_filter.is_some_and(|pid| pid != process.pid) {
+                    continue;
+                }
+                if processes.len() >= max_results {
+                    truncated = true;
+                    break;
+                }
+                let Some(task) = tasks
+                    .tasks
+                    .iter()
+                    .find(|task| task.pid == process.pid && task.pid == task.tgid)
+                else {
+                    processes.push(LinuxPltHookProcess {
+                        pid: process.pid,
+                        tgid: process.tgid,
+                        comm: process.comm.clone(),
+                        status: "incomplete",
+                        relocations_checked: 0,
+                        hooks: Vec::new(),
+                        diagnostic: Some("process leader task candidate is unavailable".into()),
+                    });
+                    continue;
+                };
+                let Some((root, _la57)) = process_user_page_table(image, tasks, task, &layout)
+                else {
+                    processes.push(LinuxPltHookProcess {
+                        pid: process.pid,
+                        tgid: process.tgid,
+                        comm: process.comm.clone(),
+                        status: "incomplete",
+                        relocations_checked: 0,
+                        hooks: Vec::new(),
+                        diagnostic: Some("process page-table root could not be validated".into()),
+                    });
+                    continue;
+                };
+                let executable = process
+                    .regions
+                    .iter()
+                    .filter(|region| region.permissions.contains('x'))
+                    .collect::<Vec<_>>();
+                let mut hooks = Vec::new();
+                let mut relocations_checked = 0usize;
+                let mut incomplete = process.status != "complete";
+                let mut process_diagnostics = Vec::new();
+                for module in process.regions.iter().filter(|region| {
+                    region.elf_header_valid == Some(true)
+                        && region
+                            .file_path
+                            .as_deref()
+                            .is_some_and(|path| !path.is_empty())
+                }) {
+                    let module_path = module.file_path.as_deref().unwrap_or_default();
+                    let Some(header) = module.start.checked_add(0x40).and_then(|end| {
+                        read_user_range(
+                            image,
+                            root,
+                            layout.pointer_width,
+                            module.start,
+                            end,
+                            0x40,
+                            None,
+                        )
+                    }) else {
+                        incomplete = true;
+                        process_diagnostics
+                            .push(format!("ELF header at 0x{:x} is unreadable", module.start));
+                        continue;
+                    };
+                    if header.get(4) != Some(&2) || header.get(5) != Some(&1) {
+                        // This first implementation intentionally handles ELF64 LE only.
+                        incomplete = true;
+                        if process_diagnostics.is_empty() {
+                            process_diagnostics.push(format!(
+                                "ELF at 0x{:x} is not a supported little-endian ELF64 image",
+                                module.start
+                            ));
+                        }
+                        continue;
+                    }
+                    let Some(elf_type) = read_u16(&header, 16) else {
+                        continue;
+                    };
+                    let Some(phoff) = read_u64(&header, 32) else {
+                        continue;
+                    };
+                    let Some(phentsize) = read_u16(&header, 54).map(usize::from) else {
+                        continue;
+                    };
+                    let Some(phnum) = read_u16(&header, 56).map(usize::from) else {
+                        continue;
+                    };
+                    if !matches!(elf_type, 2 | 3) || phentsize < 56 || phnum == 0 || phnum > 4096 {
+                        continue;
+                    }
+                    let Some(table_start) = module.start.checked_add(phoff) else {
+                        continue;
+                    };
+                    let Some(table_len) = phentsize.checked_mul(phnum) else {
+                        continue;
+                    };
+                    let Some(table_end) = table_start.checked_add(table_len as u64) else {
+                        continue;
+                    };
+                    let Some(headers) = read_user_range(
+                        image,
+                        root,
+                        layout.pointer_width,
+                        table_start,
+                        table_end,
+                        1024 * 1024,
+                        None,
+                    ) else {
+                        incomplete = true;
+                        process_diagnostics.push(format!(
+                            "ELF program headers at 0x{table_start:x} are unreadable"
+                        ));
+                        continue;
+                    };
+                    let min_vaddr = (0..phnum)
+                        .filter_map(|index| {
+                            let offset = index * phentsize;
+                            (read_u32(&headers, offset) == Some(1))
+                                .then(|| {
+                                    read_u64(&headers, offset + 16).map(|value| value & !0xfff)
+                                })
+                                .flatten()
+                        })
+                        .min()
+                        .unwrap_or(0);
+                    let Some(load_bias) = module.start.checked_sub(min_vaddr) else {
+                        continue;
+                    };
+                    let Some((dynamic_vaddr, dynamic_size)) = (0..phnum).find_map(|index| {
+                        let offset = index * phentsize;
+                        (read_u32(&headers, offset) == Some(2))
+                            .then(|| {
+                                Some((
+                                    read_u64(&headers, offset + 16)?,
+                                    read_u64(&headers, offset + 40)?,
+                                ))
+                            })
+                            .flatten()
+                    }) else {
+                        continue;
+                    };
+                    let Some(dynamic_address) = load_bias.checked_add(dynamic_vaddr) else {
+                        continue;
+                    };
+                    let Some(dynamic_len) = usize::try_from(dynamic_size)
+                        .ok()
+                        .filter(|length| *length >= 16)
+                        .map(|length| length.min(MAX_DYNAMIC_BYTES) & !15)
+                    else {
+                        continue;
+                    };
+                    if dynamic_size as u128 > MAX_DYNAMIC_BYTES as u128 {
+                        incomplete = true;
+                        process_diagnostics.push(format!(
+                            "PT_DYNAMIC at 0x{dynamic_address:x} exceeded the 1 MiB scan bound"
+                        ));
+                    }
+                    let Some(dynamic_end) = dynamic_address.checked_add(dynamic_len as u64) else {
+                        continue;
+                    };
+                    let Some(dynamic) = read_user_range(
+                        image,
+                        root,
+                        layout.pointer_width,
+                        dynamic_address,
+                        dynamic_end,
+                        dynamic_len,
+                        None,
+                    ) else {
+                        incomplete = true;
+                        process_diagnostics
+                            .push(format!("PT_DYNAMIC at 0x{dynamic_address:x} is unreadable"));
+                        continue;
+                    };
+                    let mut tags = HashMap::<u64, u64>::new();
+                    for entry in dynamic.chunks_exact(16) {
+                        let Some(tag) = read_u64(entry, 0) else { break };
+                        if tag == 0 {
+                            break;
+                        }
+                        if let Some(value) = read_u64(entry, 8) {
+                            tags.insert(tag, value);
+                        }
+                    }
+                    let Some(reloc_address) = tags.get(&23).copied() else {
+                        continue;
+                    }; // DT_JMPREL
+                    let Some(reloc_size) = tags
+                        .get(&2)
+                        .copied()
+                        .and_then(|size| usize::try_from(size).ok())
+                    else {
+                        continue;
+                    }; // DT_PLTRELSZ
+                    let Some(reloc_kind) = tags.get(&20).copied() else {
+                        continue;
+                    }; // DT_PLTREL
+                    let entry_size = if reloc_kind == 7 {
+                        24usize
+                    } else if reloc_kind == 17 {
+                        16usize
+                    } else {
+                        continue;
+                    };
+                    let byte_limit_count = MAX_DYNAMIC_BYTES / entry_size;
+                    let count = (reloc_size / entry_size)
+                        .min(MAX_RELOCATIONS_PER_IMAGE)
+                        .min(byte_limit_count);
+                    if reloc_size / entry_size > count {
+                        incomplete = true;
+                        process_diagnostics.push(format!(
+                            "{} PLT relocation entries exceeded the per-image scan bound",
+                            module_path
+                        ));
+                    }
+                    let Some(reloc_runtime) =
+                        relocate_elf_dynamic_address(reloc_address, load_bias, &process.regions)
+                    else {
+                        continue;
+                    };
+                    let Some(reloc_len) = count.checked_mul(entry_size) else {
+                        continue;
+                    };
+                    let Some(reloc_end) = reloc_runtime.checked_add(reloc_len as u64) else {
+                        continue;
+                    };
+                    let Some(relocs) = read_user_range(
+                        image,
+                        root,
+                        layout.pointer_width,
+                        reloc_runtime,
+                        reloc_end,
+                        MAX_DYNAMIC_BYTES,
+                        None,
+                    ) else {
+                        incomplete = true;
+                        process_diagnostics.push(format!(
+                            "PLT relocation table for {module_path} is unreadable"
+                        ));
+                        continue;
+                    };
+                    let Some(symtab) = tags.get(&6).copied().and_then(|value| {
+                        relocate_elf_dynamic_address(value, load_bias, &process.regions)
+                    }) else {
+                        continue;
+                    };
+                    let Some(strtab) = tags.get(&5).copied().and_then(|value| {
+                        relocate_elf_dynamic_address(value, load_bias, &process.regions)
+                    }) else {
+                        continue;
+                    };
+                    let Some(syment) = tags
+                        .get(&11)
+                        .copied()
+                        .and_then(|value| usize::try_from(value).ok())
+                        .filter(|size| *size >= 24 && *size <= 256)
+                    else {
+                        continue;
+                    };
+                    let mut string_cache = HashMap::<u32, String>::new();
+                    for reloc in relocs.chunks_exact(entry_size) {
+                        let Some(slot_offset) = read_u64(reloc, 0) else {
+                            continue;
+                        };
+                        let Some(info) = read_u64(reloc, 8) else {
+                            continue;
+                        };
+                        if (info as u32) != 7 {
+                            continue;
+                        } // R_X86_64_JUMP_SLOT
+                        let symbol_index = (info >> 32) as u32;
+                        let Some(slot) = load_bias.checked_add(slot_offset) else {
+                            continue;
+                        };
+                        let Some(slot_end) = slot.checked_add(8) else {
+                            continue;
+                        };
+                        let Some(pointer_bytes) = read_user_range(
+                            image,
+                            root,
+                            layout.pointer_width,
+                            slot,
+                            slot_end,
+                            8,
+                            None,
+                        ) else {
+                            incomplete = true;
+                            if process_diagnostics.is_empty() {
+                                process_diagnostics.push(format!(
+                                    "PLT relocation target at 0x{slot:x} is unreadable"
+                                ));
+                            }
+                            continue;
+                        };
+                        let Some(target) = read_u64(&pointer_bytes, 0) else {
+                            continue;
+                        };
+                        if target == 0 {
+                            // An unresolved slot is not evidence of a hook.
+                            continue;
+                        }
+                        let Some(symbol_offset) = usize::try_from(symbol_index)
+                            .ok()
+                            .and_then(|index| index.checked_mul(syment))
+                        else {
+                            continue;
+                        };
+                        let Some(symbol_address) = symtab.checked_add(symbol_offset as u64) else {
+                            continue;
+                        };
+                        let Some(symbol_end) = symbol_address.checked_add(syment as u64) else {
+                            continue;
+                        };
+                        let Some(symbol_bytes) = read_user_range(
+                            image,
+                            root,
+                            layout.pointer_width,
+                            symbol_address,
+                            symbol_end,
+                            256,
+                            None,
+                        ) else {
+                            incomplete = true;
+                            if process_diagnostics.is_empty() {
+                                process_diagnostics.push(format!(
+                                "symbol table entry for PLT relocation at 0x{slot:x} is unreadable"
+                            ));
+                            }
+                            continue;
+                        };
+                        let Some(name_offset) = read_u32(&symbol_bytes, 0) else {
+                            continue;
+                        };
+                        let symbol = string_cache
+                            .entry(name_offset)
+                            .or_insert_with(|| {
+                                let Some(name_start) = strtab.checked_add(u64::from(name_offset))
+                                else {
+                                    return String::new();
+                                };
+                                read_user_c_string(
+                                    image,
+                                    root,
+                                    layout.pointer_width,
+                                    name_start,
+                                    None,
+                                )
+                                .unwrap_or_default()
+                            })
+                            .clone();
+                        if name_offset == 0 || symbol.is_empty() {
+                            continue;
+                        }
+                        relocations_checked += 1;
+                        total_checked += 1;
+                        let target_vma = process
+                            .regions
+                            .iter()
+                            .find(|region| target >= region.start && target < region.end);
+                        let target_region = executable
+                            .iter()
+                            .find(|region| target >= region.start && target < region.end);
+                        if target_region.is_none() {
+                            total_hooks += 1;
+                            if total_hooks > max_results {
+                                truncated = true;
+                                break;
+                            }
+                            hooks.push(LinuxPltHook {
+                                pid: process.pid,
+                                tgid: process.tgid,
+                                comm: process.comm.clone(),
+                                module_path: module_path.to_string(),
+                                symbol,
+                                relocation_address: slot,
+                                target_address: Some(target),
+                                target_module: target_vma
+                                    .and_then(|region| region.file_path.clone()),
+                                status: if target == 0 {
+                                    "unresolved"
+                                } else {
+                                    "target_outside_executable_mappings"
+                                },
+                            });
+                        }
+                    }
+                    if truncated {
+                        break;
+                    }
+                }
+                if !process_diagnostics.is_empty() {
+                    diagnostics.extend(
+                        process_diagnostics
+                            .iter()
+                            .map(|message| format!("PID {}: {message}", process.pid)),
+                    );
+                }
+                processes.push(LinuxPltHookProcess {
+                    pid: process.pid,
+                    tgid: process.tgid,
+                    comm: process.comm.clone(),
+                    status: if incomplete {
+                        "incomplete"
+                    } else if hooks.is_empty() {
+                        "not_found"
+                    } else {
+                        "found"
+                    },
+                    relocations_checked,
+                    hooks,
+                    diagnostic: (!process_diagnostics.is_empty())
+                        .then(|| process_diagnostics.join("; ")),
+                });
+                if truncated {
+                    break;
+                }
+            }
+            let status = if truncated
+                || maps.status != "found"
+                || processes
+                    .iter()
+                    .any(|process| process.status == "incomplete")
+            {
+                "incomplete"
+            } else if total_hooks > 0 {
+                "found"
+            } else if total_checked > 0 {
+                "not_found_after_completed_checks"
+            } else {
+                "incomplete"
+            };
+            if total_checked == 0 {
+                diagnostics.push("no x86_64 PLT jump-slot relocation could be checked".into());
+            }
+            output = Some(LinuxPltHookResult {
+            extractor: "linux_plthook",
+            status,
+            kernel_release: maps.kernel_release.clone(),
+            profile_source: maps.profile_source.clone(),
+            pid_filter,
+            process_count: processes.len(),
+            relocations_checked: total_checked,
+            hook_count: total_hooks.min(max_results),
+            processes,
+            result_limit: max_results,
+            truncated,
+            diagnostics,
+            limitations: vec![
+                "Supports little-endian ELF64 and R_X86_64_JUMP_SLOT relocations; other architectures and relocation formats are not checked.".into(),
+                "A target outside all executable VMAs is a review lead; incomplete maps, lazy binding, IFUNC resolution, JIT code, and legitimate trampolines can affect the result.".into(),
+                "Image comparison with Volatility remains pending.".into(),
+            ],
+        });
+            Ok(true)
+        },
+    )?;
+    Ok(output.unwrap_or_else(|| {
+        empty_linux_plthook(
+            tasks,
+            pid_filter,
+            max_results,
+            "blocked",
+            "no matching Linux profile was available",
+        )
+    }))
+}
+
+fn empty_linux_plthook(
+    tasks: &LinuxProcessResult,
+    pid_filter: Option<u32>,
+    max_results: usize,
+    status: &'static str,
+    diagnostic: &str,
+) -> LinuxPltHookResult {
+    LinuxPltHookResult {
+        extractor: "linux_plthook",
+        status,
+        kernel_release: tasks.kernel_release.clone(),
+        profile_source: tasks.profile_source.clone(),
+        pid_filter,
+        process_count: 0,
+        relocations_checked: 0,
+        hook_count: 0,
+        processes: Vec::new(),
+        result_limit: max_results,
+        truncated: false,
+        diagnostics: vec![diagnostic.into()],
+        limitations: vec!["Supports little-endian ELF64 and R_X86_64_JUMP_SLOT relocations only; image comparison is pending.".into()],
+    }
 }
 
 struct ElfReconstructionReport {
@@ -3144,21 +3728,28 @@ fn read_user_c_string(
     address: u64,
     known_kernel_mapping: Option<(u64, u64)>,
 ) -> Option<String> {
-    let end = address.checked_add(256)?;
-    let bytes = read_user_range(
-        image,
-        root,
-        pointer_width,
-        address,
-        end,
-        256,
-        known_kernel_mapping,
-    )?;
-    let length = bytes
-        .iter()
-        .position(|byte| *byte == 0)
-        .unwrap_or(bytes.len());
-    Some(String::from_utf8_lossy(&bytes[..length]).into_owned())
+    let mut bytes = Vec::with_capacity(256);
+    while bytes.len() < 256 {
+        let current = address.checked_add(bytes.len() as u64)?;
+        let page_remaining = 0x1000usize - (current as usize & 0xfff);
+        let chunk_len = page_remaining.min(256 - bytes.len());
+        let chunk_end = current.checked_add(chunk_len as u64)?;
+        let chunk = read_user_range(
+            image,
+            root,
+            pointer_width,
+            current,
+            chunk_end,
+            chunk_len,
+            known_kernel_mapping,
+        )?;
+        if let Some(nul) = chunk.iter().position(|byte| *byte == 0) {
+            bytes.extend_from_slice(&chunk[..nul]);
+            return Some(String::from_utf8_lossy(&bytes).into_owned());
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    Some(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 fn read_integer(bytes: &[u8], offset: usize, width: usize) -> Option<u64> {
@@ -3166,6 +3757,21 @@ fn read_integer(bytes: &[u8], offset: usize, width: usize) -> Option<u64> {
         4 => read_u32(bytes, offset).map(u64::from),
         8 => read_u64(bytes, offset),
         _ => None,
+    }
+}
+
+fn relocate_elf_dynamic_address(
+    value: u64,
+    load_bias: u64,
+    regions: &[LinuxMemoryRegion],
+) -> Option<u64> {
+    if regions
+        .iter()
+        .any(|region| value >= region.start && value < region.end)
+    {
+        Some(value)
+    } else {
+        load_bias.checked_add(value)
     }
 }
 
