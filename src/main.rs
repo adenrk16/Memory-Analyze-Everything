@@ -165,6 +165,7 @@ use mae::windows_symlinkscan::scan_windows_symlinks;
 use mae::windows_threads::scan_windows_threads;
 use mae::windows_timers::scan_windows_timers;
 use mae::windows_truecrypt::scan_windows_truecrypt_passphrases;
+use mae::windows_truecrypt_summary::scan_windows_truecrypt_summary;
 use mae::windows_unloaded_modules::scan_windows_unloaded_modules;
 use mae::windows_userassist::scan_windows_userassist;
 use mae::windows_vad_dump::dump_windows_vad;
@@ -1670,6 +1671,15 @@ enum Command {
     },
     /// Compare in-memory Windows services with active SYSTEM registry configuration.
     WindowsSvcDiff {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Correlate processes, services, drivers, file objects, and passphrases for TrueCrypt indicators.
+    #[command(name = "truecrypt-summary")]
+    WindowsTruecryptSummary {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -5924,6 +5934,42 @@ fn main() -> Result<()> {
                     println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsTruecryptSummary {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_truecrypt_summary(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Evidence rows: {}", report.evidence.len());
+                for source in &report.sources {
+                    println!(
+                        "Source {}: {} ({} matching rows)",
+                        source.source_plugin, source.status, source.evidence_count
+                    );
+                }
+                for item in &report.evidence {
+                    println!(
+                        "{} [{}] {}{}",
+                        item.evidence_type,
+                        item.source_plugin,
+                        item.summary,
+                        item.pid
+                            .map_or_else(String::new, |pid| format!(" pid={pid}"))
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in &report.limitations {
                     println!("Limitation: {limitation}");
                 }
             }

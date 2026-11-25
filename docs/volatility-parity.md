@@ -335,7 +335,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `taskmods.PSList` | Partial | `processes` |
 | `tcaudit.TrueCryptMaster` | Missing | `—` |
 | `tcaudit.TrueCryptPassphrase` | Partial (scans the loaded AMD64/x86 truecrypt.sys .data section for length-validated cached passphrases with printable-ASCII and zero-padding checks; broader product/version coverage and image comparison pending) | `windows-truecrypt-passphrase` |
-| `tcaudit.TrueCryptSummary` | Missing | `—` |
+| `tcaudit.TrueCryptSummary` | Partial (correlates process, kernel-module, service, symbolic-link, file-object, driver-object, and cached-passphrase evidence; TrueCrypt device-extension/master-key details, uninstall-version lookup, and image comparison pending) | `truecrypt-summary` |
 | `timeliner.TimeLiner` | Partial (chronologically combines Windows MFT, registry, thread, unloaded-module, network, and session timestamps; Linux Bash history/boot time and macOS Bash history; remaining Volatility timeline sources and image comparison pending) | `timeliner` |
 | `vadinfo.VADDump` | Partial (single selected VAD export with zero-filled missing pages and hash; output comparison pending) | `windows-vad-dump` |
 | `vadinfo.VADInfo` | Partial (Windows 7/XP fixed layouts and supported PDB-derived AMD64 VAD structures; broader legacy layouts and image comparison pending) | `windows-memory-regions` |

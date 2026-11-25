@@ -966,6 +966,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Scans a loaded PE module's .data section for printable, length-validated Password structures with Volatility's three-zero-padding check; NUL termination is reported but not required. Supports Windows 7/PDB AMD64 and XP SP2/SP3 x86 module mappings; unloaded modules and other products are not scanned, and image comparison is pending.",
         },
         ExtractorDescriptor {
+            id: "windows_truecrypt_summary",
+            description: "Correlate existing Windows process, module, service, symbolic-link, file, driver, and TrueCrypt passphrase extractors.",
+            state: ExtractorState::Implemented,
+            limitations: "Provides an indicator summary with source completeness. TrueCrypt device-extension and master-key recovery, SOFTWARE uninstall-version lookup, and image comparison are pending; source plugin layout and pool-scan limits carry through.",
+        },
+        ExtractorDescriptor {
             id: "windows_verinfo",
             description: "Extract fixed PE version metadata and version strings from loaded Windows process modules and kernel drivers.",
             state: ExtractorState::Implemented,
