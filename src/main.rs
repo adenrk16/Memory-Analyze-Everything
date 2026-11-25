@@ -6764,6 +6764,18 @@ fn main() -> Result<()> {
                             |address| format!("0x{address:016x}")
                         )
                     );
+                    println!(
+                        "         KdVersionBlock={} IDT={} GDT={} PRCB.Number={} CurrentThread={} IdleThread={} NextThread={}",
+                        format_optional_address(processor.kd_version_block),
+                        format_optional_address(processor.idt_base),
+                        format_optional_address(processor.gdt_base),
+                        processor
+                            .processor_number
+                            .map_or_else(|| "unavailable".to_string(), |number| number.to_string()),
+                        format_optional_address(processor.current_thread),
+                        format_optional_address(processor.idle_thread),
+                        format_optional_address(processor.next_thread),
+                    );
                 }
                 for diagnostic in &report.diagnostics {
                     println!("Diagnostic: {diagnostic}");
@@ -8417,6 +8429,13 @@ fn parse_file_offset(value: &str) -> Result<u64> {
 
 fn display_version(value: Option<u16>) -> String {
     value.map_or_else(|| "-".to_string(), |value| value.to_string())
+}
+
+fn format_optional_address(value: Option<u64>) -> String {
+    value.map_or_else(
+        || "unavailable".to_string(),
+        |address| format!("0x{address:016x}"),
+    )
 }
 
 fn emit<T: Serialize>(value: &T, _json: bool) -> Result<()> {

@@ -683,7 +683,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_kpcrs",
-            "Enumerate AMD64 KPCR/PRCB addresses through KiProcessorBlock using _KPCR and _KPRCB layouts from an image-matched kernel PDB and PID 4 page tables. The processor count is capped at 256; x86 layouts and image comparison are not implemented.",
+            "Enumerate active AMD64 KPCR/PRCB addresses through KiProcessorBlock using _KPCR and _KPRCB layouts from an image-matched kernel PDB and PID 4 page tables. When described by the PDB, returns KdVersionBlock, IDT/GDT bases, processor number, and current/idle/next thread pointers. This does not scan for orphaned KPCRs; the processor count is capped at 256, and x86 layouts and image comparison are pending.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"max_results":{"type":"integer","minimum":1,"maximum":256,"default":256}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

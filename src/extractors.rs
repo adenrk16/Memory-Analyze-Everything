@@ -1003,9 +1003,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "windows_kpcrs",
-            description: "Enumerate AMD64 KPCR and PRCB addresses through KiProcessorBlock.",
+            description: "Enumerate AMD64 KPCR/PRCB addresses and recover PDB-described per-CPU metadata through KiProcessorBlock.",
             state: ExtractorState::Implemented,
-            limitations: "Requires a CodeView-identity-matched AMD64 kernel PDB describing KiProcessorBlock, KeNumberProcessors, _KPCR.Prcb, and _KPRCB, plus validated PID 4 page tables. Processor count is capped at 256; x86 layouts and image comparison are pending.",
+            limitations: "Requires a CodeView-identity-matched AMD64 kernel PDB describing KiProcessorBlock, KeNumberProcessors, _KPCR.Prcb, and _KPRCB, plus validated PID 4 page tables. Reports optional KPCR version/IDT/GDT pointers and PRCB processor/current/idle/next thread fields. Enumerates active processors only and does not scan for orphaned KPCRs. Processor count is capped at 256; x86 layouts and image comparison are pending.",
         },
         ExtractorDescriptor {
             id: "windows_timers",

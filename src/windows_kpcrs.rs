@@ -15,6 +15,13 @@ pub struct WindowsKpcr {
     pub kpcr_address: u64,
     pub prcb_address: u64,
     pub current_prcb_address: Option<u64>,
+    pub kd_version_block: Option<u64>,
+    pub idt_base: Option<u64>,
+    pub gdt_base: Option<u64>,
+    pub processor_number: Option<u32>,
+    pub current_thread: Option<u64>,
+    pub idle_thread: Option<u64>,
+    pub next_thread: Option<u64>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -108,6 +115,15 @@ pub fn extract_windows_kpcrs(
             "the PDB _KPCR.Prcb and _KPRCB type bounds are inconsistent",
         ));
     }
+    let metadata_offsets = KpcrMetadataOffsets {
+        kd_version_block: kpcr_layout.members.get("KdVersionBlock").copied(),
+        idt_base: kpcr_layout.members.get("IdtBase").copied(),
+        gdt_base: kpcr_layout.members.get("GdtBase").copied(),
+        processor_number: kprcb_layout.members.get("Number").copied(),
+        current_thread: kprcb_layout.members.get("CurrentThread").copied(),
+        idle_thread: kprcb_layout.members.get("IdleThread").copied(),
+        next_thread: kprcb_layout.members.get("NextThread").copied(),
+    };
     let (Some(processor_block_rva), Some(processor_count_rva)) = (
         read_windows_pdb_symbol_rva(Path::new(pdb_path), "KiProcessorBlock")?,
         read_windows_pdb_symbol_rva(Path::new(pdb_path), "KeNumberProcessors")?,
@@ -209,8 +225,10 @@ pub fn extract_windows_kpcrs(
             count,
             truncated,
             kpcr_layout.size,
+            kprcb_layout.size,
             prcb_offset,
             None,
+            metadata_offsets,
             max_results,
         );
     };
@@ -234,8 +252,10 @@ pub fn extract_windows_kpcrs(
         count,
         truncated,
         kpcr_layout.size,
+        kprcb_layout.size,
         prcb_offset,
         Some(current_prcb_offset),
+        metadata_offsets,
         max_results,
     )
 }
@@ -251,8 +271,10 @@ fn collect_kpcrs(
     count: usize,
     truncated: bool,
     kpcr_size: u64,
+    kprcb_size: u64,
     prcb_offset: u64,
     current_prcb_offset: Option<u64>,
+    metadata_offsets: KpcrMetadataOffsets,
     result_limit: usize,
 ) -> Result<WindowsKpcrsResult> {
     let system = processes
@@ -321,11 +343,43 @@ fn collect_kpcrs(
                 "processor {processor_index} CurrentPrcb field is unreadable"
             ));
         }
+        let prcb = read_virtual_range_windows_x86_64(
+            image,
+            system.directory_table_base,
+            prcb_address,
+            kprcb_size as usize,
+        );
+        let prcb = match prcb {
+            Ok(bytes) => Some(bytes),
+            Err(_) => {
+                diagnostics.push(format!(
+                    "processor {processor_index} KPRCB at 0x{prcb_address:x} is unreadable; PRCB metadata is unavailable"
+                ));
+                None
+            }
+        };
         processors.push(WindowsKpcr {
             processor_index,
             kpcr_address,
             prcb_address,
             current_prcb_address,
+            kd_version_block: read_member_u64(&kpcr, metadata_offsets.kd_version_block),
+            idt_base: read_member_u64(&kpcr, metadata_offsets.idt_base),
+            gdt_base: read_member_u64(&kpcr, metadata_offsets.gdt_base),
+            processor_number: prcb.as_deref().and_then(|bytes| {
+                metadata_offsets
+                    .processor_number
+                    .and_then(|offset| read_u32(bytes, offset as usize))
+            }),
+            current_thread: prcb
+                .as_deref()
+                .and_then(|bytes| read_member_u64(bytes, metadata_offsets.current_thread)),
+            idle_thread: prcb
+                .as_deref()
+                .and_then(|bytes| read_member_u64(bytes, metadata_offsets.idle_thread)),
+            next_thread: prcb
+                .as_deref()
+                .and_then(|bytes| read_member_u64(bytes, metadata_offsets.next_thread)),
         });
     }
     Ok(WindowsKpcrsResult {
@@ -346,8 +400,10 @@ fn collect_kpcrs(
             "used an image-matched AMD64 kernel PDB and validated PID 4 page tables".into(),
             "read KeNumberProcessors and the KiProcessorBlock array".into(),
             "derived and validated each KPCR from its embedded KPRCB offset".into(),
+            "read PDB-described KPCR version/descriptor metadata and PRCB processor/thread pointers when available".into(),
         ],
         limitations: vec![
+            "Enumerates active processors through KiProcessorBlock and does not find orphaned KPCRs via physical scanning.".into(),
             "Currently supports AMD64 images with PDB-described _KPCR and _KPRCB layouts; x86 and image comparison are pending.".into(),
             "The processor count is capped at 256 and per-processor addresses must be present in the capture.".into(),
         ],
@@ -358,10 +414,33 @@ fn is_kernel_pointer(pointer: u64) -> bool {
     pointer >= 0xffff_8000_0000_0000
 }
 
+#[derive(Clone, Copy)]
+struct KpcrMetadataOffsets {
+    kd_version_block: Option<u64>,
+    idt_base: Option<u64>,
+    gdt_base: Option<u64>,
+    processor_number: Option<u64>,
+    current_thread: Option<u64>,
+    idle_thread: Option<u64>,
+    next_thread: Option<u64>,
+}
+
 fn read_u64(bytes: &[u8], offset: usize) -> Option<u64> {
     Some(u64::from_le_bytes(
         bytes.get(offset..offset.checked_add(8)?)?.try_into().ok()?,
     ))
+}
+
+fn read_u32(bytes: &[u8], offset: usize) -> Option<u32> {
+    Some(u32::from_le_bytes(
+        bytes.get(offset..offset.checked_add(4)?)?.try_into().ok()?,
+    ))
+}
+
+fn read_member_u64(bytes: &[u8], offset: Option<u64>) -> Option<u64> {
+    let offset = usize::try_from(offset?).ok()?;
+    let value = read_u64(bytes, offset)?;
+    (value == 0 || is_kernel_pointer(value)).then_some(value)
 }
 
 fn blocked(
