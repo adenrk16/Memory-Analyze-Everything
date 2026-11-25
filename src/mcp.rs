@@ -6,6 +6,7 @@ use crate::analysis::analyze_image;
 use crate::extractors::registry;
 use crate::file_artifacts::{export_file_artifact, scan_file_artifacts};
 use crate::framework_info::framework_info;
+use crate::hpak::{export_hpak_physdump, scan_hpak_info};
 use crate::image::{MemoryImage, inspect_image};
 use crate::isf_info::inspect_isf;
 use crate::layer_writer::{list_layers, write_layer};
@@ -412,6 +413,16 @@ fn tool_definitions() -> Vec<Value> {
             "mae_hibinfo",
             "Read Windows PO_MEMORY_IMAGE hibr/wake header fields and check the Xpress marker. Returns header time/page metadata and diagnostics. Hibernation decompression, processor registers, PEB, and Windows version recovery are pending.",
             json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_hpakinfo",
+            "List HPAK section metadata, validate source bounds, and identify the PHYSDUMP section when present. Section-chain traversal is capped at 256 records.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Path to an HPAK memory container"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_hpakextract",
+            "Extract the HPAK PHYSDUMP section to a new raw image, supporting uncompressed payloads and zlib streams. Output is capped at 1 TiB and an existing destination is never overwritten.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Path to an HPAK memory container"},"destination":{"type":"string","description":"New output file path"}},"required":["path","destination"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_lsadump",
@@ -1626,6 +1637,17 @@ fn call_tool(params: &Value) -> Result<Value> {
             let path = required_str(&args, "path")?;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_hibinfo(&image))?
+        }
+        "mae_hpakinfo" => {
+            let path = required_str(&args, "path")?;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_hpak_info(&image))?
+        }
+        "mae_hpakextract" => {
+            let path = required_str(&args, "path")?;
+            let destination = required_str(&args, "destination")?;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(export_hpak_physdump(&image, destination)?)?
         }
         "mae_windows_lsadump" => {
             let path = required_str(&args, "path")?;

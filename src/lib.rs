@@ -2,6 +2,7 @@ pub mod analysis;
 pub mod extractors;
 pub mod file_artifacts;
 pub mod framework_info;
+pub mod hpak;
 pub mod image;
 pub mod isf_info;
 pub mod layer_writer;
@@ -180,6 +181,9 @@ pub use analysis::{AnalysisReport, analyze_image, save_analysis_report};
 pub use file_artifacts::{
     ExportedFileArtifact, FileArtifact, FileArtifactResult, export_file_artifact,
     scan_file_artifacts,
+};
+pub use hpak::{
+    HpakExtractResult, HpakInfoResult, HpakSection, export_hpak_physdump, scan_hpak_info,
 };
 pub use image::{ImageFormat, MemoryImage, inspect_image};
 pub use linux_arp::{LinuxArpResult, scan_linux_arp};

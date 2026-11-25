@@ -1002,6 +1002,18 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Parses header fields and checks the Xpress marker position; hibernation page decompression, physical memory mapping, processor-state registers, PEB/Windows version discovery, zeroed-header brute force, Windows 8+ formats, and image comparison are pending.",
         },
         ExtractorDescriptor {
+            id: "hpakinfo",
+            description: "Inspect HPAK container section metadata and locate the PHYSDUMP section.",
+            state: ExtractorState::Implemented,
+            limitations: "Traverses at most 256 linked section records, checks payload bounds, and reports metadata; extraction supports only the PHYSDUMP section and image comparison is pending.",
+        },
+        ExtractorDescriptor {
+            id: "hpakextract",
+            description: "Extract HPAK PHYSDUMP data as a raw memory image.",
+            state: ExtractorState::Implemented,
+            limitations: "Supports raw and zlib-compressed PHYSDUMP sections up to 1 TiB. Other HPAK sections and image comparison are pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_lsadump",
             description: "Decrypt named LSA secrets from the Windows SECURITY hive.",
             state: ExtractorState::Implemented,

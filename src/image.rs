@@ -11,6 +11,7 @@ use std::sync::OnceLock;
 pub enum ImageFormat {
     WindowsCrashDump,
     WindowsHibernation,
+    Hpak,
     ElfCore,
     MachO,
     Lime,
@@ -101,6 +102,7 @@ impl MemoryImage {
             ImageFormat::Lime => parse_lime_regions(&map)?,
             ImageFormat::WindowsCrashDump => parse_windows_crash_dump_regions(&map)?,
             ImageFormat::WindowsHibernation => Vec::new(),
+            ImageFormat::Hpak => Vec::new(),
             ImageFormat::ElfCore => parse_elf_core_regions(&map)?,
             ImageFormat::MachO => Vec::new(),
             ImageFormat::VmwareVmem => {
@@ -594,6 +596,12 @@ pub fn detect_format(bytes: &[u8]) -> (ImageFormat, Vec<String>) {
             &bytes[..4]
         ));
         return (ImageFormat::WindowsHibernation, evidence);
+    }
+    if bytes.starts_with(b"HPAK") {
+        evidence.push(
+            "recognized HPAK container; its PHYSDUMP section must be extracted before memory analysis".into(),
+        );
+        return (ImageFormat::Hpak, evidence);
     }
     if bytes.starts_with(b"\x7fELF") {
         evidence.push("ELF magic at file offset 0".to_string());

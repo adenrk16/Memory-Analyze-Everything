@@ -267,8 +267,8 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `gui/windowstations.WndScan` | Missing | `—` |
 | `handles.Handles` | Partial | `windows-handles` |
 | `hibinfo.HibInfo` | Partial (recognizes hibr/wake and parses PO_MEMORY_IMAGE header metadata, checks the first Xpress marker; hibernation decompression, CR registers, PEB/Windows version, and image comparison pending) | `hibinfo` |
-| `hpakinfo.HPAKExtract` | Missing | `—` |
-| `hpakinfo.HPAKInfo` | Missing | `—` |
+| `hpakinfo.HPAKExtract` | Partial (extracts the PHYSDUMP section as a raw image from uncompressed or zlib-compressed HPAK containers; other sections, optional range selection, and image comparison pending) | `hpakextract` |
+| `hpakinfo.HPAKInfo` | Partial (lists linked section metadata, validates payload bounds, and identifies PHYSDUMP; HPAK version validation and image comparison pending) | `hpakinfo` |
 | `iehistory.IEHistory` | Partial (resident URL records match all 104 unique Windows 7 and 18 XP Volatility 2.6.1 records in supplied captures; DEST, opt-in LEAK, and opt-in REDR extraction added but those record types need image comparison; newer Windows layouts pending) | `windows-iehistory` |
 | `imagecopy.ImageCopy` | Partial (exports mapped physical ranges as a flat raw address-space file with zero-filled gaps; unsupported physical maps and image comparison pending) | `layerwriter` |
 | `imageinfo.ImageInfo` | Partial (container format, physical ranges, Windows dump architecture, DTB, and KDBG; profile suggestions and broader format metadata pending) | `inspect` |

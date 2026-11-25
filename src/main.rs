@@ -4,6 +4,7 @@ use mae::analysis::save_analysis_report;
 use mae::extractors::registry;
 use mae::file_artifacts::{export_file_artifact, scan_file_artifacts};
 use mae::framework_info::framework_info;
+use mae::hpak::{export_hpak_physdump, scan_hpak_info};
 use mae::image::{MemoryImage, inspect_image};
 use mae::isf_info::inspect_isf;
 use mae::layer_writer::{DEFAULT_BLOCK_SIZE, list_layers, write_layer};
@@ -1198,6 +1199,19 @@ enum Command {
     #[command(name = "hibinfo")]
     WindowsHibInfo {
         image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List HPAK container sections and report the PHYSDUMP section.
+    Hpakinfo {
+        image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Extract the HPAK PHYSDUMP section into a raw memory image.
+    Hpakextract {
+        image: PathBuf,
+        output: PathBuf,
         #[arg(long)]
         json: bool,
     },
@@ -6208,6 +6222,50 @@ fn main() -> Result<()> {
                 for limitation in &report.limitations {
                     println!("Limitation: {limitation}");
                 }
+            }
+        }
+        Command::Hpakinfo { image, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_hpak_info(&image);
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Sections: {}", report.sections.len());
+                for (index, section) in report.sections.iter().enumerate() {
+                    println!("[{index}] {} ({})", section.header, section.name);
+                    println!(
+                        "  compressed: {}, output bytes: {}, source: 0x{:x}+0x{:x}",
+                        section.compressed,
+                        section.declared_length,
+                        section.payload_file_offset,
+                        section.payload_length
+                    );
+                    if let Some(diagnostic) = &section.diagnostic {
+                        println!("  diagnostic: {diagnostic}");
+                    }
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+            }
+        }
+        Command::Hpakextract {
+            image,
+            output,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = export_hpak_physdump(&image, output)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!(
+                    "Extracted {} bytes to {}",
+                    report.bytes_written,
+                    report.output_path.display()
+                );
+                println!("SHA-256: {}", report.sha256);
             }
         }
         Command::WindowsLsadump {

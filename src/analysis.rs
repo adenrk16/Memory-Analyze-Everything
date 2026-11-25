@@ -2840,6 +2840,11 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
             "The input is a Windows hibernation file; its compressed pages are recognized, but MAE has not mapped them into physical memory for the other extractors.".to_string(),
         );
     }
+    if image_info.format == ImageFormat::Hpak {
+        observations.push(
+            "The input is an HPAK container; extract its PHYSDUMP section before running memory extractors.".to_string(),
+        );
+    }
     if let Some(os) = &os_assessment {
         observations.push(format!(
             "Memory contains {} signature(s) consistent with {}; verify against additional structures before treating this as an exact OS/build identification.",
