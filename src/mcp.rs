@@ -104,6 +104,7 @@ use crate::windows_peb_masquerade::scan_windows_peb_masquerade;
 use crate::windows_pedump::scan_windows_pe_dump;
 use crate::windows_privileges::scan_windows_privileges;
 use crate::windows_processes::{scan_windows_processes, scan_windows_processes_with_pdb};
+use crate::windows_processghosting::scan_windows_processghosting;
 use crate::windows_psxview::scan_windows_psxview;
 use crate::windows_registry::scan_windows_registry;
 use crate::windows_registry_hives::scan_windows_registry_hives;
@@ -351,6 +352,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_hollow_processes",
             "Check whether a process PEB image base disagrees with kernel EPROCESS SectionBaseAddress, whether the executable VAD has PAGE_EXECUTE_WRITECOPY protection, and whether loader-listed modules map to VADs with expected protection. Mismatches are indicators, not proof. Supports Windows 7 SP1 x64 fixed offsets and matching AMD64 PDB layouts.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional PID filter"},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_processghosting",
+            "Inspect active AMD64 PDB-backed EPROCESS.ImageFilePointer values and referenced FILE_OBJECT.DeletePending flags. Reports null image pointers and delete-pending image FILE_OBJECTs. VAD ControlArea DeletePending/DeleteOnClose checks and other layouts are pending; findings are triage leads.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_driver_objects",
@@ -1303,6 +1309,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 10_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_hollow_processes(&image, pid, max_results)?)?
+        }
+        "mae_windows_processghosting" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(5000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_processghosting(&image, max_results)?)?
         }
         "mae_windows_driver_objects" => {
             let path = required_str(&args, "path")?;
@@ -2935,7 +2951,7 @@ mod tests {
         assert!(names.contains(&"mae_windows_shimcache"));
         assert!(names.contains(&"mae_windows_shellbags"));
         assert!(names.contains(&"mae_windows_iehistory"));
-        assert_eq!(names.len(), 57);
+        assert_eq!(names.len(), 60);
         assert!(names.contains(&"mae_macos_network"));
         assert!(names.contains(&"mae_linux_dmesg"));
         assert!(names.contains(&"mae_list_extractors"));

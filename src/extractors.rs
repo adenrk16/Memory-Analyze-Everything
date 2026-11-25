@@ -606,6 +606,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Supports Windows 7 SP1 x64 and matching PDB-derived AMD64 layouts. Uses Volatility's three-loader-entry/five-VAD minimum evidence filter. Image comparison is pending; mismatches can also reflect capture smear or teardown and do not prove hollowing.",
         },
         ExtractorDescriptor {
+            id: "windows_processghosting",
+            description: "Find process image FILE_OBJECT pointers that are null or marked for deletion.",
+            state: ExtractorState::Implemented,
+            limitations: "Matching AMD64 PDB layouts only. Checks active processes' EPROCESS.ImageFilePointer and FILE_OBJECT.DeletePending state. VAD ControlArea FilePointer/DeletePending and DeleteOnClose checks, other layouts, and image comparison with Volatility are pending; findings are triage leads.",
+        },
+        ExtractorDescriptor {
             id: "windows_peb_masquerade",
             description: "Compare Windows process names and image paths across EPROCESS, audit, and PEB sources.",
             state: ExtractorState::Implemented,

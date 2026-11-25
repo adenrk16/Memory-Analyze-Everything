@@ -98,6 +98,7 @@ pub mod windows_peb_masquerade;
 pub mod windows_pedump;
 pub mod windows_privileges;
 pub mod windows_processes;
+pub mod windows_processghosting;
 pub mod windows_psxview;
 pub mod windows_registry;
 pub mod windows_registry_hives;

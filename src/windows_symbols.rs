@@ -190,6 +190,8 @@ pub struct WindowsPdbPebLayout {
 pub struct WindowsPdbVadLayout {
     pub source: &'static str,
     pub eprocess_vad_root: Option<u64>,
+    pub eprocess_image_file_pointer: Option<u64>,
+    pub eprocess_section_base_address: Option<u64>,
     pub rtl_avl_tree_root: Option<u64>,
     pub vad_short_size: Option<u64>,
     pub node_left: Option<u64>,
@@ -218,6 +220,7 @@ pub struct WindowsPdbVadLayout {
     pub file_object: Option<u64>,
     pub file_object_type: Option<u64>,
     pub file_object_name: Option<u64>,
+    pub file_object_delete_pending: Option<u64>,
     pub pool_header_size: Option<u64>,
     pub pool_tag_offset: Option<u64>,
 }
@@ -1284,6 +1287,13 @@ fn parse_vad_layout<'a, S: std::io::Read + std::io::Seek + std::fmt::Debug + 'a>
         commit_charge,
     ];
     let eprocess_size = types.get("_EPROCESS").map_or(0, |ty| ty.size);
+    let file_object_size = types.get("_FILE_OBJECT").map_or(0, |ty| ty.size);
+    let eprocess_image_file_pointer = get("_EPROCESS", "ImageFilePointer")
+        .filter(|offset| member_fits(eprocess_size, Some(*offset), 8));
+    let eprocess_section_base_address = get("_EPROCESS", "SectionBaseAddress")
+        .filter(|offset| member_fits(eprocess_size, Some(*offset), 8));
+    let file_object_delete_pending = get("_FILE_OBJECT", "DeletePending")
+        .filter(|offset| member_fits(file_object_size, Some(*offset), 1));
     let balanced_node_size = types.get("_RTL_BALANCED_NODE").map_or(0, |ty| ty.size);
     let short_size = vad_short_size.unwrap_or(0);
     let pool_size = pool_header_size.unwrap_or(0);
@@ -1311,6 +1321,8 @@ fn parse_vad_layout<'a, S: std::io::Read + std::io::Seek + std::fmt::Debug + 'a>
     Ok(Some(WindowsPdbVadLayout {
         source: "verified Microsoft kernel PDB type information",
         eprocess_vad_root,
+        eprocess_image_file_pointer,
+        eprocess_section_base_address,
         rtl_avl_tree_root,
         vad_short_size,
         node_left,
@@ -1347,6 +1359,7 @@ fn parse_vad_layout<'a, S: std::io::Read + std::io::Seek + std::fmt::Debug + 'a>
         file_object,
         file_object_type,
         file_object_name,
+        file_object_delete_pending,
         pool_header_size,
         pool_tag_offset,
     }))
@@ -1362,6 +1375,8 @@ fn compatibility_vad_layout(pdb_guid: &str) -> Option<WindowsPdbVadLayout> {
     Some(WindowsPdbVadLayout {
         source: "verified Windows 10 build 15063 PDB GUID compatibility layout",
         eprocess_vad_root: Some(0x628),
+        eprocess_image_file_pointer: None,
+        eprocess_section_base_address: None,
         rtl_avl_tree_root: Some(0),
         vad_short_size: Some(0x40),
         node_left: Some(0),
@@ -1390,6 +1405,7 @@ fn compatibility_vad_layout(pdb_guid: &str) -> Option<WindowsPdbVadLayout> {
         file_object: Some(0x80),
         file_object_type: Some(0),
         file_object_name: Some(0x58),
+        file_object_delete_pending: None,
         pool_header_size: Some(0x10),
         pool_tag_offset: Some(4),
     })

@@ -103,6 +103,7 @@ use mae::windows_peb_masquerade::scan_windows_peb_masquerade;
 use mae::windows_pedump::scan_windows_pe_dump;
 use mae::windows_privileges::scan_windows_privileges;
 use mae::windows_processes::{scan_windows_processes, scan_windows_processes_with_pdb};
+use mae::windows_processghosting::scan_windows_processghosting;
 use mae::windows_psxview::scan_windows_psxview;
 use mae::windows_registry::scan_windows_registry;
 use mae::windows_registry_hives::scan_windows_registry_hives;
@@ -945,6 +946,14 @@ enum Command {
         #[arg(long)]
         pid: Option<u64>,
         #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Check active processes for image file objects marked for deletion.
+    WindowsProcessGhosting {
+        image: PathBuf,
+        #[arg(long, default_value_t = 5000)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -5066,6 +5075,33 @@ fn main() -> Result<()> {
                     for diagnostic in &row.diagnostics {
                         println!("  Diagnostic: {diagnostic}");
                     }
+                }
+            }
+        }
+        Command::WindowsProcessGhosting {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_processghosting(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                for row in &report.rows {
+                    println!(
+                        "PID {} {} base={:?} image_file={:#x} delete_pending={:?} | {}",
+                        row.process_id,
+                        row.process_name,
+                        row.section_base_address,
+                        row.image_file_pointer,
+                        row.delete_pending,
+                        row.reason
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
             }
         }

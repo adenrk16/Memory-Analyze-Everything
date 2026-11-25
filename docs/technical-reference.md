@@ -67,6 +67,8 @@ The `windows-psxview` command and `mae_windows_psxview` tool produce a two-view 
 
 `windows-orphan-kernel-threads` checks Windows 7 x64 and XP x86 pool-scanned thread candidates owned by PID 4 or a recovered child process. It skips candidates with a recorded exit time and reports kernel start addresses that do not fall within any recovered loaded-module range. PDB pool scanning, exact thread-state checks, inactive owners, and image comparison remain pending; pool candidates can be stale or freed.
 
+`windows-processghosting` checks active PDB-backed AMD64 processes for a null `EPROCESS.ImageFilePointer` or a referenced `FILE_OBJECT.DeletePending` value of 1. The VAD control-area `DeletePending` and `DeleteOnClose` checks, other layouts, and image comparison with Volatility remain pending.
+
 `windows-suspicious-threads` checks active AMD64 PDB-backed thread start addresses against their owning process VADs. It reports starts in non-file-backed regions and VADs whose protection is not PAGE_EXECUTE_WRITECOPY. It does not compare the VAD path with the executable path, and image comparison with Volatility remains pending.
 
 `windows-mftscan` carves FILE/BAAD NTFS records from mapped image bytes and parses resident STANDARD_INFORMATION, FILE_NAME, and $DATA attributes. Resident data rows include stream names, a 256-byte preview, and a hash of the complete resident value; `--include-resident-data` returns full resident values as Base64 up to a 16 MiB scan-wide cap. Nonresident streams include their declared size but not data-run reconstruction. Rows also include record/attribute offsets, sequence/link data, names, raw FILETIMEs, and update-sequence fixup status. Carved records may be stale or smeared, and Volatility image comparison remains pending.
