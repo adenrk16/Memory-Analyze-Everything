@@ -52,6 +52,17 @@ pub fn scan_windows_pool(
     tags: &[String],
     max_results: usize,
 ) -> Result<WindowsPoolScanResult> {
+    scan_windows_pool_filtered(image, tags, max_results, None, None, None)
+}
+
+pub(crate) fn scan_windows_pool_filtered(
+    image: &MemoryImage,
+    tags: &[String],
+    max_results: usize,
+    min_size: Option<usize>,
+    max_size: Option<usize>,
+    paged_pool: Option<bool>,
+) -> Result<WindowsPoolScanResult> {
     let processes = scan_windows_processes(image, 100_000)?;
     let Some(layout) = processes.selected_layout else {
         return Ok(blocked(
@@ -104,6 +115,18 @@ pub fn scan_windows_pool(
                     || (alignment == 16 && pool_index > 15)
                 {
                     rejected = rejected.saturating_add(1);
+                    continue;
+                }
+                if min_size.is_some_and(|minimum| allocation_size < minimum)
+                    || max_size.is_some_and(|maximum| allocation_size > maximum)
+                    || paged_pool.is_some_and(|paged| {
+                        if paged {
+                            pool_type != 0 && pool_type % 2 == 0
+                        } else {
+                            pool_type % 2 == 1
+                        }
+                    })
+                {
                     continue;
                 }
                 if candidates.len() >= max_results {

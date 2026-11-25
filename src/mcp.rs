@@ -201,6 +201,7 @@ use crate::windows_orphan_kernel_threads::scan_windows_orphan_kernel_threads;
 use crate::windows_pe_symbols::scan_windows_pe_symbols;
 use crate::windows_peb_masquerade::scan_windows_peb_masquerade;
 use crate::windows_pedump::scan_windows_pe_dump;
+use crate::windows_pool_peek::scan_windows_pool_peek;
 use crate::windows_pool_scan::scan_windows_pool;
 use crate::windows_privileges::scan_windows_privileges;
 use crate::windows_procdump::scan_windows_procdump;
@@ -519,6 +520,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_pool_scan",
             "Scan mapped Windows memory for selected four-byte pool tags, defaulting to Volatility's builtin tags. Returns fixed-layout pool header candidates with offsets, block size, pool index/type, and known object-type labels. Supports Windows 7 SP1 x64 and XP SP2/SP3 x86. PDB headers, object-header type checks, pool-state classification, modern layouts, and image comparison are pending; candidates are not validated objects.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"tags":{"type":"array","items":{"type":"string","minLength":4,"maxLength":4},"maxItems":256,"description":"Optional four-byte tags; by default scans Volatility builtin tags"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_pool_peek",
+            "Inspect pool-tagged allocations from supported Windows 7 SP1 x64 and XP SP2/SP3 x86 fixed headers. Filter by tag, allocation-size bounds, and the legacy pool-type parity check, then return a bounded hexdump beginning at the pool header. This does not validate object type, allocation state, owner, or virtual kernel address.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"tag":{"type":"string","minLength":4,"maxLength":4},"min_size":{"type":"integer","minimum":0,"maximum":4096,"default":0},"max_size":{"type":"integer","minimum":0,"maximum":4096,"default":4096},"paged":{"type":"boolean","default":false},"preview_bytes":{"type":"integer","minimum":0,"maximum":4096,"default":128},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path","tag"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_malware_unhooked_system_calls",
@@ -2200,6 +2206,32 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 1_000_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_pool(&image, &tags, max_results)?)?
+        }
+        "mae_windows_pool_peek" => {
+            let path = required_str(&args, "path")?;
+            let tag = required_str(&args, "tag")?;
+            let min_size = args.get("min_size").and_then(Value::as_u64).unwrap_or(0) as usize;
+            let max_size = args.get("max_size").and_then(Value::as_u64).unwrap_or(4096) as usize;
+            let paged = args.get("paged").and_then(Value::as_bool).unwrap_or(false);
+            let preview_bytes = args
+                .get("preview_bytes")
+                .and_then(Value::as_u64)
+                .unwrap_or(128) as usize;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_pool_peek(
+                &image,
+                tag,
+                min_size,
+                max_size,
+                paged,
+                preview_bytes,
+                max_results,
+            )?)?
         }
         "mae_windows_impscan" => {
             let path = required_str(&args, "path")?;

@@ -197,6 +197,7 @@ use mae::windows_orphan_kernel_threads::scan_windows_orphan_kernel_threads;
 use mae::windows_pe_symbols::scan_windows_pe_symbols;
 use mae::windows_peb_masquerade::scan_windows_peb_masquerade;
 use mae::windows_pedump::scan_windows_pe_dump;
+use mae::windows_pool_peek::scan_windows_pool_peek;
 use mae::windows_pool_scan::scan_windows_pool;
 use mae::windows_privileges::scan_windows_privileges;
 use mae::windows_procdump::scan_windows_procdump;
@@ -1828,6 +1829,25 @@ enum Command {
         image: PathBuf,
         #[arg(long = "tag")]
         tags: Vec<String>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect bounded pool-tagged allocations and print a memory preview.
+    #[command(name = "pool-peek", alias = "windows-pool-peek")]
+    WindowsPoolPeek {
+        image: PathBuf,
+        #[arg(long)]
+        tag: String,
+        #[arg(long, default_value_t = 0)]
+        min_size: usize,
+        #[arg(long, default_value_t = 4096)]
+        max_size: usize,
+        #[arg(long)]
+        paged: bool,
+        #[arg(long, default_value_t = 128)]
+        preview_bytes: usize,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -9215,6 +9235,63 @@ fn main() -> Result<()> {
                     );
                 }
                 for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsPoolPeek {
+            image,
+            tag,
+            min_size,
+            max_size,
+            paged,
+            preview_bytes,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_pool_peek(
+                &image,
+                &tag,
+                min_size,
+                max_size,
+                paged,
+                preview_bytes,
+                max_results,
+            )?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Tag {} | size {}..={} | {} pool | candidates {}",
+                    report.tag,
+                    report.min_size,
+                    report.max_size,
+                    if report.paged_pool {
+                        "paged"
+                    } else {
+                        "nonpaged"
+                    },
+                    report.rows.len()
+                );
+                for row in &report.rows {
+                    println!(
+                        "Pool header 0x{:016x} | allocation {} bytes | {}",
+                        row.candidate
+                            .header_physical_address
+                            .unwrap_or(row.candidate.header_file_offset),
+                        row.candidate.allocation_size,
+                        row.pool_class
+                    );
+                    for line in &row.hexdump {
+                        println!("{line}");
+                    }
+                }
+                for diagnostic in &report.diagnostics {
                     println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {

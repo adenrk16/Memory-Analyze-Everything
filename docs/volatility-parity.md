@@ -305,7 +305,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `notepad.Notepad` | Partial (walks XP SP3 x86 notepad.exe default-heap segments and returns validated UTF-16 strings from extra-flagged entries; stale/unrelated candidates, other heap layouts, and image comparison pending) | `notepad` |
 | `objtypescan.ObjTypeScan` | Missing | `—` |
 | `patcher.Patcher` | Missing | `—` |
-| `pooltracker.PoolPeek` | Missing | `—` |
+| `pooltracker.PoolPeek` | Partial (Windows 7 SP1 x64 and XP SP2/SP3 x86 fixed pool headers; tag, allocation-size, and pool-type filters with bounded header hexdumps; PDB headers, kernel virtual-layer scan, object validation, and image comparison pending) | `pool-peek` |
 | `pooltracker.PoolTracker` | Missing | `—` |
 | `privileges.Privs` | Partial | `windows-privileges` |
 | `procdump.ProcDump` | Partial (automatically reads AMD64 PEB.ImageBaseAddress and reconstructs process executables with missing-page manifests; x86, Volatility disk-layout/unsafe/memory modes, and image comparison pending) | `procdump` |
