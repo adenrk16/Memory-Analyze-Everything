@@ -368,7 +368,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/check_syscall.linux_check_syscall` | Partial (x86_64 syscall table handlers and exact core-symbol matches; no module lookup or image comparison) | `linux-check-syscall` |
 | `linux/check_syscall_arm.linux_check_syscall_arm` | Missing | `—` |
 | `linux/cpuinfo.linux_cpuinfo` | Partial (x86_64 exact-profile online CPU bitmap and cpuinfo_x86 vendor/model fields; per-CPU path or boot_cpu_data fallback; image comparison pending) | `linux-cpuinfo` |
-| `linux/dentry_cache.linux_dentry_cache` | Missing | `—` |
+| `linux/dentry_cache.linux_dentry_cache` | Partial (enumerates resident mounted dentry trees and mounted-superblock inode lists with paths/aliases and selected inode metadata; does not walk active or freed dentry SLAB objects, and bodyfile field/image parity is pending) | `linux-find-file` |
 | `linux/dmesg.linux_dmesg` | Partial | `linux-dmesg` |
 | `linux/dump_map.linux_dump_map` | Partial (exports one selected, fully readable VMA up to 256 MiB; incomplete maps, zero-filled missing pages, automatic per-process dump sets, and image comparison are not implemented) | `linux-dump-map` |
 | `linux/elfs.linux_elfs` | Partial (valid ELF identification headers at per-process VMA starts; no program-header validation, mapped-file dump, or image comparison) | `linux-elfs` |
