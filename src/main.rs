@@ -119,6 +119,7 @@ use mae::windows_threads::scan_windows_threads;
 use mae::windows_timers::scan_windows_timers;
 use mae::windows_unloaded_modules::scan_windows_unloaded_modules;
 use mae::windows_userassist::scan_windows_userassist;
+use mae::windows_vad_dump::dump_windows_vad;
 use mae::windows_vad_regex_scan::scan_windows_vad_regex;
 use mae::{analyze_image, mcp};
 use serde::Serialize;
@@ -1174,6 +1175,21 @@ enum Command {
         pid: Option<u64>,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Export one Windows VAD by PID and virtual start address.
+    WindowsVadDump {
+        image: PathBuf,
+        #[arg(long)]
+        pid: u64,
+        /// Decimal or 0x-prefixed hexadecimal VAD start address.
+        #[arg(long)]
+        start: String,
+        #[arg(long)]
+        output_directory: PathBuf,
+        #[arg(long, default_value_t = 1024 * 1024 * 1024)]
+        max_vad_size: u64,
         #[arg(long)]
         json: bool,
     },
@@ -4518,6 +4534,39 @@ fn main() -> Result<()> {
                 }
                 for limitation in &report.limitations {
                     println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsVadDump {
+            image,
+            pid,
+            start,
+            output_directory,
+            max_vad_size,
+            json,
+        } => {
+            let start = parse_file_offset(&start)?;
+            let image = MemoryImage::open(image)?;
+            let report = dump_windows_vad(&image, pid, start, output_directory, max_vad_size)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                for dump in &report.dumps {
+                    println!(
+                        "PID {} {} | VAD {:#x}-{:#x} | {} bytes | {} | SHA-256 {} | missing pages {}",
+                        dump.pid,
+                        dump.process_name,
+                        dump.virtual_start,
+                        dump.virtual_end,
+                        dump.size_bytes,
+                        dump.output_file.display(),
+                        dump.sha256,
+                        dump.missing_page_count
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
             }
         }

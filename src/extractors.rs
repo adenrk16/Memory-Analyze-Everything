@@ -72,6 +72,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Exposes two views: the raw physical EPROCESS candidate scan and the validated active process list. The candidate scan is not Volatility's pool-tag PsScan; PspCidTable, CSRSS, session, desktop, and thread-owner views are not included. Divergence can reflect smear or termination as well as hiding; image comparison is pending.",
         },
         ExtractorDescriptor {
+            id: "windows_vad_dump",
+            description: "Export a selected process VAD from translated memory pages.",
+            state: ExtractorState::Implemented,
+            limitations: "Windows 7 SP1 x64, XP SP3 x86, and supported AMD64 PDB layouts; one VAD up to 1 GiB per invocation. Missing pages are zero-filled and reported. Image comparison with Volatility VADDump is pending.",
+        },
+        ExtractorDescriptor {
             id: "processes",
             description: "Find Windows EPROCESS and Linux task_struct candidates, recover profile-described Linux user/group IDs and capability sets, and cross-check active-list membership when supported structures resolve.",
             state: ExtractorState::Implemented,

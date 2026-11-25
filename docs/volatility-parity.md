@@ -90,7 +90,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.timers.Timers` | Partial (AMD64 per-CPU timer tables via matching PDB, validated KPCRs, and PID 4 page tables; x86 layouts and image comparison pending) | `windows-timers` |
 | `windows.truecrypt.Passphrase` | Missing | `—` |
 | `windows.unloadedmodules.UnloadedModules` | Partial (AMD64 MmUnloadedDrivers array via matching PDB; x86 layouts and image comparison pending) | `windows-unloaded-modules` |
-| `windows.vadinfo.VadInfo` | Partial | `windows-memory-regions` |
+| `windows.vadinfo.VadInfo` | Partial (VAD metadata enumeration; bounded per-VAD export now available, but full field parity and image comparison remain pending) | `windows-memory-regions; windows-vad-dump` |
 | `windows.vadregexscan.VadRegExScan` | Partial (byte-regex scanning of fully readable supported VADs; per-region and 1 GiB image bounds, no cross-VAD matches or image comparison) | `windows-vad-regex-scan` |
 | `windows.vadwalk.VadWalk` | Partial | `windows-memory-regions` |
 | `windows.virtmap.VirtMap` | Missing | `—` |
@@ -337,7 +337,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `tcaudit.TrueCryptPassphrase` | Missing | `—` |
 | `tcaudit.TrueCryptSummary` | Missing | `—` |
 | `timeliner.TimeLiner` | Missing | `—` |
-| `vadinfo.VADDump` | Missing | `—` |
+| `vadinfo.VADDump` | Partial (single selected VAD export with zero-filled missing pages and hash; output comparison pending) | `windows-vad-dump` |
 | `vadinfo.VADInfo` | Partial (Windows 7/XP fixed layouts and supported PDB-derived AMD64 VAD structures; broader legacy layouts and image comparison pending) | `windows-memory-regions` |
 | `vadinfo.VADTree` | Partial (process VAD ranges are enumerated, but the tree visualization and Volatility-specific node details are not reproduced) | `windows-memory-regions` |
 | `vadinfo.VADWalk` | Partial (supported Windows VAD layouts; no full Volatility output parity or image comparison) | `windows-memory-regions` |

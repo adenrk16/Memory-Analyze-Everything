@@ -115,6 +115,7 @@ pub mod windows_threads;
 pub mod windows_timers;
 pub mod windows_unloaded_modules;
 pub mod windows_userassist;
+pub mod windows_vad_dump;
 pub mod windows_vad_regex_scan;
 pub mod windows_x86_paging;
 pub mod x86_paging;

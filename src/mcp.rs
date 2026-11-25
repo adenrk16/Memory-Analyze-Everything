@@ -119,6 +119,7 @@ use crate::windows_threads::scan_windows_threads;
 use crate::windows_timers::scan_windows_timers;
 use crate::windows_unloaded_modules::scan_windows_unloaded_modules;
 use crate::windows_userassist::scan_windows_userassist;
+use crate::windows_vad_dump::dump_windows_vad;
 use crate::windows_vad_regex_scan::scan_windows_vad_regex;
 
 const SERVER_NAME: &str = "mae-codex";
@@ -480,6 +481,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_memmap",
             "Translate pages inside recovered Windows process VADs through supported x86/x64 page tables. Returns virtual and physical page addresses, source-image file offsets when captured, and per-process coverage. Supports Windows 7 SP1 x64, XP SP3 x86, and supported PDB-derived AMD64 VAD layouts; it does not create dump files or enumerate pages outside VAD ranges.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_vad_dump",
+            "Export one recovered process VAD. Supply PID, decimal or 0x-prefixed VAD start address, and a new output directory. Supports Windows 7 SP1 x64, XP SP3 x86, and supported AMD64 PDB layouts. Each VAD is limited to 1 GiB; unavailable pages are zero-filled and reported with the output hash.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0},"start":{"type":"string","description":"Decimal or 0x-prefixed hexadecimal VAD start address"},"output_directory":{"type":"string"},"max_vad_size":{"type":"integer","minimum":1,"maximum":1073741824,"default":1073741824}},"required":["path","pid","start","output_directory"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_vadregexscan",
@@ -1587,6 +1593,36 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_memmap(&image, pid, max_results)?)?
+        }
+        "mae_windows_vad_dump" => {
+            let path = required_str(&args, "path")?;
+            let pid = args
+                .get("pid")
+                .and_then(Value::as_u64)
+                .ok_or_else(|| anyhow!("missing or invalid pid"))?;
+            let start = required_str(&args, "start")?;
+            let start = if let Some(hex) = start
+                .strip_prefix("0x")
+                .or_else(|| start.strip_prefix("0X"))
+            {
+                u64::from_str_radix(hex, 16)?
+            } else {
+                start.parse::<u64>()?
+            };
+            let output_directory = required_str(&args, "output_directory")?;
+            let max_vad_size = args
+                .get("max_vad_size")
+                .and_then(Value::as_u64)
+                .unwrap_or(1024 * 1024 * 1024)
+                .clamp(1, 1024 * 1024 * 1024);
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(dump_windows_vad(
+                &image,
+                pid,
+                start,
+                output_directory,
+                max_vad_size,
+            )?)?
         }
         "mae_windows_vadregexscan" => {
             let path = required_str(&args, "path")?;
