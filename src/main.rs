@@ -99,6 +99,7 @@ use mae::macos_dump_map::dump_macos_memory_map;
 use mae::macos_dyld_maps::scan_macos_dyld_maps;
 use mae::macos_gkextmap::scan_macos_gkextmap;
 use mae::macos_ifconfig::scan_macos_ifconfig;
+use mae::macos_interest_handlers::scan_macos_interest_handlers;
 use mae::macos_ip_filters::scan_macos_ip_filters;
 use mae::macos_kauth::scan_macos_kauth;
 use mae::macos_kernel_tables::scan_macos_kernel_tables;
@@ -569,6 +570,14 @@ enum Command {
     },
     /// Enumerate macOS IPv4 and IPv6 filter callbacks.
     MacosIpFilters {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Enumerate registered IOKit interest handlers.
+    MacosInterestHandlers {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -4360,6 +4369,44 @@ fn main() -> Result<()> {
                 }
                 for diagnostic in report.diagnostics {
                     println!("Diagnostic: {diagnostic}");
+                }
+            }
+        }
+        Command::MacosInterestHandlers {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_interest_handlers(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Registry entries: {}  handlers: {}",
+                    report.registry_entries,
+                    report.handlers.len()
+                );
+                for handler in report.handlers {
+                    println!(
+                        "{} {} handler=0x{:016x} {} {}",
+                        handler.service_name,
+                        handler.interest,
+                        handler.handler_address,
+                        handler.status,
+                        handler
+                            .handler_symbol
+                            .as_deref()
+                            .or(handler.module.as_deref())
+                            .unwrap_or("unknown")
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
                 }
             }
         }

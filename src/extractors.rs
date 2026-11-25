@@ -270,6 +270,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Walks exact-profile ipfilter queues and reports non-null input, output, and detach callbacks. The initial profile path covers Mavericks 10.9.3 x64; other layouts and image comparison remain pending. UNKNOWN callbacks are unresolved, not proof of malicious hooks.",
         },
         ExtractorDescriptor {
+            id: "macos_interest_handlers",
+            description: "Walk IORegistry and enumerate registered IOKit interest callbacks.",
+            state: ExtractorState::Implemented,
+            limitations: "Walks gRegistryRoot, registry/property dictionaries, IOServiceChildLinks, and bounded interest notifier queues using the Volatility 2 Mavericks 10.9.3 x64 class layouts. Exact kernel symbol and linked-kext attribution is included; other releases and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_moddump",
             description: "Export loaded macOS kext address ranges selected from the kmod_info list.",
             state: ExtractorState::Implemented,

@@ -95,6 +95,7 @@ pub mod macos_dump_map;
 pub mod macos_dyld_maps;
 pub mod macos_gkextmap;
 pub mod macos_ifconfig;
+pub mod macos_interest_handlers;
 pub mod macos_ip_filters;
 pub mod macos_kauth;
 pub mod macos_kernel_tables;
@@ -369,6 +370,9 @@ pub use linux_unix_sockets::{
 pub use linux_vma_cache::{LinuxVmaCacheEntry, LinuxVmaCacheResult, scan_linux_vma_cache};
 pub use macos_dump_file::{MacosDumpFileResult, dump_macos_file};
 pub use macos_dump_map::{MacosMemoryMapDumpResult, dump_macos_memory_map};
+pub use macos_interest_handlers::{
+    MacosInterestHandler, MacosInterestHandlersResult, scan_macos_interest_handlers,
+};
 pub use macos_kauth::{MacosKauthListener, MacosKauthResult, MacosKauthScope, scan_macos_kauth};
 pub use macos_kernel_tables::{
     MacosKernelTableEntry, MacosKernelTablesResult, scan_macos_kernel_tables,
