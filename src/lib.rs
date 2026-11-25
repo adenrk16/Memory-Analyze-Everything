@@ -258,11 +258,12 @@ pub use linux_ldrmodules::{
 pub use linux_lime_info::{LinuxLimeInfoResult, LinuxLimeSegment, scan_linux_lime_info};
 pub use linux_malfind::{LinuxMalfindFinding, LinuxMalfindResult, scan_linux_malfind};
 pub use linux_memory_regions::{
-    LinuxLibraryListResult, LinuxLibraryMap, LinuxLibraryProcessScan, LinuxMemmapProcessScan,
-    LinuxMemmapResult, LinuxMemoryMapDumpResult, LinuxMemoryRegion, LinuxMemoryRegionResult,
-    LinuxPageMapping, LinuxProcessRegexScan, LinuxProcessRegionScan, LinuxVmaRegexHit,
-    LinuxVmaRegexScanResult, dump_linux_memory_map, scan_linux_library_list, scan_linux_memmap,
-    scan_linux_memory_regions, scan_linux_vma_regex,
+    LinuxLibraryDumpFile, LinuxLibraryDumpResult, LinuxLibraryListResult, LinuxLibraryMap,
+    LinuxLibraryProcessScan, LinuxMemmapProcessScan, LinuxMemmapResult, LinuxMemoryMapDumpResult,
+    LinuxMemoryRegion, LinuxMemoryRegionResult, LinuxPageMapping, LinuxProcessRegexScan,
+    LinuxProcessRegionScan, LinuxVmaRegexHit, LinuxVmaRegexScanResult, dump_linux_memory_map,
+    scan_linux_library_list, scan_linux_librarydump, scan_linux_memmap, scan_linux_memory_regions,
+    scan_linux_vma_regex,
 };
 pub use linux_module_extract::{
     LinuxModuleElfResult, LinuxModuleElfSection, LinuxModuleExtractResult, dump_linux_module_elf,

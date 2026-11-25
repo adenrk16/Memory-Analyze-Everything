@@ -552,6 +552,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Reads the legacy vm_area_struct kmem_cache with exact-release profiles and profile-described VMA, mm, file, and dentry layouts. SLUB, x86 image validation, and image comparison with Volatility remain pending; stale objects may lack owner and path metadata.",
         },
         ExtractorDescriptor {
+            id: "linux_librarydump",
+            description: "Export VMAs beginning with an ELF header from selected Linux processes.",
+            state: ExtractorState::Implemented,
+            limitations: "Exports the header-containing VMA as raw mapped bytes after exact-profile user-page translation. It does not rebuild all PT_LOAD segments into an on-disk shared library image; unreadable pages, freed tasks, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "linux_sk_buff_cache",
             description: "Recover packet bytes from allocated or SLAB-marked unallocated sk_buff objects.",
             state: ExtractorState::Implemented,

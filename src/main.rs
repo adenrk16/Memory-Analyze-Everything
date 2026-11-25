@@ -42,8 +42,8 @@ use mae::linux_ldrmodules::scan_linux_ldrmodules;
 use mae::linux_lime_info::scan_linux_lime_info;
 use mae::linux_malfind::scan_linux_malfind;
 use mae::linux_memory_regions::{
-    dump_linux_memory_map, scan_linux_library_list, scan_linux_memmap, scan_linux_memory_regions,
-    scan_linux_vma_regex,
+    dump_linux_memory_map, scan_linux_library_list, scan_linux_librarydump, scan_linux_memmap,
+    scan_linux_memory_regions, scan_linux_vma_regex,
 };
 use mae::linux_module_extract::{dump_linux_module_elf, export_linux_module_core};
 use mae::linux_modules::scan_linux_modules;
@@ -831,6 +831,18 @@ enum Command {
         #[arg(long)]
         pid: Option<u32>,
         #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Export ELF-header VMAs found in process address spaces.
+    LinuxLibraryDump {
+        image: PathBuf,
+        #[arg(long)]
+        output_directory: PathBuf,
+        #[arg(long)]
+        pid: Option<u32>,
+        #[arg(long, default_value_t = 1000)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -4619,6 +4631,52 @@ fn main() -> Result<()> {
                     if let Some(diagnostic) = process.diagnostic {
                         println!("PID {}: {diagnostic}", process.pid);
                     }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxLibraryDump {
+            image,
+            output_directory,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_librarydump(&image, output_directory, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source {
+                    println!("Profile: {source}");
+                }
+                println!(
+                    "ELF header VMAs exported: {} ({} bytes)",
+                    report.file_count, report.bytes_written
+                );
+                for file in report.files {
+                    println!(
+                        "PID {} {} 0x{:x}-0x{:x} {} -> {} [{}]",
+                        file.pid,
+                        file.comm,
+                        file.start,
+                        file.end,
+                        file.mapped_path.as_deref().unwrap_or("<anonymous>"),
+                        file.destination.display(),
+                        file.status
+                    );
+                    if let Some(diagnostic) = file.diagnostic {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

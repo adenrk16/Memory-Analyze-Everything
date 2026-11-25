@@ -44,8 +44,8 @@ use crate::linux_ldrmodules::scan_linux_ldrmodules;
 use crate::linux_lime_info::scan_linux_lime_info;
 use crate::linux_malfind::scan_linux_malfind;
 use crate::linux_memory_regions::{
-    dump_linux_memory_map, scan_linux_library_list, scan_linux_memmap, scan_linux_memory_regions,
-    scan_linux_vma_regex,
+    dump_linux_memory_map, scan_linux_library_list, scan_linux_librarydump, scan_linux_memmap,
+    scan_linux_memory_regions, scan_linux_vma_regex,
 };
 use crate::linux_module_extract::{dump_linux_module_elf, export_linux_module_core};
 use crate::linux_modules::scan_linux_modules;
@@ -976,6 +976,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_library_list",
             "Recover Linux loader-reported libraries by parsing ELF program headers, finding DT_PLTGOT, and walking the process link_map chain through user page tables. Returns PID, load address, link-map address, and path. The loader chain may be incomplete when user pages are absent; output has not yet been image-compared with Volatility.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_librarydump",
+            "Export each process VMA beginning with a valid ELF header into a new file in an existing output_directory. Supports an optional PID filter and result limit. Output is the header-containing mapped VMA, not a reconstructed disk-layout shared library; existing files are never overwritten.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"output_directory":{"type":"string","description":"Existing directory for exported VMA files"},"pid":{"type":"integer","minimum":1,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path","output_directory"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_ldrmodules",
@@ -3090,6 +3095,26 @@ fn call_tool(params: &Value) -> Result<Value> {
             let tasks = scan_linux_processes(&image, 100_000)?;
             serde_json::to_value(scan_linux_library_list(&image, &tasks, pid, max_results)?)?
         }
+        "mae_linux_librarydump" => {
+            let path = required_str(&args, "path")?;
+            let output_directory = std::path::Path::new(required_str(&args, "output_directory")?);
+            let pid = args
+                .get("pid")
+                .and_then(Value::as_u64)
+                .and_then(|pid| u32::try_from(pid).ok());
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_librarydump(
+                &image,
+                output_directory,
+                pid,
+                max_results,
+            )?)?
+        }
         "mae_linux_ldrmodules" => {
             let path = required_str(&args, "path")?;
             let pid = args
@@ -4536,7 +4561,7 @@ mod tests {
         assert!(names.contains(&"mae_windows_pe_symbols"));
         assert!(names.contains(&"mae_windows_skeleton_key_check"));
         assert!(names.contains(&"mae_windows_pool_scan"));
-        assert_eq!(names.len(), 95);
+        assert_eq!(names.len(), 96);
         assert!(names.contains(&"mae_macos_network"));
         assert!(names.contains(&"mae_macos_version"));
         assert!(names.contains(&"mae_macos_machine_info"));
@@ -4547,6 +4572,7 @@ mod tests {
         assert!(names.contains(&"mae_linux_vma_cache"));
         assert!(names.contains(&"mae_linux_sk_buff_cache"));
         assert!(names.contains(&"mae_linux_pkt_queues"));
+        assert!(names.contains(&"mae_linux_librarydump"));
         assert!(names.contains(&"mae_linux_vmayarascan"));
         assert!(names.contains(&"mae_windows_vadyarascan"));
         assert!(names.contains(&"mae_list_extractors"));

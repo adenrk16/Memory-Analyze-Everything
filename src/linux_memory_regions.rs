@@ -32,6 +32,7 @@ const MAX_REGEX_VMA_BYTES: usize = 64 * 1024 * 1024;
 const MAX_DIRTY_PAGE_WALKS_PER_VMA: usize = 1_000_000;
 const MALFIND_PREVIEW_BYTES: usize = 64;
 const MAX_DUMP_MAP_BYTES: usize = 256 * 1024 * 1024;
+const MAX_LIBRARY_DUMP_TOTAL_BYTES: u64 = 1024 * 1024 * 1024;
 const MAX_MEMMAP_ROWS: usize = 100_000;
 
 #[derive(Clone, Debug, Serialize)]
@@ -173,6 +174,37 @@ pub struct LinuxLibraryListResult {
     pub library_count: usize,
     pub result_limit: usize,
     pub truncated: bool,
+    pub completed_checks: Vec<String>,
+    pub limitations: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxLibraryDumpFile {
+    pub pid: u32,
+    pub comm: String,
+    pub start: u64,
+    pub end: u64,
+    pub mapped_path: Option<String>,
+    pub destination: PathBuf,
+    pub bytes_written: u64,
+    pub sha256: Option<String>,
+    pub status: &'static str,
+    pub diagnostic: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxLibraryDumpResult {
+    pub extractor: &'static str,
+    pub status: &'static str,
+    pub kernel_release: Option<String>,
+    pub profile_source: Option<String>,
+    pub pid_filter: Option<u32>,
+    pub files: Vec<LinuxLibraryDumpFile>,
+    pub file_count: usize,
+    pub bytes_written: u64,
+    pub result_limit: usize,
+    pub truncated: bool,
+    pub diagnostics: Vec<String>,
     pub completed_checks: Vec<String>,
     pub limitations: Vec<String>,
 }
@@ -1022,6 +1054,205 @@ pub fn scan_linux_library_list(
         completed_checks,
         limitations,
     })
+}
+
+/// Dump each VMA beginning with a valid ELF header from active Linux processes.
+/// This exposes the header-containing mapped range; it does not reconstruct all
+/// PT_LOAD segments into a disk-layout shared library.
+pub fn scan_linux_librarydump(
+    image: &MemoryImage,
+    output_directory: impl AsRef<Path>,
+    pid_filter: Option<u32>,
+    max_results: usize,
+) -> Result<LinuxLibraryDumpResult> {
+    let output_directory = output_directory.as_ref();
+    let max_results = max_results.clamp(1, 100_000);
+    if !output_directory.is_dir() {
+        anyhow::bail!(
+            "output directory does not exist or is not a directory: {}",
+            output_directory.display()
+        );
+    }
+    let tasks = scan_linux_processes(image, 100_000)?;
+    let maps = scan_linux_memory_regions_inner(
+        image, &tasks, pid_filter, 100_000, true, false, None, false, None,
+    )?;
+    let Some(release) = tasks.kernel_release.as_deref() else {
+        return Ok(librarydump_empty(
+            &tasks,
+            &maps,
+            pid_filter,
+            max_results,
+            "blocked",
+            "Linux kernel release is unavailable",
+        ));
+    };
+    let banners = extract_linux_banners(image, 100)?;
+    let Some(banner) = banners.banners.first() else {
+        return Ok(librarydump_empty(
+            &tasks,
+            &maps,
+            pid_filter,
+            max_results,
+            "blocked",
+            "Linux kernel banner is unavailable",
+        ));
+    };
+    let mut files = Vec::new();
+    let mut diagnostics = maps
+        .processes
+        .iter()
+        .filter_map(|process| {
+            process
+                .diagnostic
+                .as_ref()
+                .map(|message| format!("PID {}: {message}", process.pid))
+        })
+        .collect::<Vec<_>>();
+    if maps.status == "incomplete" {
+        diagnostics.push("Underlying process VMA enumeration was incomplete.".into());
+    }
+    let mut bytes_written = 0u64;
+    let mut truncated = maps.truncated;
+    let mut matched_profile = false;
+    visit_linux_profiles_with(
+        release,
+        &banner.banner,
+        parse_region_layout,
+        |profile, layout| {
+            if tasks.profile_source.as_deref() != Some(profile.source.as_str()) {
+                return Ok(false);
+            }
+            matched_profile = true;
+            'processes: for process in &maps.processes {
+                let Some(task) = tasks
+                    .tasks
+                    .iter()
+                    .find(|task| task.pid == process.pid && task.pid == task.tgid)
+                else {
+                    diagnostics.push(format!(
+                        "PID {} has no matching task for ELF VMA export",
+                        process.pid
+                    ));
+                    continue;
+                };
+                for region in process
+                    .regions
+                    .iter()
+                    .filter(|region| region.elf_header_valid == Some(true))
+                {
+                    if files.len() >= max_results {
+                        truncated = true;
+                        break 'processes;
+                    }
+                    if bytes_written.saturating_add(region.size) > MAX_LIBRARY_DUMP_TOTAL_BYTES {
+                        truncated = true;
+                        break 'processes;
+                    }
+                    let destination = output_directory
+                        .join(format!("library_{}_0x{:x}.vma.bin", task.pid, region.start));
+                    let report = dump_map_with_profile(
+                        image,
+                        &tasks,
+                        task,
+                        &layout,
+                        &profile.source,
+                        region.start,
+                        region.end,
+                        destination,
+                    );
+                    bytes_written = bytes_written.saturating_add(report.bytes_written);
+                    if let Some(message) = report.diagnostic.as_ref() {
+                        diagnostics.push(format!(
+                            "PID {} VMA 0x{:x}: {message}",
+                            task.pid, region.start
+                        ));
+                    }
+                    files.push(LinuxLibraryDumpFile {
+                        pid: task.pid,
+                        comm: task.comm.clone(),
+                        start: region.start,
+                        end: region.end,
+                        mapped_path: region.file_path.clone(),
+                        destination: report.destination,
+                        bytes_written: report.bytes_written,
+                        sha256: report.sha256,
+                        status: report.status,
+                        diagnostic: report.diagnostic,
+                    });
+                }
+            }
+            Ok(true)
+        },
+    )?;
+    if !matched_profile {
+        diagnostics
+            .push("No compatible exact-release profile matched the process memory map.".into());
+    }
+    let file_count = files
+        .iter()
+        .filter(|file| file.status == "complete")
+        .count();
+    let status = if truncated
+        || !diagnostics.is_empty()
+        || files.iter().any(|file| file.status != "complete")
+    {
+        "incomplete"
+    } else if file_count == 0 {
+        "not_found_after_completed_checks"
+    } else {
+        "found"
+    };
+    Ok(LinuxLibraryDumpResult {
+        extractor: "linux_librarydump",
+        status,
+        kernel_release: maps.kernel_release,
+        profile_source: maps.profile_source,
+        pid_filter,
+        files,
+        file_count,
+        bytes_written,
+        result_limit: max_results,
+        truncated,
+        diagnostics,
+        completed_checks: vec![
+            "scanned profile-described process VMAs and validated ELF headers at VMA starts".into(),
+            "exported each fully readable header-containing VMA to a new file with SHA-256".into(),
+        ],
+        limitations: vec![
+            "Only the VMA containing the ELF header is exported; other PT_LOAD mappings are not combined into a disk-layout library image.".into(),
+            "ELF VMA exports larger than 256 MiB or containing unreadable pages are skipped as incomplete.".into(),
+            "The total export size is capped at 1 GiB per invocation.".into(),
+            "Freed processes, unsupported page-table layouts, and Volatility image comparison remain pending.".into(),
+        ],
+    })
+}
+
+fn librarydump_empty(
+    tasks: &LinuxProcessResult,
+    maps: &LinuxMemoryRegionResult,
+    pid_filter: Option<u32>,
+    max_results: usize,
+    status: &'static str,
+    diagnostic: &str,
+) -> LinuxLibraryDumpResult {
+    LinuxLibraryDumpResult {
+        extractor: "linux_librarydump",
+        status,
+        kernel_release: tasks.kernel_release.clone(),
+        profile_source: maps.profile_source.clone(),
+        pid_filter,
+        files: Vec::new(),
+        file_count: 0,
+        bytes_written: 0,
+        result_limit: max_results,
+        truncated: false,
+        diagnostics: vec![diagnostic.into()],
+        completed_checks: Vec::new(),
+        limitations: vec![
+            "Requires exact-profile process VMA layouts and readable user pages.".into(),
+        ],
+    }
 }
 
 /// Scan each recovered process VMA for a byte regular expression using the
