@@ -529,7 +529,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_pool_tracker",
-            "Read the KDBG PoolTrackTable from Windows major version 6 AMD64 full crash dumps using an identity-matched kernel PDB. Returns tag usage counters for paged/nonpaged allocations, frees, and bytes, with optional tag filters and zero-byte entries. The pooltag.txt driver/reason whitelist and non-AMD64/modern layouts are not included.",
+            "Read the KDBG PoolTrackTable from Windows major version 6 AMD64 full crash dumps or Windows 7 SP1 x64 raw images using an identity-matched kernel PDB. Returns tag usage counters for paged/nonpaged allocations, frees, and bytes, with optional tag filters and zero-byte entries. The pooltag.txt driver/reason whitelist and other raw/non-AMD64/modern layouts are not included.",
             json!({"type":"object","properties":{"path":{"type":"string"},"tags":{"type":"array","items":{"type":"string","minLength":4,"maxLength":4},"maxItems":256},"show_free":{"type":"boolean","default":false},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

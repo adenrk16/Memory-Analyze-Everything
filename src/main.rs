@@ -9327,6 +9327,10 @@ fn main() -> Result<()> {
             } else {
                 println!("Status: {}", report.status);
                 println!(
+                    "KDBG source: {}",
+                    report.kdbg_source.unwrap_or("unavailable")
+                );
+                println!(
                     "PoolTrackTable: {} entries at {} | scanned {} | returned {}",
                     report
                         .pool_track_table_entries

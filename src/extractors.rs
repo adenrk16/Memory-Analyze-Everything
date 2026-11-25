@@ -1401,7 +1401,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_pool_tracker",
             description: "Read per-tag paged and nonpaged allocation counters from KDBG PoolTrackTable.",
             state: ExtractorState::Implemented,
-            limitations: "Windows major version 6 AMD64 full crash dumps only, with PID 4, embedded KDBG, and identity-matched PDB layouts for KDDEBUGGER_DATA64 and POOL_TRACKER_TABLE. Raw images, x86, XP/2003, bitmap dumps, modern major versions, pooltag.txt name enrichment, and image comparison remain pending.",
+            limitations: "Windows major version 6 AMD64 full crash dumps and Windows 7 SP1 x64 raw images only, with PID 4, validated KDBG, and identity-matched PDB layouts for KDDEBUGGER_DATA64 and POOL_TRACKER_TABLE. Other raw builds, x86, XP/2003, bitmap dumps, modern major versions, pooltag.txt name enrichment, and image comparison remain pending.",
         },
         ExtractorDescriptor {
             id: "windows_impscan",

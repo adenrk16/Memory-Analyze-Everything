@@ -2,6 +2,7 @@ use anyhow::Result;
 use serde::Serialize;
 
 use crate::image::MemoryImage;
+use crate::windows_kdbgscan::scan_windows_kdbgscan;
 use crate::windows_processes::scan_windows_processes;
 use crate::windows_symbols::{read_windows_pdb_type_layouts, resolve_windows_kernel_pdb};
 use crate::x86_paging::read_virtual_range_windows_x86_64;
@@ -28,6 +29,7 @@ pub struct WindowsPoolTrackerResult {
     pub status: &'static str,
     pub selected_layout: Option<&'static str>,
     pub symbol_source: Option<String>,
+    pub kdbg_source: Option<&'static str>,
     pub kdbg_virtual_address: Option<u64>,
     pub pool_track_table_address: Option<u64>,
     pub pool_track_table_entries: Option<usize>,
@@ -71,32 +73,91 @@ pub fn scan_windows_pool_tracker(
     let max_results = max_results.clamp(1, MAX_TRACKED_TAGS);
     let tag_filter = normalize_tags(tags)?;
     let processes = scan_windows_processes(image, MAX_TRACKED_TAGS)?;
-    let Some(dump) = image.windows_crash_dump_info() else {
-        return Ok(blocked(
-            processes.selected_layout,
-            &tag_filter,
-            show_free,
-            max_results,
-            "the current implementation requires a Windows full crash dump with an embedded KDBG pointer",
-        ));
-    };
-    if dump.architecture != "x64" || dump.major_version != 6 {
-        return Ok(blocked(
-            processes.selected_layout,
-            &tag_filter,
-            show_free,
-            max_results,
-            "the first pool-tracker table reader supports Windows major version 6 AMD64 crash dumps only",
-        ));
-    }
-    let Some(system) = processes.processes.iter().find(|process| process.pid == 4) else {
-        return Ok(blocked(
-            processes.selected_layout,
-            &tag_filter,
-            show_free,
-            max_results,
-            "PID 4 System and its page-table root were not recovered",
-        ));
+    let (kdbg_address, system_dtb, kdbg_source, mut diagnostics) = if let Some(dump) =
+        image.windows_crash_dump_info()
+    {
+        if dump.architecture != "x64" || dump.major_version != 6 {
+            return Ok(blocked(
+                processes.selected_layout,
+                &tag_filter,
+                show_free,
+                max_results,
+                "the first pool-tracker table reader supports Windows major version 6 AMD64 crash dumps only",
+            ));
+        }
+        let Some(system) = processes.processes.iter().find(|process| process.pid == 4) else {
+            return Ok(blocked(
+                processes.selected_layout,
+                &tag_filter,
+                show_free,
+                max_results,
+                "PID 4 System and its page-table root were not recovered",
+            ));
+        };
+        (
+            dump.debugger_data_block,
+            system.directory_table_base,
+            "windows_crash_dump_header",
+            Vec::new(),
+        )
+    } else {
+        if processes.selected_layout != Some("Windows 6.1.7601 x64") {
+            return Ok(blocked(
+                processes.selected_layout,
+                &tag_filter,
+                show_free,
+                max_results,
+                "raw-image KDBG discovery currently supports Windows 7 SP1 x64 only",
+            ));
+        }
+        let kdbg_scan = scan_windows_kdbgscan(image, 10_000)?;
+        let validated = kdbg_scan
+            .candidates
+            .iter()
+            .filter(|candidate| candidate.system_page_table_validated)
+            .collect::<Vec<_>>();
+        if validated.len() != 1 {
+            let reason = if validated.is_empty() {
+                "the physical scan found no KDBG validated through PID 4 page tables"
+            } else {
+                "the physical scan found multiple validated KDBG candidates"
+            };
+            return Ok(blocked(
+                processes.selected_layout,
+                &tag_filter,
+                show_free,
+                max_results,
+                reason,
+            ));
+        }
+        let Some(kdbg_address) = validated[0].virtual_addresses.first().copied() else {
+            return Ok(blocked(
+                processes.selected_layout,
+                &tag_filter,
+                show_free,
+                max_results,
+                "the validated KDBG candidate has no kernel virtual alias",
+            ));
+        };
+        let Some(system_dtb) = kdbg_scan.system_directory_table_base else {
+            return Ok(blocked(
+                processes.selected_layout,
+                &tag_filter,
+                show_free,
+                max_results,
+                "the KDBG scan has no validated PID 4 directory-table base",
+            ));
+        };
+        let mut diagnostics = kdbg_scan.diagnostics;
+        if kdbg_scan.truncated {
+            diagnostics.push("KDBG discovery reached its candidate or result bound".into());
+        }
+        (
+            kdbg_address,
+            system_dtb,
+            "validated_physical_kdbg_scan",
+            diagnostics,
+        )
     };
     let Some(pdb_path) = resolve_windows_kernel_pdb(image)? else {
         return Ok(blocked(
@@ -158,7 +219,6 @@ pub fn scan_windows_pool_tracker(
             "the PDB POOL_TRACKER_TABLE fields are missing, out of bounds, or too large",
         ));
     };
-    let kdbg_address = dump.debugger_data_block;
     if !is_kernel_pointer(kdbg_address, 8) {
         return Ok(blocked(
             processes.selected_layout,
@@ -168,12 +228,7 @@ pub fn scan_windows_pool_tracker(
             "the crash dump KDBG pointer is not a canonical kernel address",
         ));
     }
-    let header = match read_virtual_range_windows_x86_64(
-        image,
-        system.directory_table_base,
-        kdbg_address,
-        0x20,
-    ) {
+    let header = match read_virtual_range_windows_x86_64(image, system_dtb, kdbg_address, 0x20) {
         Ok(header) => header,
         Err(error) => {
             return Ok(blocked(
@@ -217,23 +272,19 @@ pub fn scan_windows_pool_tracker(
             "KDBG PoolTrackTable address overflows",
         ));
     };
-    let pointer_slot = match read_virtual_range_windows_x86_64(
-        image,
-        system.directory_table_base,
-        pool_table_slot,
-        8,
-    ) {
-        Ok(bytes) => read_u64(&bytes, 0).unwrap_or(0),
-        Err(error) => {
-            return Ok(blocked(
-                processes.selected_layout,
-                &tag_filter,
-                show_free,
-                max_results,
-                &format!("KDBG PoolTrackTable pointer is unreadable: {error:#}"),
-            ));
-        }
-    };
+    let pointer_slot =
+        match read_virtual_range_windows_x86_64(image, system_dtb, pool_table_slot, 8) {
+            Ok(bytes) => read_u64(&bytes, 0).unwrap_or(0),
+            Err(error) => {
+                return Ok(blocked(
+                    processes.selected_layout,
+                    &tag_filter,
+                    show_free,
+                    max_results,
+                    &format!("KDBG PoolTrackTable pointer is unreadable: {error:#}"),
+                ));
+            }
+        };
     if !is_kernel_pointer(pointer_slot, 8) {
         return Ok(blocked(
             processes.selected_layout,
@@ -252,12 +303,7 @@ pub fn scan_windows_pool_tracker(
             "PoolTrackTable count address underflows",
         ));
     };
-    let count_bytes = match read_virtual_range_windows_x86_64(
-        image,
-        system.directory_table_base,
-        count_address,
-        8,
-    ) {
+    let count_bytes = match read_virtual_range_windows_x86_64(image, system_dtb, count_address, 8) {
         Ok(bytes) => bytes,
         Err(error) => {
             return Ok(blocked(
@@ -270,12 +316,7 @@ pub fn scan_windows_pool_tracker(
         }
     };
     let entry_count = read_u64(&count_bytes, 0).unwrap_or(0);
-    let table_bytes = match read_virtual_range_windows_x86_64(
-        image,
-        system.directory_table_base,
-        pointer_slot,
-        8,
-    ) {
+    let table_bytes = match read_virtual_range_windows_x86_64(image, system_dtb, pointer_slot, 8) {
         Ok(bytes) => bytes,
         Err(error) => {
             return Ok(blocked(
@@ -297,9 +338,9 @@ pub fn scan_windows_pool_tracker(
             "PoolTrackTable count or array pointer failed bounds and canonical-address checks",
         ));
     }
-    let (rows, scanned_entries, table_truncated, mut diagnostics) = read_table_rows(
+    let (rows, scanned_entries, table_truncated, table_diagnostics) = read_table_rows(
         image,
-        system.directory_table_base,
+        system_dtb,
         table_address,
         entry_count as usize,
         layout,
@@ -307,6 +348,7 @@ pub fn scan_windows_pool_tracker(
         show_free,
         max_results,
     );
+    diagnostics.extend(table_diagnostics);
     if table_truncated {
         diagnostics.push("PoolTrackTable result limit reached".into());
     }
@@ -331,6 +373,7 @@ pub fn scan_windows_pool_tracker(
         status,
         selected_layout: processes.selected_layout,
         symbol_source: Some(pdb_path.display().to_string()),
+        kdbg_source: Some(kdbg_source),
         kdbg_virtual_address: Some(kdbg_address),
         pool_track_table_address: Some(table_address),
         pool_track_table_entries: Some(entry_count as usize),
@@ -355,7 +398,7 @@ pub fn scan_windows_pool_tracker(
             "table count, pointer, structure bounds, optional tag filter, and free-entry policy were validated".into(),
         ],
         limitations: vec![
-            "Currently supports Windows major version 6 AMD64 full crash dumps with a matching kernel PDB; raw images, x86, XP/2003, bitmap dumps, and later major versions remain pending.",
+            "Supports Windows major version 6 AMD64 full crash dumps and Windows 7 SP1 x64 raw images, with a matching kernel PDB; x86, XP/2003, bitmap dumps, other raw builds, and later major versions remain pending.",
             "Only tags with nonzero paged or nonpaged bytes are returned by default; --show-free includes table entries with zero bytes.",
             "The optional pooltag.txt driver/reason whitelist and exact full Volatility text schema are not included; image comparison remains pending.",
         ],
@@ -509,6 +552,7 @@ fn blocked(
         status: "blocked",
         selected_layout,
         symbol_source: None,
+        kdbg_source: None,
         kdbg_virtual_address: None,
         pool_track_table_address: None,
         pool_track_table_entries: None,
@@ -529,7 +573,7 @@ fn blocked(
         diagnostics: vec![diagnostic.to_string()],
         completed_checks: Vec::new(),
         limitations: vec![
-            "Requires a Windows major version 6 AMD64 full crash dump, PID 4 page tables, a valid embedded KDBG, and a matching PDB describing PoolTrackTable and POOL_TRACKER_TABLE.",
+            "Requires a Windows major version 6 AMD64 full crash dump or Windows 7 SP1 x64 raw image, PID 4 page tables, a validated KDBG, and a matching PDB describing PoolTrackTable and POOL_TRACKER_TABLE.",
             "Volatility image comparison is pending.",
         ],
     }
