@@ -2271,11 +2271,12 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                             .collect::<Vec<_>>()
                             .join(",");
                         format!(
-                            "pid={} image={} sids={} profile_names={} values={}",
+                            "pid={} image={} sids={} profile_names={} service_names={} values={}",
                             process.pid,
                             process.image_name,
                             process.sids.len(),
                             sids.profile_name_resolution_status,
+                            sids.service_name_resolution_status,
                             if sid_list.is_empty() { "none" } else { &sid_list }
                         )
                     })

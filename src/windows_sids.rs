@@ -7,6 +7,8 @@ use crate::image::MemoryImage;
 use crate::windows_processes::{WindowsProcessResult, scan_windows_processes};
 use crate::windows_registry::extract_windows_registry_from_hives;
 use crate::windows_registry_hives::{WindowsRegistryHiveResult, extract_windows_registry_hives};
+use crate::windows_service_sids::extract_windows_service_sids_from_services;
+use crate::windows_services::extract_windows_services_with_hives;
 use crate::windows_symbols::read_windows_pdb_type_layouts;
 use crate::x86_paging::{read_virtual_range_windows_x86_64, translate_windows_x86_64};
 
@@ -46,6 +48,7 @@ pub struct WindowsSidsResult {
     pub process_count: usize,
     pub sid_count: usize,
     pub profile_name_resolution_status: &'static str,
+    pub service_name_resolution_status: &'static str,
     pub result_limit: usize,
     pub truncated: bool,
     pub completed_checks: Vec<String>,
@@ -298,12 +301,31 @@ pub fn extract_windows_sids_with_hives(
             break;
         }
     }
+    let profile_sids = output
+        .iter()
+        .flat_map(|process| &process.sids)
+        .any(|sid| sid.name.is_none() && is_profile_sid(&sid.sid));
+    let service_sids = output
+        .iter()
+        .flat_map(|process| &process.sids)
+        .any(|sid| sid.name.is_none() && is_service_sid(&sid.sid));
+    let owned_hives = if (profile_sids || service_sids) && registry_hives.is_none() {
+        extract_windows_registry_hives(image, processes, 10_000).ok()
+    } else {
+        None
+    };
+    let hives = registry_hives.or(owned_hives.as_ref());
     let (profile_name_resolution_status, profile_names) =
-        resolve_profile_names(image, processes, registry_hives, &output);
+        resolve_profile_names(image, processes, hives, &output);
+    let (service_name_resolution_status, service_names) =
+        resolve_service_names(image, processes, hives, &output);
     for process in &mut output {
         for sid in &mut process.sids {
             if sid.name.is_none() {
-                sid.name = profile_names.get(&sid.sid).cloned();
+                sid.name = profile_names
+                    .get(&sid.sid)
+                    .or_else(|| service_names.get(&sid.sid))
+                    .cloned();
             }
         }
     }
@@ -315,6 +337,7 @@ pub fn extract_windows_sids_with_hives(
     result.process_count = process_count;
     result.sid_count = sid_count;
     result.profile_name_resolution_status = profile_name_resolution_status;
+    result.service_name_resolution_status = service_name_resolution_status;
     result.truncated = truncated;
     result.status = if process_count == 0 {
         if pid.is_some()
@@ -353,12 +376,7 @@ fn resolve_profile_names(
         return ("not_needed", HashMap::new());
     }
 
-    let owned_hives = if provided_hives.is_none() {
-        extract_windows_registry_hives(image, processes, 10_000).ok()
-    } else {
-        None
-    };
-    let Some(hives) = provided_hives.or(owned_hives.as_ref()) else {
+    let Some(hives) = provided_hives else {
         return ("unavailable", HashMap::new());
     };
     let Ok(registry) = extract_windows_registry_from_hives(
@@ -406,6 +424,61 @@ fn resolve_profile_names(
         "partial"
     };
     (status, names)
+}
+
+fn resolve_service_names(
+    image: &MemoryImage,
+    processes: &WindowsProcessResult,
+    registry_hives: Option<&WindowsRegistryHiveResult>,
+    sid_processes: &[WindowsSidProcess],
+) -> (&'static str, HashMap<String, String>) {
+    let service_sids = sid_processes
+        .iter()
+        .flat_map(|process| &process.sids)
+        .filter(|sid| sid.name.is_none() && is_service_sid(&sid.sid))
+        .map(|sid| sid.sid.clone())
+        .collect::<HashSet<_>>();
+    if service_sids.is_empty() {
+        return ("not_needed", HashMap::new());
+    }
+    let Some(hives) = registry_hives else {
+        return ("unavailable", HashMap::new());
+    };
+    let Ok(services) = extract_windows_services_with_hives(image, processes, hives, 100_000) else {
+        return ("unavailable", HashMap::new());
+    };
+    let Ok(service_sid_rows) = extract_windows_service_sids_from_services(&services, 100_000)
+    else {
+        return ("unavailable", HashMap::new());
+    };
+    let mut names = HashMap::new();
+    for row in service_sid_rows.service_sids {
+        if service_sids.contains(&row.sid) {
+            names.insert(row.sid, row.service_name);
+        }
+    }
+    let status = if services.registry_service_status != "found" {
+        if names.is_empty() {
+            "unavailable"
+        } else {
+            "partial"
+        }
+    } else if names.is_empty() {
+        "not_found"
+    } else if names.len() == service_sids.len() {
+        "found"
+    } else {
+        "partial"
+    };
+    (status, names)
+}
+
+fn is_service_sid(sid: &str) -> bool {
+    let Some(subauthorities) = sid.strip_prefix("S-1-5-80-") else {
+        return false;
+    };
+    let parts = subauthorities.split('-').collect::<Vec<_>>();
+    parts.len() == 5 && parts.iter().all(|value| value.parse::<u32>().is_ok())
 }
 
 fn is_profile_sid(sid: &str) -> bool {
@@ -707,6 +780,7 @@ fn base_result(processes: &WindowsProcessResult, max_results: usize) -> WindowsS
         process_count: 0,
         sid_count: 0,
         profile_name_resolution_status: "not_attempted",
+        service_name_resolution_status: "not_attempted",
         result_limit: max_results,
         truncated: false,
         completed_checks: processes
@@ -716,7 +790,7 @@ fn base_result(processes: &WindowsProcessResult, max_results: usize) -> WindowsS
             .collect(),
         limitations: vec![
             "SIDs describe the process primary token; an impersonation token can give a thread a different identity.",
-            "Volatility 2's built-in SID labels and common domain RID labels are resolved; ProfileList user names are added when SOFTWARE hive data is readable. NT SERVICE SID-to-name lookups and custom domain group names may remain unresolved.",
+            "Volatility 2's built-in SID labels and common domain RID labels are resolved; ProfileList user names and NT SERVICE names are looked up from recovered hives when available. Custom domain group names may remain unresolved.",
             "Extraction requires a matching AMD64 kernel PDB and readable token memory.",
             "Processes outside a complete active-process list may be stale; active-list membership is preserved per row.",
         ],

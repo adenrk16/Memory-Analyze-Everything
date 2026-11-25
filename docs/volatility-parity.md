@@ -249,7 +249,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `filescan.PSScan` | Missing | `—` |
 | `filescan.SymLinkScan` | Missing | `—` |
 | `getservicesids.GetServiceSids` | Partial (derives S-1-5-80 service SIDs from recovered active SYSTEM service keys; does not filter Volatility's bundled known-service names, image comparison pending) | `windows-service-sids` |
-| `getsids.GetSIDs` | Partial (PDB-backed process token SIDs and attributes with known/profile name resolution; older x86 layouts and Volatility's complete alias database pending) | `windows-sids` |
+| `getsids.GetSIDs` | Partial (PDB-backed process token SIDs and attributes with built-in/domain-RID, ProfileList, and SYSTEM service-name resolution; older x86 layouts and exact Volatility service alias coverage pending) | `windows-sids` |
 | `gui/atoms.AtomScan` | Missing | `—` |
 | `gui/atoms.Atoms` | Missing | `—` |
 | `gui/clipboard.Clipboard` | Missing | `—` |

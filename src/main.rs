@@ -5668,6 +5668,10 @@ fn main() -> Result<()> {
                     report.profile_name_resolution_status
                 );
                 println!(
+                    "Service-name resolution: {}",
+                    report.service_name_resolution_status
+                );
+                println!(
                     "PID      Process          SID                                  Name                                             Attributes Flags Source offset"
                 );
                 for process in &report.processes {

@@ -119,14 +119,13 @@ pub fn extract_windows_service_sids_from_services(
 }
 
 fn service_sid(name: &str) -> String {
-    // Match Volatility's createservicesid implementation: interleave NUL
-    // characters before uppercasing and UTF-8 encoding. For ASCII service
-    // names, this is the expected UTF-16LE byte sequence.
-    let nul_interleaved = name
-        .chars()
-        .flat_map(|character| [character, '\0'])
-        .collect::<String>();
-    let digest = Sha1::digest(nul_interleaved.to_uppercase().as_bytes());
+    // NT SERVICE SIDs hash the uppercased service name as UTF-16LE.
+    let utf16le = name
+        .to_uppercase()
+        .encode_utf16()
+        .flat_map(u16::to_le_bytes)
+        .collect::<Vec<_>>();
+    let digest = Sha1::digest(utf16le);
     let subauthorities = digest
         .chunks_exact(4)
         .take(5)
