@@ -5261,14 +5261,22 @@ fn main() -> Result<()> {
             } else {
                 println!("Status: {}", report.status);
                 println!("Callbacks found: {}", report.callbacks.len());
+                println!(
+                    "Pool scan: {} tags, {} candidates, {} rejected",
+                    report.scanned_pool_tags,
+                    report.pool_candidates,
+                    report.rejected_pool_candidates
+                );
                 for callback in &report.callbacks {
                     println!(
-                        "{} | 0x{:x} | {}!{} | {}",
+                        "{} | 0x{:x} | {}!{} | {} | file {:?} | physical {:?}",
                         callback.callback_type,
                         callback.callback_address,
                         callback.module.as_deref().unwrap_or("unknown module"),
                         callback.symbol.as_deref().unwrap_or("unknown symbol"),
-                        callback.detail.as_deref().unwrap_or("-")
+                        callback.detail.as_deref().unwrap_or("-"),
+                        callback.source_file_offset,
+                        callback.source_physical_address
                     );
                 }
                 for diagnostic in &report.diagnostics {

@@ -387,7 +387,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_callbacks",
-            "List AMD64 Windows image/thread/process notification routines, linked bugcheck registrations, and legacy or modern registry callback registrations from an identity-matched kernel PDB. Returns callback address, owning loaded module and exact PDB symbol when available, registration detail, and read/list diagnostics. Requires PID 4 page tables; callback pool scans are not yet included.",
+            "List AMD64 Windows image/thread/process notification routines, linked bugcheck and registry registrations, and IoFs/IoSh/Cbrb/DbCb/Pnp pool callbacks from an identity-matched kernel PDB. Returns callback address, source file/physical offset for pool rows, owning loaded module and exact PDB symbol when available, pool scan counts, registration detail, and diagnostics. Pool allocations may be stale or freed; x86 and image comparison are pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

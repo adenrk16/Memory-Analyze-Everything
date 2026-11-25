@@ -1,14 +1,18 @@
 use anyhow::Result;
+use memchr::memmem;
 use serde::Serialize;
 use std::collections::HashSet;
 use std::path::Path;
 
 use crate::image::MemoryImage;
+use crate::windows_files::read_pdb_bitfield;
 use crate::windows_kernel_modules::{
     discover_pdb_kernel_base_for_symbol, scan_windows_kernel_modules,
 };
 use crate::windows_processes::{WindowsProcessResult, scan_windows_processes};
-use crate::windows_symbols::{read_windows_pdb_function_names, read_windows_pdb_symbol_rvas};
+use crate::windows_symbols::{
+    read_windows_pdb_function_names, read_windows_pdb_symbol_rvas, read_windows_pdb_type_layouts,
+};
 use crate::x86_paging::read_virtual_range_windows_x86_64;
 
 const MAX_CALLBACKS: usize = 100_000;
@@ -26,6 +30,8 @@ pub struct WindowsCallback {
     pub symbol: Option<String>,
     pub detail: Option<String>,
     pub source_address: Option<u64>,
+    pub source_physical_address: Option<u64>,
+    pub source_file_offset: Option<u64>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -36,6 +42,9 @@ pub struct WindowsCallbacksResult {
     pub kernel_base: Option<u64>,
     pub page_frame_source: &'static str,
     pub callbacks: Vec<WindowsCallback>,
+    pub scanned_pool_tags: usize,
+    pub pool_candidates: usize,
+    pub rejected_pool_candidates: usize,
     pub result_limit: usize,
     pub truncated: bool,
     pub diagnostics: Vec<String>,
@@ -47,6 +56,20 @@ pub struct WindowsCallbacksResult {
 struct CallbackSymbol {
     name: &'static str,
     entries: usize,
+}
+
+#[derive(Clone, Copy)]
+struct PoolLayout {
+    header_size: usize,
+    tag_offset: usize,
+    pool_index_bits: (u64, u64, u64),
+    block_size_bits: (u64, u64, u64),
+    pool_type_bits: (u64, u64, u64),
+    pool_alignment: usize,
+    device_size: Option<usize>,
+    device_driver: Option<usize>,
+    driver_size: Option<usize>,
+    driver_major_functions: Option<usize>,
 }
 
 pub fn scan_windows_callbacks(
@@ -205,6 +228,8 @@ pub fn extract_windows_callbacks(
                 symbol: None,
                 detail: None,
                 source_address: Some(callback_block),
+                source_physical_address: None,
+                source_file_offset: None,
             });
         }
         if truncated {
@@ -260,6 +285,19 @@ pub fn extract_windows_callbacks(
             &mut truncated,
         )?;
     }
+    let (scanned_pool_tags, pool_candidates, rejected_pool_candidates) = if !truncated {
+        scan_pool_callbacks(
+            image,
+            system.directory_table_base,
+            pdb_path,
+            max_results,
+            &mut callbacks,
+            &mut diagnostics,
+            &mut truncated,
+        )?
+    } else {
+        (0, 0, 0)
+    };
 
     let modules = scan_windows_kernel_modules(image, 16_384)?;
     let mut requested_rvas = Vec::new();
@@ -327,6 +365,9 @@ pub fn extract_windows_callbacks(
         kernel_base: Some(kernel_base),
         page_frame_source: image.page_frame_source(),
         callbacks,
+        scanned_pool_tags,
+        pool_candidates,
+        rejected_pool_candidates,
         result_limit: max_results,
         truncated,
         diagnostics,
@@ -335,11 +376,12 @@ pub fn extract_windows_callbacks(
             "Psp image/thread/process notification arrays were read with Volatility-compatible capacities and fast-reference masking".into(),
             "bugcheck callback lists were traversed with reciprocal-link, pointer, cycle, and member bounds".into(),
             "legacy registry callback vectors or modern registry callback lists were read when their PDB symbols were available".into(),
+            format!("scanned {scanned_pool_tags} callback pool tags; bounded candidates={pool_candidates}; rejected={rejected_pool_candidates}"),
             "callback owners and exact kernel PDB function symbols were resolved where available".into(),
         ],
         limitations: vec![
-            "AMD64 PDB-backed notification arrays, bugcheck callback lists, and legacy/modern registry callback registrations are covered; pool-scanned IoFs/IoSh/Cbrb/DbCb/Pnp callback objects are not yet included.",
-            "x86 layouts, driver object detail for callback pool entries, and image comparison are pending.",
+            "AMD64 PDB-backed notification arrays, bugcheck and registry callback lists, and IoFs/IoSh/Cbrb/DbCb/Pnp pool tags are covered. Pool rows use bounded structural checks and may include stale or freed allocations.",
+            "x86 layouts, Pnp driver-object name/type validation, and image comparison are pending.",
             "A callback registration identifies a routine pointer and does not establish what the routine does or whether it ran.",
         ],
     })
@@ -446,6 +488,8 @@ fn append_bugcheck_callbacks(
                 }
             }),
             source_address: Some(next),
+            source_physical_address: None,
+            source_file_offset: None,
         });
         count += 1;
         previous = next;
@@ -542,6 +586,8 @@ fn append_registry_callbacks(
                 symbol: None,
                 detail: None,
                 source_address: Some(callback_block),
+                source_physical_address: None,
+                source_file_offset: None,
             });
         }
         return Ok(());
@@ -627,6 +673,8 @@ fn append_registry_callbacks(
             symbol: None,
             detail: altitude.map(|value| format!("Altitude: {value}")),
             source_address: Some(next),
+            source_physical_address: None,
+            source_file_offset: None,
         });
         previous = next;
         next = flink;
@@ -643,6 +691,285 @@ fn append_registry_callbacks(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
+fn scan_pool_callbacks(
+    image: &MemoryImage,
+    dtb: u64,
+    pdb_path: &str,
+    max_results: usize,
+    callbacks: &mut Vec<WindowsCallback>,
+    diagnostics: &mut Vec<String>,
+    truncated: &mut bool,
+) -> Result<(usize, usize, usize)> {
+    let types = match read_windows_pdb_type_layouts(
+        Path::new(pdb_path),
+        &["_POOL_HEADER", "_DEVICE_OBJECT", "_DRIVER_OBJECT"],
+    ) {
+        Ok(types) => types,
+        Err(error) => {
+            diagnostics.push(format!(
+                "could not read PDB pool/device/driver layouts: {error:#}"
+            ));
+            return Ok((0, 0, 0));
+        }
+    };
+    let Some(pool) = types.get("_POOL_HEADER") else {
+        diagnostics
+            .push("matched PDB does not provide _POOL_HEADER for callback pool scans".into());
+        return Ok((0, 0, 0));
+    };
+    let member = |type_name: &str, name: &str| -> Option<usize> {
+        types
+            .get(type_name)?
+            .members
+            .get(name)
+            .copied()
+            .and_then(|offset| usize::try_from(offset).ok())
+    };
+    let Some(pool_header_size) = usize::try_from(pool.size).ok() else {
+        diagnostics.push("PDB _POOL_HEADER size is invalid".into());
+        return Ok((0, 0, 0));
+    };
+    let Some(pool_tag_offset) = member("_POOL_HEADER", "PoolTag") else {
+        diagnostics.push("PDB _POOL_HEADER has no PoolTag offset".into());
+        return Ok((0, 0, 0));
+    };
+    let (Some(pool_index_bits), Some(block_size_bits), Some(pool_type_bits)) = (
+        pool.bitfields.get("PoolIndex").copied(),
+        pool.bitfields.get("BlockSize").copied(),
+        pool.bitfields.get("PoolType").copied(),
+    ) else {
+        diagnostics
+            .push("PDB _POOL_HEADER is missing PoolIndex, BlockSize, or PoolType bitfields".into());
+        return Ok((0, 0, 0));
+    };
+    let device_size = types
+        .get("_DEVICE_OBJECT")
+        .and_then(|layout| usize::try_from(layout.size).ok());
+    let device_driver = member("_DEVICE_OBJECT", "DriverObject");
+    let driver_size = types
+        .get("_DRIVER_OBJECT")
+        .and_then(|layout| usize::try_from(layout.size).ok());
+    let driver_major_functions = member("_DRIVER_OBJECT", "MajorFunction");
+    if pool_header_size != 0x10 || pool_tag_offset != 4 {
+        diagnostics.push(
+            "PDB _POOL_HEADER layout does not match the bounded AMD64 callback scanner".into(),
+        );
+        return Ok((0, 0, 0));
+    }
+    let layout = PoolLayout {
+        header_size: pool_header_size,
+        tag_offset: pool_tag_offset,
+        pool_index_bits,
+        block_size_bits,
+        pool_type_bits,
+        pool_alignment: 16,
+        device_size,
+        device_driver,
+        driver_size,
+        driver_major_functions,
+    };
+    let shutdown_layout_available = layout
+        .device_driver
+        .zip(layout.device_size)
+        .is_some_and(|(offset, size)| offset.checked_add(8).is_some_and(|end| end <= size))
+        && layout
+            .driver_major_functions
+            .zip(layout.driver_size)
+            .is_some_and(|(offset, size)| {
+                offset.checked_add(28 * 8).is_some_and(|end| end <= size)
+            });
+    let tags: [(&[u8; 4], &str, usize, usize, Option<usize>); 7] = [
+        (
+            b"IoFs",
+            "IoRegisterFsRegistrationChange",
+            48,
+            usize::MAX,
+            None,
+        ),
+        (
+            b"IoSh",
+            "IoRegisterShutdownNotification",
+            24,
+            usize::MAX,
+            None,
+        ),
+        (b"Cbrb", "GenericKernelCallback", 24, usize::MAX, None),
+        (b"DbCb", "DbgSetDebugPrintCallback", 0x20, 0x40, None),
+        (
+            b"Pnp9",
+            "IoRegisterPlugPlayNotification",
+            0x30,
+            usize::MAX,
+            Some(1),
+        ),
+        (
+            b"PnpD",
+            "IoRegisterPlugPlayNotification",
+            0x40,
+            usize::MAX,
+            Some(1),
+        ),
+        (
+            b"PnpC",
+            "IoRegisterPlugPlayNotification",
+            0x38,
+            usize::MAX,
+            Some(1),
+        ),
+    ];
+    let mut scanned_tags = 0usize;
+    let mut pool_candidates = 0usize;
+    let mut rejected = 0usize;
+    let mut seen = HashSet::new();
+    image.scan_image_chunks_while(0x1000, |physical_start, file_start, owned_len, bytes| {
+        for (tag, callback_type, minimum_object_size, maximum_allocation_size, expected_pool_index) in tags {
+            for tag_offset in memmem::find_iter(bytes, tag) {
+                if tag_offset >= owned_len || tag_offset < layout.tag_offset {
+                    continue;
+                }
+                scanned_tags = scanned_tags.saturating_add(1);
+                let pool_offset = tag_offset - layout.tag_offset;
+                let Some(header_end) = pool_offset.checked_add(layout.header_size) else {
+                    rejected = rejected.saturating_add(1);
+                    continue;
+                };
+                let Some(header) = bytes.get(pool_offset..header_end) else {
+                    rejected = rejected.saturating_add(1);
+                    continue;
+                };
+                let pool_index = read_pdb_bitfield(header, layout.pool_index_bits)
+                    .unwrap_or(u64::MAX) as usize;
+                let block_size = read_pdb_bitfield(header, layout.block_size_bits)
+                    .unwrap_or(0) as usize;
+                let pool_type = read_pdb_bitfield(header, layout.pool_type_bits)
+                    .unwrap_or(u64::MAX) as u8;
+                let pool_kind = if pool_type == 0 {
+                    "free"
+                } else if pool_type.is_multiple_of(2) {
+                    "nonpaged"
+                } else {
+                    "paged"
+                };
+                let allocation_size = block_size.saturating_mul(layout.pool_alignment);
+                let object_size = match tag {
+                    b"IoFs" => 48,
+                    b"IoSh" => 24,
+                    b"Cbrb" => 24,
+                    b"DbCb" => 0x18,
+                    b"Pnp9" => 0x30,
+                    b"PnpD" => 0x40,
+                    b"PnpC" => 0x38,
+                    _ => 0,
+                };
+                if block_size == 0
+                    || expected_pool_index.is_some_and(|expected| pool_index != expected)
+                    || allocation_size < minimum_object_size
+                    || allocation_size > maximum_allocation_size
+                    || allocation_size > 1024 * 1024
+                    || allocation_size < layout.header_size.saturating_add(object_size)
+                {
+                    rejected = rejected.saturating_add(1);
+                    continue;
+                }
+                pool_candidates = pool_candidates.saturating_add(1);
+                let Some(object_offset) = pool_offset.checked_add(layout.header_size) else {
+                    rejected = rejected.saturating_add(1);
+                    continue;
+                };
+                let Some(object_end) = object_offset.checked_add(object_size) else {
+                    rejected = rejected.saturating_add(1);
+                    continue;
+                };
+                let Some(object) = bytes.get(object_offset..object_end) else {
+                    rejected = rejected.saturating_add(1);
+                    continue;
+                };
+                let (callback_address, detail) = match tag {
+                    b"IoFs" => (read_u64(object, 24), None),
+                    b"Cbrb" => (read_u64(object, 8), None),
+                    b"DbCb" => (read_u64(object, 16), None),
+                    b"Pnp9" | b"PnpD" | b"PnpC" => {
+                        let category = read_u32(object, 16).unwrap_or(0);
+                        let name = match category {
+                            0 => "EventCategoryReserved",
+                            1 => "EventCategoryHardwareProfileChange",
+                            2 => "EventCategoryDeviceInterfaceChange",
+                            3 => "EventCategoryTargetDeviceChange",
+                            4 => "EventCategoryKernelSoftRestart",
+                            _ => {
+                                rejected = rejected.saturating_add(1);
+                                continue;
+                            }
+                        };
+                        (read_u64(object, 32), Some(name.to_string()))
+                    }
+                    b"IoSh" => {
+                        if !shutdown_layout_available {
+                            rejected = rejected.saturating_add(1);
+                            continue;
+                        }
+                        let Some(device) = read_u64(object, 16).filter(|value| is_kernel_pointer(*value)) else {
+                            rejected = rejected.saturating_add(1);
+                            continue;
+                        };
+                        let driver_offset = layout.device_driver.unwrap_or(usize::MAX);
+                        let Some(driver) = device
+                            .checked_add(driver_offset as u64)
+                            .and_then(|address| read_virtual_u64(image, dtb, address))
+                            .filter(|value| is_kernel_pointer(*value))
+                        else {
+                            rejected = rejected.saturating_add(1);
+                            continue;
+                        };
+                        let major_offset = layout.driver_major_functions.unwrap_or(usize::MAX)
+                            .saturating_add(16 * 8);
+                        if major_offset.saturating_add(8) > layout.driver_size.unwrap_or(0) {
+                            rejected = rejected.saturating_add(1);
+                            continue;
+                        }
+                        (driver.checked_add(major_offset as u64).and_then(|address| read_virtual_u64(image, dtb, address)), None)
+                    }
+                    _ => (None, None),
+                };
+                let Some(callback_address) = callback_address.filter(|address| is_kernel_pointer(*address)) else {
+                    rejected = rejected.saturating_add(1);
+                    continue;
+                };
+                let file_offset = file_start.saturating_add(object_offset as u64);
+                if !seen.insert(file_offset) {
+                    continue;
+                }
+                if callbacks.len() >= max_results {
+                    *truncated = true;
+                    return Ok(false);
+                }
+                let pool_tag = std::str::from_utf8(tag).unwrap_or("????");
+                callbacks.push(WindowsCallback {
+                    callback_type: callback_type.to_string(),
+                    callback_address,
+                    module: None,
+                    symbol: None,
+                    detail: Some(match detail {
+                        Some(value) => format!("{value}; pool tag {pool_tag}; pool kind {pool_kind}; allocation size {allocation_size:#x}"),
+                        None => format!("pool tag {pool_tag}; pool kind {pool_kind}; allocation size {allocation_size:#x}"),
+                    }),
+                    source_address: None,
+                    source_physical_address: physical_start.and_then(|base| base.checked_add(object_offset as u64)),
+                    source_file_offset: Some(file_offset),
+                });
+            }
+        }
+        Ok(true)
+    })?;
+    if scanned_tags > 0 && rejected > 0 {
+        diagnostics.push(format!(
+            "callback pool scan rejected {rejected} malformed or unsupported candidates"
+        ));
+    }
+    Ok((scanned_tags, pool_candidates, rejected))
+}
+
 fn read_virtual(image: &MemoryImage, dtb: u64, address: u64, length: usize) -> Option<Vec<u8>> {
     read_virtual_range_windows_x86_64(image, dtb, address, length).ok()
 }
@@ -655,6 +982,12 @@ fn read_virtual_u64(image: &MemoryImage, dtb: u64, address: u64) -> Option<u64> 
 fn read_virtual_u32(image: &MemoryImage, dtb: u64, address: u64) -> Option<u32> {
     let bytes = read_virtual(image, dtb, address, 4)?;
     Some(u32::from_le_bytes(bytes.get(..4)?.try_into().ok()?))
+}
+
+fn read_u32(bytes: &[u8], offset: usize) -> Option<u32> {
+    Some(u32::from_le_bytes(
+        bytes.get(offset..offset.checked_add(4)?)?.try_into().ok()?,
+    ))
 }
 
 fn read_virtual_u16(image: &MemoryImage, dtb: u64, address: u64) -> Option<u16> {
@@ -728,6 +1061,9 @@ fn blocked(
         kernel_base: None,
         page_frame_source: image.page_frame_source(),
         callbacks: Vec::new(),
+        scanned_pool_tags: 0,
+        pool_candidates: 0,
+        rejected_pool_candidates: 0,
         result_limit: max_results,
         truncated: false,
         diagnostics: vec![diagnostic.into()],
