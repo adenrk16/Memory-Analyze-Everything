@@ -103,6 +103,7 @@ use crate::macos_lsmod::scan_macos_lsmod;
 use crate::macos_lsof::scan_macos_lsof;
 use crate::macos_machine_info::scan_macos_machine_info;
 use crate::macos_malfind::scan_macos_malfind;
+use crate::macos_memdump::dump_macos_process_memory;
 use crate::macos_memory_regions::scan_macos_memory_regions;
 use crate::macos_moddump::dump_macos_modules;
 use crate::macos_mounts::scan_macos_mounts;
@@ -1133,6 +1134,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_moddump",
             "Export loaded kext memory ranges selected by an optional Rust regular expression over module names. Requires an existing output directory. Files are created without overwriting; unreadable pages are zero-filled and recorded, and each dump includes a SHA-256. Dumps are not reconstructed Mach-O files.",
             json!({"type":"object","properties":{"path":{"type":"string"},"output_dir":{"type":"string"},"regex":{"type":"string"},"ignore_case":{"type":"boolean","default":false},"max_results":{"type":"integer","minimum":1,"maximum":4096,"default":16},"max_bytes":{"type":"integer","minimum":1,"maximum":268435456,"default":268435456}},"required":["path","output_dir"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_memdump",
+            "Export readable user virtual pages for an optional PID filter to new process dump files in an existing output directory. The output concatenates readable pages and returns segments mapping file offsets to virtual addresses, missing ranges, and SHA-256 hashes. Results are bounded per process; this is not a reconstructed executable.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"output_dir":{"type":"string"},"pid":{"type":"integer","minimum":0},"max_processes":{"type":"integer","minimum":1,"maximum":100000,"default":16},"max_bytes_per_process":{"type":"integer","minimum":1,"maximum":2147483647,"default":536870912}},"required":["path","output_dir"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_mounts",
@@ -3605,6 +3611,35 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_processes(&image, max_results, None)?)?
+        }
+        "mae_macos_memdump" => {
+            let path = required_str(&args, "path")?;
+            let output_dir = required_str(&args, "output_dir")?;
+            let pid = match args.get("pid").and_then(Value::as_i64) {
+                Some(pid) => {
+                    Some(i32::try_from(pid).context("pid must fit in a signed 32-bit integer")?)
+                }
+                None => None,
+            };
+            let max_processes = args
+                .get("max_processes")
+                .and_then(Value::as_u64)
+                .unwrap_or(16)
+                .clamp(1, 100_000) as usize;
+            let max_bytes = args
+                .get("max_bytes_per_process")
+                .and_then(Value::as_u64)
+                .unwrap_or(536_870_912)
+                .clamp(1, 2_147_483_647);
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(dump_macos_process_memory(
+                &image,
+                pid,
+                Path::new(output_dir),
+                max_processes,
+                max_bytes,
+                None,
+            )?)?
         }
         "mae_macos_moddump" => {
             let path = required_str(&args, "path")?;

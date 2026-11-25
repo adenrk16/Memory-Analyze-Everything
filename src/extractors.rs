@@ -216,6 +216,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Exports linked modules by kmod_info.address and size, zero-filling unreadable pages and reporting ranges/hash. The output is a contiguous memory dump, not a reconstructed Mach-O; unlinked kexts, broader releases, and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "macos_memdump",
+            description: "Export readable user virtual-memory pages for selected macOS processes.",
+            state: ExtractorState::Implemented,
+            limitations: "Concatenates readable x86_64 vm_map pages and includes segment-to-virtual-address mappings; unreadable pages are omitted. Per-process byte and process-count bounds apply. This is not a reconstructed executable; other architectures and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_mounts",
             description: "Walk the profile-described macOS mountlist TAILQ and report active mounts.",
             state: ExtractorState::Implemented,

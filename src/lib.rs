@@ -95,6 +95,7 @@ pub mod macos_lsmod;
 pub mod macos_lsof;
 pub mod macos_machine_info;
 pub mod macos_malfind;
+pub mod macos_memdump;
 pub mod macos_memory_regions;
 pub mod macos_moddump;
 pub mod macos_mounts;

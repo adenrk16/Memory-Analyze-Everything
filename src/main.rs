@@ -100,6 +100,7 @@ use mae::macos_lsmod::scan_macos_lsmod;
 use mae::macos_lsof::scan_macos_lsof;
 use mae::macos_machine_info::scan_macos_machine_info;
 use mae::macos_malfind::scan_macos_malfind;
+use mae::macos_memdump::dump_macos_process_memory;
 use mae::macos_memory_regions::scan_macos_memory_regions;
 use mae::macos_moddump::dump_macos_modules;
 use mae::macos_mounts::scan_macos_mounts;
@@ -519,6 +520,21 @@ enum Command {
         max_results: usize,
         #[arg(long, default_value_t = 268435456)]
         max_bytes: u64,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Export readable virtual-memory pages from macOS processes.
+    #[command(aliases = ["mac-memdump", "mac_memdump"])]
+    MacosMemdump {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<i32>,
+        #[arg(long)]
+        output_dir: PathBuf,
+        #[arg(long, default_value_t = 16)]
+        max_processes: usize,
+        #[arg(long, default_value_t = 536870912)]
+        max_bytes_per_process: u64,
         #[arg(long)]
         json: bool,
     },
@@ -3580,6 +3596,56 @@ fn main() -> Result<()> {
                         process.kernel_virtual_address,
                         process.name
                     );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosMemdump {
+            image,
+            pid,
+            output_dir,
+            max_processes,
+            max_bytes_per_process,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = dump_macos_process_memory(
+                &image,
+                pid,
+                &output_dir,
+                max_processes,
+                max_bytes_per_process,
+                None,
+            )?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Process dumps: {}", report.process_count);
+                for process in report.processes {
+                    println!(
+                        "PID {} {} {} bytes={} sha256={} status={}",
+                        process.pid,
+                        process.process_name,
+                        process.output_path.display(),
+                        process.bytes_written,
+                        process.sha256,
+                        process.status
+                    );
+                    for segment in process.segments {
+                        println!(
+                            "  file+0x{:x} -> 0x{:x}-0x{:x}",
+                            segment.file_offset, segment.virtual_start, segment.virtual_end
+                        );
+                    }
+                    for (start, end) in process.missing_ranges {
+                        println!("  missing 0x{start:x}-0x{end:x}");
+                    }
+                    for diagnostic in process.diagnostics {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
