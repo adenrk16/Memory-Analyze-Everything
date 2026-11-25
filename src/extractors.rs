@@ -876,6 +876,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Currently requires an identity-matched AMD64 kernel PDB describing PoolBigPageTable, PoolBigPageTableSize, and _POOL_TRACKER_BIG_PAGES, plus validated PID 4 page tables. The table is capped at one million entries and 64 MiB; x86 layouts and image comparison are pending. Entries can be freed or stale.",
         },
         ExtractorDescriptor {
+            id: "windows_ob_header_cookie",
+            description: "Read nt!ObHeaderCookie using an image-matched Windows kernel PDB.",
+            state: ExtractorState::Implemented,
+            limitations: "Requires an identity-matched AMD64 kernel PDB, validated kernel base, and readable System page tables. Reading the cookie does not validate object headers or type indices; other architectures and image comparison are pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_mbrscan",
             description: "Scan captured bytes for MBR signatures, boot code, and partition records.",
             state: ExtractorState::Implemented,

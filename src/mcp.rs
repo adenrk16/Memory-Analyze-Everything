@@ -167,6 +167,7 @@ use crate::windows_vad_regex_scan::scan_windows_vad_regex;
 use crate::windows_vad_yara_scan::scan_windows_vad_yara;
 use crate::windows_verinfo::scan_windows_verinfo;
 use crate::windows_virtmap::scan_windows_virtmap;
+use crate::windows_win10cookie::scan_windows_ob_header_cookie;
 use crate::yara_scan::scan_yara_image;
 
 const SERVER_NAME: &str = "mae-codex";
@@ -623,6 +624,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_bigpools",
             "Enumerate Windows big-page pool allocations from PoolBigPageTable using an image-matched AMD64 PDB and PID 4 page tables. Returns allocation address, four-byte tag, pool type when described, allocation size, free/allocated status, and table bounds. Optionally filter by comma-separated tags or include freed entries. Counts are capped at one million entries and 64 MiB of table data.",
             json!({"type":"object","properties":{"path":{"type":"string"},"tags":{"type":"array","items":{"type":"string","minLength":4,"maxLength":4},"description":"Optional four-byte pool tags"},"include_free":{"type":"boolean","default":false},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_ob_header_cookie",
+            "Read nt!ObHeaderCookie from the image-matched AMD64 kernel PDB and validated System page tables. Returns the one-byte cookie and its kernel virtual address; it does not validate object headers or type indices.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_mbrscan",
@@ -2062,6 +2068,11 @@ fn call_tool(params: &Value) -> Result<Value> {
                 include_free,
                 max_results,
             )?)?
+        }
+        "mae_windows_ob_header_cookie" => {
+            let path = required_str(&args, "path")?;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_ob_header_cookie(&image)?)?
         }
         "mae_windows_mbrscan" => {
             let path = required_str(&args, "path")?;

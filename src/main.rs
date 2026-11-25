@@ -167,6 +167,7 @@ use mae::windows_vad_regex_scan::scan_windows_vad_regex;
 use mae::windows_vad_yara_scan::scan_windows_vad_yara;
 use mae::windows_verinfo::scan_windows_verinfo;
 use mae::windows_virtmap::scan_windows_virtmap;
+use mae::windows_win10cookie::scan_windows_ob_header_cookie;
 use mae::yara_scan::scan_yara_image;
 use mae::{analyze_image, mcp};
 use serde::Serialize;
@@ -1620,6 +1621,12 @@ enum Command {
         include_free: bool,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Read the Windows Object Manager header cookie from a matching kernel PDB.
+    WindowsObHeaderCookie {
+        image: PathBuf,
         #[arg(long)]
         json: bool,
     },
@@ -8017,6 +8024,30 @@ fn main() -> Result<()> {
                     println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsObHeaderCookie { image, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_ob_header_cookie(&image)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(cookie) = report.cookie {
+                    println!("ObHeaderCookie: 0x{cookie:02x}");
+                }
+                if let Some(address) = report.cookie_address {
+                    println!("Address: 0x{address:016x}");
+                }
+                if let Some(base) = report.kernel_base {
+                    println!("Kernel base: 0x{base:016x}");
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
                     println!("Limitation: {limitation}");
                 }
             }

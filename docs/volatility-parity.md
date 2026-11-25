@@ -346,7 +346,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `verinfo.VerInfo` | Missing | `—` |
 | `vmwareinfo.VMwareInfo` | Missing | `—` |
 | `volshell.volshell` | Missing | `—` |
-| `win10cookie.Win10Cookie` | Missing | `—` |
+| `win10cookie.Win10Cookie` | Partial (reads the PDB-identified ObHeaderCookie through validated AMD64 kernel mappings; other architectures/layouts and image comparison remain pending) | `windows-ob-header-cookie` |
 
 ### Linux (72 command classes)
 
