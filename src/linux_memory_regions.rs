@@ -219,6 +219,23 @@ pub struct LinuxPltHookResult {
     pub limitations: Vec<String>,
 }
 
+#[derive(Clone, Debug, Default)]
+struct LinuxElfDependencyInfo {
+    soname: Option<String>,
+    needed: HashSet<String>,
+}
+
+#[derive(Clone, Debug)]
+struct LinuxPltObservation {
+    pid: u32,
+    tgid: u32,
+    comm: String,
+    module_path: String,
+    symbol: String,
+    relocation_address: u64,
+    target_address: u64,
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct LinuxLibraryDumpFile {
     pub pid: u32,
@@ -1231,15 +1248,19 @@ pub fn scan_linux_plthook(
                             18,
                             None,
                         )?;
-                        (read_u16(&header, 16) == Some(2))
-                            .then(|| region.file_path.clone())
-                            .flatten()
+                        let path = region.file_path.as_deref()?;
+                        let elf_type = read_u16(&header, 16)?;
+                        (elf_type == 2
+                            || (elf_type == 3 && elf_path_basename(path) == process.comm))
+                            .then(|| path.to_string())
                     })
                     .collect::<HashSet<_>>();
                 let mut hooks = Vec::new();
                 let mut relocations_checked = 0usize;
                 let mut incomplete = process.status != "complete";
                 let mut process_diagnostics = Vec::new();
+                let mut dependencies_by_path = HashMap::<String, LinuxElfDependencyInfo>::new();
+                let mut observations = Vec::new();
                 for module in process.regions.iter().filter(|region| {
                     region.elf_header_valid == Some(true)
                         && region
@@ -1420,6 +1441,50 @@ pub fn scan_linux_plthook(
                             }
                         }
                     }
+                    let Some(strtab) = tags.get(&5).copied().and_then(|value| {
+                        relocate_elf_dynamic_address(value, load_bias, &process.regions)
+                    }) else {
+                        incomplete = true;
+                        process_diagnostics.push(format!(
+                            "dynamic string table for {module_path} is unavailable"
+                        ));
+                        continue;
+                    };
+                    let mut needed_names = HashSet::new();
+                    let mut needed_names_read = 0usize;
+                    for offset in &needed_offsets {
+                        let Some(address) = strtab.checked_add(*offset) else {
+                            continue;
+                        };
+                        if let Some(name) =
+                            read_user_c_string(image, root, layout.pointer_width, address, None)
+                        {
+                            needed_names_read += 1;
+                            needed_names.insert(name);
+                        }
+                    }
+                    if needed_names_read < needed_offsets.len() {
+                        incomplete = true;
+                        process_diagnostics.push(format!(
+                            "one or more DT_NEEDED names for {module_path} are unreadable"
+                        ));
+                    }
+                    let soname = tags.get(&14).and_then(|offset| {
+                        let address = strtab.checked_add(*offset)?;
+                        read_user_c_string(image, root, layout.pointer_width, address, None)
+                    });
+                    if tags.contains_key(&14) && soname.is_none() {
+                        incomplete = true;
+                        process_diagnostics
+                            .push(format!("DT_SONAME for {module_path} is unreadable"));
+                    }
+                    dependencies_by_path.insert(
+                        module_path.to_string(),
+                        LinuxElfDependencyInfo {
+                            soname,
+                            needed: needed_names,
+                        },
+                    );
                     let Some(reloc_address) = tags.get(&23).copied() else {
                         continue;
                     }; // DT_JMPREL
@@ -1482,18 +1547,6 @@ pub fn scan_linux_plthook(
                     }) else {
                         continue;
                     };
-                    let Some(strtab) = tags.get(&5).copied().and_then(|value| {
-                        relocate_elf_dynamic_address(value, load_bias, &process.regions)
-                    }) else {
-                        continue;
-                    };
-                    let needed_names = needed_offsets
-                        .iter()
-                        .filter_map(|offset| {
-                            let address = strtab.checked_add(*offset)?;
-                            read_user_c_string(image, root, layout.pointer_width, address, None)
-                        })
-                        .collect::<HashSet<_>>();
                     let Some(syment) = tags
                         .get(&11)
                         .copied()
@@ -1604,46 +1657,15 @@ pub fn scan_linux_plthook(
                         }
                         relocations_checked += 1;
                         total_checked += 1;
-                        let target_vma = process
-                            .regions
-                            .iter()
-                            .find(|region| target >= region.start && target < region.end);
-                        let target_region = executable
-                            .iter()
-                            .find(|region| target >= region.start && target < region.end);
-                        let target_path = target_vma.and_then(|region| region.file_path.as_deref());
-                        let target_name = target_path
-                            .and_then(|path| path.rsplit('/').next())
-                            .unwrap_or_default();
-                        let expected_target = target_region.is_some()
-                            && target_path.is_some_and(|path| {
-                                path == module_path
-                                    || main_elf_paths.contains(path)
-                                    || needed_names.contains(target_name)
-                            });
-                        if !expected_target {
-                            total_hooks += 1;
-                            if total_hooks > max_results {
-                                truncated = true;
-                                break;
-                            }
-                            hooks.push(LinuxPltHook {
-                                pid: process.pid,
-                                tgid: process.tgid,
-                                comm: process.comm.clone(),
-                                module_path: module_path.to_string(),
-                                symbol,
-                                relocation_address: slot,
-                                target_address: Some(target),
-                                target_module: target_vma
-                                    .and_then(|region| region.file_path.clone()),
-                                status: if target_region.is_none() {
-                                    "target_outside_executable_mappings"
-                                } else {
-                                    "target_not_in_declared_dependency"
-                                },
-                            });
-                        }
+                        observations.push(LinuxPltObservation {
+                            pid: process.pid,
+                            tgid: process.tgid,
+                            comm: process.comm.clone(),
+                            module_path: module_path.to_string(),
+                            symbol,
+                            relocation_address: slot,
+                            target_address: target,
+                        });
                     }
                     if truncated {
                         break;
@@ -1655,6 +1677,94 @@ pub fn scan_linux_plthook(
                             .iter()
                             .map(|message| format!("PID {}: {message}", process.pid)),
                     );
+                }
+                let mut modules_by_alias = HashMap::<String, Vec<String>>::new();
+                for (path, info) in &dependencies_by_path {
+                    for alias in elf_module_aliases(path, info) {
+                        modules_by_alias
+                            .entry(alias)
+                            .or_default()
+                            .push(path.clone());
+                    }
+                }
+                for observation in observations {
+                    let source_info = dependencies_by_path.get(&observation.module_path);
+                    let mut allowed = HashSet::from([observation.module_path.clone()]);
+                    allowed.insert(elf_path_basename(&observation.module_path).to_string());
+                    if let Some(info) = source_info {
+                        if let Some(soname) = info.soname.as_ref() {
+                            allowed.insert(soname.clone());
+                        }
+                    }
+                    for main_path in &main_elf_paths {
+                        allowed.insert(main_path.clone());
+                        allowed.insert(elf_path_basename(main_path).to_string());
+                        if let Some(info) = dependencies_by_path.get(main_path) {
+                            if let Some(soname) = info.soname.as_ref() {
+                                allowed.insert(soname.clone());
+                            }
+                        }
+                    }
+                    let mut pending = source_info
+                        .map(|info| info.needed.iter().cloned().collect::<Vec<_>>())
+                        .unwrap_or_default();
+                    let mut expanded = HashSet::new();
+                    while let Some(dependency) = pending.pop() {
+                        if !expanded.insert(dependency.clone()) {
+                            continue;
+                        }
+                        allowed.insert(dependency.clone());
+                        for dependency_path in
+                            modules_by_alias.get(&dependency).into_iter().flatten()
+                        {
+                            allowed.insert(dependency_path.clone());
+                            let dependency_info = &dependencies_by_path[dependency_path];
+                            for alias in elf_module_aliases(dependency_path, dependency_info) {
+                                allowed.insert(alias);
+                            }
+                            pending.extend(dependency_info.needed.iter().cloned());
+                        }
+                    }
+                    let target_vma = process.regions.iter().find(|region| {
+                        observation.target_address >= region.start
+                            && observation.target_address < region.end
+                    });
+                    let target_executable = executable.iter().any(|region| {
+                        observation.target_address >= region.start
+                            && observation.target_address < region.end
+                    });
+                    let target_path = target_vma.and_then(|region| region.file_path.as_deref());
+                    let target_info = target_path.and_then(|path| dependencies_by_path.get(path));
+                    let target_expected = target_executable
+                        && target_path.is_some_and(|path| {
+                            allowed.contains(path)
+                                || allowed.contains(elf_path_basename(path))
+                                || target_info
+                                    .and_then(|info| info.soname.as_deref())
+                                    .is_some_and(|soname| allowed.contains(soname))
+                        });
+                    if !target_expected {
+                        total_hooks += 1;
+                        if total_hooks > max_results {
+                            truncated = true;
+                            break;
+                        }
+                        hooks.push(LinuxPltHook {
+                            pid: observation.pid,
+                            tgid: observation.tgid,
+                            comm: observation.comm,
+                            module_path: observation.module_path,
+                            symbol: observation.symbol,
+                            relocation_address: observation.relocation_address,
+                            target_address: Some(observation.target_address),
+                            target_module: target_path.map(str::to_string),
+                            status: if !target_executable {
+                                "target_outside_executable_mappings"
+                            } else {
+                                "target_not_in_declared_dependency_closure"
+                            },
+                        });
+                    }
                 }
                 processes.push(LinuxPltHookProcess {
                     pid: process.pid,
@@ -1708,7 +1818,7 @@ pub fn scan_linux_plthook(
             diagnostics,
             limitations: vec![
                 "Supports little-endian ELF32/ELF64 R_386_JMP_SLOT/R_X86_64_JUMP_SLOT relocations only; other architectures and relocation formats are not checked.".into(),
-                "A target outside all executable VMAs is a review lead; incomplete maps, lazy binding, IFUNC resolution, JIT code, and legitimate trampolines can affect the result.".into(),
+                "Targets outside the same ELF, main executable, and loaded transitive DT_NEEDED closure are review leads; unresolved dependency names, incomplete maps, IFUNC resolution, JIT code, and legitimate trampolines can affect the result.".into(),
                 "Image comparison with Volatility remains pending.".into(),
             ],
         });
@@ -1746,7 +1856,7 @@ fn empty_linux_plthook(
         result_limit: max_results,
         truncated: false,
         diagnostics: vec![diagnostic.into()],
-        limitations: vec!["Supports little-endian ELF32/ELF64 PLT jump-slot relocations only; image comparison is pending.".into()],
+        limitations: vec!["Supports little-endian ELF32/ELF64 PLT jump-slot relocations and transitive DT_NEEDED/SONAME matching; image comparison is pending.".into()],
     }
 }
 
@@ -3858,6 +3968,21 @@ fn relocate_elf_dynamic_address(
     } else {
         load_bias.checked_add(value)
     }
+}
+
+fn elf_path_basename(path: &str) -> &str {
+    path.trim_end_matches(" (deleted)")
+        .rsplit('/')
+        .next()
+        .unwrap_or(path)
+}
+
+fn elf_module_aliases(path: &str, info: &LinuxElfDependencyInfo) -> HashSet<String> {
+    let mut aliases = HashSet::from([path.to_string(), elf_path_basename(path).to_string()]);
+    if let Some(soname) = info.soname.as_ref() {
+        aliases.insert(soname.clone());
+    }
+    aliases
 }
 
 fn read_u16(bytes: &[u8], offset: usize) -> Option<u16> {

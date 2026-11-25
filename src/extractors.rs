@@ -387,7 +387,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_plthook",
             description: "Inspect Linux ELF PLT relocations for GOT targets outside executable mappings.",
             state: ExtractorState::Implemented,
-            limitations: "Checks little-endian ELF32 R_386_JMP_SLOT and ELF64 R_X86_64_JUMP_SLOT relocations against the same ELF, main executable, and direct DT_NEEDED dependencies. Transitive dependency closure, SONAME aliases, other architectures/relocations, lazy binding, IFUNCs, JIT mappings, inaccessible pages, and image comparison remain limitations.",
+            limitations: "Checks little-endian ELF32 R_386_JMP_SLOT and ELF64 R_X86_64_JUMP_SLOT relocations against the same ELF, main executable, and loaded transitive DT_NEEDED/SONAME dependency closure. Other architectures/relocations, unresolved dependency names, IFUNCs, JIT mappings, inaccessible pages, and image comparison remain limitations.",
         },
         ExtractorDescriptor {
             id: "linux_ldrmodules",

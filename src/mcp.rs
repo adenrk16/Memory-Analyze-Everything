@@ -983,7 +983,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_plthook",
-            "Inspect little-endian ELF32/ELF64 PLT jump-slot relocations and report GOT pointers that resolve outside the ELF, main executable, or direct DT_NEEDED dependencies. Findings are review leads; transitive dependency closure, other architectures, and relocation types are not checked.",
+            "Inspect little-endian ELF32/ELF64 PLT jump-slot relocations and report GOT pointers outside the ELF, main executable, or loaded transitive DT_NEEDED/SONAME dependency closure. Findings are review leads; other architectures and relocation types are not checked.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
