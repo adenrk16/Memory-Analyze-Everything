@@ -61,6 +61,7 @@ use mae::macos_bash::scan_macos_bash;
 use mae::macos_dmesg::scan_macos_dmesg;
 use mae::macos_dyld_maps::scan_macos_dyld_maps;
 use mae::macos_ifconfig::scan_macos_ifconfig;
+use mae::macos_kauth::scan_macos_kauth;
 use mae::macos_lsmod::scan_macos_lsmod;
 use mae::macos_memory_regions::scan_macos_memory_regions;
 use mae::macos_mounts::scan_macos_mounts;
@@ -357,6 +358,16 @@ enum Command {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List macOS kauth scopes and their embedded active listeners.
+    MacosKauth {
+        image: PathBuf,
+        #[arg(long, default_value_t = 4096)]
+        max_scopes: usize,
+        #[arg(long, default_value_t = 10000)]
+        max_listeners: usize,
         #[arg(long)]
         json: bool,
     },
@@ -2351,6 +2362,56 @@ fn main() -> Result<()> {
                     println!(
                         "{:<20} {:<6} {:<5} {:<16} {}",
                         entry.name, entry.number, entry.permissions, handler, entry.value
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosKauth {
+            image,
+            max_scopes,
+            max_listeners,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_kauth(&image, max_scopes, max_listeners, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                if let Some(source) = report.symbol_source {
+                    println!("Symbols: {source}");
+                }
+                println!("Scopes: {}", report.scopes.len());
+                println!("Listeners: {}", report.listeners.len());
+                println!("Scope                 Listener count Callback");
+                for scope in report.scopes {
+                    let callback = scope
+                        .callback
+                        .map(|address| format!("0x{address:016x}"))
+                        .unwrap_or_else(|| "-".to_string());
+                    println!(
+                        "{:<21} {:<14} {}",
+                        scope.identifier, scope.listener_count, callback
+                    );
+                }
+                for listener in report.listeners {
+                    println!(
+                        "  {} idata={} callback=0x{:016x}",
+                        listener.scope_identifier,
+                        listener
+                            .idata
+                            .map(|address| format!("0x{address:016x}"))
+                            .unwrap_or_else(|| "-".to_string()),
+                        listener.callback
                     );
                 }
                 for diagnostic in report.diagnostics {

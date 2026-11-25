@@ -63,6 +63,7 @@ use crate::macos_bash::scan_macos_bash;
 use crate::macos_dmesg::scan_macos_dmesg;
 use crate::macos_dyld_maps::scan_macos_dyld_maps;
 use crate::macos_ifconfig::scan_macos_ifconfig;
+use crate::macos_kauth::scan_macos_kauth;
 use crate::macos_lsmod::scan_macos_lsmod;
 use crate::macos_memory_regions::scan_macos_memory_regions;
 use crate::macos_mounts::scan_macos_mounts;
@@ -793,6 +794,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_sysctl",
             "Walk the ISF-described macOS sysctl OID tree and report each name, number, permissions, handler address, control type, and supported basic value. Requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; handler module/symbol attribution, other releases, and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_kauth",
+            "Walk the ISF-described kauth_scopes TAILQ and each scope's fixed-size local listener array. Returns scope identifiers, callback and idata addresses, plus active listener records. Requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; callback module/symbol attribution and image comparison remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_scopes":{"type":"integer","minimum":1,"maximum":4096,"default":4096},"max_listeners":{"type":"integer","minimum":1,"maximum":61440,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_pstree",
@@ -2398,6 +2404,21 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_sysctl(&image, max_results, None)?)?
+        }
+        "mae_macos_kauth" => {
+            let path = required_str(&args, "path")?;
+            let max_scopes = args
+                .get("max_scopes")
+                .and_then(Value::as_u64)
+                .unwrap_or(4096)
+                .clamp(1, 4096) as usize;
+            let max_listeners = args
+                .get("max_listeners")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 61_440) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_kauth(&image, max_scopes, max_listeners, None)?)?
         }
         "mae_macos_process_arguments" => {
             let path = required_str(&args, "path")?;

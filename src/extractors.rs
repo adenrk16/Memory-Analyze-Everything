@@ -132,6 +132,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses the exact-banner ISF-described OID lists, basic values, and permission bits. The initial profile path covers Mavericks 10.9.3 x64; handler module/symbol attribution, other releases, and image comparison remain pending. Dynamic handlers are not invoked and unsupported control types are not decoded.",
         },
         ExtractorDescriptor {
+            id: "macos_kauth",
+            description: "Walk macOS kauth scopes and their fixed-size listener arrays.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses the exact-banner ISF-described kauth_scopes TAILQ and embedded kauth_local_listener arrays. The initial profile path covers Mavericks 10.9.3 x64; callback module/symbol attribution, other releases, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_process_arguments",
             description: "Recover process argument strings through profile-described macOS x86_64 task page tables.",
             state: ExtractorState::Implemented,

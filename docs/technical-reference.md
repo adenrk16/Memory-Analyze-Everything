@@ -14,6 +14,8 @@ The macOS Bash history extractor scans bounded writable private regions in activ
 
 `mae macos-sysctl <image>` walks the matched ISF's `sysctl__children` tree and reports OID names, numbers, permission bits, handler addresses, and supported basic values. It bounds list length and tree depth, detects repeated OIDs/lists, and never invokes a handler. Handler module/symbol attribution, additional macOS releases, and image comparison remain pending.
 
+`mae macos-kauth <image>` walks the matched `kauth_scopes` TAILQ and each scope's fixed-size local-listener array. It reports scope identifiers, callback addresses, active listener slots, and idata values. Callback module/symbol attribution, additional macOS releases, and image comparison remain pending.
+
 ## Beta installation
 
 See [INSTALL.md](../INSTALL.md) for prerequisites, build steps, Codex setup, a local MCP install smoke, and beta feedback guidance. The repository contains source and reference fixtures, not memory images. Linux x86_64 is the validated host platform for this beta.
