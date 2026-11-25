@@ -38,7 +38,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.driverirp.DriverIrp` | Partial (28 dispatch slots from validated Driver object pool candidates; module attribution and kernel PDB names when available; stale candidates and image comparison remain) | `windows-driver-irp` |
 | `windows.drivermodule.DriverModule` | Partial | `windows-kernel-modules` |
 | `windows.driverscan.DriverScan` | Partial | `windows-driver-objects` |
-| `windows.dumpfiles.DumpFiles` | Partial (committed named file-backed process VAD pages plus PDB-described resident DataSectionObject/ImageSectionObject pages and fixed InitialVacbs SharedCacheMap views; dynamic VACB index, fixed/x86 layouts, and unmapped content pending) | `windows-dumpfiles; windows-files; extract-file` |
+| `windows.dumpfiles.DumpFiles` | Partial (committed named file-backed process VAD pages plus PDB-described resident DataSectionObject/ImageSectionObject pages and InitialVacbs, flat-array, and bounded sparse-tree SharedCacheMap VACBs; fixed/x86 layouts and unmapped content pending) | `windows-dumpfiles; windows-files; extract-file` |
 | `windows.envars.Envars` | Partial | `windows-envars` |
 | `windows.filescan.FileScan` | Partial | `windows-files` |
 | `windows.getservicesids.GetServiceSIDs` | Partial (derives S-1-5-80 service SIDs from recovered active SYSTEM service keys; does not filter Volatility's bundled known-service names, image comparison pending) | `windows-service-sids` |
@@ -240,7 +240,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `dlldump.DLLDump` | Partial (discovers loader-listed DLLs and reconstructs in-memory PEs for supported AMD64 processes; x86, manually mapped/unlinked DLLs, and disk-image comparison pending) | `dlldump` |
 | `drivermodule.drivermodule` | Partial (associates supported Driver object candidates with linked kernel-module ranges by DriverStart; pool candidates can be stale, broader layouts and image comparison remain pending) | `windows-driver-module` |
 | `dumpcerts.DumpCerts` | Partial (default mode scans readable VADs in supported Windows 7/XP and PDB-derived AMD64 processes with optional PID filter; `--physical` scans mapped image bytes; bounded X.509/PKCS candidates can be exported; full structure validation, OpenSSL subject parsing, and image comparison pending) | `dumpcerts` |
-| `dumpfiles.DumpFiles` | Partial (committed named file-backed process VAD pages plus PDB-described resident DataSectionObject/ImageSectionObject pages and fixed InitialVacbs SharedCacheMap views; dynamic VACB index, fixed/x86 layouts, and unmapped content pending) | `windows-dumpfiles` |
+| `dumpfiles.DumpFiles` | Partial (committed named file-backed process VAD pages plus PDB-described resident DataSectionObject/ImageSectionObject pages and InitialVacbs, flat-array, and bounded sparse-tree SharedCacheMap VACBs; fixed/x86 layouts and unmapped content pending) | `windows-dumpfiles` |
 | `envars.Envars` | Partial | `windows-envars` |
 | `evtlogs.EvtLogs` | Partial (parses validated legacy EVT records from `.evt` files mapped in `services.exe` on XP SP2/SP3 x86; Windows 2003, EVTX, message-resource rendering, SID-name enrichment, and image comparison pending) | `evtlogs` |
 | `filescan.DriverScan` | Partial | `windows-driver-objects` |
