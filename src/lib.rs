@@ -144,6 +144,7 @@ pub mod windows_mutants;
 pub mod windows_network;
 pub mod windows_notepad;
 pub mod windows_orphan_kernel_threads;
+pub mod windows_pe_symbols;
 pub mod windows_peb_masquerade;
 pub mod windows_pedump;
 pub mod windows_privileges;

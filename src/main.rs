@@ -149,6 +149,7 @@ use mae::windows_mutants::scan_windows_mutants;
 use mae::windows_network::scan_windows_network;
 use mae::windows_notepad::scan_windows_notepad;
 use mae::windows_orphan_kernel_threads::scan_windows_orphan_kernel_threads;
+use mae::windows_pe_symbols::scan_windows_pe_symbols;
 use mae::windows_peb_masquerade::scan_windows_peb_masquerade;
 use mae::windows_pedump::scan_windows_pe_dump;
 use mae::windows_privileges::scan_windows_privileges;
@@ -1257,6 +1258,20 @@ enum Command {
     #[command(alias = "unhooked-system-calls")]
     WindowsUnhookedSystemCalls {
         image: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Resolve named exports from a DLL loaded by Windows processes.
+    WindowsPeSymbols {
+        image: PathBuf,
+        #[arg(long)]
+        module: String,
+        #[arg(long = "symbol", required = true, num_args = 1..)]
+        symbols: Vec<String>,
         #[arg(long)]
         pid: Option<u64>,
         #[arg(long, default_value_t = 10000)]
@@ -6522,6 +6537,54 @@ fn main() -> Result<()> {
                             implementation.process_count,
                             implementation.bytes_hex,
                             process_list
+                        );
+                    }
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsPeSymbols {
+            image,
+            module,
+            symbols,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_pe_symbols(&image, &module, &symbols, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Module: {}; resolved symbols: {}",
+                    report.selected_module, report.resolved_symbols
+                );
+                println!(
+                    "PID      Process          Symbol                         Address            RVA"
+                );
+                for finding in &report.findings {
+                    println!(
+                        "{:<8} {:<16} {:<29} 0x{:016x} 0x{:08x}",
+                        finding.pid,
+                        finding.process_name,
+                        finding.symbol,
+                        finding.address,
+                        finding.rva
+                    );
+                }
+                for process in &report.processes {
+                    if !process.unresolved_symbols.is_empty() {
+                        println!(
+                            "PID {} unresolved: {}",
+                            process.pid,
+                            process.unresolved_symbols.join(", ")
                         );
                     }
                 }

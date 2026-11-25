@@ -152,6 +152,7 @@ use crate::windows_mutants::scan_windows_mutants;
 use crate::windows_network::scan_windows_network;
 use crate::windows_notepad::scan_windows_notepad;
 use crate::windows_orphan_kernel_threads::scan_windows_orphan_kernel_threads;
+use crate::windows_pe_symbols::scan_windows_pe_symbols;
 use crate::windows_peb_masquerade::scan_windows_peb_masquerade;
 use crate::windows_pedump::scan_windows_pe_dump;
 use crate::windows_privileges::scan_windows_privileges;
@@ -451,6 +452,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_unhooked_system_calls",
             "Compare the first 32 bytes of selected ntdll syscall exports across supported Windows processes. Returns every observed byte variant, architecture, process membership, and whether implementations differ. Differences are investigation leads; module-version differences and process-specific state can also explain them.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"pid":{"type":"integer","minimum":0,"description":"Optional PID filter; a single-process filter cannot establish cross-process consistency"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_pe_symbols",
+            "Resolve requested named exports from a selected DLL in loader-listed Windows process modules. Returns process, module path/base, symbol VA and RVA, unresolved names, coverage, and limitations. Supports Windows 7/PDB AMD64 and XP SP2/SP3 x86. Kernel PDB symbols, address-to-name lookup, imports, forwarded-export recursion, manually mapped DLLs, and image comparison are not implemented.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"module":{"type":"string","description":"DLL name or path, such as ntdll.dll"},"symbols":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":4096,"description":"Named PE exports to resolve"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path","module","symbols"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_malware_unhooked_system_calls",
@@ -1780,6 +1786,36 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_unhooked_syscalls(&image, pid, max_results)?)?
+        }
+        "mae_windows_pe_symbols" => {
+            let path = required_str(&args, "path")?;
+            let module = required_str(&args, "module")?;
+            let symbols = args
+                .get("symbols")
+                .and_then(Value::as_array)
+                .ok_or_else(|| anyhow!("symbols must be an array of export names"))?
+                .iter()
+                .map(|value| {
+                    value
+                        .as_str()
+                        .map(str::to_string)
+                        .ok_or_else(|| anyhow!("each symbol must be a string"))
+                })
+                .collect::<Result<Vec<_>>>()?;
+            let pid = args.get("pid").and_then(Value::as_u64);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_pe_symbols(
+                &image,
+                module,
+                &symbols,
+                pid,
+                max_results,
+            )?)?
         }
         "mae_windows_impscan" => {
             let path = required_str(&args, "path")?;
@@ -4294,7 +4330,8 @@ mod tests {
         assert!(names.contains(&"mae_windows_etwpatch"));
         assert!(names.contains(&"mae_windows_unhooked_system_calls"));
         assert!(names.contains(&"mae_windows_malware_unhooked_system_calls"));
-        assert_eq!(names.len(), 85);
+        assert!(names.contains(&"mae_windows_pe_symbols"));
+        assert_eq!(names.len(), 86);
         assert!(names.contains(&"mae_macos_network"));
         assert!(names.contains(&"mae_macos_version"));
         assert!(names.contains(&"mae_macos_machine_info"));

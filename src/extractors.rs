@@ -1032,6 +1032,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Compares 32 bytes for 45 named ntdll exports and groups x86/x64 variants separately. Differences may reflect legitimate module-version or process-specific changes and are not proof of hooking. PEB loader lists, Windows 7/PDB-derived AMD64 and XP SP2/SP3 x86 are supported; WOW64 nuances, manually mapped modules, broader layouts, and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "windows_pe_symbols",
+            description: "Resolve named exports from selected DLLs loaded in Windows processes.",
+            state: ExtractorState::Implemented,
+            limitations: "Resolves named PE exports from loader-listed process modules, returning process, module, VA, and RVA. Supports Windows 7/PDB-derived AMD64 and XP SP2/SP3 x86. Kernel PDB symbol resolution, address-to-name lookup, imports, forwarded-export recursion, manually mapped DLLs, broader layouts, and image comparison are pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_impscan",
             description: "Disassemble executable main-image sections and locate indirect calls or jumps referencing parsed IAT slots.",
             state: ExtractorState::Implemented,

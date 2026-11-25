@@ -116,7 +116,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.netscan.NetScan` | Partial (pool-tagged TCP/UDP endpoints on Windows 7 SP1 x64, XP SP3 x86, and Windows 11 24H2; Windows 7 x64 matches the supplied Volatility 2 capture, broader Volatility 3 structure/layout parity pending) | `windows-netscan; windows-network` |
 | `windows.netstat.NetStat` | Partial (XP SP3 x86 TCP/address-table cross-checks; other supported layouts currently use pool scanning; active tcpip.sys port-table traversal and Volatility 3 image comparison pending) | `windows-netstat; windows-network` |
 | `windows.orphan_kernel_threads` | Partial (Windows 7/XP pool candidates owned by PID 4 or active child processes; start addresses outside loaded module ranges; PDB pool scanning, state checks, and image comparison pending) | `windows-orphan-kernel-threads` |
-| `windows.pe_symbols` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.pe_symbols` | Partial (resolves requested named exports from loader-listed process DLLs and reports VA/RVA; kernel PDB lookup, reverse lookup, imports, forwarded exports, manually mapped DLLs, broader layouts, and image comparison pending) | `windows-pe-symbols` |
 | `windows.psxview.PsXView` | Partial (two views: physical EPROCESS candidate scan and active process list; remaining Volatility views and image comparison pending) | `windows-psxview` |
 | `windows.registry.cachedump` | Partial (same current NL$ cache decryption as the legacy alias; cache coverage and image comparison pending) | `windows-cachedump` |
 | `windows.registry.hashdump` | Partial (same local SAM hash decryption as the legacy alias; hive coverage and image comparison pending) | `windows-hashdump` |
