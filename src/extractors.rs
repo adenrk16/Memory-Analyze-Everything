@@ -747,7 +747,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_virtmap",
             description: "Enumerate named Windows system virtual-address regions from a matching kernel PDB.",
             state: ExtractorState::Implemented,
-            limitations: "Currently supports AMD64 PDBs with _MI_VISIBLE_STATE.SystemVaRegions and _MI_SYSTEM_VA_TYPE. Older SystemVaType/MiSystemVaType layouts and image comparison are pending.",
+            limitations: "Currently supports AMD64 PDBs with _MI_VISIBLE_STATE.SystemVaRegions or SystemVaType and _MI_SYSTEM_VA_TYPE. Standalone MiSystemVaType and image comparison are pending.",
         },
         ExtractorDescriptor {
             id: "windows_memmap",

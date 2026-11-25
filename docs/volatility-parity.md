@@ -93,7 +93,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.vadinfo.VadInfo` | Partial (VAD metadata enumeration; bounded per-VAD export now available, but full field parity and image comparison remain pending) | `windows-memory-regions; windows-vad-dump` |
 | `windows.vadregexscan.VadRegExScan` | Partial (byte-regex scanning of fully readable supported VADs; per-region and 1 GiB image bounds, no cross-VAD matches or image comparison) | `windows-vad-regex-scan` |
 | `windows.vadwalk.VadWalk` | Partial | `windows-memory-regions` |
-| `windows.virtmap.VirtMap` | Partial (AMD64 matching-PDB `_MI_VISIBLE_STATE.SystemVaRegions` and `_MI_SYSTEM_VA_TYPE`; older layouts and image comparison pending) | `windows-virtmap` |
+| `windows.virtmap.VirtMap` | Partial (AMD64 matching-PDB `_MI_VISIBLE_STATE.SystemVaRegions` and `SystemVaType` arrays with `_MI_SYSTEM_VA_TYPE` labels; standalone `MiSystemVaType` and image comparison pending) | `windows-virtmap` |
 | `windows.windows.Windows` | Missing | `—` |
 | `windows.windowstations.WindowStations` | Missing | `—` |
 | `windows.cachedump` | Missing (Volatility dependency unavailable in inventory host) | `—` |

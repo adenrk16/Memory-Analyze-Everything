@@ -230,6 +230,84 @@ pub fn read_windows_pdb_array_member_count(
     Ok(None)
 }
 
+/// Read the size in bytes of a fixed-array member's element type.
+pub fn read_windows_pdb_array_member_element_size(
+    path: &Path,
+    owner_name: &str,
+    member_name: &str,
+) -> Result<Option<u64>> {
+    let file = File::open(path).with_context(|| format!("cannot open PDB {}", path.display()))?;
+    let mut pdb =
+        PDB::open(file).with_context(|| format!("cannot parse PDB {}", path.display()))?;
+    let info = pdb
+        .type_information()
+        .context("cannot read PDB type information")?;
+    let mut finder = info.finder();
+    let mut iterator = info.iter();
+    let mut candidate = None::<(u64, TypeIndex)>;
+    while let Some(item) = iterator.next()? {
+        finder.update(&iterator);
+        let Ok(TypeData::Class(class)) = item.parse() else {
+            continue;
+        };
+        if class.name.to_string() == owner_name
+            && !class.properties.forward_reference()
+            && let Some(fields) = class.fields
+            && candidate.is_none_or(|(size, _)| class.size > size)
+        {
+            candidate = Some((class.size, fields));
+        }
+    }
+    let Some((_, mut fields)) = candidate else {
+        return Ok(None);
+    };
+    let mut visited = std::collections::HashSet::new();
+    for _ in 0..128 {
+        if !visited.insert(fields) {
+            break;
+        }
+        let TypeData::FieldList(list) = finder.find(fields)?.parse()? else {
+            break;
+        };
+        for field in list.fields {
+            if let TypeData::Member(member) = field
+                && member.name.to_string() == member_name
+                && let Ok(TypeData::Array(array)) = finder
+                    .find(member.field_type)
+                    .and_then(|member_type| member_type.parse())
+            {
+                return pdb_type_size(&finder, array.element_type);
+            }
+        }
+        let Some(next) = list.continuation else {
+            break;
+        };
+        fields = next;
+    }
+    Ok(None)
+}
+
+fn pdb_type_size(finder: &pdb::TypeFinder<'_>, index: TypeIndex) -> Result<Option<u64>> {
+    if index.0 < 0x1000 {
+        let size = match index.0 & 0xff {
+            0x10 | 0x20 | 0x68 | 0x69 => 1,
+            0x11 | 0x21 | 0x72 | 0x73 => 2,
+            0x12 | 0x22 | 0x74 | 0x75 => 4,
+            0x13 | 0x23 | 0x76 | 0x77 => 8,
+            _ => return Ok(None),
+        };
+        return Ok(Some(size));
+    }
+    let data = finder.find(index)?.parse()?;
+    match data {
+        TypeData::Class(class) => Ok(Some(class.size)),
+        TypeData::Union(union) => Ok(Some(union.size)),
+        TypeData::Enumeration(enumeration) => pdb_type_size(finder, enumeration.underlying_type),
+        TypeData::Modifier(modifier) => pdb_type_size(finder, modifier.underlying_type),
+        _ => Ok(None),
+    }
+}
+
 fn enum_variant_u64(value: pdb::Variant) -> Option<u64> {
     match value {
         pdb::Variant::U8(value) => Some(u64::from(value)),
