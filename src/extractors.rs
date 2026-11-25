@@ -156,6 +156,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses the exact-banner ISF-described mac_policy_list, policy names, and mac_policy_ops function-pointer members. The initial profile path covers Mavericks 10.9.3 x64; kext attribution, other releases, and image comparison remain pending. Non-null callbacks are review leads and do not prove malicious hooks.",
         },
         ExtractorDescriptor {
+            id: "macos_timers",
+            description: "Enumerate macOS per-CPU clock timers and handler pointers.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses exact-banner ISF-described real-time-clock timer queues and callback-entry fields with bounded reciprocal-link walks. The initial profile path covers Mavericks 10.9.3 x64; kext attribution, other releases, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_process_arguments",
             description: "Recover process argument strings through profile-described macOS x86_64 task page tables.",
             state: ExtractorState::Implemented,

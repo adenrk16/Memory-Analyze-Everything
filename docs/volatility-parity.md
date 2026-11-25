@@ -219,7 +219,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `mac.pslist.PsList` | Partial | `macos-processes` |
 | `mac.pstree.PsTree` | Partial | `macos-pstree` (tree view; Volatility's extra UID/GID fields are not all present) |
 | `mac.socket_filters.Socket_filters` | Partial (ISF-described filter callbacks; kext attribution and image comparison pending) | `macos-socket-filters` |
-| `mac.timers.Timers` | Missing | `—` |
+| `mac.timers.Timers` | Partial (ISF-described per-CPU clock queues; kext attribution and image comparison pending) | `macos-timers` |
 | `mac.trustedbsd.Trustedbsd` | Partial (ISF-described policy callback tables; kext attribution and image comparison pending) | `macos-trustedbsd` |
 | `mac.vfsevents.VFSevents` | Missing | `—` |
 
@@ -502,7 +502,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/socket_filters.mac_socket_filters` | Partial (ISF-described filter callbacks; kext attribution and image comparison pending) | `macos-socket-filters` |
 | `mac/threads.mac_threads` | Missing | `—` |
 | `mac/threads_simple.mac_threads_simple` | Missing | `—` |
-| `mac/timers.mac_timers` | Missing | `—` |
+| `mac/timers.mac_timers` | Partial (ISF-described per-CPU clock queues; kext attribution and image comparison pending) | `macos-timers` |
 | `mac/trustedbsd.mac_trustedbsd` | Partial (ISF-described policy callback tables; kext attribution and image comparison pending) | `macos-trustedbsd` |
 | `mac/version.mac_version` | Missing | `—` |
 | `mac/vfsevents.mac_vfsevents` | Missing | `—` |

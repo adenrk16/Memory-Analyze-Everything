@@ -72,6 +72,7 @@ use mae::macos_process_environment::scan_macos_process_environment;
 use mae::macos_processes::scan_macos_processes;
 use mae::macos_socket_filters::scan_macos_socket_filters;
 use mae::macos_sysctl::scan_macos_sysctl;
+use mae::macos_timers::scan_macos_timers;
 use mae::macos_trustedbsd::scan_macos_trustedbsd;
 use mae::process_memory_read::read_process_memory;
 use mae::process_tree::{
@@ -399,6 +400,14 @@ enum Command {
         max_policies: usize,
         #[arg(long, default_value_t = 10000)]
         max_handlers: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List timers queued on active macOS CPU clock queues.
+    MacosTimers {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
         #[arg(long)]
         json: bool,
     },
@@ -2569,6 +2578,45 @@ fn main() -> Result<()> {
                         entry.member,
                         entry.handler_address,
                         entry.handler_symbol.as_deref().unwrap_or("-")
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosTimers {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_timers(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                if let Some(source) = report.symbol_source {
+                    println!("Symbols: {source}");
+                }
+                println!("CPUs: {}", report.cpu_count);
+                println!("Timers: {}", report.timers.len());
+                println!("CPU Timer            Handler          Deadline Entry time Symbol");
+                for timer in report.timers {
+                    println!(
+                        "{:<3} 0x{:016x} 0x{:016x} {:<8} {:<10} {}",
+                        timer.cpu_number,
+                        timer.timer_address,
+                        timer.handler_address,
+                        timer.deadline,
+                        timer.entry_time,
+                        timer.handler_symbol.as_deref().unwrap_or("-")
                     );
                 }
                 for diagnostic in report.diagnostics {

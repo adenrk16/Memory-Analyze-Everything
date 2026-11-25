@@ -68,6 +68,7 @@ pub mod macos_process_environment;
 pub mod macos_processes;
 pub mod macos_socket_filters;
 pub mod macos_sysctl;
+pub mod macos_timers;
 pub mod macos_trustedbsd;
 pub mod mcp;
 pub mod process_memory_read;
@@ -247,6 +248,7 @@ pub use macos_socket_filters::{
     MacosSocketFilterHandler, MacosSocketFiltersResult, scan_macos_socket_filters,
 };
 pub use macos_sysctl::{MacosSysctl, MacosSysctlResult, scan_macos_sysctl};
+pub use macos_timers::{MacosTimer, MacosTimersResult, scan_macos_timers};
 pub use macos_trustedbsd::{MacosTrustedbsdHandler, MacosTrustedbsdResult, scan_macos_trustedbsd};
 pub use process_memory_read::{
     MAX_PROCESS_MEMORY_READ, ProcessMemoryReadResult, read_process_memory,

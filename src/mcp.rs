@@ -74,6 +74,7 @@ use crate::macos_process_environment::scan_macos_process_environment;
 use crate::macos_processes::scan_macos_processes;
 use crate::macos_socket_filters::scan_macos_socket_filters;
 use crate::macos_sysctl::scan_macos_sysctl;
+use crate::macos_timers::scan_macos_timers;
 use crate::macos_trustedbsd::scan_macos_trustedbsd;
 use crate::process_tree::{
     scan_linux_process_tree, scan_macos_process_tree, scan_windows_process_tree,
@@ -817,6 +818,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_trustedbsd",
             "Walk the ISF-described mac_policy_list and each loaded policy's mac_policy_ops callbacks, reporting non-null members and exact kernel symbol matches. Requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; kext attribution and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_policies":{"type":"integer","minimum":1,"maximum":4096,"default":4096},"max_handlers":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_timers",
+            "Walk ISF-described macOS per-CPU real-time-clock timer queues and report handler addresses, parameters, deadlines, and entry times. Requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; kext attribution and image comparison remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":65536,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_pstree",
@@ -2508,6 +2514,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 max_handlers,
                 None,
             )?)?
+        }
+        "mae_macos_timers" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 65_536) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_timers(&image, max_results, None)?)?
         }
         "mae_macos_bash" => {
             let path = required_str(&args, "path")?;

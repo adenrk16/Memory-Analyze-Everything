@@ -22,6 +22,8 @@ The macOS Bash history extractor scans bounded writable private regions in activ
 
 `mae macos-trustedbsd <image>` walks the ISF-described mac_policy_list and each policy's mac_policy_ops table, reporting non-null callback members and exact kernel symbol matches. Kext attribution, additional macOS releases, and image comparison remain pending; non-null callbacks alone do not prove malicious hooks.
 
+`mae macos-timers <image>` walks each active CPU's profile-described clock timer queue and reports callback addresses, parameters, deadlines, and entry times. Queue traversal checks reciprocal links and is bounded; kext attribution, additional macOS releases, and image comparison remain pending.
+
 ## Beta installation
 
 See [INSTALL.md](../INSTALL.md) for prerequisites, build steps, Codex setup, a local MCP install smoke, and beta feedback guidance. The repository contains source and reference fixtures, not memory images. Linux x86_64 is the validated host platform for this beta.
