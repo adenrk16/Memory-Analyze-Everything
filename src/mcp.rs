@@ -377,7 +377,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_mftscan",
-            "Scan memory-image bytes for NTFS FILE/BAAD MFT records and parse bounded resident STANDARD_INFORMATION and FILE_NAME attributes. Returns record/attribute offsets, names, parent record references, file-attribute flags, raw FILETIME values, fixup status, and scan diagnostics. Carved records can be stale or smeared and are not proven to belong to a mounted volume.",
+            "Scan memory-image bytes for NTFS FILE/BAAD MFT records and parse resident STANDARD_INFORMATION, FILE_NAME, and $DATA metadata. Resident $DATA includes a bounded 256-byte preview and full-value SHA-256; nonresident $DATA reports its real size without recovering data runs. Carved records can be stale or smeared and are not proven to belong to a mounted volume.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

@@ -1,12 +1,14 @@
 use anyhow::Result;
 use memchr::memmem;
 use serde::Serialize;
+use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 
 use crate::image::MemoryImage;
 
 const MAX_RECORDS: usize = 100_000;
 const MAX_RECORD_SIZE: usize = 64 * 1024;
+const MAX_DATA_PREVIEW: usize = 256;
 const MFT_SIGNATURES: [&[u8; 4]; 2] = [b"FILE", b"BAAD"];
 
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
@@ -24,6 +26,12 @@ pub struct WindowsMftAttributeRow {
     pub record_flags: u16,
     pub record_type: &'static str,
     pub attribute_type: &'static str,
+    pub stream_kind: Option<&'static str>,
+    pub stream_name: Option<String>,
+    pub data_size: Option<u64>,
+    pub data_preview_hex: Option<String>,
+    pub data_sha256: Option<String>,
+    pub data_preview_truncated: bool,
     pub filename: Option<String>,
     pub filename_namespace: Option<u8>,
     pub parent_record_number: Option<u64>,
@@ -244,6 +252,100 @@ fn parse_attributes(
             break;
         };
         let name_length = name_length as usize;
+        if attr_type == 0x80 {
+            let stream_name = decode_attribute_name(record, cursor, length, name_length);
+            if name_length > 0 && stream_name.is_none() {
+                cursor += length;
+                continue;
+            }
+            let (data_size, data_preview_hex, data_sha256, data_preview_truncated) =
+                if nonresident == 0 {
+                    let value_length = read_u32(record, cursor + 16).map(|n| n as usize);
+                    let value_offset = read_u16(record, cursor + 20).map(|n| n as usize);
+                    let Some((value_length, value_offset)) = value_length.zip(value_offset) else {
+                        cursor += length;
+                        continue;
+                    };
+                    if value_offset < 0x18
+                        || value_offset
+                            .checked_add(value_length)
+                            .is_none_or(|end| end > length)
+                    {
+                        cursor += length;
+                        continue;
+                    }
+                    let Some(data) =
+                        record.get(cursor + value_offset..cursor + value_offset + value_length)
+                    else {
+                        cursor += length;
+                        continue;
+                    };
+                    let preview_len = data.len().min(MAX_DATA_PREVIEW);
+                    let preview = data[..preview_len]
+                        .iter()
+                        .map(|byte| format!("{byte:02x}"))
+                        .collect::<String>();
+                    (
+                        Some(value_length as u64),
+                        Some(preview),
+                        Some(format!("{:x}", Sha256::digest(data))),
+                        data.len() > preview_len,
+                    )
+                } else {
+                    let size = (length >= 0x38)
+                        .then(|| read_u64(record, cursor + 0x30))
+                        .flatten();
+                    (size, None, None, false)
+                };
+            let value_relative_offset = if nonresident == 0 {
+                read_u16(record, cursor + 20)
+                    .map(|offset| offset as u64)
+                    .unwrap_or(0)
+            } else {
+                0
+            };
+            let value_offset = cursor as u64 + value_relative_offset;
+            rows.push(WindowsMftAttributeRow {
+                record_file_offset: file_offset,
+                attribute_file_offset: file_offset.saturating_add(value_offset),
+                attribute_header_file_offset: file_offset.saturating_add(cursor as u64),
+                physical_address: physical.and_then(|address| address.checked_add(value_offset)),
+                signature: String::from_utf8_lossy(&record[..4]).into_owned(),
+                record_number: header.record_number,
+                sequence_number: header.sequence,
+                link_count: header.links,
+                record_flags: header.flags,
+                record_type: if header.flags & 2 != 0 {
+                    "directory"
+                } else if header.flags & 1 != 0 {
+                    "file"
+                } else {
+                    "deleted_or_unknown"
+                },
+                attribute_type: "DATA",
+                stream_kind: Some(if stream_name.is_some() {
+                    "alternate_data_stream"
+                } else {
+                    "unnamed_data_stream"
+                }),
+                stream_name,
+                data_size,
+                data_preview_hex,
+                data_sha256,
+                data_preview_truncated,
+                filename: None,
+                filename_namespace: None,
+                parent_record_number: None,
+                permissions: None,
+                created_filetime: None,
+                modified_filetime: None,
+                updated_filetime: None,
+                accessed_filetime: None,
+                fixup_status,
+            });
+            cursor += length;
+            continue;
+        }
         if nonresident != 0 {
             cursor += length;
             continue;
@@ -344,6 +446,12 @@ fn parse_attributes(
                 "deleted_or_unknown"
             },
             attribute_type,
+            stream_kind: None,
+            stream_name: None,
+            data_size: None,
+            data_preview_hex: None,
+            data_sha256: None,
+            data_preview_truncated: false,
             filename,
             filename_namespace: namespace,
             parent_record_number,
@@ -357,6 +465,33 @@ fn parse_attributes(
         cursor += length;
     }
     rows
+}
+
+fn decode_attribute_name(
+    record: &[u8],
+    attribute_offset: usize,
+    attribute_length: usize,
+    name_length: usize,
+) -> Option<String> {
+    if name_length == 0 {
+        return None;
+    }
+    let name_offset = read_u16(record, attribute_offset + 10)? as usize;
+    if name_offset < 0x10
+        || name_offset
+            .checked_add(name_length.checked_mul(2)?)
+            .is_none_or(|end| end > attribute_length)
+    {
+        return None;
+    }
+    let start = attribute_offset.checked_add(name_offset)?;
+    let end = start.checked_add(name_length.checked_mul(2)?)?;
+    let units = record
+        .get(start..end)?
+        .chunks_exact(2)
+        .map(|bytes| u16::from_le_bytes([bytes[0], bytes[1]]))
+        .collect::<Vec<_>>();
+    Some(String::from_utf16_lossy(&units))
 }
 
 fn read_u16(bytes: &[u8], offset: usize) -> Option<u16> {
