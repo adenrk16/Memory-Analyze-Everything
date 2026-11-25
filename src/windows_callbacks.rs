@@ -120,6 +120,9 @@ pub fn extract_windows_callbacks(
         "PspCreateProcessNotifyRoutine",
         "KeBugCheckCallbackListHead",
         "KeBugCheckReasonCallbackListHead",
+        "CmpCallBackVector",
+        "CmpCallBackCount",
+        "CallbackListHead",
     ];
     let symbol_rvas = read_windows_pdb_symbol_rvas(Path::new(pdb_path), &symbol_names)?;
     let notify_symbols = [
@@ -245,6 +248,18 @@ pub fn extract_windows_callbacks(
             &mut truncated,
         )?;
     }
+    if !truncated {
+        append_registry_callbacks(
+            image,
+            system.directory_table_base,
+            kernel_base,
+            &symbol_rvas,
+            &mut callbacks,
+            &mut diagnostics,
+            max_results,
+            &mut truncated,
+        )?;
+    }
 
     let modules = scan_windows_kernel_modules(image, 16_384)?;
     let mut requested_rvas = Vec::new();
@@ -319,10 +334,11 @@ pub fn extract_windows_callbacks(
             "kernel base was validated against the identity-matched PDB and PID 4 page tables".into(),
             "Psp image/thread/process notification arrays were read with Volatility-compatible capacities and fast-reference masking".into(),
             "bugcheck callback lists were traversed with reciprocal-link, pointer, cycle, and member bounds".into(),
+            "legacy registry callback vectors or modern registry callback lists were read when their PDB symbols were available".into(),
             "callback owners and exact kernel PDB function symbols were resolved where available".into(),
         ],
         limitations: vec![
-            "AMD64 PDB-backed notification arrays and bugcheck callback lists are covered; pool-scanned IoFs/IoSh/Cbrb/DbCb/Pnp callback objects and registry callbacks are not yet included.",
+            "AMD64 PDB-backed notification arrays, bugcheck callback lists, and legacy/modern registry callback registrations are covered; pool-scanned IoFs/IoSh/Cbrb/DbCb/Pnp callback objects are not yet included.",
             "x86 layouts, driver object detail for callback pool entries, and image comparison are pending.",
             "A callback registration identifies a routine pointer and does not establish what the routine does or whether it ran.",
         ],
@@ -443,6 +459,190 @@ fn append_bugcheck_callbacks(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
+fn append_registry_callbacks(
+    image: &MemoryImage,
+    dtb: u64,
+    kernel_base: u64,
+    symbols: &std::collections::HashMap<String, Option<u32>>,
+    callbacks: &mut Vec<WindowsCallback>,
+    diagnostics: &mut Vec<String>,
+    max_results: usize,
+    truncated: &mut bool,
+) -> Result<()> {
+    let callback_count_rva = symbols.get("CmpCallBackCount").copied().flatten();
+    let callback_count_address =
+        callback_count_rva.and_then(|rva| kernel_base.checked_add(u64::from(rva)));
+    let callback_count =
+        callback_count_address.and_then(|address| read_virtual_u32(image, dtb, address));
+    if callback_count.is_none() {
+        diagnostics.push(
+            "registry callback count is unavailable from the matched PDB or PID 4 page tables"
+                .into(),
+        );
+        return Ok(());
+    }
+    let callback_count = callback_count.unwrap_or_default() as usize;
+    if callback_count == 0 {
+        return Ok(());
+    }
+    let bounded_count = callback_count.min(MAX_LIST_ENTRIES);
+    if callback_count > MAX_LIST_ENTRIES {
+        diagnostics.push(format!(
+            "registry callback count {callback_count} exceeds the {MAX_LIST_ENTRIES}-entry bound"
+        ));
+        *truncated = true;
+    }
+
+    if let Some(vector_rva) = symbols.get("CmpCallBackVector").copied().flatten() {
+        let Some(vector_address) = kernel_base.checked_add(u64::from(vector_rva)) else {
+            diagnostics.push("CmpCallBackVector address overflowed the kernel base".into());
+            return Ok(());
+        };
+        let byte_len = bounded_count.saturating_mul(8);
+        let Ok(entries) = read_virtual_range_windows_x86_64(image, dtb, vector_address, byte_len)
+        else {
+            diagnostics.push(format!(
+                "CmpCallBackVector is unreadable at 0x{vector_address:x}"
+            ));
+            return Ok(());
+        };
+        for index in 0..bounded_count {
+            let Some(raw_ref) = read_u64(&entries, index * 8) else {
+                diagnostics.push(format!("CmpCallBackVector entry {index} is truncated"));
+                break;
+            };
+            let callback_block = raw_ref & !FAST_REF_MASK;
+            if callback_block == 0 {
+                continue;
+            }
+            if !is_kernel_pointer(callback_block) {
+                diagnostics.push(format!(
+                    "CmpCallBackVector entry {index} has invalid pointer 0x{callback_block:x}"
+                ));
+                continue;
+            }
+            let function_address = callback_block
+                .checked_add(CALLBACK_FUNCTION_OFFSET)
+                .and_then(|address| read_virtual_u64(image, dtb, address));
+            let Some(function_address) =
+                function_address.filter(|address| is_kernel_pointer(*address))
+            else {
+                diagnostics.push(format!("registry callback block 0x{callback_block:x} has an unreadable or invalid function pointer"));
+                continue;
+            };
+            if callbacks.len() >= max_results {
+                *truncated = true;
+                return Ok(());
+            }
+            callbacks.push(WindowsCallback {
+                callback_type: "CmRegisterCallback".into(),
+                callback_address: function_address,
+                module: None,
+                symbol: None,
+                detail: None,
+                source_address: Some(callback_block),
+            });
+        }
+        return Ok(());
+    }
+
+    let Some(list_rva) = symbols.get("CallbackListHead").copied().flatten() else {
+        diagnostics.push(
+            "neither legacy CmpCallBackVector nor modern CallbackListHead is available".into(),
+        );
+        return Ok(());
+    };
+    let Some(head) = kernel_base.checked_add(u64::from(list_rva)) else {
+        diagnostics.push("CallbackListHead address overflowed the kernel base".into());
+        return Ok(());
+    };
+    let Some(head_bytes) = read_virtual(image, dtb, head, 16) else {
+        diagnostics.push(format!("CallbackListHead is unreadable at 0x{head:x}"));
+        return Ok(());
+    };
+    let Some(mut next) = read_u64(&head_bytes, 0) else {
+        diagnostics.push("CallbackListHead forward link is truncated".into());
+        return Ok(());
+    };
+    let Some(tail) = read_u64(&head_bytes, 8) else {
+        diagnostics.push("CallbackListHead backward link is truncated".into());
+        return Ok(());
+    };
+    let mut previous = head;
+    let mut visited = HashSet::new();
+    let mut seen = 0usize;
+    while next != head {
+        if seen >= bounded_count || seen >= MAX_LIST_ENTRIES {
+            diagnostics.push(format!(
+                "CallbackListHead contains more entries than the reported count {callback_count}"
+            ));
+            *truncated = true;
+            return Ok(());
+        }
+        if !is_kernel_pointer(next) || !visited.insert(next) {
+            diagnostics.push(format!(
+                "CallbackListHead has an invalid or repeated link 0x{next:x}"
+            ));
+            return Ok(());
+        }
+        let Some(entry) = read_virtual(image, dtb, next, 64) else {
+            diagnostics.push(format!("registry callback entry 0x{next:x} is unreadable"));
+            return Ok(());
+        };
+        let Some(flink) = read_u64(&entry, 0) else {
+            diagnostics.push("registry callback forward link is truncated".into());
+            return Ok(());
+        };
+        let Some(blink) = read_u64(&entry, 8) else {
+            diagnostics.push("registry callback backward link is truncated".into());
+            return Ok(());
+        };
+        if blink != previous || (!is_kernel_pointer(flink) && flink != head) {
+            diagnostics.push(format!(
+                "registry callback reciprocal links are inconsistent at 0x{next:x}"
+            ));
+            return Ok(());
+        }
+        let Some(function_address) =
+            read_u64(&entry, 40).filter(|address| is_kernel_pointer(*address))
+        else {
+            diagnostics.push(format!(
+                "registry callback entry 0x{next:x} has invalid function address"
+            ));
+            previous = next;
+            next = flink;
+            seen += 1;
+            continue;
+        };
+        if callbacks.len() >= max_results {
+            *truncated = true;
+            return Ok(());
+        }
+        let altitude = read_unicode_string(image, dtb, next.saturating_add(48));
+        callbacks.push(WindowsCallback {
+            callback_type: "CmRegisterCallbackEx".into(),
+            callback_address: function_address,
+            module: None,
+            symbol: None,
+            detail: altitude.map(|value| format!("Altitude: {value}")),
+            source_address: Some(next),
+        });
+        previous = next;
+        next = flink;
+        seen += 1;
+    }
+    if tail != previous {
+        diagnostics.push(
+            "CallbackListHead backlink does not match the final registry callback entry".into(),
+        );
+    }
+    if seen != callback_count {
+        diagnostics.push(format!("CmpCallBackCount reports {callback_count} entries, but {seen} modern registry callback entries were traversed"));
+    }
+    Ok(())
+}
+
 fn read_virtual(image: &MemoryImage, dtb: u64, address: u64, length: usize) -> Option<Vec<u8>> {
     read_virtual_range_windows_x86_64(image, dtb, address, length).ok()
 }
@@ -450,6 +650,36 @@ fn read_virtual(image: &MemoryImage, dtb: u64, address: u64, length: usize) -> O
 fn read_virtual_u64(image: &MemoryImage, dtb: u64, address: u64) -> Option<u64> {
     let bytes = read_virtual(image, dtb, address, 8)?;
     read_u64(&bytes, 0)
+}
+
+fn read_virtual_u32(image: &MemoryImage, dtb: u64, address: u64) -> Option<u32> {
+    let bytes = read_virtual(image, dtb, address, 4)?;
+    Some(u32::from_le_bytes(bytes.get(..4)?.try_into().ok()?))
+}
+
+fn read_virtual_u16(image: &MemoryImage, dtb: u64, address: u64) -> Option<u16> {
+    let bytes = read_virtual(image, dtb, address, 2)?;
+    Some(u16::from_le_bytes(bytes.get(..2)?.try_into().ok()?))
+}
+
+fn read_unicode_string(image: &MemoryImage, dtb: u64, structure: u64) -> Option<String> {
+    let length = usize::from(read_virtual_u16(image, dtb, structure)?);
+    let maximum_length = usize::from(read_virtual_u16(image, dtb, structure.checked_add(2)?)?);
+    let buffer = read_virtual_u64(image, dtb, structure.checked_add(8)?)?;
+    if length == 0
+        || length % 2 != 0
+        || length > 512
+        || maximum_length < length
+        || !is_kernel_pointer(buffer)
+    {
+        return None;
+    }
+    let bytes = read_virtual(image, dtb, buffer, length)?;
+    let units = bytes
+        .chunks_exact(2)
+        .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+        .collect::<Vec<_>>();
+    Some(String::from_utf16_lossy(&units))
 }
 
 fn read_ascii_string(image: &MemoryImage, dtb: u64, address: u64, limit: usize) -> Option<String> {

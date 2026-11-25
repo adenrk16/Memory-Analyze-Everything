@@ -28,7 +28,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 |---|---|---|
 | `windows.amcache.Amcache` | Partial (bounded Amcache hive traversal for File/Programs and InventoryApplication/InventoryApplicationFile/InventoryDriverBinary branches; not all fields/schemas or image comparison) | `windows-amcache` |
 | `windows.bigpools.BigPools` | Partial (AMD64 PDB-backed `PoolBigPageTable`; one-million-entry/64 MiB bounds, x86 layouts and image comparison pending) | `windows-big-pools` |
-| `windows.callbacks.Callbacks` | Partial (PDB-backed image/thread/process notification arrays and linked bugcheck callback lists with reciprocal-link checks and module/symbol attribution; pool-scanned and registry callbacks, x86, and image comparison pending) | `windows-callbacks` |
+| `windows.callbacks.Callbacks` | Partial (PDB-backed image/thread/process notification arrays, bugcheck lists, and legacy/modern registry callbacks with bounds and link checks plus module/symbol attribution; pool-scanned callbacks, x86, and image comparison pending) | `windows-callbacks` |
 | `windows.cmdline.CmdLine` | Partial | `windows-command-lines` |
 | `windows.crashinfo.Crashinfo` | Partial | `inspect` (dump metadata only) |
 | `windows.deskscan.DeskScan` | Missing | `—` |
