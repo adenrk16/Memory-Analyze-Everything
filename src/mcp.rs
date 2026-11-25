@@ -787,7 +787,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_timers",
-            "Enumerate AMD64 per-CPU timer-table entries using an image-matched kernel PDB and validated KPCRs. Returns due time, period, signaled state, DPC routine, loaded-module attribution, and bounded list-integrity diagnostics. x86 layouts and image comparison are not implemented.",
+            "Enumerate AMD64 per-CPU timer-table entries using an image-matched kernel PDB and validated KPCRs. Returns due time, period, signaled state, DPC routine, loaded-module attribution, and bounded list-integrity diagnostics. Pre-Windows 7 timer-table layouts, x86 layouts, and image comparison are not implemented.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"max_results":{"type":"integer","minimum":1,"maximum":250000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

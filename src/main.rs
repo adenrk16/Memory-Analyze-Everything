@@ -1944,6 +1944,7 @@ enum Command {
         json: bool,
     },
     /// Enumerate AMD64 per-CPU Windows kernel timers.
+    #[command(alias = "timers")]
     WindowsTimers {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]

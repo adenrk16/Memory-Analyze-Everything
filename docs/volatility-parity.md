@@ -292,7 +292,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `malware/servicediff.ServiceDiff` | Partial (compares in-memory services.exe records with active SYSTEM service keys; reports additional mismatch classes beyond upstream's registry-only missing services; supported layouts and image comparison pending) | `servicediff; windows-svc-diff` |
 | `malware/svcscan.SvcScan` | Partial | `windows-services` |
 | `malware/threads.Threads` | Partial (Windows 7 SP1 x64 and XP SP3 x86 pool-tag scans plus PDB-derived AMD64 ETHREAD lists; broader builds and image comparison are pending) | `windows-threads` |
-| `malware/timers.Timers` | Missing | `—` |
+| `malware/timers.Timers` | Partial (AMD64 per-CPU timer-table traversal via matching PDB, validated KPCRs and PID 4 page tables; pre-Windows 7 timer tables, x86, and image comparison pending) | `timers; windows-timers` |
 | `mbrparser.MBRParser` | Partial (signature-validated MBR and partition records from candidate sectors; Volatility-specific output parity and image comparison pending) | `windows-mbr-scan` |
 | `mftparser.MFTParser` | Partial (FILE/BAAD carving and resident file metadata, with previews or opt-in full resident $DATA values capped at 16 MiB, and nonresident stream sizes; full data runs and image comparison pending) | `windows-mftscan` |
 | `moddump.ModDump` | Partial (AMD64 loaded kernel module virtual image export with zero-filled unreadable pages and a missing-range manifest; no PE disk-layout reconstruction, XP x86 support, or image comparison) | `windows-kernel-module-dump` |
