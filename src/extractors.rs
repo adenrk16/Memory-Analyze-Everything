@@ -114,6 +114,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Windows 7 SP1 x64, XP SP3 x86, and supported AMD64 PDB layouts; one VAD up to 1 GiB per invocation. Missing pages are zero-filled and reported. Image comparison with Volatility VADDump is pending.",
         },
         ExtractorDescriptor {
+            id: "windows_dumpfiles",
+            description: "Export committed named file-backed Windows process VAD pages in one VAD traversal.",
+            state: ExtractorState::Implemented,
+            limitations: "Exports resident mapped file-backed process VAD pages, zero-filling missing pages. It does not enumerate Cache Manager SharedCacheMap/private cache views or unmapped content, so it is partial Volatility DumpFiles coverage.",
+        },
+        ExtractorDescriptor {
             id: "processes",
             description: "Find Windows EPROCESS and Linux task_struct candidates, recover profile-described Linux user/group IDs and capability sets, and cross-check active-list membership when supported structures resolve.",
             state: ExtractorState::Implemented,

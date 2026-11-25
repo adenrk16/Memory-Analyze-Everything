@@ -232,7 +232,7 @@ use crate::windows_truecrypt_summary::scan_windows_truecrypt_summary;
 use crate::windows_unhooked_syscalls::scan_windows_unhooked_syscalls;
 use crate::windows_unloaded_modules::scan_windows_unloaded_modules;
 use crate::windows_userassist::scan_windows_userassist;
-use crate::windows_vad_dump::dump_windows_vad;
+use crate::windows_vad_dump::{dump_windows_mapped_files, dump_windows_vad};
 use crate::windows_vad_regex_scan::scan_windows_vad_regex;
 use crate::windows_vad_yara_scan::scan_windows_vad_yara;
 use crate::windows_verinfo::scan_windows_verinfo;
@@ -884,6 +884,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_vad_dump",
             "Export one recovered process VAD. Supply PID, decimal or 0x-prefixed VAD start address, and a new output directory. Supports Windows 7 SP1 x64, XP SP3 x86, and supported AMD64 PDB layouts. Each VAD is limited to 1 GiB; unavailable pages are zero-filled and reported with the output hash.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0},"start":{"type":"string","description":"Decimal or 0x-prefixed hexadecimal VAD start address"},"output_directory":{"type":"string"},"max_vad_size":{"type":"integer","minimum":1,"maximum":1073741824,"default":1073741824}},"required":["path","pid","start","output_directory"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_dumpfiles",
+            "Export committed named file-backed process VADs through each process page table into new files in the requested output directory. Missing pages are zero-filled and reported. This does not include Cache Manager SharedCacheMap/private cache views or unmapped file content; it is partial Volatility DumpFiles coverage.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"output_directory":{"type":"string"},"max_vads":{"type":"integer","minimum":1,"maximum":10000,"default":256},"max_vad_size":{"type":"integer","minimum":1,"maximum":1073741824,"default":1073741824}},"required":["path","output_directory"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_vadregexscan",
@@ -2969,6 +2974,27 @@ fn call_tool(params: &Value) -> Result<Value> {
                 pid,
                 start,
                 output_directory,
+                max_vad_size,
+            )?)?
+        }
+        "mae_windows_dumpfiles" => {
+            let path = required_str(&args, "path")?;
+            let output_directory = required_str(&args, "output_directory")?;
+            let max_vads = args
+                .get("max_vads")
+                .and_then(Value::as_u64)
+                .unwrap_or(256)
+                .clamp(1, 10_000) as usize;
+            let max_vad_size = args
+                .get("max_vad_size")
+                .and_then(Value::as_u64)
+                .unwrap_or(1024 * 1024 * 1024)
+                .clamp(1, 1024 * 1024 * 1024);
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(dump_windows_mapped_files(
+                &image,
+                output_directory,
+                max_vads,
                 max_vad_size,
             )?)?
         }

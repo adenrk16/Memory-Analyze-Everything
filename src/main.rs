@@ -229,7 +229,7 @@ use mae::windows_truecrypt_summary::scan_windows_truecrypt_summary;
 use mae::windows_unhooked_syscalls::scan_windows_unhooked_syscalls;
 use mae::windows_unloaded_modules::scan_windows_unloaded_modules;
 use mae::windows_userassist::scan_windows_userassist;
-use mae::windows_vad_dump::dump_windows_vad;
+use mae::windows_vad_dump::{dump_windows_mapped_files, dump_windows_vad};
 use mae::windows_vad_regex_scan::scan_windows_vad_regex;
 use mae::windows_vad_yara_scan::scan_windows_vad_yara;
 use mae::windows_verinfo::scan_windows_verinfo;
@@ -2508,6 +2508,18 @@ enum Command {
         start: String,
         #[arg(long)]
         output_directory: PathBuf,
+        #[arg(long, default_value_t = 1024 * 1024 * 1024)]
+        max_vad_size: u64,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Export committed file-backed Windows process mappings from memory.
+    WindowsDumpFiles {
+        image: PathBuf,
+        #[arg(long)]
+        output_directory: PathBuf,
+        #[arg(long, default_value_t = 256)]
+        max_vads: usize,
         #[arg(long, default_value_t = 1024 * 1024 * 1024)]
         max_vad_size: u64,
         #[arg(long)]
@@ -9996,6 +10008,45 @@ fn main() -> Result<()> {
                 }
                 for diagnostic in &report.diagnostics {
                     println!("Diagnostic: {diagnostic}");
+                }
+            }
+        }
+        Command::WindowsDumpFiles {
+            image,
+            output_directory,
+            max_vads,
+            max_vad_size,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report =
+                dump_windows_mapped_files(&image, output_directory, max_vads, max_vad_size)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Mapped file VADs: {}  Dumps written: {}",
+                    report.mapped_vad_count, report.dump_count
+                );
+                for dump in report.dumps {
+                    println!(
+                        "PID {} {} | {} | VAD {:#x}-{:#x} | {} bytes | {} | missing pages {}",
+                        dump.pid,
+                        dump.process_name,
+                        dump.mapped_file_name.as_deref().unwrap_or("unknown file"),
+                        dump.virtual_start,
+                        dump.virtual_end,
+                        dump.size_bytes,
+                        dump.output_file.display(),
+                        dump.missing_page_count
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
                 }
             }
         }

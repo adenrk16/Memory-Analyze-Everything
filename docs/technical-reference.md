@@ -189,6 +189,8 @@ The `windows-psxview` command and `mae_windows_psxview` tool produce a two-view 
 
 `windows-vad-dump` exports one recovered process VAD by PID and start address for the supported Windows 7/XP layouts and supported AMD64 PDB layouts. The output preserves the VAD virtual-address span, zero-fills unavailable pages, reports their addresses, and includes a SHA-256. A VAD is limited to 1 GiB per invocation; image-backed comparison with Volatility's dump mode remains pending.
 
+`mae windows-dump-files IMAGE --output-directory DIR` exports committed, named, file-backed process VADs in one traversal. Set `--max-vads` and `--max-vad-size` to bound output. Each file records its mapped path, VAD bounds, SHA-256, and missing pages. This exports pages mapped in active process address spaces; it does not yet traverse Cache Manager SharedCacheMap/private cache views or recover unmapped file content, so Volatility DumpFiles parity is partial.
+
 `windows-suspended-threads` identifies recovered AMD64 PDB-backed ETHREAD records with a nonzero nested KTHREAD suspend count and a state other than Terminated. It includes start addresses but does not resolve them to module paths or symbols, so Volatility's module attribution and WorkFoldersShell false-positive filter remain pending. A suspended thread is a review lead, not a malware verdict.
 
 `windows-debugregisters` reads DR0-DR3 and DR7 from AMD64 trap frames using matching PDB type offsets. It reports nonzero debug addresses that fall inside file-backed VADs of the owning process. Module and symbol attribution, other layouts, and image comparison with Volatility remain pending; debug-register values are triage evidence, not proof of malware.
