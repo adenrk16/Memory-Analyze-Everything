@@ -472,7 +472,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/lsmod.mac_lsmod` | Partial (ISF-described kmod list; no image comparison) | `macos-lsmod` |
 | `mac/lsmod_iokit.mac_lsmod_iokit` | Missing | `—` |
 | `mac/lsof.mac_lsof` | Partial (ISF-described descriptor table and vnode path traversal; image comparison pending) | `macos-lsof` |
-| `mac/mac_strings.mac_strings` | Missing | `—` |
+| `mac/mac_strings.mac_strings` | Partial (physical strings attributed to captured x86_64 process user VMAs; kernel/kext mapping attribution, other architectures, and image comparison pending) | `macos-strings` |
 | `mac/mac_volshell.mac_volshell` | Missing | `—` |
 | `mac/mac_yarascan.mac_yarascan` | Partial (YARA-X scan over mapped image chunks; process-VMA semantics and image comparison pending) | `yara-scan` |
 | `mac/machine_info.mac_machine_info` | Partial (kernel version, RAM size, and CPU counts from exact-banner ISF-described `machine_info`; initial Mavericks x64 path only, image comparison pending) | `macos-machine-info` |

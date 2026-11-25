@@ -282,6 +282,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Validated on Mavericks 10.9.3 x64. It reports map metadata and does not assert that all mapped pages are resident or provide backing-file paths. Malformed entry links and mismatched header counts preserve readable entries with incomplete status.",
         },
         ExtractorDescriptor {
+            id: "macos_strings",
+            description: "Extract captured physical strings and attribute them to macOS process virtual mappings.",
+            state: ExtractorState::Implemented,
+            limitations: "Attributes captured x86_64 process user mappings through exact-profile page tables. Kernel and kext mappings, uncaptured pages, and image comparison remain pending; page and result bounds are reported.",
+        },
+        ExtractorDescriptor {
             id: "macos_dump_map",
             description: "Export one selected macOS process vm_map region through process page tables.",
             state: ExtractorState::Implemented,

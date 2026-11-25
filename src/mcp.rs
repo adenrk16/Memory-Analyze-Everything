@@ -102,6 +102,7 @@ use crate::macos_process_arguments::scan_macos_process_arguments;
 use crate::macos_process_environment::scan_macos_process_environment;
 use crate::macos_processes::scan_macos_processes;
 use crate::macos_socket_filters::scan_macos_socket_filters;
+use crate::macos_strings::scan_macos_strings;
 use crate::macos_sysctl::scan_macos_sysctl;
 use crate::macos_timers::scan_macos_timers;
 use crate::macos_trustedbsd::scan_macos_trustedbsd;
@@ -1219,6 +1220,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_dump_map",
             "Export one selected macOS process vm_map region through validated x86_64 page tables. Requires PID, map_start, and a new output path; unreadable pages are zero-filled and listed in missing_ranges.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0},"map_start":{"type":"integer","minimum":0},"output":{"type":"string"}},"required":["path","pid","map_start","output"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_strings",
+            "Extract bounded printable ASCII/UTF-16LE strings from physical image bytes and attribute captured pages to exact-profile x86_64 process VMAs. Kernel and kext mapping attribution is not included; skipped pages and bounded coverage are reported.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","description":"Optional active process ID filter"},"min_chars":{"type":"integer","minimum":2,"maximum":1024,"default":8},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000},"encoding":{"type":"string","enum":["ascii","utf16le","both"],"default":"both"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_malfind",
@@ -3744,6 +3750,43 @@ fn call_tool(params: &Value) -> Result<Value> {
             let output = std::path::Path::new(required_str(&args, "output")?);
             let image = MemoryImage::open(path)?;
             serde_json::to_value(dump_macos_memory_map(&image, pid, map_start, output, None)?)?
+        }
+        "mae_macos_strings" => {
+            let path = required_str(&args, "path")?;
+            let pid = match args.get("pid").and_then(Value::as_i64) {
+                Some(pid) => Some(i32::try_from(pid).context("pid must fit in i32")?),
+                None => None,
+            };
+            let min_chars = args
+                .get("min_chars")
+                .and_then(Value::as_u64)
+                .unwrap_or(8)
+                .clamp(2, 1024) as usize;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 100_000) as usize;
+            let (ascii, utf16le) = match args
+                .get("encoding")
+                .and_then(Value::as_str)
+                .unwrap_or("both")
+            {
+                "ascii" => (true, false),
+                "utf16le" => (false, true),
+                "both" => (true, true),
+                _ => return Err(anyhow!("encoding must be ascii, utf16le, or both")),
+            };
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_strings(
+                &image,
+                pid,
+                min_chars,
+                max_results,
+                ascii,
+                utf16le,
+                None,
+            )?)?
         }
         "mae_macos_malfind" => {
             let path = required_str(&args, "path")?;

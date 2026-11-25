@@ -100,6 +100,7 @@ use mae::macos_process_arguments::scan_macos_process_arguments;
 use mae::macos_process_environment::scan_macos_process_environment;
 use mae::macos_processes::scan_macos_processes;
 use mae::macos_socket_filters::scan_macos_socket_filters;
+use mae::macos_strings::scan_macos_strings;
 use mae::macos_sysctl::scan_macos_sysctl;
 use mae::macos_timers::scan_macos_timers;
 use mae::macos_trustedbsd::scan_macos_trustedbsd;
@@ -666,6 +667,20 @@ enum Command {
         map_start: String,
         #[arg(long, required = true)]
         output: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Extract physical-image strings and attribute captured pages to macOS processes.
+    MacosStrings {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<i32>,
+        #[arg(long, default_value_t = 8)]
+        min_chars: usize,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long, value_enum, default_value_t = EncodingArg::Both)]
+        encoding: EncodingArg,
         #[arg(long)]
         json: bool,
     },
@@ -4126,6 +4141,58 @@ fn main() -> Result<()> {
                 println!("Output: {}", report.destination.display());
                 for (start, end) in report.missing_ranges {
                     println!("Missing: 0x{start:x}-0x{end:x} (zero-filled)");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosStrings {
+            image,
+            pid,
+            min_chars,
+            max_results,
+            encoding,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let (ascii, utf16le) = encoding.string_flags();
+            let report = scan_macos_strings(
+                &image,
+                pid,
+                min_chars.clamp(2, 1024),
+                max_results,
+                ascii,
+                utf16le,
+                None,
+            )?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                println!(
+                    "Strings scanned: {}; process-attributed: {}; rows: {}",
+                    report.scanned_string_count, report.attributed_string_count, report.row_count
+                );
+                for row in &report.rows {
+                    println!(
+                        "file=0x{:x} physical={} pid={} virtual={} {:?} {}",
+                        row.file_offset,
+                        row.physical_address
+                            .map_or_else(|| "unknown".into(), |value| format!("0x{value:x}")),
+                        row.process_id
+                            .map_or_else(|| "unmapped".into(), |value| value.to_string()),
+                        row.virtual_address
+                            .map_or_else(|| "unknown".into(), |value| format!("0x{value:x}")),
+                        row.encoding,
+                        row.text
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
