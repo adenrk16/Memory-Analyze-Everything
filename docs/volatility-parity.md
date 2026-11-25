@@ -270,7 +270,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `hpakinfo.HPAKExtract` | Missing | `—` |
 | `hpakinfo.HPAKInfo` | Missing | `—` |
 | `iehistory.IEHistory` | Missing | `—` |
-| `imagecopy.ImageCopy` | Missing | `—` |
+| `imagecopy.ImageCopy` | Partial (exports mapped physical ranges as a flat raw address-space file with zero-filled gaps; unsupported physical maps and image comparison pending) | `layerwriter` |
 | `imageinfo.ImageInfo` | Partial (container format, physical ranges, Windows dump architecture, DTB, and KDBG; profile suggestions and broader format metadata pending) | `inspect` |
 | `joblinks.JobLinks` | Missing | `—` |
 | `kdbgscan.KDBGScan` | Missing | `—` |
