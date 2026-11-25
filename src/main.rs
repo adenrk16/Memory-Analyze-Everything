@@ -113,6 +113,7 @@ use mae::windows_shutdown_time::scan_windows_shutdown_time;
 use mae::windows_sids::scan_windows_sids;
 use mae::windows_ssdt::scan_windows_ssdt;
 use mae::windows_suspended_threads::scan_windows_suspended_threads;
+use mae::windows_suspicious_threads::scan_windows_suspicious_threads;
 use mae::windows_svc_diff::scan_windows_svc_diff;
 use mae::windows_symbols::inspect_windows_symbols;
 use mae::windows_symlinkscan::scan_windows_symlinks;
@@ -998,6 +999,16 @@ enum Command {
     /// List suspended non-terminated threads using matching AMD64 PDB layouts.
     WindowsSuspendedThreads {
         image: PathBuf,
+        #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Flag thread start addresses in non-file-backed or unexpected-protection VADs.
+    WindowsSuspiciousThreads {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
         #[arg(long, default_value_t = 5000)]
         max_results: usize,
         #[arg(long)]
@@ -5274,6 +5285,38 @@ fn main() -> Result<()> {
                         thread
                             .win32_start_address
                             .map_or_else(|| "unknown".into(), |address| format!("{address:#x}"))
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+            }
+        }
+        Command::WindowsSuspiciousThreads {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_suspicious_threads(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                for row in &report.rows {
+                    println!(
+                        "PID {} {} TID {} {} {:#x} | VAD {:#x}-{:#x} {} {:?} | {}",
+                        row.process_id,
+                        row.process_name,
+                        row.thread_id,
+                        row.context,
+                        row.start_address,
+                        row.vad_start_address,
+                        row.vad_end_address,
+                        row.vad_protection,
+                        row.vad_file_name,
+                        row.reason
                     );
                 }
                 for diagnostic in &report.diagnostics {

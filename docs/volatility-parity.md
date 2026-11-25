@@ -110,7 +110,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.malware.indirect_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.malware.psxview` | Partial (physical EPROCESS candidate scan versus validated active list; not pool-tag PsScan and no PspCidTable/CSRSS/session/desktop/thread views; image comparison pending) | `windows-psxview` |
 | `windows.malware.skeleton_key_check` | Missing (Volatility dependency unavailable in inventory host) | `—` |
-| `windows.malware.suspicious_threads` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.malware.suspicious_threads` | Partial (active AMD64 PDB thread-start/VAD checks for file backing and PAGE_EXECUTE_WRITECOPY; executable-path mismatch and image comparison pending) | `windows-suspicious-threads` |
 | `windows.malware.unhooked_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.mftscan` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.netscan.NetScan` | Partial (pool-tagged TCP/UDP endpoints on Windows 7 SP1 x64, XP SP3 x86, and Windows 11 24H2; Windows 7 x64 matches the supplied Volatility 2 capture, broader Volatility 3 structure/layout parity pending) | `windows-netscan; windows-network` |
@@ -123,7 +123,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.registry.lsadump` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.skeleton_key_check` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.suspended_threads` | Partial (matching AMD64 PDB `_ETHREAD.Tcb.SuspendCount`/`_KTHREAD.State` filtering; module and symbol attribution, false-positive filtering, other layouts, and image comparison pending) | `windows-suspended-threads` |
-| `windows.suspicious_threads` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.suspicious_threads` | Partial (deprecated alias; same partial active-thread/VAD checks, with executable-path mismatch and image comparison pending) | `windows-suspicious-threads` |
 | `windows.thrdscan` | Partial (Windows 7 SP1 x64 and XP SP3 x86 pool-tag scans plus PDB-derived AMD64 ETHREAD lists; broader builds and image comparison are pending) | `windows-threads` |
 | `windows.threads` | Partial (PDB-derived AMD64 process thread-list traversal plus Windows 7 SP1 x64 and XP SP3 x86 pool scans; broader builds and image comparison are pending) | `windows-threads` |
 | `windows.unhooked_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |

@@ -534,6 +534,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses nested ETHREAD/KTHREAD offsets from a matching AMD64 PDB; fixed layouts and module/symbol attribution are not included. Suspended threads are triage leads, not proof of malicious activity. Image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
+            id: "windows_suspicious_threads",
+            description: "Check thread start addresses against their owning process VADs.",
+            state: ExtractorState::Implemented,
+            limitations: "PDB-derived AMD64 only. Flags non-file-backed VADs and protections other than PAGE_EXECUTE_WRITECOPY. Executable-path mismatch and image comparison with Volatility remain pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_mutants",
             description: "Scan protected Windows kernel pools for named KMUTANT objects.",
             state: ExtractorState::Implemented,
