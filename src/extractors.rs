@@ -546,6 +546,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Traverses bounded SOFTWARE TaskCache\\Tree and TaskCache\\Tasks keys and links recovered GUIDs. Decodes executable, COM-handler, email, and message-box actions, common trigger types, and DynamicInfo timestamps; unusual payload variants remain raw with diagnostics. Task XML/runtime cross-checks, full schema parity, and image comparison are pending.",
         },
         ExtractorDescriptor {
+            id: "windows_pedump",
+            description: "Reconstruct an in-memory PE image at a requested process virtual base.",
+            state: ExtractorState::Implemented,
+            limitations: "AMD64 process page tables and PE32/PE32+ headers are supported. Requires a caller-supplied base; module discovery, x86 process page tables, kernel-module mode, and image comparison are pending. Unreadable pages are zero-filled and reported; loader/runtime modifications mean the output is not a byte-identical disk image.",
+        },
+        ExtractorDescriptor {
             id: "windows_sessions",
             description: "List Windows process session IDs, session names, and environment-derived user context.",
             state: ExtractorState::Implemented,

@@ -62,7 +62,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.modscan.ModScan` | Partial | `windows-kernel-modules` |
 | `windows.modules.Modules` | Partial | `windows-kernel-modules` |
 | `windows.mutantscan.MutantScan` | Partial | `windows-mutants` |
-| `windows.pedump.PEDump` | Missing | `—` |
+| `windows.pedump.PEDump` | Partial (caller-supplied user base reconstructed in selected AMD64 process address spaces, with section-header adjustment, fixed ImageBase, and missing-page manifests; module discovery, x86/kernel mode, and image comparison pending) | `windows-pedump` |
 | `windows.poolscanner.PoolScanner` | Missing | `—` |
 | `windows.privileges.Privs` | Partial | `windows-privileges` |
 | `windows.processghosting.ProcessGhosting` | Missing | `—` |

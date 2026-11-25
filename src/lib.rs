@@ -88,6 +88,7 @@ pub mod windows_memory_regions;
 pub mod windows_modules;
 pub mod windows_mutants;
 pub mod windows_network;
+pub mod windows_pedump;
 pub mod windows_privileges;
 pub mod windows_processes;
 pub mod windows_registry;

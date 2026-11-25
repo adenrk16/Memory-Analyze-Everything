@@ -94,6 +94,7 @@ use crate::windows_memory_regions::scan_windows_memory_regions;
 use crate::windows_modules::scan_windows_modules;
 use crate::windows_mutants::scan_windows_mutants;
 use crate::windows_network::scan_windows_network;
+use crate::windows_pedump::scan_windows_pe_dump;
 use crate::windows_privileges::scan_windows_privileges;
 use crate::windows_processes::{scan_windows_processes, scan_windows_processes_with_pdb};
 use crate::windows_registry::scan_windows_registry;
@@ -319,6 +320,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_dump_windows_kernel_module",
             "Export one validated loaded AMD64 Windows kernel module by its base address from mae_windows_kernel_modules. Supply a new destination path. Unreadable 4 KiB ranges are zero-filled and recorded in an adjacent .mae.json manifest; output is virtual image layout, not PE disk-file layout. Existing output or manifest paths are rejected.",
             json!({"type":"object","properties":{"path":{"type":"string"},"base":{"type":"string","description":"Decimal or 0x-prefixed hexadecimal module base"},"destination":{"type":"string","description":"New module image output path"}},"required":["path","base","destination"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_pedump",
+            "Reconstruct an in-memory PE at a supplied user-mode base in the selected Windows process or processes. Supply a new output directory; missing 4 KiB pages are zero-filled and listed in per-file manifests, and output section headers are adjusted to memory-layout addresses like Volatility PEDump. Supports AMD64 page tables; x86 and kernel-module mode are pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"base":{"type":"string","description":"Decimal or 0x-prefixed hexadecimal user-mode PE base"},"pid":{"type":"integer","minimum":0,"description":"Optional PID filter; omit to inspect all recovered active processes"},"output_directory":{"type":"string","description":"Directory for new dump and manifest files"},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":1000}},"required":["path","base","output_directory"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_driver_objects",
@@ -1170,6 +1176,25 @@ fn call_tool(params: &Value) -> Result<Value> {
             let destination = required_str(&args, "destination")?;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(dump_windows_kernel_module(&image, base, destination)?)?
+        }
+        "mae_windows_pedump" => {
+            let path = required_str(&args, "path")?;
+            let base = parse_address(required_str(&args, "base")?)?;
+            let pid = args.get("pid").and_then(Value::as_u64);
+            let output_directory = required_str(&args, "output_directory")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 10_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_pe_dump(
+                &image,
+                base,
+                pid,
+                output_directory,
+                max_results,
+            )?)?
         }
         "mae_windows_driver_objects" => {
             let path = required_str(&args, "path")?;

@@ -93,6 +93,7 @@ use mae::windows_memory_regions::scan_windows_memory_regions;
 use mae::windows_modules::scan_windows_modules;
 use mae::windows_mutants::scan_windows_mutants;
 use mae::windows_network::scan_windows_network;
+use mae::windows_pedump::scan_windows_pe_dump;
 use mae::windows_privileges::scan_windows_privileges;
 use mae::windows_processes::{scan_windows_processes, scan_windows_processes_with_pdb};
 use mae::windows_registry::scan_windows_registry;
@@ -891,6 +892,21 @@ enum Command {
         base: String,
         #[arg(long)]
         output: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Reconstruct an in-memory PE at a base address in selected processes.
+    WindowsPeDump {
+        image: PathBuf,
+        /// Decimal or 0x-prefixed hexadecimal user-mode PE base.
+        #[arg(long)]
+        base: String,
+        #[arg(long)]
+        pid: Option<u64>,
+        #[arg(long)]
+        output_directory: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
         #[arg(long)]
         json: bool,
     },
@@ -4729,6 +4745,42 @@ fn main() -> Result<()> {
                 println!("Destination: {}", report.destination.display());
                 println!("Manifest: {}", report.manifest_path.display());
                 println!("SHA-256: {}", report.sha256);
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsPeDump {
+            image,
+            base,
+            pid,
+            output_directory,
+            max_results,
+            json,
+        } => {
+            let base = parse_file_offset(&base)?;
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_pe_dump(&image, base, pid, output_directory, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Base: 0x{:x}", report.image_base);
+                for dump in &report.dumps {
+                    println!(
+                        "PID {} {} | {} | {} | SHA-256 {} | missing pages {}",
+                        dump.pid,
+                        dump.process_name,
+                        dump.output_file.display(),
+                        dump.pe_format,
+                        dump.sha256,
+                        dump.missing_page_count
+                    );
+                    println!("Manifest: {}", dump.manifest_file.display());
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
                 }
