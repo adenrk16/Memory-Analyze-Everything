@@ -6887,11 +6887,11 @@ fn main() -> Result<()> {
                     println!("Layout: {layout}");
                 }
                 println!(
-                    "PID      Image name       Base               Size       Load Init Mem Module"
+                    "PID      Image name       Base               Size       Load Init Mem Source            Module                   Mapped path"
                 );
                 for module in &report.modules {
                     println!(
-                        "{:<8} {:<16} 0x{:016x} 0x{:08x} {:<4} {:<4} {:<3} {}",
+                        "{:<8} {:<16} 0x{:016x} 0x{:08x} {:<4} {:<4} {:<3} {:<16} {:<24} {}",
                         module.pid,
                         module.process_image_name,
                         module.dll_base,
@@ -6899,7 +6899,9 @@ fn main() -> Result<()> {
                         module.in_load_order,
                         module.in_initialization_order,
                         module.in_memory_order,
-                        module.base_name
+                        module.discovery_source,
+                        module.base_name,
+                        module.mapped_file_path.as_deref().unwrap_or("-")
                     );
                 }
                 for process in &report.processes {

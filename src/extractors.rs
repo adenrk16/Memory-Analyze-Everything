@@ -661,9 +661,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "windows_modules",
-            description: "Enumerate Windows user-mode modules and compare their membership in the three process PEB loader lists.",
+            description: "Compare file-backed Windows PE images with membership in the three process PEB loader lists.",
             state: ExtractorState::Implemented,
-            limitations: "Windows 6.1.7601 x64 and XP SP3 x86 fixed layouts plus supported AMD64 layouts derived from a matching kernel PDB; XP PAE/non-PAE mode is selected through unique KPCR self-pointer validation. Reports membership across InLoadOrder, InMemoryOrder, and InInitializationOrder lists, but does not yet compare against mapped file-backed VADs, so modules absent from all three lists are not discovered. User-mode loader lists omit manually mapped or unlinked modules, and kernel drivers are not covered.",
+            limitations: "Windows 6.1.7601 x64 and XP SP3 x86 fixed layouts plus supported AMD64 layouts derived from a matching kernel PDB; XP PAE/non-PAE mode is selected through unique KPCR self-pointer validation. Compares file-backed VADs with valid PE headers against InLoadOrder, InMemoryOrder, and InInitializationOrder lists. Private or manually mapped images, unsupported VAD layouts, kernel drivers, and image comparison are outside this extractor; unreadable VAD or PE data makes the result incomplete.",
         },
         ExtractorDescriptor {
             id: "windows_kernel_modules",

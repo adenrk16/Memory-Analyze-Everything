@@ -502,7 +502,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_modules",
-            "Enumerate user-mode modules from Windows 7/XP fixed PEB loader layouts or an AMD64 layout derived from the matching kernel PDB. Returns module bases, sizes, names, and per-process list validation details; it does not report kernel drivers or manually mapped/unlinked modules.",
+            "Compare file-backed PE images from supported process VADs with InLoadOrder, InMemoryOrder, and InInitializationOrder membership from Windows 7/XP fixed layouts or matching AMD64 kernel PDB layouts. Returns module bases, sizes, loader-list membership flags, PEB names, mapped file paths, per-process validation details, and limitations. Private or manually mapped images and kernel drivers are outside this extractor; incomplete VAD or PE reads are reported.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

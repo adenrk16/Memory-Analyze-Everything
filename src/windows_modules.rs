@@ -3,6 +3,7 @@ use serde::Serialize;
 use std::collections::HashSet;
 
 use crate::image::MemoryImage;
+use crate::windows_memory_regions::extract_windows_memory_regions;
 use crate::windows_processes::{
     WindowsProcess, WindowsProcessResult, is_windows_xp_x86_layout, scan_windows_processes,
 };
@@ -24,6 +25,8 @@ pub struct WindowsModule {
     pub size_of_image: u32,
     pub full_name: Option<String>,
     pub base_name: String,
+    pub mapped_file_path: Option<String>,
+    pub discovery_source: &'static str,
     pub in_load_order: bool,
     pub in_initialization_order: bool,
     pub in_memory_order: bool,
@@ -183,6 +186,105 @@ pub fn extract_windows_modules(
             break;
         }
     }
+    let vad_result = extract_windows_memory_regions(image, process_result, pid_filter, 100_000)?;
+    let mut vad_incomplete = vad_result.status == "blocked"
+        || vad_result.truncated
+        || vad_result
+            .processes
+            .iter()
+            .any(|scan| scan.status == "incomplete")
+        || (vad_result.processes.is_empty() && !process_result.processes.is_empty());
+    let mut vad_detail_by_pid = HashSet::new();
+    for scan in &vad_result.processes {
+        if scan.status == "incomplete" {
+            vad_incomplete = true;
+            if let Some(process_scan) = process_scans.iter_mut().find(|item| item.pid == scan.pid) {
+                process_scan.status = "incomplete";
+                process_scan.detail = Some(match (&process_scan.detail, &scan.detail) {
+                    (Some(existing), Some(detail)) => format!("{existing}; VAD scan: {detail}"),
+                    (_, Some(detail)) => format!("VAD scan: {detail}"),
+                    (Some(existing), None) => existing.clone(),
+                    (None, None) => "VAD scan was incomplete".to_string(),
+                });
+            }
+            vad_detail_by_pid.insert(scan.pid);
+        }
+    }
+    for region in &vad_result.regions {
+        let Some(mapped_file_path) = region.mapped_file_name.as_deref() else {
+            continue;
+        };
+        let Some(process) = process_result
+            .processes
+            .iter()
+            .find(|p| p.pid == region.pid)
+        else {
+            vad_incomplete = true;
+            continue;
+        };
+        let image_metadata = match read_mapped_pe_metadata(
+            image,
+            process,
+            x64,
+            region.start_address,
+            region.size_bytes,
+            paging_mode,
+        ) {
+            Ok(Some(metadata)) => metadata,
+            Ok(None) => continue,
+            Err(error) => {
+                vad_incomplete = true;
+                if !vad_detail_by_pid.contains(&region.pid) {
+                    if let Some(process_scan) =
+                        process_scans.iter_mut().find(|item| item.pid == region.pid)
+                    {
+                        process_scan.status = "incomplete";
+                        process_scan.detail = Some(format!(
+                            "mapped image at 0x{:x}: {error:#}",
+                            region.start_address
+                        ));
+                    }
+                    vad_detail_by_pid.insert(region.pid);
+                }
+                continue;
+            }
+        };
+        if let Some(existing) = modules.iter_mut().find(|module: &&mut WindowsModule| {
+            module.pid == region.pid && module.dll_base == region.start_address
+        }) {
+            existing.mapped_file_path = Some(mapped_file_path.to_string());
+            continue;
+        }
+        if modules.len() >= max_results {
+            truncated = true;
+            break;
+        }
+        let base_name = mapped_file_path
+            .rsplit(['\\', '/'])
+            .next()
+            .filter(|name| !name.is_empty())
+            .unwrap_or(mapped_file_path)
+            .to_string();
+        modules.push(WindowsModule {
+            pid: region.pid,
+            process_image_name: process.image_name.clone(),
+            process_object_file_offset: process.file_offset,
+            list_entry_virtual_address: 0,
+            dll_base: region.start_address,
+            entry_point: image_metadata.entry_point,
+            size_of_image: image_metadata.size_of_image,
+            full_name: Some(mapped_file_path.to_string()),
+            base_name,
+            mapped_file_path: Some(mapped_file_path.to_string()),
+            discovery_source: "file_backed_vad",
+            in_load_order: false,
+            in_initialization_order: false,
+            in_memory_order: false,
+        });
+        if let Some(process_scan) = process_scans.iter_mut().find(|item| item.pid == region.pid) {
+            process_scan.module_count += 1;
+        }
+    }
     modules.sort_unstable_by_key(|module| (module.pid, module.dll_base));
     let partial_processes = process_scans
         .iter()
@@ -190,7 +292,12 @@ pub fn extract_windows_modules(
     let process_scan_incomplete = process_result.status != "found" || process_result.truncated;
     Ok(WindowsModuleResult {
         extractor: "windows_modules",
-        status: if truncated || process_scan_incomplete || partial_processes || modules.is_empty() {
+        status: if truncated
+            || process_scan_incomplete
+            || partial_processes
+            || vad_incomplete
+            || modules.is_empty()
+        {
             "incomplete"
         } else {
             "found"
@@ -199,11 +306,12 @@ pub fn extract_windows_modules(
         modules,
         processes: process_scans,
         result_limit: max_results,
-        truncated: truncated || process_result.truncated,
+        truncated: truncated || process_result.truncated || vad_result.truncated,
         completed_checks: {
             let mut checks = vec![
                 "supported Windows EPROCESS candidate scan completed".to_string(),
                 "PEB InLoadOrderModuleList, InMemoryOrderModuleList, and InInitializationOrderModuleList were checked".to_string(),
+                "file-backed VADs were compared with loader-list entries after PE header validation".to_string(),
             ];
             if let Some(mode) = paging_mode {
                 checks.push(format!(
@@ -220,9 +328,9 @@ pub fn extract_windows_modules(
         limitations: vec![
             "Fixed loader-list layouts cover Windows 7 SP1 x64 and Windows XP SP2/SP3 x86; other AMD64 builds require matching PDB type data.",
             "Process virtual reads use four-level x86_64 and XP x86 PAE/non-PAE selected through KPCR validation. Five-level Windows paging is not inferred.",
-            "This extractor reports entries found in one or more PEB loader lists; it does not yet compare those lists against mapped file-backed VADs, so modules missing from every list are not reported.",
-            "PEB loader lists can omit manually mapped or unlinked modules, and terminated processes may retain stale list data.",
-            "A module is reported only when its list links, image base, image size, and base name are plausible and mapped.",
+            "Only file-backed VADs with readable, valid PE headers are compared; private or manually mapped images are outside this comparison.",
+            "PEB loader lists can contain stale entries, and terminated processes may retain stale list data.",
+            "PEB-listed records require validated reciprocal links and plausible image metadata; VAD-only records require a mapped filename and readable PE headers.",
             "The output reflects user-mode loader lists, not kernel drivers or every mapped executable region.",
         ],
     })
@@ -431,6 +539,8 @@ fn walk_loader_list(
             size_of_image: module.size_of_image,
             full_name: module.full_name,
             base_name: module.base_name,
+            mapped_file_path: None,
+            discovery_source: "peb_loader_list",
             in_load_order: list_index == 0,
             in_initialization_order: list_index == 2,
             in_memory_order: list_index == 1,
@@ -465,6 +575,78 @@ struct ModuleEntry {
     size_of_image: u32,
     full_name: Option<String>,
     base_name: String,
+}
+
+struct MappedPeMetadata {
+    entry_point: u64,
+    size_of_image: u32,
+}
+
+fn read_mapped_pe_metadata(
+    image: &MemoryImage,
+    process: &WindowsProcess,
+    x64: bool,
+    base: u64,
+    region_size: u64,
+    paging_mode: Option<WindowsX86PagingMode>,
+) -> Result<Option<MappedPeMetadata>> {
+    if region_size < 0x40 {
+        return Ok(None);
+    }
+    let dos = read_process_range(image, process, x64, base, 0x40, paging_mode)?;
+    if dos.get(..2) != Some(b"MZ") {
+        return Ok(None);
+    }
+    let pe_offset = read_u32(&dos, 0x3c)? as u64;
+    if pe_offset < 0x40 || pe_offset > 1024 * 1024 || pe_offset + 24 > region_size {
+        return Ok(None);
+    }
+    let pe_address = base
+        .checked_add(pe_offset)
+        .context("PE header address overflow")?;
+    let file_header = read_process_range(image, process, x64, pe_address, 24, paging_mode)?;
+    if file_header.get(..4) != Some(b"PE\0\0") {
+        return Ok(None);
+    }
+    let optional_size = read_u16(&file_header, 20)? as usize;
+    if optional_size < 60
+        || optional_size > 4096
+        || pe_offset
+            .checked_add(24)
+            .and_then(|offset| offset.checked_add(optional_size as u64))
+            .is_none_or(|end| end > region_size)
+    {
+        return Ok(None);
+    }
+    let optional = read_process_range(
+        image,
+        process,
+        x64,
+        pe_address
+            .checked_add(24)
+            .context("PE optional header address overflow")?,
+        optional_size,
+        paging_mode,
+    )?;
+    let magic = read_u16(&optional, 0)?;
+    if magic != 0x10b && magic != 0x20b {
+        return Ok(None);
+    }
+    let entry_rva = read_u32(&optional, 16)? as u64;
+    let size_of_image = read_u32(&optional, 56)?;
+    if size_of_image == 0 || size_of_image > MAX_IMAGE_SIZE {
+        return Ok(None);
+    }
+    let entry_point = base
+        .checked_add(entry_rva)
+        .context("PE entry point address overflow")?;
+    if entry_rva >= u64::from(size_of_image) {
+        return Ok(None);
+    }
+    Ok(Some(MappedPeMetadata {
+        entry_point,
+        size_of_image,
+    }))
 }
 
 fn read_module_entry(

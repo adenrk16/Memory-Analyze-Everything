@@ -96,7 +96,7 @@ The first working slice provides:
 - legacy Linux IPv4 route-cache chains from profile-described `rt_hash_table` buckets;
 - Linux TTY line-discipline receive callbacks checked against exact core symbols and validated module ranges;
 - Linux filesystem-wide path and inode discovery through resident mounted dentry trees, profile-described superblock inode lists, and dentry-alias names, returning inode addresses for focused page-cache analysis and mount-namespace/process provenance when exact task and mount fields are available;
-- Windows user-mode module enumeration and membership comparison across the PEB's load, memory, and initialization loader lists. This supports the core list-comparison portion of Volatility's `LdrModules`; comparison with mapped file-backed VADs, which identifies images absent from all three lists, remains pending;
+- Windows user-mode module enumeration with file-backed VADs and valid PE headers compared against the PEB's load, memory, and initialization loader lists. This supports the core unlinked-image check in Volatility's `LdrModules`; private VADs, unsupported layouts, and image comparison remain pending;
 - Windows `FILE_OBJECT` pool scanning with recovered access flags and names;
 - Windows `ETHREAD` pool scanning with process/thread IDs and timestamps;
 - Windows kernel driver-object pool scanning for Windows 7 SP1 x64, XP SP3 x86, and validated PDB-derived Windows 10 build 19041 and Windows 11 build 26100 paths;
