@@ -11,6 +11,7 @@ use std::time::Duration;
 use uuid::Uuid;
 
 use crate::image::MemoryImage;
+use crate::x86_paging::{read_virtual_range_windows_x86_64, translate_windows_x86_64};
 
 const CODEVIEW_SIGNATURE: &[u8; 4] = b"RSDS";
 const MAX_PDB_PATH: usize = 4096;
@@ -550,7 +551,204 @@ pub fn inspect_windows_symbols(
     image: &MemoryImage,
     pdb_path: Option<&Path>,
 ) -> Result<WindowsSymbolsResult> {
-    let mut records = scan_codeview_records(image)?;
+    inspect_windows_symbols_for_records(scan_codeview_records(image)?, pdb_path)
+}
+
+/// Inspect the kernel CodeView identity directly from a Windows crash dump's
+/// mapped kernel image. This avoids scanning and hashing every byte of a large
+/// dump when a caller only needs the kernel PDB.
+pub fn inspect_windows_crash_dump_kernel_symbols(
+    image: &MemoryImage,
+    pdb_path: Option<&Path>,
+) -> Result<Option<WindowsSymbolsResult>> {
+    let Some(records) = crash_dump_kernel_codeview_records(image)? else {
+        return Ok(None);
+    };
+    inspect_windows_symbols_for_records(records, pdb_path).map(Some)
+}
+
+/// Resolve a verified kernel PDB using the crash dump's mapped kernel image.
+/// Unsupported or incomplete dumps return `None`, allowing callers to use the
+/// general CodeView scanner.
+pub fn resolve_windows_crash_dump_kernel_pdb(image: &MemoryImage) -> Result<Option<PathBuf>> {
+    let Some(records) = crash_dump_kernel_codeview_records(image)? else {
+        return Ok(None);
+    };
+    resolve_windows_kernel_pdb_from_records(&records)
+}
+
+fn resolve_windows_kernel_pdb_from_records(
+    records: &[WindowsCodeViewRecord],
+) -> Result<Option<PathBuf>> {
+    let candidates = kernel_pdb_candidates(records);
+    if candidates.is_empty() {
+        return Ok(None);
+    }
+    let mut diagnostics = Vec::new();
+    for record in candidates {
+        let path = match resolve_windows_pdb_record(record) {
+            Ok(path) => path,
+            Err(error) => {
+                diagnostics.push(format!("{}: {error:#}", record.pdb_path));
+                continue;
+            }
+        };
+        let verification = match verify_pdb(&path, std::slice::from_ref(record)) {
+            Ok(verification) => verification,
+            Err(error) => {
+                diagnostics.push(format!("{}: {error:#}", record.pdb_path));
+                continue;
+            }
+        };
+        let usable_eprocess = verification.machine_type == "Amd64"
+            && verification.eprocess_layout.as_ref().is_some_and(|layout| {
+                layout.pid.is_some()
+                    && layout.parent_pid.is_some()
+                    && layout.active_links.is_some()
+                    && layout.image_name.is_some()
+            });
+        if usable_eprocess {
+            return Ok(Some(path));
+        }
+        diagnostics.push(format!(
+            "{}: verified PDB lacks a usable AMD64 _EPROCESS layout",
+            record.pdb_path
+        ));
+    }
+    anyhow::bail!(
+        "no usable kernel PDB could be resolved: {}",
+        diagnostics.join("; ")
+    )
+}
+
+fn crash_dump_kernel_codeview_records(
+    image: &MemoryImage,
+) -> Result<Option<Vec<WindowsCodeViewRecord>>> {
+    let Some(dump) = image
+        .windows_crash_dump_info()
+        .filter(|dump| dump.architecture == "x64")
+    else {
+        return Ok(None);
+    };
+    let dtb = dump.directory_table_base & !0xfff;
+    let Ok(kdbg) = read_virtual_range_windows_x86_64(image, dtb, dump.debugger_data_block, 0x340)
+    else {
+        return Ok(None);
+    };
+    if read_u32_at(&kdbg, 0x10) != Some(u32::from_le_bytes(*b"KDBG"))
+        || !read_u32_at(&kdbg, 0x14).is_some_and(|size| (0x340..=0x1000).contains(&size))
+    {
+        return Ok(None);
+    }
+    let Some(kernel_base) = read_u64_at(&kdbg, 0x18).filter(|base| *base >= 0xffff_8000_0000_0000)
+    else {
+        return Ok(None);
+    };
+    let Ok(headers) = read_virtual_range_windows_x86_64(image, dtb, kernel_base, 0x1000) else {
+        return Ok(None);
+    };
+    if headers.get(0..2) != Some(b"MZ") {
+        return Ok(None);
+    }
+    let Some(pe_offset) = read_u32_at(&headers, 0x3c).map(|value| value as usize) else {
+        return Ok(None);
+    };
+    let Some(pe_end) = pe_offset.checked_add(24) else {
+        return Ok(None);
+    };
+    if pe_end > headers.len() || headers.get(pe_offset..pe_offset + 4) != Some(b"PE\0\0") {
+        return Ok(None);
+    }
+    if read_u16_at(&headers, pe_offset + 4) != Some(0x8664) {
+        return Ok(None);
+    }
+    let Some(optional_size) = read_u16_at(&headers, pe_offset + 20).map(usize::from) else {
+        return Ok(None);
+    };
+    let optional_offset = pe_offset + 24;
+    let Some(optional_end) = optional_offset.checked_add(optional_size) else {
+        return Ok(None);
+    };
+    if optional_size < 240
+        || optional_end > headers.len()
+        || read_u16_at(&headers, optional_offset) != Some(0x20b)
+    {
+        return Ok(None);
+    }
+    let directory_count = read_u32_at(&headers, optional_offset + 108).unwrap_or(0);
+    if directory_count <= 6 {
+        return Ok(None);
+    }
+    let debug_directory = optional_offset + 112 + 6 * 8;
+    let Some(debug_rva) = read_u32_at(&headers, debug_directory) else {
+        return Ok(None);
+    };
+    let Some(debug_size) = read_u32_at(&headers, debug_directory + 4) else {
+        return Ok(None);
+    };
+    if debug_rva == 0 || debug_size < 28 || debug_size > 28 * 4096 || debug_size % 28 != 0 {
+        return Ok(None);
+    }
+    let Ok(entries) = read_virtual_range_windows_x86_64(
+        image,
+        dtb,
+        kernel_base.checked_add(u64::from(debug_rva)).unwrap_or(0),
+        debug_size as usize,
+    ) else {
+        return Ok(None);
+    };
+    let mut records = Vec::new();
+    for entry in entries.chunks_exact(28) {
+        if read_u32_at(entry, 12) != Some(2) {
+            continue;
+        }
+        let Some(data_size) = read_u32_at(entry, 16).map(|size| size as usize) else {
+            continue;
+        };
+        let Some(data_rva) = read_u32_at(entry, 20) else {
+            continue;
+        };
+        if !(24..=MAX_PDB_PATH + 24).contains(&data_size) {
+            continue;
+        }
+        let Some(data_va) = kernel_base.checked_add(u64::from(data_rva)) else {
+            continue;
+        };
+        let Ok(data) = read_virtual_range_windows_x86_64(image, dtb, data_va, data_size) else {
+            continue;
+        };
+        if data.get(0..4) != Some(CODEVIEW_SIGNATURE) {
+            continue;
+        }
+        let path_bytes = &data[24..];
+        let path_end = path_bytes
+            .iter()
+            .position(|byte| *byte == 0)
+            .unwrap_or(path_bytes.len());
+        let Ok(path) = std::str::from_utf8(&path_bytes[..path_end]) else {
+            continue;
+        };
+        let Ok(Some(physical)) = translate_windows_x86_64(image, dtb, data_va) else {
+            continue;
+        };
+        let Some(file_offset) = image.physical_to_file_offset(physical) else {
+            continue;
+        };
+        if let Some(record) = parse_codeview(file_offset as usize, &data[4..24], path) {
+            records.push(record);
+        }
+    }
+    if records.is_empty() {
+        Ok(None)
+    } else {
+        Ok(Some(records))
+    }
+}
+
+fn inspect_windows_symbols_for_records(
+    mut records: Vec<WindowsCodeViewRecord>,
+    pdb_path: Option<&Path>,
+) -> Result<WindowsSymbolsResult> {
     let records_total = records.len();
     let verification = match pdb_path {
         Some(path) => {
@@ -590,6 +788,13 @@ pub fn inspect_windows_symbols(
 /// Find or download the image's kernel PDB from Microsoft's public symbol
 /// server. A downloaded PDB is cached only after its GUID and age are checked.
 pub fn resolve_windows_kernel_pdb(image: &MemoryImage) -> Result<Option<PathBuf>> {
+    if image
+        .windows_crash_dump_info()
+        .is_some_and(|dump| dump.architecture == "x64")
+        && let Ok(Some(path)) = resolve_windows_crash_dump_kernel_pdb(image)
+    {
+        return Ok(Some(path));
+    }
     let records = scan_codeview_records(image)?;
     let candidates = kernel_pdb_candidates(&records);
     if candidates.is_empty() {
@@ -1979,6 +2184,12 @@ fn read_u16_at(bytes: &[u8], offset: usize) -> Option<u16> {
 fn read_u32_at(bytes: &[u8], offset: usize) -> Option<u32> {
     Some(u32::from_le_bytes(
         bytes.get(offset..offset.checked_add(4)?)?.try_into().ok()?,
+    ))
+}
+
+fn read_u64_at(bytes: &[u8], offset: usize) -> Option<u64> {
+    Some(u64::from_le_bytes(
+        bytes.get(offset..offset.checked_add(8)?)?.try_into().ok()?,
     ))
 }
 

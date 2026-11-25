@@ -8,7 +8,8 @@ use crate::windows_memory_regions::{
     extract_windows_memory_regions, pdb_vad_supported, read_process_range,
 };
 use crate::windows_processes::{
-    WindowsProcessResult, is_windows_xp_x86_layout, scan_windows_processes,
+    WindowsProcessResult, is_windows_xp_x86_layout, scan_windows_active_processes,
+    scan_windows_processes,
 };
 use crate::windows_sessions::extract_windows_sessions;
 use crate::windows_threads::extract_windows_threads;
@@ -78,7 +79,16 @@ pub fn scan_windows_vad_yara(
     overlap: usize,
     timeout_ms: u64,
 ) -> Result<WindowsVadYaraResult> {
-    let processes = scan_windows_processes(image, 100_000)?;
+    let processes = match scan_windows_active_processes(image, pid_filter, 100_000)? {
+        Some(processes)
+            if processes.status != "incomplete"
+                && (processes.selected_layout != Some("PDB-derived AMD64 EPROCESS")
+                    || processes.vad_layout.as_ref().is_some_and(pdb_vad_supported)) =>
+        {
+            processes
+        }
+        Some(_) | None => scan_windows_processes(image, 100_000)?,
+    };
     extract_windows_vad_yara(
         image,
         &processes,

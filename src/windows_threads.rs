@@ -339,8 +339,7 @@ pub(crate) fn format_filetime(filetime: u64) -> String {
     let hour = seconds_of_day / 3600;
     let minute = seconds_of_day % 3600 / 60;
     let second = seconds_of_day % 60;
-    let microseconds = filetime % 10_000_000 / 10;
-    format!("{year:04}-{month:02}-{day:02} {hour:02}:{minute:02}:{second:02}.{microseconds:06} UTC")
+    format!("{year:04}-{month:02}-{day:02} {hour:02}:{minute:02}:{second:02}.000000 UTC")
 }
 
 fn civil_from_days(days_since_unix_epoch: i64) -> (i64, i64, i64) {

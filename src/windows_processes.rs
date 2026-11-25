@@ -4,7 +4,9 @@ use serde::Serialize;
 use std::path::Path;
 
 use crate::image::MemoryImage;
-use crate::windows_symbols::{inspect_windows_symbols, resolve_windows_kernel_pdb};
+use crate::windows_symbols::{
+    inspect_windows_crash_dump_kernel_symbols, inspect_windows_symbols, resolve_windows_kernel_pdb,
+};
 use crate::windows_x86_paging::{
     WindowsX86PagingMode, detect_xp_paging_mode, read_xp_range, translate_xp_address,
 };
@@ -583,6 +585,439 @@ pub fn scan_windows_processes_with_pdb(
     })
 }
 
+/// Enumerate Windows crash-dump processes through the PDB-described active
+/// process list. This matches `PsList` semantics and avoids a full-image
+/// candidate scan for VAD plugins that only need live processes.
+pub fn scan_windows_active_processes(
+    image: &MemoryImage,
+    pid_filter: Option<u64>,
+    max_results: usize,
+) -> Result<Option<WindowsProcessResult>> {
+    let Some(dump) = image
+        .windows_crash_dump_info()
+        .filter(|dump| dump.architecture == "x64")
+    else {
+        return Ok(None);
+    };
+    let Ok(Some(pdb_path)) = resolve_windows_kernel_pdb(image) else {
+        return Ok(None);
+    };
+    let symbols = match inspect_windows_crash_dump_kernel_symbols(image, Some(&pdb_path))? {
+        Some(symbols) => symbols,
+        None => inspect_windows_symbols(image, Some(&pdb_path))?,
+    };
+    let Some(verification) = symbols
+        .verification
+        .filter(|verification| verification.matches_image && verification.machine_type == "Amd64")
+    else {
+        return Ok(None);
+    };
+    let Some(profile) = verification.eprocess_layout.as_ref() else {
+        return Ok(None);
+    };
+    let Some(layout) = make_pdb_eprocess_layout(profile) else {
+        return Ok(None);
+    };
+    let Some(list_head_rva) = verification.ps_active_process_head_rva else {
+        return Ok(None);
+    };
+    let max_results = max_results.clamp(1, 100_000);
+    let directory_table_base = dump.directory_table_base & !0xfff;
+    let (kernel_base, kdbg_diagnostic) = crash_dump_kernel_base(image, &dump);
+    let (processes, active_list_status, active_list_count, active_list_diagnostic, truncated) =
+        if let Some(kernel_base) = kernel_base {
+            walk_crash_dump_active_processes(
+                image,
+                directory_table_base,
+                kernel_base,
+                list_head_rva,
+                &layout,
+                pid_filter,
+                max_results,
+            )
+        } else {
+            (Vec::new(), "incomplete", None, kdbg_diagnostic, false)
+        };
+    let filtered_process_found =
+        pid_filter.is_none_or(|pid| processes.iter().any(|process| process.pid == pid));
+    let status = if active_list_status == "incomplete" || truncated {
+        "incomplete"
+    } else if processes.is_empty() || !filtered_process_found {
+        "not_found_after_completed_checks"
+    } else {
+        "found"
+    };
+    let mut completed_checks = vec![
+        "a matching kernel PDB supplied the _EPROCESS layout",
+        "the dump-header DTB and KDBG kernel base were validated",
+        if active_list_status == "complete" {
+            "complete reciprocal PsActiveProcessHead traversal"
+        } else if active_list_status == "filtered" {
+            "reciprocal PsActiveProcessHead traversal reached the requested PID"
+        } else {
+            "PsActiveProcessHead traversal was incomplete"
+        },
+        "active EPROCESS candidates were read through virtual page tables and field-validated",
+    ];
+    if active_list_status == "filtered" {
+        completed_checks.push("process enumeration stopped after the requested PID was found");
+    }
+    let mut context_evidence = vec![
+        "a matching PDB GUID and original age supplied the EPROCESS type layout",
+        "PID 4 directory table base and KDBG kernel base came from the Windows crash dump header",
+    ];
+    if active_list_status == "filtered" {
+        context_evidence.push("the requested process was linked from PsActiveProcessHead");
+    }
+    let mut limitations = vec![
+        "This path enumerates active processes like Volatility PsList; terminated or unlinked EPROCESS candidates require the full physical scan.",
+        "The direct active-list path currently requires an AMD64 Windows crash dump, a matching kernel PDB, KDBG, and PsActiveProcessHead.",
+        "PID-filtered scans stop after the requested active process is found and do not validate the remainder of the active list.",
+        "A process list is not a complete inventory of stale, terminated, or deliberately unlinked processes.",
+    ];
+    if truncated {
+        limitations.push("The active process result limit was reached.");
+    }
+    Ok(Some(WindowsProcessResult {
+        extractor: "windows_processes",
+        status,
+        strategy: "verified PDB-described PsActiveProcessHead traversal through the crash dump DTB",
+        selected_layout: Some(layout.name),
+        selected_paging_mode: None,
+        symbol_source: Some(pdb_path.display().to_string()),
+        peb_layout: verification.peb_layout.clone(),
+        vad_layout: verification.vad_layout.clone(),
+        kernel_module_layout: verification.kernel_module_layout.clone(),
+        ps_loaded_module_list_rva: verification.ps_loaded_module_list_rva,
+        thread_layout: verification.thread_layout.clone(),
+        handle_layout: verification.handle_layout.clone(),
+        registry_layout: verification.registry_layout.clone(),
+        context_evidence,
+        completed_checks,
+        processes,
+        active_list_status,
+        active_list_count,
+        active_list_diagnostic,
+        page_frame_source: image.page_frame_source(),
+        result_limit: max_results,
+        truncated,
+        limitations,
+    }))
+}
+
+fn crash_dump_kernel_base(
+    image: &MemoryImage,
+    dump: &crate::image::WindowsCrashDumpInfo,
+) -> (Option<u64>, Option<String>) {
+    let dtb = dump.directory_table_base & !0xfff;
+    let kdbg_address = dump.debugger_data_block;
+    let kdbg = match read_virtual_range_windows_x86_64(image, dtb, kdbg_address, 0x340) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            return (
+                None,
+                Some(format!("crash dump KDBG is unreadable: {error:#}")),
+            );
+        }
+    };
+    let kdbg_size = read_u32(&kdbg, 0x14).unwrap_or(0);
+    let Some(kernel_base) = read_u64(&kdbg, 0x18) else {
+        return (None, Some("KDBG has no kernel base field".into()));
+    };
+    if read_u32(&kdbg, 0x10) != Some(u32::from_le_bytes(*b"KDBG"))
+        || !(0x340..=0x1000).contains(&kdbg_size)
+        || !is_kernel_pointer(kernel_base, 8)
+    {
+        return (
+            None,
+            Some("KDBG owner tag, size, or kernel base failed validation".into()),
+        );
+    }
+    (Some(kernel_base), None)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn walk_crash_dump_active_processes(
+    image: &MemoryImage,
+    dtb: u64,
+    kernel_base: u64,
+    list_head_rva: u32,
+    layout: &EprocessLayout,
+    pid_filter: Option<u64>,
+    max_results: usize,
+) -> (
+    Vec<WindowsProcess>,
+    &'static str,
+    Option<usize>,
+    Option<String>,
+    bool,
+) {
+    let Some(head) = kernel_base.checked_add(u64::from(list_head_rva)) else {
+        return (
+            Vec::new(),
+            "incomplete",
+            None,
+            Some("PsActiveProcessHead address overflows".into()),
+            false,
+        );
+    };
+    let head_bytes = match read_virtual_range_windows_x86_64(image, dtb, head, 16) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            return (
+                Vec::new(),
+                "incomplete",
+                None,
+                Some(format!("PsActiveProcessHead is unreadable: {error:#}")),
+                false,
+            );
+        }
+    };
+    let Some(mut current) = read_u64(&head_bytes, 0) else {
+        return (
+            Vec::new(),
+            "incomplete",
+            None,
+            Some("PsActiveProcessHead has no forward link".into()),
+            false,
+        );
+    };
+    let Some(head_blink) = read_u64(&head_bytes, 8) else {
+        return (
+            Vec::new(),
+            "incomplete",
+            None,
+            Some("PsActiveProcessHead has no backward link".into()),
+            false,
+        );
+    };
+    if !is_kernel_pointer(current, 8) || !is_kernel_pointer(head_blink, 8) {
+        return (
+            Vec::new(),
+            "incomplete",
+            None,
+            Some("PsActiveProcessHead links are not valid kernel pointers".into()),
+            false,
+        );
+    }
+    let mut previous = head;
+    let mut visited = std::collections::HashSet::new();
+    let mut processes = Vec::new();
+    let mut truncated = false;
+    while current != head {
+        if !is_kernel_pointer(current, 8) || !visited.insert(current) || visited.len() > 100_000 {
+            return (
+                processes,
+                "incomplete",
+                Some(visited.len()),
+                Some("active process list contains an invalid pointer or cycle".into()),
+                truncated,
+            );
+        }
+        let entry = match read_virtual_range_windows_x86_64(image, dtb, current, 16) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                return (
+                    processes,
+                    "incomplete",
+                    Some(visited.len()),
+                    Some(format!(
+                        "active process list entry is unreadable: {error:#}"
+                    )),
+                    truncated,
+                );
+            }
+        };
+        let Some(next) = read_u64(&entry, 0) else {
+            return (
+                processes,
+                "incomplete",
+                Some(visited.len()),
+                Some("active process list entry has no forward link".into()),
+                truncated,
+            );
+        };
+        let Some(backlink) = read_u64(&entry, 8) else {
+            return (
+                processes,
+                "incomplete",
+                Some(visited.len()),
+                Some("active process list entry has no backward link".into()),
+                truncated,
+            );
+        };
+        if backlink != previous || !is_kernel_pointer(next, 8) {
+            return (
+                processes,
+                "incomplete",
+                Some(visited.len()),
+                Some("active process list has a broken reciprocal link".into()),
+                truncated,
+            );
+        }
+        let Some(process_address) = current.checked_sub(layout.active_links as u64) else {
+            return (
+                processes,
+                "incomplete",
+                Some(visited.len()),
+                Some("active process link underflows its EPROCESS address".into()),
+                truncated,
+            );
+        };
+        let pid_address = match process_address.checked_add(layout.pid as u64) {
+            Some(address) => address,
+            None => {
+                return (
+                    processes,
+                    "incomplete",
+                    Some(visited.len()),
+                    Some("EPROCESS PID address overflows".into()),
+                    truncated,
+                );
+            }
+        };
+        let pid_bytes = match read_virtual_range_windows_x86_64(image, dtb, pid_address, 8) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                return (
+                    processes,
+                    "incomplete",
+                    Some(visited.len()),
+                    Some(format!("EPROCESS PID is unreadable: {error:#}")),
+                    truncated,
+                );
+            }
+        };
+        let pid = read_u64(&pid_bytes, 0).unwrap_or(0);
+        let include_process = pid_filter.is_none_or(|filter| filter == pid || pid == 4);
+        if include_process {
+            let physical_address = match translate_windows_x86_64(image, dtb, process_address) {
+                Ok(Some(address)) => address,
+                Ok(None) => {
+                    return (
+                        processes,
+                        "incomplete",
+                        Some(visited.len()),
+                        Some(format!(
+                            "EPROCESS at 0x{process_address:x} has no physical mapping"
+                        )),
+                        truncated,
+                    );
+                }
+                Err(error) => {
+                    return (
+                        processes,
+                        "incomplete",
+                        Some(visited.len()),
+                        Some(format!("EPROCESS physical translation failed: {error:#}")),
+                        truncated,
+                    );
+                }
+            };
+            let Some(file_offset) = image
+                .physical_to_file_offset(physical_address)
+                .or_else(|| image.page_frame_to_file_offset(physical_address))
+            else {
+                return (
+                    processes,
+                    "incomplete",
+                    Some(visited.len()),
+                    Some(format!(
+                        "EPROCESS physical address 0x{physical_address:x} is unmapped"
+                    )),
+                    truncated,
+                );
+            };
+            let process_bytes = match read_virtual_range_windows_x86_64(
+                image,
+                dtb,
+                process_address,
+                layout.object_size,
+            ) {
+                Ok(bytes) => bytes,
+                Err(error) => {
+                    return (
+                        processes,
+                        "incomplete",
+                        Some(visited.len()),
+                        Some(format!(
+                            "EPROCESS at 0x{process_address:x} is unreadable: {error:#}"
+                        )),
+                        truncated,
+                    );
+                }
+            };
+            let Some(mut process) = parse_eprocess_candidate_with_layout(
+                &process_bytes,
+                0,
+                physical_address,
+                file_offset,
+                layout,
+            ) else {
+                return (
+                    processes,
+                    "incomplete",
+                    Some(visited.len()),
+                    Some(format!(
+                        "active list entry at 0x{process_address:x} failed EPROCESS validation"
+                    )),
+                    truncated,
+                );
+            };
+            if process.pid != pid
+                || process.active_links != [next, backlink]
+                || process_address + layout.active_links as u64 != current
+            {
+                return (
+                    processes,
+                    "incomplete",
+                    Some(visited.len()),
+                    Some(format!(
+                        "EPROCESS at 0x{process_address:x} disagrees with its active-list entry"
+                    )),
+                    truncated,
+                );
+            }
+            process.kernel_virtual_address = Some(process_address);
+            process.physical_candidate_scan_member = Some(false);
+            process.active_list_member = Some(true);
+            if processes.len() >= max_results {
+                truncated = true;
+                return (
+                    processes,
+                    "incomplete",
+                    Some(visited.len()),
+                    Some("active process result limit was reached".into()),
+                    truncated,
+                );
+            }
+            processes.push(process);
+            if let Some(filter) = pid_filter {
+                let has_target = processes.iter().any(|process| process.pid == filter);
+                let has_system = processes.iter().any(|process| process.pid == 4);
+                if has_target && has_system {
+                    return (processes, "filtered", Some(visited.len()), None, false);
+                }
+            }
+        }
+        previous = current;
+        current = next;
+    }
+    if head_blink != previous {
+        return (
+            processes,
+            "incomplete",
+            Some(visited.len()),
+            Some(
+                "forward traversal reached the head, but its backward tail link is inconsistent"
+                    .into(),
+            ),
+            truncated,
+        );
+    }
+    (processes, "complete", Some(visited.len()), None, truncated)
+}
+
 fn validate_pdb_active_process_list(
     image: &MemoryImage,
     candidates: &mut Vec<WindowsProcess>,
@@ -1051,6 +1486,20 @@ fn parse_eprocess_candidate_with_policy(
     allow_empty_name: bool,
     allow_invalid_links: bool,
 ) -> Option<WindowsProcess> {
+    let pid = read_uint(bytes, base + layout.pid, layout.pointer_width)?;
+    let parent_pid = read_uint(bytes, base + layout.parent_pid, layout.pointer_width)?;
+    if pid == 0 || pid > MAX_PID || parent_pid > MAX_PID || pid == parent_pid {
+        return None;
+    }
+
+    let create_time = read_u64(bytes, base + layout.create_time)?;
+    let valid_create_time = (0x0100_0000_0000_0000..0x0300_0000_0000_0000).contains(&create_time);
+    let is_xp_system_without_create_time =
+        layout.pointer_width == 4 && pid == 4 && create_time == 0;
+    if !valid_create_time && !is_xp_system_without_create_time {
+        return None;
+    }
+
     let name_bytes =
         bytes.get(base + layout.image_name..base + layout.image_name + layout.image_name_len)?;
     let name_len = name_bytes
@@ -1068,18 +1517,6 @@ fn parse_eprocess_candidate_with_policy(
         return None;
     }
 
-    let pid = read_uint(bytes, base + layout.pid, layout.pointer_width)?;
-    let parent_pid = read_uint(bytes, base + layout.parent_pid, layout.pointer_width)?;
-    if pid == 0 || pid > MAX_PID || parent_pid > MAX_PID || pid == parent_pid {
-        return None;
-    }
-    let create_time = read_u64(bytes, base + layout.create_time)?;
-    let valid_create_time = (0x0100_0000_0000_0000..0x0300_0000_0000_0000).contains(&create_time);
-    let is_xp_system_without_create_time =
-        layout.pointer_width == 4 && pid == 4 && create_time == 0;
-    if !valid_create_time && !is_xp_system_without_create_time {
-        return None;
-    }
     let flink = read_uint(bytes, base + layout.active_links, layout.pointer_width)?;
     let blink = read_uint(
         bytes,
