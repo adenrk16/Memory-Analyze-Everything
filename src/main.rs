@@ -104,6 +104,7 @@ use mae::macos_process_arguments::scan_macos_process_arguments;
 use mae::macos_process_environment::scan_macos_process_environment;
 use mae::macos_processes::scan_macos_processes;
 use mae::macos_psxview::scan_macos_psxview;
+use mae::macos_routes::scan_macos_routes;
 use mae::macos_sessions::scan_macos_sessions;
 use mae::macos_socket_filters::scan_macos_socket_filters;
 use mae::macos_strings::scan_macos_strings;
@@ -782,6 +783,14 @@ enum Command {
     },
     /// Recover global TCP, UDP, and raw PCB records from a macOS memory image.
     MacosNetwork {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Walk the macOS IPv4 route radix tree.
+    MacosRoutes {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -4715,6 +4724,53 @@ fn main() -> Result<()> {
                         connection.remote_port,
                         connection.state
                     );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosRoutes {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_routes(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                if let Some(source) = report.symbol_source {
+                    println!("Symbols: {source}");
+                }
+                println!(
+                    "Routes: {} (declared {:?})",
+                    report.route_count, report.declared_route_count
+                );
+                println!(
+                    "Destination        Gateway            Interface     Sent      Received  Flags"
+                );
+                for route in report.routes {
+                    println!(
+                        "{:<18} {:<18} {:<13} {:<9} {:<9} 0x{:08x}",
+                        route.destination.as_deref().unwrap_or("?"),
+                        route.gateway.as_deref().unwrap_or("?"),
+                        route.interface.as_deref().unwrap_or("?"),
+                        route
+                            .sent_packets
+                            .map_or_else(|| "?".to_string(), |value| value.to_string()),
+                        route
+                            .received_packets
+                            .map_or_else(|| "?".to_string(), |value| value.to_string()),
+                        route.flags
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

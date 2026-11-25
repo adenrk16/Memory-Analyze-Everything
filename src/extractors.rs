@@ -360,6 +360,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Validated on Mavericks 10.9.3 x64 against Volatility 2 mac_network_conns. It follows kernel PCB lists and hash buckets and does not identify the owning process; stale records and damaged buckets remain possible and are reported incomplete.",
         },
         ExtractorDescriptor {
+            id: "macos_routes",
+            description: "Walk the profile-described macOS IPv4 route radix tree.",
+            state: ExtractorState::Implemented,
+            limitations: "Walks rt_tables[2] and bounded radix_node branches on the initial Mavericks 10.9.3 x64 profile. Reports route keys, gateways, interfaces, flags, packet counts, and raw XNU time fields; IPv6 routes, formatted expiration/delta parity, other releases, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_dmesg",
             description: "Recover the XNU circular kernel message buffer through the exact-banner macOS ISF.",
             state: ExtractorState::Implemented,

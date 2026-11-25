@@ -82,6 +82,8 @@ The macOS Bash history extractor scans bounded writable private regions in activ
 
 `mae macos-lsof <image> [--pid PID]` walks active process descriptor tables and reports recognized vnode paths plus typed socket, pipe, and other file descriptors. Vnode paths follow parent and mount relationships with cycle and length bounds. The initial exact-symbol layout covers Mavericks 10.9.3 x64; other releases and image comparison remain pending.
 
+`mae macos-routes <image>` walks the IPv4 radix tree referenced by `rt_tables[2]` and reports destination keys, gateways, interface names, route flags, packet counters, and raw XNU route-time fields. The initial layout covers Mavericks 10.9.3 x64. IPv6 route tables, Volatility's formatted time/expiration/delta columns, other releases, and image comparison remain pending.
+
 `mae macos-list-files <image>` walks vnode lists from each active mount and reports reachable vnode addresses and parent-derived paths. TAILQs, parent chains, and results are bounded; vnodes outside those lists and image comparison remain pending.
 
 `mae macos-malfind <image> [--pid PID]` resolves vnode-pager backing paths for executable mappings, flags writable-executable and executable mappings without a vnode path, and attempts a 64-byte read through each process's x86_64 page tables. Unreadable ranges remain explicit; an executable mapping without a vnode path is a candidate for review, not confirmed injection. Disassembly and image comparison remain pending.
