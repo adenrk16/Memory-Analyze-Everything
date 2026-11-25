@@ -70,9 +70,11 @@ The macOS Bash history extractor scans bounded writable private regions in activ
 
 `mae macos-tasks <image>` walks the profile-described global task queue and resolves each task's `bsd_info` pointer to process metadata. This gives an independent process view alongside `macos-processes`' `allproc` walk. Queue links are validated and bounded; tasks without BSD process records, other releases, and image comparison remain pending.
 
-`mae macos-psxview <image>` compares process-structure addresses found in `allproc`, the global task queue, and the PID hash table, reports each source's visibility, and flags metadata conflicts. Process-group-hash and session-leader sources are not yet included. One-view entries are leads for review, not proof of concealment.
+`mae macos-psxview <image>` compares process-structure addresses found in `allproc`, the global task queue, the PID hash table, and the process-group hash table, reports each source's visibility, and flags metadata conflicts. Session-leader source and image comparison remain pending. One-view entries are leads for review, not proof of concealment.
 
 `mae macos-pid-hash <image>` walks the ISF-described PID hash buckets and each embedded `proc.p_hash` chain, reporting process addresses, IDs, names, and bucket indexes. Bucket counts, pointers, and chains are bounded; the initial profile path covers Mavericks 10.9.3 x64 and image comparison remains pending.
+
+`mae macos-pgrp-hash <image>` walks process-group hash buckets, each `pgrp` chain, and the member processes linked through `proc.p_pglist`. It reports process and process-group IDs with bucket indexes; counts, pointers, and cycles are bounded. The initial profile path covers Mavericks 10.9.3 x64 and image comparison remains pending.
 
 `mae macos-orphan-threads <image>` classifies non-null thread continuation addresses against validated kernel core text, loaded-kext ranges, and the owning process's `vm_map`; unknown addresses are reported with `UNKNOWN` status. It reuses one process scan for thread, kext, and VM-map enumeration. The initial profile path covers Mavericks 10.9.3 x64; process backing paths, detached threads, and image comparison remain pending.
 

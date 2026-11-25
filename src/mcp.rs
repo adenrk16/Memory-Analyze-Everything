@@ -99,6 +99,7 @@ use crate::macos_memory_regions::scan_macos_memory_regions;
 use crate::macos_mounts::scan_macos_mounts;
 use crate::macos_network::scan_macos_network;
 use crate::macos_orphan_threads::scan_macos_orphan_threads;
+use crate::macos_pgrp_hash::scan_macos_pgrp_hash;
 use crate::macos_pid_hash::scan_macos_pid_hash;
 use crate::macos_process_arguments::scan_macos_process_arguments;
 use crate::macos_process_environment::scan_macos_process_environment;
@@ -1143,12 +1144,17 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_macos_psxview",
-            "Compare active BSD process records from the allproc list, global tasks queue, and PID hash table, showing visibility by source and record metadata conflicts. One-view entries are cross-view review leads, not proof of concealment. Process-group hash, session-leader views, other releases, and image comparison remain pending.",
+            "Compare active BSD process records from the allproc list, global tasks queue, PID hash table, and process-group hash table, showing visibility by source and record metadata conflicts. One-view entries are cross-view review leads, not proof of concealment. Session-leader views, other releases, and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_pid_hash",
             "Walk every ISF-described pidhashtbl bucket and proc.p_hash chain, reporting process addresses, PIDs, names, and bucket indexes with cycle and list bounds. The initial profile path supports Mavericks 10.9.3 x64; other releases and image comparison remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_pgrp_hash",
+            "Walk the ISF-described process-group hash buckets, pgrp hash chains, and each group's linked proc members. Reports process IDs, process-group IDs, names, and bucket indexes with cycle and count bounds. The initial Mavericks 10.9.3 x64 profile is supported; other releases and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -3616,6 +3622,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_pid_hash(&image, max_results, None)?)?
+        }
+        "mae_macos_pgrp_hash" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_pgrp_hash(&image, max_results, None)?)?
         }
         "mae_macos_orphan_threads" => {
             let path = required_str(&args, "path")?;

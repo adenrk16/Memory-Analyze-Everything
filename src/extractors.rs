@@ -229,15 +229,21 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "macos_psxview",
-            description: "Compare active macOS process visibility across allproc and the task queue.",
+            description: "Compare active macOS process visibility across allproc and kernel hash/list views.",
             state: ExtractorState::Implemented,
-            limitations: "Cross-checks process-structure addresses from allproc, the global tasks queue, and the PID hash table. Process-group-hash, session-leader sources, other releases, and image comparison remain pending; discrepancies are review leads rather than proof of concealment.",
+            limitations: "Cross-checks process-structure addresses from allproc, the global tasks queue, the PID hash table, and the process-group hash table. Session-leader sources, other releases, and image comparison remain pending; discrepancies are review leads rather than proof of concealment.",
         },
         ExtractorDescriptor {
             id: "macos_pid_hash",
             description: "Walk the profile-described macOS PID hash table.",
             state: ExtractorState::Implemented,
             limitations: "Walks pidhashtbl buckets and proc.p_hash chains with bounded counts, pointer validation, and cycle checks. The initial profile path covers Mavericks 10.9.3 x64; additional releases, image comparison, and historical exited processes remain pending.",
+        },
+        ExtractorDescriptor {
+            id: "macos_pgrp_hash",
+            description: "Walk the profile-described macOS process-group hash table.",
+            state: ExtractorState::Implemented,
+            limitations: "Walks pgrphashtbl buckets, pgrp hash chains, and linked proc members with count, pointer, and cycle bounds. Reports process-group IDs and process metadata. The initial profile path covers Mavericks 10.9.3 x64; other releases and image comparison remain pending.",
         },
         ExtractorDescriptor {
             id: "macos_lsof",

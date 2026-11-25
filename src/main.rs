@@ -97,6 +97,7 @@ use mae::macos_memory_regions::scan_macos_memory_regions;
 use mae::macos_mounts::scan_macos_mounts;
 use mae::macos_network::scan_macos_network;
 use mae::macos_orphan_threads::scan_macos_orphan_threads;
+use mae::macos_pgrp_hash::scan_macos_pgrp_hash;
 use mae::macos_pid_hash::scan_macos_pid_hash;
 use mae::macos_process_arguments::scan_macos_process_arguments;
 use mae::macos_process_environment::scan_macos_process_environment;
@@ -547,6 +548,14 @@ enum Command {
     },
     /// Walk the macOS PID hash table.
     MacosPidHash {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Walk the macOS process-group hash table.
+    MacosPgrpHash {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -3708,19 +3717,21 @@ fn main() -> Result<()> {
                 println!("allproc records: {}", report.allproc_count);
                 println!("task-list records: {}", report.task_view_count);
                 println!("PID hash records: {}", report.pid_hash_count);
+                println!("Process-group hash records: {}", report.pgrp_hash_count);
                 println!("Discrepancies: {}", report.discrepancy_count);
                 println!(
-                    "Address           PID      Process          allproc tasks pid-hash metadata-conflict"
+                    "Address           PID      Process          allproc tasks pid-hash pgrp-hash metadata-conflict"
                 );
                 for process in report.processes {
                     println!(
-                        "0x{:016x} {:<8} {:<16} {:<7} {:<5} {:<8} {}",
+                        "0x{:016x} {:<8} {:<16} {:<7} {:<5} {:<8} {:<9} {}",
                         process.process_address,
                         process.process_id,
                         process.process_name,
                         process.in_allproc,
                         process.in_tasks,
                         process.in_pid_hash,
+                        process.in_pgrp_hash,
                         process.metadata_conflict
                     );
                 }
@@ -3757,6 +3768,45 @@ fn main() -> Result<()> {
                         "0x{:016x} {:<8} {:<16} {}",
                         process.process_address,
                         process.process_id,
+                        process.process_name,
+                        process.bucket_index
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosPgrpHash {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_pgrp_hash(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                if let Some(source) = report.symbol_source {
+                    println!("Symbols: {source}");
+                }
+                println!("Process-group buckets: {}", report.bucket_count);
+                println!("Groups: {}", report.group_count);
+                println!("Processes: {}", report.process_count);
+                println!("Address           PID      PGID     Process          Bucket");
+                for process in report.processes {
+                    println!(
+                        "0x{:016x} {:<8} {:<8} {:<16} {}",
+                        process.process_address,
+                        process.process_id,
+                        process.process_group_id,
                         process.process_name,
                         process.bucket_index
                     );
