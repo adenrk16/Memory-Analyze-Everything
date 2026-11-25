@@ -876,6 +876,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Currently requires an identity-matched AMD64 kernel PDB describing PoolBigPageTable, PoolBigPageTableSize, and _POOL_TRACKER_BIG_PAGES, plus validated PID 4 page tables. The table is capped at one million entries and 64 MiB; x86 layouts and image comparison are pending. Entries can be freed or stale.",
         },
         ExtractorDescriptor {
+            id: "windows_bioskbd",
+            description: "Read queued BIOS keyboard events from the physical BIOS Data Area.",
+            state: ExtractorState::Implemented,
+            limitations: "Reads the bounded legacy BIOS Data Area keyboard ring buffer from physical address 0x417, validating head/tail pointers and reporting ASCII/scan codes. It does not recover consumed Windows input and is generally unavailable on UEFI-only systems; image comparison is pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_ob_header_cookie",
             description: "Read nt!ObHeaderCookie using an image-matched Windows kernel PDB.",
             state: ExtractorState::Implemented,

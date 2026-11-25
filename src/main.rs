@@ -102,6 +102,7 @@ use mae::windows_amcache::scan_windows_amcache;
 use mae::windows_atoms::scan_windows_atoms;
 use mae::windows_auditpol::scan_windows_auditpol;
 use mae::windows_bigpools::scan_windows_bigpools;
+use mae::windows_bioskbd::scan_windows_bios_keyboard;
 use mae::windows_cachedump::scan_windows_cachedump;
 use mae::windows_callbacks::scan_windows_callbacks;
 use mae::windows_certificates::scan_windows_certificates;
@@ -1632,6 +1633,12 @@ enum Command {
         include_free: bool,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover queued BIOS keyboard ring-buffer events from physical memory.
+    WindowsBiosKbd {
+        image: PathBuf,
         #[arg(long)]
         json: bool,
     },
@@ -8097,6 +8104,32 @@ fn main() -> Result<()> {
                 }
                 if let Some(base) = report.kernel_base {
                     println!("Kernel base: 0x{base:016x}");
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsBiosKbd { image, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_bios_keyboard(&image)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("BDA address: 0x{:x}", report.physical_state_address);
+                println!(
+                    "Shift flags: {:02x} {:02x} {:02x}",
+                    report.shift_flags[0], report.shift_flags[1], report.shift_flags[2]
+                );
+                for key in &report.keys {
+                    println!(
+                        "{} (0x{:02x}) scan=0x{:02x} physical=0x{:x}",
+                        key.character, key.ascii_code, key.scan_code, key.physical_address
+                    );
                 }
                 for diagnostic in report.diagnostics {
                     println!("Diagnostic: {diagnostic}");

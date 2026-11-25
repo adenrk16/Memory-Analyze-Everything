@@ -103,6 +103,7 @@ use crate::windows_amcache::scan_windows_amcache;
 use crate::windows_atoms::scan_windows_atoms;
 use crate::windows_auditpol::scan_windows_auditpol;
 use crate::windows_bigpools::scan_windows_bigpools;
+use crate::windows_bioskbd::scan_windows_bios_keyboard;
 use crate::windows_cachedump::scan_windows_cachedump;
 use crate::windows_callbacks::scan_windows_callbacks;
 use crate::windows_certificates::scan_windows_certificates;
@@ -624,6 +625,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_bigpools",
             "Enumerate Windows big-page pool allocations from PoolBigPageTable using an image-matched AMD64 PDB and PID 4 page tables. Returns allocation address, four-byte tag, pool type when described, allocation size, free/allocated status, and table bounds. Optionally filter by comma-separated tags or include freed entries. Counts are capped at one million entries and 64 MiB of table data.",
             json!({"type":"object","properties":{"path":{"type":"string"},"tags":{"type":"array","items":{"type":"string","minLength":4,"maxLength":4},"description":"Optional four-byte pool tags"},"include_free":{"type":"boolean","default":false},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_bioskbd",
+            "Read queued keyboard events from the legacy physical BIOS Data Area. Returns the captured shift flags, ASCII values, scan codes, and physical addresses after validating BIOS ring-buffer pointers. This does not recover consumed Windows input and the buffer may be absent on UEFI systems.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a physical memory image"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_ob_header_cookie",
@@ -2073,6 +2079,11 @@ fn call_tool(params: &Value) -> Result<Value> {
                 include_free,
                 max_results,
             )?)?
+        }
+        "mae_windows_bioskbd" => {
+            let path = required_str(&args, "path")?;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_bios_keyboard(&image)?)?
         }
         "mae_windows_ob_header_cookie" => {
             let path = required_str(&args, "path")?;

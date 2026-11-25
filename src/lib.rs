@@ -97,6 +97,7 @@ pub mod windows_amcache;
 pub mod windows_atoms;
 pub mod windows_auditpol;
 pub mod windows_bigpools;
+pub mod windows_bioskbd;
 pub mod windows_cachedump;
 pub mod windows_callbacks;
 pub mod windows_certificates;
@@ -305,6 +306,7 @@ pub use windows_auditpol::{
 pub use windows_bigpools::{
     WindowsBigPoolEntry, WindowsBigPoolsResult, extract_windows_bigpools, scan_windows_bigpools,
 };
+pub use windows_bioskbd::{WindowsBiosKey, WindowsBiosKeyboardResult, scan_windows_bios_keyboard};
 pub use windows_cachedump::{
     WindowsCachedCredential, WindowsCachedumpResult, scan_windows_cachedump,
 };

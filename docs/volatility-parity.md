@@ -232,7 +232,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | Volatility 2 command class | MAE status | MAE path |
 |---|---|---|
 | `bigpagepools.BigPools` | Missing | `—` |
-| `bioskbd.BiosKbd` | Missing | `—` |
+| `bioskbd.BiosKbd` | Partial (reads queued BIOS keyboard ring entries from physical address 0x417 and returns ASCII/scan codes; consumed input and image comparison remain pending) | `windows-bioskbd` |
 | `cmdline.Cmdline` | Partial | `windows-command-lines` |
 | `connections.Connections` | Partial | `windows-network` |
 | `connscan.ConnScan` | Partial | `windows-network` |
