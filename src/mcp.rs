@@ -112,6 +112,7 @@ use crate::windows_command_lines::scan_windows_command_lines;
 use crate::windows_consoles::scan_windows_consoles;
 use crate::windows_debugregisters::scan_windows_debugregisters;
 use crate::windows_device_tree::scan_windows_device_tree;
+use crate::windows_dlldump::scan_windows_dlldump;
 use crate::windows_driver_irp::scan_windows_driver_irp;
 use crate::windows_driver_module::scan_windows_driver_modules;
 use crate::windows_driver_objects::scan_windows_driver_objects;
@@ -447,6 +448,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_modules",
             "Enumerate user-mode modules from Windows 7/XP fixed PEB loader layouts or an AMD64 layout derived from the matching kernel PDB. Returns module bases, sizes, names, and per-process list validation details; it does not report kernel drivers or manually mapped/unlinked modules.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_dlldump",
+            "Discover loader-listed Windows DLLs and reconstruct selected modules from AMD64 process memory. Optional PID, exact module base, and regex filters are supported. Output is memory-layout PE reconstruction with zero-filled missing pages and manifests; the new output directory must not exist. x86, manually mapped modules, and disk-identical reconstruction are not supported.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0},"base":{"type":"string","description":"Optional decimal or 0x-prefixed module base"},"regex":{"type":"string","description":"Optional regex applied to module name and path"},"ignore_case":{"type":"boolean","default":false},"output_directory":{"type":"string","description":"New output directory; it must not already exist"},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":1000}},"required":["path","output_directory"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_kernel_modules",
@@ -1688,6 +1694,36 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_modules(&image, pid, max_results)?)?
+        }
+        "mae_dlldump" => {
+            let path = required_str(&args, "path")?;
+            let pid = args.get("pid").and_then(Value::as_u64);
+            let base = args
+                .get("base")
+                .and_then(Value::as_str)
+                .map(parse_address)
+                .transpose()?;
+            let regex = args.get("regex").and_then(Value::as_str);
+            let ignore_case = args
+                .get("ignore_case")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let output_directory = required_str(&args, "output_directory")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 10_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_dlldump(
+                &image,
+                pid,
+                base,
+                regex,
+                ignore_case,
+                output_directory,
+                max_results,
+            )?)?
         }
         "mae_windows_kernel_modules" => {
             let path = required_str(&args, "path")?;

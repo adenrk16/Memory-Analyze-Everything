@@ -237,7 +237,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `connections.Connections` | Partial | `windows-network` |
 | `connscan.ConnScan` | Partial | `windows-network` |
 | `crashinfo.CrashInfo` | Partial (Windows crash-dump version, architecture, dump type, DTB, and KDBG metadata; bugcheck and timestamp fields pending) | `inspect` |
-| `dlldump.DLLDump` | Missing | `—` |
+| `dlldump.DLLDump` | Partial (discovers loader-listed DLLs and reconstructs in-memory PEs for supported AMD64 processes; x86, manually mapped/unlinked DLLs, and disk-image comparison pending) | `dlldump` |
 | `drivermodule.drivermodule` | Partial (associates supported Driver object candidates with linked kernel-module ranges by DriverStart; pool candidates can be stale, broader layouts and image comparison remain pending) | `windows-driver-module` |
 | `dumpcerts.DumpCerts` | Missing | `—` |
 | `dumpfiles.DumpFiles` | Missing | `—` |

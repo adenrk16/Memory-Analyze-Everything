@@ -111,6 +111,7 @@ use mae::windows_command_lines::scan_windows_command_lines;
 use mae::windows_consoles::scan_windows_consoles;
 use mae::windows_debugregisters::scan_windows_debugregisters;
 use mae::windows_device_tree::scan_windows_device_tree;
+use mae::windows_dlldump::scan_windows_dlldump;
 use mae::windows_driver_irp::scan_windows_driver_irp;
 use mae::windows_driver_module::scan_windows_driver_modules;
 use mae::windows_driver_objects::scan_windows_driver_objects;
@@ -1315,6 +1316,26 @@ enum Command {
         #[arg(long)]
         pid: Option<u64>,
         #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Dump loader-listed Windows DLLs from supported AMD64 process memory.
+    #[command(name = "dlldump")]
+    WindowsDllDump {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
+        /// Decimal or 0x-prefixed hexadecimal module base.
+        #[arg(long)]
+        base: Option<String>,
+        #[arg(short = 'r', long)]
+        regex: Option<String>,
+        #[arg(short = 'i', long)]
+        ignore_case: bool,
+        #[arg(long)]
+        output_directory: PathBuf,
+        #[arg(long, default_value_t = 1000)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -6499,6 +6520,64 @@ fn main() -> Result<()> {
                     }
                 }
                 for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsDllDump {
+            image,
+            pid,
+            base,
+            regex,
+            ignore_case,
+            output_directory,
+            max_results,
+            json,
+        } => {
+            let base = base.as_deref().map(parse_file_offset).transpose()?;
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_dlldump(
+                &image,
+                pid,
+                base,
+                regex.as_deref(),
+                ignore_case,
+                output_directory,
+                max_results,
+            )?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                println!(
+                    "Modules discovered: {}; selected: {}; dumped: {}",
+                    report.modules_discovered, report.modules_selected, report.dumped_count
+                );
+                println!("Output directory: {}", report.output_directory.display());
+                for entry in &report.entries {
+                    println!(
+                        "PID {} {} base=0x{:016x} size=0x{:x} {}{}",
+                        entry.pid,
+                        entry.module_name,
+                        entry.module_base,
+                        entry.module_size,
+                        entry.status,
+                        entry.dump.as_ref().map_or_else(String::new, |dump| format!(
+                            " -> {}",
+                            dump.output_file.display()
+                        ))
+                    );
+                    if let Some(diagnostic) = &entry.diagnostic {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in &report.limitations {
                     println!("Limitation: {limitation}");
                 }
             }
