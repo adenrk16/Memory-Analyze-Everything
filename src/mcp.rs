@@ -103,6 +103,7 @@ use crate::vmcore_info::{scan_qemu_info, scan_vbox_info};
 use crate::vmscan::scan_vmscan;
 use crate::vmware_info::scan_vmware_info;
 use crate::windows_amcache::scan_windows_amcache;
+use crate::windows_api_hooks::scan_windows_api_hooks;
 use crate::windows_atoms::scan_windows_atoms;
 use crate::windows_auditpol::scan_windows_auditpol;
 use crate::windows_bigpools::scan_windows_bigpools;
@@ -409,6 +410,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_windows_iat",
             "Enumerate import functions from each supported Windows process's main executable. Returns the expected library, bound flag, function or ordinal, IAT slot address, and current resolved target; the target is useful for hook triage but is not independently classified.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_api_hooks",
+            "Compare main executable IAT targets with supported Windows process module ranges. Returns the target address/module and whether it falls inside the named import library. Outside-library targets are review leads because forwarded exports can resolve in other DLLs; this does not prove a hook.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -1669,6 +1675,17 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_iat(&image, pid, max_results)?)?
+        }
+        "mae_windows_api_hooks" => {
+            let path = required_str(&args, "path")?;
+            let pid = args.get("pid").and_then(Value::as_u64);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_api_hooks(&image, pid, max_results)?)?
         }
         "mae_windows_impscan" => {
             let path = required_str(&args, "path")?;
@@ -4175,7 +4192,8 @@ mod tests {
         assert!(names.contains(&"mae_windows_shellbags"));
         assert!(names.contains(&"mae_windows_iehistory"));
         assert!(names.contains(&"mae_windows_impscan"));
-        assert_eq!(names.len(), 75);
+        assert!(names.contains(&"mae_windows_api_hooks"));
+        assert_eq!(names.len(), 76);
         assert!(names.contains(&"mae_macos_network"));
         assert!(names.contains(&"mae_macos_version"));
         assert!(names.contains(&"mae_macos_machine_info"));

@@ -276,7 +276,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `kdbgscan.KDBGScan` | Partial (AMD64 bounded physical candidate scan with PID 4 mapping checks; XP SP3 x86 active KDBG recovery through the validated KPCR.KdVersionBlock chain; exhaustive XP scanning, other x86 builds, encoded Windows 8+ KdCopyDataBlock discovery, profile suggestions, and image comparison pending) | `windows-kdbgscan` |
 | `kpcrscan.KPCRScan` | Partial (active AMD64 processors via `KiProcessorBlock`, with PDB-described KPCR version/descriptor pointers and PRCB processor/thread pointers; no physical scan for orphaned KPCRs, x86 layouts, or image comparison) | `windows-kpcrs` |
 | `machoinfo.MachOInfo` | Partial (detects little-endian 32-bit/64-bit Mach-O headers and reports segment file/memory ranges; image comparison pending) | `machoinfo` |
-| `malware/apihooks.ApiHooks` | Missing | `—` |
+| `malware/apihooks.ApiHooks` | Partial (main-image IAT targets compared with recovered user-mode module ranges; forwarded exports and incomplete loader lists require review; DLL IATs, export-table/inline/Winsock/kernel hooks, other layouts, and image comparison pending) | `apihooks; windows-api-hooks` |
 | `malware/callbacks.Callbacks` | Partial (AMD64 matching-PDB process/thread/image, bugcheck and registry callbacks plus bounded filesystem/shutdown/debug-print/PnP pool scans; `DbgkLkmdRegisterCallback`, x86, and image comparison pending; pool candidates may be stale) | `callbacks; windows-callbacks` |
 | `malware/cmdhistory.CmdScan` | Partial | `windows-cmdscan` |
 | `malware/cmdhistory.Consoles` | Partial | `windows-consoles` |

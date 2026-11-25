@@ -6,6 +6,8 @@
 
 `mae isf-info <profile.json.xz>` reports ISF metadata and counts of symbols, user types, base types, and enums. It accepts plain JSON and XZ-compressed JSON profiles up to 512 MiB uncompressed. The MCP equivalent is `mae_isf_info` with a `path` argument. This inventories a profile; it does not verify compatibility with a memory image.
 
+`mae apihooks <image> [--pid PID]` compares each supported process main executable's IAT target with recovered user-mode module address ranges. It reports the named import, IAT slot, resolved target, target module when attributed, and whether the target lies inside the named import library. An outside-library result is a review lead: forwarded exports can resolve into a different DLL. This initial slice does not inspect DLL IATs, export tables, inline/Winsock/kernel hooks, or image comparisons. The MCP equivalent is `mae_windows_api_hooks`.
+
 `mae macos-version <image>` scans mapped image bytes for printable Darwin kernel version banners and reports file offsets and physical addresses when available. It does not require symbols or page tables. Repeated banners can be copied or stale data; the extractor does not establish which banner belongs to the active kernel.
 
 `mae macos-machine-info <image>` reads XNU's profile-described `machine_info` record and reports kernel major/minor version, RAM bytes, and maximum, physical, and logical CPU counts. It requires an exact-banner macOS ISF and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; broader releases and image comparison remain pending.

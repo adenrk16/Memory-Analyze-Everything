@@ -102,6 +102,7 @@ use mae::vmcore_info::{scan_qemu_info, scan_vbox_info};
 use mae::vmscan::scan_vmscan;
 use mae::vmware_info::scan_vmware_info;
 use mae::windows_amcache::scan_windows_amcache;
+use mae::windows_api_hooks::scan_windows_api_hooks;
 use mae::windows_atoms::scan_windows_atoms;
 use mae::windows_auditpol::scan_windows_auditpol;
 use mae::windows_bigpools::scan_windows_bigpools;
@@ -1186,6 +1187,17 @@ enum Command {
     },
     /// Enumerate main-executable import address tables in Windows processes.
     WindowsIat {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Compare process main-image IAT targets with loaded user-mode module ranges.
+    #[command(alias = "apihooks")]
+    WindowsApiHooks {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u64>,
@@ -6221,6 +6233,43 @@ fn main() -> Result<()> {
                 }
                 for diagnostic in report.diagnostics {
                     println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsApiHooks {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_api_hooks(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("IAT scan: {}", report.iat_scan_status);
+                println!("Module scan: {}", report.module_scan_status);
+                println!("Imports checked: {}", report.imports_checked);
+                println!(
+                    "PID      Process          Library                 Function                         Target             Module             Classification"
+                );
+                for finding in &report.findings {
+                    println!(
+                        "{:<8} {:<16} {:<23} {:<32} {:<18} {:<18} {}",
+                        finding.pid,
+                        finding.process_name,
+                        finding.library,
+                        finding.function,
+                        finding
+                            .resolved_address
+                            .map_or_else(|| "-".into(), |address| format!("0x{address:016x}")),
+                        finding.resolved_module.as_deref().unwrap_or("-"),
+                        finding.classification
+                    );
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

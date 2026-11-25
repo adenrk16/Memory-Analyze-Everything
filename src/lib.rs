@@ -97,6 +97,7 @@ pub mod vmcore_info;
 pub mod vmscan;
 pub mod vmware_info;
 pub mod windows_amcache;
+pub mod windows_api_hooks;
 pub mod windows_atoms;
 pub mod windows_auditpol;
 pub mod windows_bigpools;

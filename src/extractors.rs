@@ -1002,6 +1002,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Parses process main-image import descriptors and reports IAT slot and current target. It does not parse imports from separately loaded DLLs or resolve expected targets against export tables; supports Windows 7/PDB AMD64 and XP SP2/SP3 x86, with image comparison pending.",
         },
         ExtractorDescriptor {
+            id: "windows_api_hooks",
+            description: "Compare main-image Windows IAT targets with recovered user-mode module ranges for hook triage.",
+            state: ExtractorState::Implemented,
+            limitations: "Checks main executable IAT entries only; DLL IATs, export-table, inline, Winsock, and kernel hooks are pending. Outside-library targets are review leads because forwarded exports may resolve in other modules. Module attribution relies on supported PEB loader lists; image comparison is pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_impscan",
             description: "Disassemble executable main-image sections and locate indirect calls or jumps referencing parsed IAT slots.",
             state: ExtractorState::Implemented,
