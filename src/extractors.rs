@@ -252,6 +252,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses Mavericks 10.9.3 x64 class offsets from the Volatility profile because these class definitions are absent from the local ISF. OSKext versions are raw packed values; other releases and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "macos_notifiers",
+            description: "Inspect registered IOKit notification callbacks and classify their handler addresses.",
+            state: ExtractorState::Implemented,
+            limitations: "Walks the gNotifications dictionary using class offsets from the Volatility 2 Mavericks 10.9.3 x64 profile; reports notification keys, service matches, callback addresses, and symbol/kext attribution. Other releases and image comparison remain pending; unknown callbacks alone do not prove hooks.",
+        },
+        ExtractorDescriptor {
             id: "macos_gkextmap",
             description: "Walk XNU's dedicated kext VM map and correlate mapped ranges with linked kernel modules.",
             state: ExtractorState::Implemented,

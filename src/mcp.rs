@@ -122,6 +122,7 @@ use crate::macos_moddump::dump_macos_modules;
 use crate::macos_mounts::scan_macos_mounts;
 use crate::macos_network::scan_macos_network;
 use crate::macos_notes::dump_macos_notes;
+use crate::macos_notifiers::scan_macos_notifiers;
 use crate::macos_orphan_threads::scan_macos_orphan_threads;
 use crate::macos_pgrp_hash::scan_macos_pgrp_hash;
 use crate::macos_pid_hash::scan_macos_pid_hash;
@@ -1206,6 +1207,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_macos_lsmod_iokit",
             "Walk XNU's loaded-kext OSArray and report OSKext addresses, kmod_info links, packed versions, and paths. The current class offsets are for Mavericks 10.9.3 x64; the version is returned raw, and other releases and image comparison remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":16384,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_notifiers",
+            "Walk the Mavericks 10.9.3 x64 gNotifications dictionary and return IOKit notification keys, matching service strings, callbacks, and exact kernel symbol or loaded-kext attribution. UNKNOWN callbacks are not proof of hooking; other releases and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":16384,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -4060,6 +4066,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 16_384) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_lsmod_iokit(&image, max_results, None)?)?
+        }
+        "mae_macos_notifiers" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 16_384) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_notifiers(&image, max_results, None)?)?
         }
         "mae_macos_gkextmap" => {
             let path = required_str(&args, "path")?;

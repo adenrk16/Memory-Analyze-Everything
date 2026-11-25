@@ -119,6 +119,7 @@ use mae::macos_moddump::dump_macos_modules;
 use mae::macos_mounts::scan_macos_mounts;
 use mae::macos_network::scan_macos_network;
 use mae::macos_notes::dump_macos_notes;
+use mae::macos_notifiers::scan_macos_notifiers;
 use mae::macos_orphan_threads::scan_macos_orphan_threads;
 use mae::macos_pgrp_hash::scan_macos_pgrp_hash;
 use mae::macos_pid_hash::scan_macos_pid_hash;
@@ -543,6 +544,14 @@ enum Command {
     },
     /// List kernel extensions through XNU's loaded-kext OSArray.
     MacosLsmodIokit {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect registered IOKit service notification callbacks.
+    MacosNotifiers {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -4228,6 +4237,39 @@ fn main() -> Result<()> {
                             .unwrap_or_else(|| "unavailable".into()),
                         module.version_raw,
                         module.path.as_deref().unwrap_or("<path unavailable>")
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosNotifiers {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_notifiers(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Notifications: {}", report.notifiers.len());
+                for row in report.notifiers {
+                    println!(
+                        "{} handler=0x{:016x} {} {} matches=[{}]",
+                        row.notification,
+                        row.handler_address,
+                        row.status,
+                        row.handler_symbol
+                            .as_deref()
+                            .or(row.module.as_deref())
+                            .unwrap_or("unknown"),
+                        row.matches.join(",")
                     );
                 }
                 for diagnostic in report.diagnostics {

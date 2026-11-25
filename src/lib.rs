@@ -115,6 +115,7 @@ pub mod macos_moddump;
 pub mod macos_mounts;
 pub mod macos_network;
 pub mod macos_notes;
+pub mod macos_notifiers;
 pub mod macos_orphan_threads;
 pub mod macos_pgrp_hash;
 pub mod macos_pid_hash;
@@ -379,6 +380,7 @@ pub use macos_malfind::{
     MacosMalfindCandidate, MacosMalfindProcess, MacosMalfindResult, scan_macos_malfind,
 };
 pub use macos_mounts::{MacosMount, MacosMountsResult, scan_macos_mounts};
+pub use macos_notifiers::{MacosNotifier, MacosNotifiersResult, scan_macos_notifiers};
 pub use macos_process_arguments::{
     MacosProcessArguments, MacosProcessArgumentsResult, scan_macos_process_arguments,
 };

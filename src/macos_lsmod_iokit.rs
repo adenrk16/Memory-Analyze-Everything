@@ -102,7 +102,7 @@ pub fn scan_macos_lsmod_iokit(
     }
     let mut modules = Vec::new();
     let mut diagnostics = Vec::new();
-    let mut truncated = process_scan.truncated || count > max_results;
+    let truncated = process_scan.truncated || count > max_results;
     for index in 0..count.min(max_results) {
         let Some(slot) = elements.checked_add((index * 8) as u64) else {
             diagnostics.push("OSArray element address overflow".into());

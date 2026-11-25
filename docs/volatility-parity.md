@@ -483,7 +483,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/netconns.mac_network_conns` | Partial | `macos-network` |
 | `mac/netstat.mac_netstat` | Partial | `macos-network` |
 | `mac/notesapp.mac_notesapp` | Partial (bounded HTML records from writable private Notes process mappings; create-only exports; backing paths and image comparison pending) | `macos-notes` |
-| `mac/notifiers.mac_notifiers` | Missing | `—` |
+| `mac/notifiers.mac_notifiers` | Partial (walks the Mavericks 10.9.3 x64 `gNotifications` dictionary and reports notification keys, service matches, handler addresses, and symbol/kext attribution; other releases and image comparison pending) | `macos-notifiers` |
 | `mac/orphan_threads.mac_orphan_threads` | Partial (continuations classified against kernel core text, loaded-kext ranges, and owning process vm_map; backing paths, detached threads, and image comparison pending) | `macos-orphan-threads` |
 | `mac/pgrp_hash_table.mac_pgrp_hash_table` | Partial (ISF-described pgrphashtbl, pgrp chains, and proc membership lists; other releases and image comparison pending) | `macos-pgrp-hash` |
 | `mac/session_hash_table.mac_list_sessions` | Partial (ISF-described sesshashtbl chains and session leaders; other releases and image comparison pending) | `macos-sessions` |
