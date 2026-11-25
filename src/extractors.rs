@@ -540,6 +540,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses nested ETHREAD/KTHREAD offsets from a matching AMD64 PDB; fixed layouts and module/symbol attribution are not included. Suspended threads are triage leads, not proof of malicious activity. Image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
+            id: "windows_orphan_kernel_threads",
+            description: "Find kernel thread pool candidates whose starts are outside loaded modules.",
+            state: ExtractorState::Implemented,
+            limitations: "Windows 7 SP1 x64 and XP SP3 x86 pool scans only. Requires an active owner process whose PID is 4 or whose parent is PID 4, skips candidates with a nonzero exit time, and checks start addresses against loaded module ranges. Matching PDB pool scans, inactive owners, exact thread state, and symbol attribution are pending; pool candidates can be stale or freed. Image comparison with Volatility is pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_debugregisters",
             description: "Inspect AMD64 thread debug registers and their file-backed VAD mappings.",
             state: ExtractorState::Implemented,

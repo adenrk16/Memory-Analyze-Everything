@@ -93,6 +93,7 @@ pub mod windows_mftscan;
 pub mod windows_modules;
 pub mod windows_mutants;
 pub mod windows_network;
+pub mod windows_orphan_kernel_threads;
 pub mod windows_peb_masquerade;
 pub mod windows_pedump;
 pub mod windows_privileges;

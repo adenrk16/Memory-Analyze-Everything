@@ -99,6 +99,7 @@ use crate::windows_mftscan::scan_windows_mft_with_options;
 use crate::windows_modules::scan_windows_modules;
 use crate::windows_mutants::scan_windows_mutants;
 use crate::windows_network::scan_windows_network;
+use crate::windows_orphan_kernel_threads::scan_windows_orphan_kernel_threads;
 use crate::windows_peb_masquerade::scan_windows_peb_masquerade;
 use crate::windows_pedump::scan_windows_pe_dump;
 use crate::windows_privileges::scan_windows_privileges;
@@ -389,6 +390,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_windows_suspended_threads",
             "Find Windows threads with a nonzero SuspendCount whose KTHREAD State is not Terminated, using nested _ETHREAD/_KTHREAD offsets from a matching AMD64 PDB. Returns process/thread IDs and start addresses. Module and symbol attribution is not included; a suspended thread is a triage lead, not proof of malware.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_orphan_kernel_threads",
+            "Scan Windows 7 SP1 x64 or XP SP3 x86 protected Thre-tag thread pool candidates, keep non-terminated threads owned by PID 4 or a recovered child process, then report kernel start addresses outside loaded module ranges. Pool records may be stale; matching PDB layouts and symbol attribution are pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -1386,6 +1392,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_suspended_threads(&image, max_results)?)?
+        }
+        "mae_windows_orphan_kernel_threads" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(5000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_orphan_kernel_threads(&image, max_results)?)?
         }
         "mae_windows_debugregisters" => {
             let path = required_str(&args, "path")?;

@@ -98,6 +98,7 @@ use mae::windows_mftscan::scan_windows_mft_with_options;
 use mae::windows_modules::scan_windows_modules;
 use mae::windows_mutants::scan_windows_mutants;
 use mae::windows_network::scan_windows_network;
+use mae::windows_orphan_kernel_threads::scan_windows_orphan_kernel_threads;
 use mae::windows_peb_masquerade::scan_windows_peb_masquerade;
 use mae::windows_pedump::scan_windows_pe_dump;
 use mae::windows_privileges::scan_windows_privileges;
@@ -1013,6 +1014,14 @@ enum Command {
     },
     /// List suspended non-terminated threads using matching AMD64 PDB layouts.
     WindowsSuspendedThreads {
+        image: PathBuf,
+        #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Find pool-scanned kernel threads whose starts do not map to loaded modules.
+    WindowsOrphanKernelThreads {
         image: PathBuf,
         #[arg(long, default_value_t = 5000)]
         max_results: usize,
@@ -5342,6 +5351,32 @@ fn main() -> Result<()> {
                         thread
                             .win32_start_address
                             .map_or_else(|| "unknown".into(), |address| format!("{address:#x}"))
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+            }
+        }
+        Command::WindowsOrphanKernelThreads {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_orphan_kernel_threads(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                for row in &report.rows {
+                    println!(
+                        "PID {} {} TID {} start={:#x} thread_offset={:#x}",
+                        row.process_id,
+                        row.process_name.as_deref().unwrap_or("<unknown>"),
+                        row.thread_id,
+                        row.start_address,
+                        row.thread_file_offset
                     );
                 }
                 for diagnostic in &report.diagnostics {
