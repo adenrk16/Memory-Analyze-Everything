@@ -79,6 +79,7 @@ use mae::macos_socket_filters::scan_macos_socket_filters;
 use mae::macos_sysctl::scan_macos_sysctl;
 use mae::macos_timers::scan_macos_timers;
 use mae::macos_trustedbsd::scan_macos_trustedbsd;
+use mae::macos_version::scan_macos_version;
 use mae::macos_vfsevents::scan_macos_vfsevents;
 use mae::process_memory_read::read_process_memory;
 use mae::process_tree::{
@@ -497,6 +498,14 @@ enum Command {
         #[arg(long)]
         pid: Option<i32>,
         #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover Darwin kernel version banner strings.
+    MacosVersion {
+        image: PathBuf,
+        #[arg(long, default_value_t = 20)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -2996,6 +3005,32 @@ fn main() -> Result<()> {
                     if let Some(diagnostic) = process.diagnostic {
                         println!("  Diagnostic: {diagnostic}");
                     }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosVersion {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_version(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Kernel banners: {}", report.banner_count);
+                for item in report.banners {
+                    println!(
+                        "0x{:x} physical={} {}",
+                        item.image_offset,
+                        item.physical_address
+                            .map_or_else(|| "unknown".into(), |address| format!("0x{address:x}")),
+                        item.banner
+                    );
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

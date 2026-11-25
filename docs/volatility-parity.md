@@ -433,7 +433,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/apihooks.mac_apihooks` | Missing | `—` |
 | `mac/apihooks_kernel.mac_apihooks_kernel` | Missing | `—` |
 | `mac/arp.mac_arp` | Missing | `—` |
-| `mac/bash.mac_bash` | Missing | `—` |
+| `mac/bash.mac_bash` | Partial (timestamped history entries recovered from active Bash-family process memory; supported shell structure layouts and image comparison pending) | `macos-bash` |
 | `mac/bash_env.mac_bash_env` | Missing | `—` |
 | `mac/bash_hash.mac_bash_hash` | Missing | `—` |
 | `mac/calendar.mac_calendar` | Missing | `—` |
@@ -475,7 +475,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/mac_strings.mac_strings` | Missing | `—` |
 | `mac/mac_volshell.mac_volshell` | Missing | `—` |
 | `mac/mac_yarascan.mac_yarascan` | Partial (YARA-X scan over mapped image chunks; process-VMA semantics and image comparison pending) | `yara-scan` |
-| `mac/machine_info.mac_machine_info` | Missing | `—` |
+| `mac/machine_info.mac_machine_info` | Partial (kernel version banners are recovered; RAM size and CPU counts are not) | `macos-version` |
 | `mac/malfind.mac_malfind` | Partial (ISF-described executable mappings, vnode-pager backing paths, and process-page samples; disassembly and image comparison pending) | `macos-malfind` |
 | `mac/memdump.mac_memdump` | Missing | `—` |
 | `mac/moddump.mac_moddump` | Missing | `—` |
@@ -504,7 +504,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/threads_simple.mac_threads_simple` | Missing | `—` |
 | `mac/timers.mac_timers` | Partial (ISF-described per-CPU clock queues; kext attribution and image comparison pending) | `macos-timers` |
 | `mac/trustedbsd.mac_trustedbsd` | Partial (ISF-described policy callback tables; kext attribution and image comparison pending) | `macos-trustedbsd` |
-| `mac/version.mac_version` | Missing | `—` |
+| `mac/version.mac_version` | Partial (embedded Darwin version banners with offsets; active-kernel validation and image comparison pending) | `macos-version` |
 | `mac/vfsevents.mac_vfsevents` | Partial (ISF-described watcher table and 13 event flags; image comparison pending) | `macos-vfsevents` |
 
 ## Immediate gaps

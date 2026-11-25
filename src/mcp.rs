@@ -81,6 +81,7 @@ use crate::macos_socket_filters::scan_macos_socket_filters;
 use crate::macos_sysctl::scan_macos_sysctl;
 use crate::macos_timers::scan_macos_timers;
 use crate::macos_trustedbsd::scan_macos_trustedbsd;
+use crate::macos_version::scan_macos_version;
 use crate::macos_vfsevents::scan_macos_vfsevents;
 use crate::process_tree::{
     scan_linux_process_tree, scan_macos_process_tree, scan_windows_process_tree,
@@ -885,6 +886,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_bash",
             "Recover timestamped Bash history records from writable private regions of active macOS bash, sh, and dash processes through profile-derived x86_64 task page tables. Results include command strings, timestamps, virtual addresses, unreadable-page counts, bounds, and limitations. File-backed private mappings cannot always be distinguished, history may be stale, and the current x64 structure layout is not corpus-validated.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional active shell process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_version",
+            "Recover Darwin kernel version banner strings from mapped image bytes without requiring symbols. Returns image offsets and physical addresses when available. Banners can be stale or copied data and do not prove which kernel was active.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100,"default":20}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_process_environment",
@@ -2666,6 +2672,16 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_bash(&image, pid, max_results, None)?)?
         }
+        "mae_macos_version" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(20)
+                .clamp(1, 100) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_version(&image, max_results)?)?
+        }
         "mae_macos_process_environment" => {
             let path = required_str(&args, "path")?;
             let pid = match args.get("pid").and_then(Value::as_i64) {
@@ -3492,8 +3508,9 @@ mod tests {
         assert!(names.contains(&"mae_windows_shimcache"));
         assert!(names.contains(&"mae_windows_shellbags"));
         assert!(names.contains(&"mae_windows_iehistory"));
-        assert_eq!(names.len(), 67);
+        assert_eq!(names.len(), 68);
         assert!(names.contains(&"mae_macos_network"));
+        assert!(names.contains(&"mae_macos_version"));
         assert!(names.contains(&"mae_linux_dmesg"));
         assert!(names.contains(&"mae_list_extractors"));
         assert!(names.contains(&"mae_windows_processes"));

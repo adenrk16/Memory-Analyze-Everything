@@ -120,6 +120,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Validated for Mavericks 10.9.3 x64. MAE matches installed ISFs by their exact embedded Darwin banner and can download the official Volatility Foundation macOS symbol pack, pinned by SHA-256, when no local match exists. Other macOS releases, loaded modules, and additional kernel artifacts are not yet corpus-validated. A malformed or unreadable list remains incomplete.",
         },
         ExtractorDescriptor {
+            id: "macos_version",
+            description: "Recover Darwin kernel version banner strings with image offsets.",
+            state: ExtractorState::Implemented,
+            limitations: "Scans mapped image bytes without symbols. A recovered banner is embedded evidence and does not prove it is the active kernel version; repeated cached or stale copies are retained. The extractor provides Volatility 2 mac_version-style version strings, not machine CPU or RAM inventory.",
+        },
+        ExtractorDescriptor {
             id: "macos_lsmod",
             description: "Walk the profile-described macOS kmod_info list and report kernel modules.",
             state: ExtractorState::Implemented,

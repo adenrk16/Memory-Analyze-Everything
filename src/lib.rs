@@ -75,6 +75,7 @@ pub mod macos_socket_filters;
 pub mod macos_sysctl;
 pub mod macos_timers;
 pub mod macos_trustedbsd;
+pub mod macos_version;
 pub mod macos_vfsevents;
 pub mod mcp;
 pub mod process_memory_read;
