@@ -31,6 +31,7 @@ use mae::linux_hidden_modules::scan_linux_hidden_modules;
 use mae::linux_info_regs::scan_linux_info_regs;
 use mae::linux_iomem::scan_linux_iomem;
 use mae::linux_kallsyms::scan_linux_kallsyms;
+use mae::linux_kernel_opened_files::scan_linux_kernel_opened_files;
 use mae::linux_keyboard_notifiers::scan_linux_keyboard_notifiers;
 use mae::linux_kthreads::scan_linux_kthreads;
 use mae::linux_ldrmodules::scan_linux_ldrmodules;
@@ -874,6 +875,16 @@ enum Command {
     },
     /// List Linux process file descriptors from profile-described fd tables.
     LinuxFiles {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List Linux process file references under the Volatility 2 kernel-opened-files plugin name.
+    LinuxKernelOpenedFiles {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u32>,
@@ -4572,6 +4583,42 @@ fn main() -> Result<()> {
                     if let Some(diagnostic) = process.diagnostic {
                         println!("PID {}: {diagnostic}", process.pid);
                     }
+                }
+            }
+        }
+        Command::LinuxKernelOpenedFiles {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            let report = scan_linux_kernel_opened_files(&image, &tasks, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("File references: {}", report.total_descriptors);
+                for process in report.processes {
+                    for descriptor in process.descriptors {
+                        println!(
+                            "PID {} ({}) FD {} inode={} path={}",
+                            process.pid,
+                            process.comm,
+                            descriptor.fd,
+                            descriptor
+                                .inode_number
+                                .map_or_else(|| "?".into(), |inode| inode.to_string()),
+                            descriptor.path.as_deref().unwrap_or("<unavailable>")
+                        );
+                    }
+                    if let Some(diagnostic) = process.diagnostic {
+                        println!("PID {}: {diagnostic}", process.pid);
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
                 }
             }
         }

@@ -379,7 +379,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/ifconfig.linux_ifconfig` | Partial (x86_64 ISF path; no image comparison yet) | `linux-network-interfaces` |
 | `linux/info_regs.linux_info_regs` | Partial (x86_64 saved context-switch register slots read below profile-described `thread_struct.sp0`; x86 layout and image comparison pending) | `linux-info-regs` |
 | `linux/iomem.linux_iomem` | Partial (x86_64 only; i386 layout is unsupported) | `linux-iomem` |
-| `linux/kernel_opened_files.linux_kernel_opened_files` | Missing | `—` |
+| `linux/kernel_opened_files.linux_kernel_opened_files` | Partial (lists process file-descriptor references; global dentry-cache comparison, VMA-backed file references, Volatility dentry filters, and image comparison pending) | `linux-kernel-opened-files` |
 | `linux/keyboard_notifiers.linux_keyboard_notifiers` | Partial (x86_64 atomic notifier chain walk and exact core-symbol matches; no module lookup or image comparison) | `linux-keyboard-notifiers` |
 | `linux/ld_env.linux_dynamic_env` | Partial (process `mm_struct.env_start/env_end` extraction through supported user page tables; Volatility's Bash-specific helper and image comparison pending) | `linux-dynamic-env` |
 | `linux/ldrmodules.linux_ldrmodules` | Partial (x86/x86_64 ELF-at-VMA-start view compared with dynamic-loader link_map by process/load address; image comparison pending) | `linux-ldr-modules` |

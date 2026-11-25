@@ -33,6 +33,7 @@ use crate::linux_hidden_modules::scan_linux_hidden_modules;
 use crate::linux_info_regs::scan_linux_info_regs;
 use crate::linux_iomem::scan_linux_iomem;
 use crate::linux_kallsyms::scan_linux_kallsyms;
+use crate::linux_kernel_opened_files::scan_linux_kernel_opened_files;
 use crate::linux_keyboard_notifiers::scan_linux_keyboard_notifiers;
 use crate::linux_kthreads::scan_linux_kthreads;
 use crate::linux_ldrmodules::scan_linux_ldrmodules;
@@ -1000,6 +1001,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_file_descriptors",
             "Enumerate open file descriptors for Linux process leaders using exact-profile files_struct and fdtable layouts. Returns FD numbers, file object offsets, optional dentry paths, file flags/mode/position, inode numbers, and per-process traversal status. Accepts an optional PID filter.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_kernel_opened_files",
+            "List Linux process file-descriptor references using exact-profile files_struct/fdtable layouts. Returns process IDs, descriptor numbers, inode/file object addresses, paths, and traversal diagnostics. This exposes the evidence used by Volatility 2 linux_kernel_opened_files but does not compare against the global dentry cache or apply its dentry filters.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process leader PID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_getcwd",
@@ -3048,6 +3054,26 @@ fn call_tool(params: &Value) -> Result<Value> {
                 max_results,
             )?)?
         }
+        "mae_linux_kernel_opened_files" => {
+            let path = required_str(&args, "path")?;
+            let pid = args
+                .get("pid")
+                .and_then(Value::as_u64)
+                .and_then(|pid| u32::try_from(pid).ok());
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            serde_json::to_value(scan_linux_kernel_opened_files(
+                &image,
+                &tasks,
+                pid,
+                max_results,
+            )?)?
+        }
         "mae_linux_getcwd" => {
             let path = required_str(&args, "path")?;
             let max_results = args
@@ -3645,7 +3671,7 @@ mod tests {
         assert!(names.contains(&"mae_windows_shimcache"));
         assert!(names.contains(&"mae_windows_shellbags"));
         assert!(names.contains(&"mae_windows_iehistory"));
-        assert_eq!(names.len(), 73);
+        assert_eq!(names.len(), 74);
         assert!(names.contains(&"mae_macos_network"));
         assert!(names.contains(&"mae_macos_version"));
         assert!(names.contains(&"mae_macos_machine_info"));
@@ -3703,6 +3729,7 @@ mod tests {
         assert!(names.contains(&"mae_export_linux_framebuffers"));
         assert!(names.contains(&"mae_linux_pscallstack"));
         assert!(names.contains(&"mae_linux_file_descriptors"));
+        assert!(names.contains(&"mae_linux_kernel_opened_files"));
         assert!(names.contains(&"mae_linux_find_file"));
         assert!(names.contains(&"mae_linux_page_cache"));
         assert!(names.contains(&"mae_linux_recover_fs"));

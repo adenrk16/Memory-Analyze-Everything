@@ -516,6 +516,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Requires exact-release DWARF or exact-banner ISF layouts and readable kernel objects; absent or vmalloc-backed tables remain incomplete. Paths follow dentry and mount chains when metadata is available, but process-relative roots may differ and descriptor snapshots may be stale.",
         },
         ExtractorDescriptor {
+            id: "linux_kernel_opened_files",
+            description: "Expose Linux process file references under the Volatility 2 kernel-opened-files plugin name.",
+            state: ExtractorState::Implemented,
+            limitations: "Reuses exact-profile process file-descriptor enumeration, but does not compare process-opened or VMA-backed dentries with the global dentry/slab cache, apply the plugin's dentry filters, or provide image comparison.",
+        },
+        ExtractorDescriptor {
             id: "linux_getcwd",
             description: "Recover each Linux task's current working directory from profile-described fs_struct.pwd.",
             state: ExtractorState::Implemented,

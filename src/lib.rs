@@ -30,6 +30,7 @@ pub mod linux_hidden_modules;
 pub mod linux_info_regs;
 pub mod linux_iomem;
 pub mod linux_kallsyms;
+pub mod linux_kernel_opened_files;
 pub mod linux_keyboard_notifiers;
 pub mod linux_kthreads;
 pub mod linux_ldrmodules;
@@ -206,6 +207,7 @@ pub use linux_hidden_modules::{
     LinuxHiddenModuleCandidate, LinuxHiddenModulesResult, scan_linux_hidden_modules,
 };
 pub use linux_info_regs::{LinuxInfoRegsResult, scan_linux_info_regs};
+pub use linux_kernel_opened_files::scan_linux_kernel_opened_files;
 pub use linux_keyboard_notifiers::{
     LinuxKeyboardNotifier, LinuxKeyboardNotifiersResult, scan_linux_keyboard_notifiers,
 };
