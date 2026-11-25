@@ -516,6 +516,16 @@ fn tool_definitions() -> Vec<Value> {
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional owner process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
+            "mae_windows_netscan",
+            "Volatility-compatible alias for bounded Windows TCP/UDP pool scanning. Supports Windows 7 SP1 x64, XP SP3 x86, and Windows 11 24H2 build 26100 paths; output includes stale pool candidates when validated. Windows 7 x64 results were image-compared with Volatility 2 netscan on the supplied corpus image; broader Volatility 3 parity remains pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional owner process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_netstat",
+            "Volatility-compatible alias for Windows network extraction. XP SP3 x86 actively checks recovered TCP endpoints against tcpip.sys connection and address-object tables; Windows 7 and Windows 11 currently use the pool-scan path. This is partial NetStat parity; image comparison with Volatility 3 is pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional owner process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
             "mae_linux_processes",
             "Recover Linux task_struct candidates using exact-release symbols, plus a process_groups view grouped by TGID with recovered leaders, thread IDs, and active-list counts. Includes raw UID/GID and real/effective/saved/filesystem IDs plus profile-sized inheritable, permitted, effective, bounding, and ambient capability sets when available; capability names are decoded from their raw masks. Also returns parent PIDs and kernel virtual addresses from supported x86/x86_64 init_task.tasks walks; partial scans preserve validated entries and mark other membership unknown.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}} ,"required":["path"],"additionalProperties":false}),
@@ -1651,7 +1661,7 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_malfind(&image, max_results)?)?
         }
-        "mae_windows_network" => {
+        "mae_windows_network" | "mae_windows_netscan" | "mae_windows_netstat" => {
             let path = required_str(&args, "path")?;
             let pid = args.get("pid").and_then(Value::as_u64);
             let max_results = args

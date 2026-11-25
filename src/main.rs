@@ -1241,6 +1241,26 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Volatility-compatible pool scan name for Windows TCP/UDP endpoints.
+    WindowsNetscan {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
+        #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Volatility-compatible active network table scan name.
+    WindowsNetstat {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
+        #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
     /// List available and planned extractors.
     Plugins {
         #[arg(long)]
@@ -4668,6 +4688,18 @@ fn main() -> Result<()> {
             emit(&report, json)?;
         }
         Command::WindowsNetwork {
+            image,
+            pid,
+            max_results,
+            json,
+        }
+        | Command::WindowsNetscan {
+            image,
+            pid,
+            max_results,
+            json,
+        }
+        | Command::WindowsNetstat {
             image,
             pid,
             max_results,

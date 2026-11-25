@@ -237,6 +237,8 @@ Run `tests/corpus/smoke-windows-memory-regions.sh` to check Windows 7 and XP VAD
 Run `tests/corpus/smoke-windows-malfind.sh` to compare executable-and-writable VAD candidates and their 64-byte samples with Volatility 2 `malfind` on the Windows 7 and XP captures. This protection heuristic flags regions for investigation; it does not establish malicious injection.
 
 Run `tests/corpus/smoke-windows-network.sh` to check Windows 7 SP1 x64 pool scanning, representative TCP/UDP rows, and the general-analysis summary. All 95 returned rows match Volatility 2 `netscan` on the supplied capture; three malformed Volatility-only CLOSED rows are rejected.
+
+The `windows-netscan` and `windows-netstat` commands and corresponding MCP tools are compatibility names for `windows-network`. `windows-netscan` performs the bounded TCP/UDP pool scan. XP SP3 x86 additionally checks recovered TCP endpoints against active `tcpip.sys` tables; Windows 7 and Windows 11 currently use pool scanning for the `windows-netstat` alias, so full Volatility 3 NetStat behavior is pending.
 Run `tests/corpus/smoke-windows-kernel-modules.sh` to validate Windows 7 x64 and XP SP3 x86 KDBG discovery, `PsLoadedModuleList` closure, driver metadata, and general-analysis integration against the supplied captures.
 
 The `windows-kpcrs` command and `mae_windows_kpcrs` Codex tool enumerate AMD64 KPCR and PRCB addresses from `KiProcessorBlock`, using `_KPCR` and `_KPRCB` layouts from an identity-matched kernel PDB and PID 4 page tables. General Windows analysis includes a bounded summary. The processor count is capped at 256; x86 layouts and image comparison remain pending.

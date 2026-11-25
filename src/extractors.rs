@@ -708,6 +708,18 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Windows 7 SP1 x64 and XP SP3 x86 fixed layouts plus supported AMD64 VAD layouts from a matching kernel PDB; XP selects PAE or non-PAE only after validating the KPCR self pointer. This Volatility-style protection heuristic identifies candidates, not malicious injection. Samples are bounded to 64 bytes; absent pages and very large empty regions remain incomplete, and XP flat VMware offsets without snapshot metadata are a disclosed hypothesis.",
         },
         ExtractorDescriptor {
+            id: "windows_netscan",
+            description: "Volatility-compatible command name for Windows TCP/UDP pool scans.",
+            state: ExtractorState::Implemented,
+            limitations: "Aliases windows_network. Pool scanning supports Windows 7 SP1 x64, XP SP3 x86, and Windows 11 build 26100; Windows 7 x64 was image-compared against Volatility 2 netscan. Volatility 3 layouts and broader image comparisons remain pending.",
+        },
+        ExtractorDescriptor {
+            id: "windows_netstat",
+            description: "Volatility-compatible command name for Windows active network table checks.",
+            state: ExtractorState::Implemented,
+            limitations: "Aliases windows_network. XP SP3 x86 endpoint candidates are checked against active tcpip.sys tables; Windows 7 and Windows 11 currently use the pool-scanning path. Full Volatility 3 NetStat parity and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_network",
             description: "Recover Windows TCP and UDP endpoint candidates from kernel pool allocations.",
             state: ExtractorState::Implemented,
