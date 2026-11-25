@@ -972,6 +972,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Provides an indicator summary with source completeness. TrueCrypt device-extension and master-key recovery, SOFTWARE uninstall-version lookup, and image comparison are pending; source plugin layout and pool-scan limits carry through.",
         },
         ExtractorDescriptor {
+            id: "windows_truecrypt_master",
+            description: "Recover TrueCrypt 7.0a/7.1a master keys from supported AMD64 disk-device extensions.",
+            state: ExtractorState::Implemented,
+            limitations: "Supports matching PDB-backed Windows 10 build 19041 and Windows 11 build 26100 layouts. Uses the selected TrueCrypt version's fixed EXTENSION/CRYPTO_INFO offsets; x86, other versions/builds, unlinked drivers, and image comparison remain pending. Key bytes reflect capture-time device state.",
+        },
+        ExtractorDescriptor {
             id: "windows_verinfo",
             description: "Extract fixed PE version metadata and version strings from loaded Windows process modules and kernel drivers.",
             state: ExtractorState::Implemented,

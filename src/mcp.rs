@@ -165,6 +165,7 @@ use crate::windows_symlinkscan::scan_windows_symlinks;
 use crate::windows_threads::scan_windows_threads;
 use crate::windows_timers::scan_windows_timers;
 use crate::windows_truecrypt::scan_windows_truecrypt_passphrases;
+use crate::windows_truecrypt_master::scan_windows_truecrypt_master_keys;
 use crate::windows_truecrypt_summary::scan_windows_truecrypt_summary;
 use crate::windows_unloaded_modules::scan_windows_unloaded_modules;
 use crate::windows_userassist::scan_windows_userassist;
@@ -385,6 +386,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_truecrypt_summary",
             "Correlate TrueCrypt-related processes, loaded kernel modules, services, symbolic links, file objects, driver objects, and cached passphrases. Returns source-plugin completeness and bounded evidence rows. TrueCrypt 7.0a/7.1a device-extension/master-key recovery, uninstall-version lookup, and image comparison are pending.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_truecrypt_master",
+            "Recover TrueCrypt 7.0a/7.1a AMD64 master keys from PDB-validated FILE_DEVICE_DISK objects owned by a TrueCrypt driver. Returns key bytes and hash, container path, algorithm/mode, volume flags, and source addresses. Supports Windows 10 build 19041 and Windows 11 build 26100; other versions/builds and x86 are not supported.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"version":{"type":"string","enum":["7.0a","7.1a"],"default":"7.1a"},"output_directory":{"type":"string","description":"Optional new directory for raw 64-byte master-key files"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_verinfo",
@@ -1558,6 +1564,26 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_truecrypt_summary(&image, max_results)?)?
+        }
+        "mae_windows_truecrypt_master" => {
+            let path = required_str(&args, "path")?;
+            let version = args
+                .get("version")
+                .and_then(Value::as_str)
+                .unwrap_or("7.1a");
+            let output_directory = args.get("output_directory").and_then(Value::as_str);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_truecrypt_master_keys(
+                &image,
+                version,
+                max_results,
+                output_directory.map(std::path::Path::new),
+            )?)?
         }
         "mae_windows_verinfo" => {
             let path = required_str(&args, "path")?;

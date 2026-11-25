@@ -165,6 +165,7 @@ use mae::windows_symlinkscan::scan_windows_symlinks;
 use mae::windows_threads::scan_windows_threads;
 use mae::windows_timers::scan_windows_timers;
 use mae::windows_truecrypt::scan_windows_truecrypt_passphrases;
+use mae::windows_truecrypt_master::scan_windows_truecrypt_master_keys;
 use mae::windows_truecrypt_summary::scan_windows_truecrypt_summary;
 use mae::windows_unloaded_modules::scan_windows_unloaded_modules;
 use mae::windows_userassist::scan_windows_userassist;
@@ -1682,6 +1683,19 @@ enum Command {
     WindowsTruecryptSummary {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover TrueCrypt 7.0a/7.1a AMD64 master keys from disk-device extensions.
+    #[command(name = "truecryptmaster")]
+    WindowsTruecryptMaster {
+        image: PathBuf,
+        #[arg(long, default_value = "7.1a")]
+        version: String,
+        #[arg(long)]
+        output_directory: Option<PathBuf>,
+        #[arg(long, default_value_t = 1000)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -5965,6 +5979,50 @@ fn main() -> Result<()> {
                         item.pid
                             .map_or_else(String::new, |pid| format!(" pid={pid}"))
                     );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsTruecryptMaster {
+            image,
+            version,
+            output_directory,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_truecrypt_master_keys(
+                &image,
+                &version,
+                max_results,
+                output_directory.as_deref(),
+            )?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("TrueCrypt layout: {}", report.truecrypt_version_layout);
+                println!("Device tree: {}", report.device_tree_status);
+                println!("Master keys: {}", report.master_keys.len());
+                for key in &report.master_keys {
+                    println!(
+                        "device=0x{:016x} volume={} hidden={:?} algorithm={} mode={} key_sha256={}{}",
+                        key.device_object_address,
+                        key.volume_path.as_deref().unwrap_or("<unknown>"),
+                        key.hidden_volume,
+                        key.encryption_algorithm.unwrap_or("unknown"),
+                        key.cipher_mode.unwrap_or("unknown"),
+                        key.key_sha256,
+                        key.dump_path
+                            .as_ref()
+                            .map_or_else(String::new, |path| format!(" dump={}", path.display()))
+                    );
+                    println!("Master key: {}", key.key_hex);
                 }
                 for diagnostic in &report.diagnostics {
                     println!("Diagnostic: {diagnostic}");

@@ -333,7 +333,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `taskmods.MemDump` | Partial | `read-process-memory (bounded read only)` |
 | `taskmods.MemMap` | Partial (physical mapping for pages inside recovered VADs; no pages outside VADs, per-process dump output, or image comparison) | `windows-memmap` |
 | `taskmods.PSList` | Partial | `processes` |
-| `tcaudit.TrueCryptMaster` | Missing | `—` |
+| `tcaudit.TrueCryptMaster` | Partial (recovers 64-byte master-key values and selected volume metadata from PDB-validated AMD64 TrueCrypt disk devices on Windows 10 build 19041/Windows 11 build 26100; x86, other builds, image comparison pending) | `truecryptmaster` |
 | `tcaudit.TrueCryptPassphrase` | Partial (scans the loaded AMD64/x86 truecrypt.sys .data section for length-validated cached passphrases with printable-ASCII and zero-padding checks; broader product/version coverage and image comparison pending) | `windows-truecrypt-passphrase` |
 | `tcaudit.TrueCryptSummary` | Partial (correlates process, kernel-module, service, symbolic-link, file-object, driver-object, and cached-passphrase evidence; TrueCrypt device-extension/master-key details, uninstall-version lookup, and image comparison pending) | `truecrypt-summary` |
 | `timeliner.TimeLiner` | Partial (chronologically combines Windows MFT, registry, thread, unloaded-module, network, and session timestamps; Linux Bash history/boot time and macOS Bash history; remaining Volatility timeline sources and image comparison pending) | `timeliner` |
