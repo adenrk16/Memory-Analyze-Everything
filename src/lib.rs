@@ -383,7 +383,8 @@ pub use windows_privileges::{
 };
 pub use windows_processes::{WindowsProcess, WindowsProcessResult, scan_windows_processes};
 pub use windows_registry::{
-    WindowsRegistryKey, WindowsRegistryResult, WindowsRegistryValue, extract_windows_registry,
+    WindowsRegistryDumpResult, WindowsRegistryHiveDump, WindowsRegistryKey, WindowsRegistryResult,
+    WindowsRegistryValue, dump_windows_registry_hives, extract_windows_registry,
     extract_windows_registry_from_hives, scan_windows_registry,
 };
 pub use windows_registry_hives::{

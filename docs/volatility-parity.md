@@ -313,7 +313,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `raw2dmp.Raw2dmp` | Missing | `—` |
 | `registry/amcache.AmCache` | Partial (bounded Amcache hive extraction from known registry branches; schema coverage and image comparison pending) | `windows-amcache` |
 | `registry/auditpol.Auditpol` | Partial | `windows-auditpol` |
-| `registry/dumpregistry.DumpRegistry` | Missing | `—` |
+| `registry/dumpregistry.DumpRegistry` | Partial (exports recovered hive base blocks and stable storage to `.reg` files; volatile storage, transaction-log replay, image comparison, and some hive layouts remain pending) | `windows-dump-registry` |
 | `registry/hivelist.HiveList` | Partial | `windows-registry-hives` |
 | `registry/hivescan.HiveScan` | Partial | `windows-registry-hives` |
 | `registry/lsadump.CacheDump` | Partial (current NL$ cache entries; image comparison pending) | `windows-cachedump` |

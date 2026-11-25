@@ -768,6 +768,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Windows 7 SP1 x64 and XP SP3 x86 fixed scans plus supported Windows 8.1+ AMD64 PDB-derived pool-table and hive-list paths (validated on Windows 10 builds 17134 and 19041 and Windows 11 build 26100). XP selects PAE or non-PAE only after validating the KPCR self pointer and uses that mode for hive names, reverse mappings, and active-list reads. CMHIVE pool candidates may be stale or freed; active hive-list membership requires a fully mapped reciprocal list. Names and kernel virtual aliases are optional when pages are unavailable. XP flat VMware page-frame reads without snapshot metadata are disclosed as a hypothesis.",
         },
         ExtractorDescriptor {
+            id: "windows_dump_registry",
+            description: "Export recovered Windows registry base blocks and stable hive storage to files.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses the same supported Windows 7/XP fixed layouts and AMD64 PDB-derived hive map layouts as registry key traversal. Volatile storage and transaction-log replay are omitted; a hive is written only when its complete stable storage is readable, and deleted/stale cells may remain.",
+        },
+        ExtractorDescriptor {
             id: "windows_registry",
             description: "Walk Windows registry hive cells to recover a requested key, subkeys, and values.",
             state: ExtractorState::Implemented,

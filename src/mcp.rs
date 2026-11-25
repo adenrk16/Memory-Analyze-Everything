@@ -142,7 +142,7 @@ use crate::windows_privileges::scan_windows_privileges;
 use crate::windows_processes::{scan_windows_processes, scan_windows_processes_with_pdb};
 use crate::windows_processghosting::scan_windows_processghosting;
 use crate::windows_psxview::scan_windows_psxview;
-use crate::windows_registry::scan_windows_registry;
+use crate::windows_registry::{dump_windows_registry_hives, scan_windows_registry};
 use crate::windows_registry_hives::scan_windows_registry_hives;
 use crate::windows_scheduled_tasks::scan_windows_scheduled_tasks;
 use crate::windows_service_sids::scan_windows_service_sids;
@@ -550,6 +550,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_getcellroutine",
             "Inspect each recovered registry hive's _HHIVE.GetCellRoutine pointer and compare it with validated loaded kernel-module address ranges. Reports handlers owned by non-kernel modules or absent from the active module map, matching Volatility's suspicious/unresolved behavior. Requires a matching AMD64 kernel PDB; XP x86 and exact function-symbol attribution remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        write_tool(
+            "mae_windows_dump_registry",
+            "Export each selected recovered Windows registry hive's base block and stable storage to a new output directory. Optionally filter by hive name and cap the number of hives. Hives with unreadable storage are omitted and reported; volatile storage and transaction-log replay are not included.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"output_directory":{"type":"string","description":"New local output directory; it must not already exist"},"hive_name":{"type":"string","description":"Optional case-insensitive substring filter for hive names"},"max_hives":{"type":"integer","minimum":1,"maximum":10000,"default":1000}},"required":["path","output_directory"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_registry",
@@ -1882,6 +1887,23 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_registry_hives(&image, max_results)?)?
+        }
+        "mae_windows_dump_registry" => {
+            let path = required_str(&args, "path")?;
+            let output_directory = required_str(&args, "output_directory")?;
+            let hive_name = args.get("hive_name").and_then(Value::as_str);
+            let max_hives = args
+                .get("max_hives")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 10_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(dump_windows_registry_hives(
+                &image,
+                output_directory,
+                hive_name,
+                max_hives,
+            )?)?
         }
         "mae_windows_registry" => {
             let path = required_str(&args, "path")?;

@@ -1,6 +1,9 @@
 use anyhow::{Context, Result, bail};
 use serde::Serialize;
 use std::collections::{HashSet, VecDeque};
+use std::fs::{self, OpenOptions};
+use std::io::Write;
+use std::path::{Path, PathBuf};
 
 use crate::image::MemoryImage;
 use crate::windows_processes::{WindowsProcessResult, scan_windows_processes};
@@ -22,6 +25,10 @@ const MAX_DEPTH: usize = 32;
 const BIG_DATA_CHUNK_SIZE: usize = 0x3fd8;
 const BIG_DATA_SIGNATURE: u16 = u16::from_le_bytes(*b"db");
 const MAX_BIG_DATA_CHUNKS: usize = MAX_VALUE_BYTES.div_ceil(BIG_DATA_CHUNK_SIZE);
+const MAX_DUMP_HIVES: usize = 10_000;
+const MAX_DUMP_HIVE_BYTES: u64 = 512 * 1024 * 1024;
+const REGISTRY_BASE_BLOCK_SIZE: usize = 0x1000;
+const REGISTRY_DUMP_CHUNK: usize = 1024 * 1024;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct WindowsRegistryValue {
@@ -70,6 +77,30 @@ pub struct WindowsRegistryResult {
     pub result_limit: usize,
     pub truncated: bool,
     pub completed_checks: Vec<String>,
+    pub limitations: Vec<&'static str>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct WindowsRegistryHiveDump {
+    pub hive_address: Option<u64>,
+    pub hive_file_offset: u64,
+    pub hive_name: Option<String>,
+    pub status: &'static str,
+    pub bytes_written: u64,
+    pub output_path: Option<PathBuf>,
+    pub diagnostic: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct WindowsRegistryDumpResult {
+    pub extractor: &'static str,
+    pub status: &'static str,
+    pub selected_layout: Option<&'static str>,
+    pub output_directory: PathBuf,
+    pub hive_count: usize,
+    pub dumped_count: usize,
+    pub hives: Vec<WindowsRegistryHiveDump>,
+    pub diagnostics: Vec<String>,
     pub limitations: Vec<&'static str>,
 }
 
@@ -198,6 +229,258 @@ pub fn scan_windows_registry(
         max_results,
         max_depth,
     )
+}
+
+/// Export the stable storage of each recovered registry hive as a hive file.
+pub fn dump_windows_registry_hives(
+    image: &MemoryImage,
+    destination_dir: impl AsRef<Path>,
+    hive_name_filter: Option<&str>,
+    max_hives: usize,
+) -> Result<WindowsRegistryDumpResult> {
+    let destination_dir = destination_dir.as_ref().to_path_buf();
+    if destination_dir.exists() {
+        bail!(
+            "destination directory already exists: {}",
+            destination_dir.display()
+        );
+    }
+    let max_hives = max_hives.clamp(1, MAX_DUMP_HIVES);
+    let processes = scan_windows_processes(image, 100_000)?;
+    let hives_result = extract_windows_registry_hives(image, &processes, MAX_HIVES)?;
+    let (layout_name, layout) = match processes.selected_layout {
+        Some(WIN7) => (WIN7, WIN7_LAYOUT),
+        Some(XP) => (XP, XP_LAYOUT),
+        Some(PDB_AMD64) => {
+            let Some(layout) = processes
+                .registry_layout
+                .as_ref()
+                .and_then(pdb_registry_layout)
+            else {
+                bail!("the matching kernel PDB does not contain a bounded hive map layout");
+            };
+            (PDB_AMD64, layout)
+        }
+        other => bail!("registry hive export does not support layout {other:?}"),
+    };
+    let system_dtb = processes
+        .processes
+        .iter()
+        .find(|process| process.pid == 4)
+        .map(|process| process.directory_table_base)
+        .filter(|dtb| *dtb != 0)
+        .context("System process directory-table base is unavailable")?;
+    let paging_mode = if layout_name == XP {
+        Some(detect_xp_paging_mode(image, system_dtb)?)
+    } else {
+        None
+    };
+    let mut address_spaces = Vec::new();
+    let mut seen_dtbs = HashSet::new();
+    for process in processes
+        .processes
+        .iter()
+        .filter(|process| process.pid == 4)
+        .chain(processes.processes.iter())
+    {
+        if process.directory_table_base != 0 && seen_dtbs.insert(process.directory_table_base) {
+            address_spaces.push((process.pid, process.directory_table_base));
+        }
+    }
+    let filter = hive_name_filter.map(str::to_lowercase);
+    let unresolved_filtered_hives = if filter.is_some() {
+        hives_result
+            .hives
+            .iter()
+            .filter(|hive| hive.name.is_none())
+            .count()
+    } else {
+        0
+    };
+    let matching_hives = hives_result
+        .hives
+        .iter()
+        .filter(|hive| {
+            filter.as_ref().is_none_or(|filter| {
+                hive.name
+                    .as_ref()
+                    .is_some_and(|name| name.to_lowercase().contains(filter))
+            })
+        })
+        .collect::<Vec<_>>();
+    fs::create_dir(&destination_dir).with_context(|| {
+        format!(
+            "creating registry dump directory {}",
+            destination_dir.display()
+        )
+    })?;
+    let limited = matching_hives.len() > max_hives;
+    let mut hives = Vec::new();
+    let mut diagnostics = Vec::new();
+    for hive in matching_hives.into_iter().take(max_hives) {
+        let Some(hive_va) = hive.virtual_address else {
+            let diagnostic = "hive has no recovered kernel virtual address".to_string();
+            diagnostics.push(format!(
+                "hive at file offset 0x{:x}: {diagnostic}",
+                hive.file_offset
+            ));
+            hives.push(WindowsRegistryHiveDump {
+                hive_address: None,
+                hive_file_offset: hive.file_offset,
+                hive_name: hive.name.clone(),
+                status: "incomplete",
+                bytes_written: 0,
+                output_path: None,
+                diagnostic: Some(diagnostic),
+            });
+            continue;
+        };
+        let reader = match HiveReader::new(
+            image,
+            system_dtb,
+            &address_spaces,
+            hive,
+            layout_name,
+            layout,
+            paging_mode,
+        ) {
+            Ok(reader) => reader,
+            Err(error) => {
+                let diagnostic = format!("cannot validate hive storage: {error:#}");
+                diagnostics.push(format!("hive 0x{hive_va:x}: {diagnostic}"));
+                hives.push(WindowsRegistryHiveDump {
+                    hive_address: Some(hive_va),
+                    hive_file_offset: hive.file_offset,
+                    hive_name: hive.name.clone(),
+                    status: "incomplete",
+                    bytes_written: 0,
+                    output_path: None,
+                    diagnostic: Some(diagnostic),
+                });
+                continue;
+            }
+        };
+        let Some(stable_size) = usize::try_from(reader.storage_lengths[0])
+            .ok()
+            .filter(|size| *size > 0 && *size as u64 <= MAX_DUMP_HIVE_BYTES)
+        else {
+            let diagnostic = format!(
+                "stable storage size {} exceeds the 512 MiB export bound",
+                reader.storage_lengths[0]
+            );
+            diagnostics.push(format!("hive 0x{hive_va:x}: {diagnostic}"));
+            hives.push(WindowsRegistryHiveDump {
+                hive_address: Some(hive_va),
+                hive_file_offset: hive.file_offset,
+                hive_name: hive.name.clone(),
+                status: "incomplete",
+                bytes_written: 0,
+                output_path: None,
+                diagnostic: Some(diagnostic),
+            });
+            continue;
+        };
+        let file_name = format!(
+            "registry.0x{:x}.{}.reg",
+            hive_va,
+            sanitize_hive_name(hive.name.as_deref().unwrap_or("unnamed"))
+        );
+        let output_path = destination_dir.join(file_name);
+        let write_result = (|| -> Result<u64> {
+            let mut output = OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&output_path)
+                .with_context(|| format!("creating hive output {}", output_path.display()))?;
+            let base_block = reader.read_virtual(reader.baseblock, REGISTRY_BASE_BLOCK_SIZE)?;
+            if base_block.get(..4) != Some(b"regf") {
+                bail!("hive base block signature changed during export");
+            }
+            output.write_all(&base_block)?;
+            let mut offset = 0u64;
+            while offset < stable_size as u64 {
+                let length = (stable_size as u64 - offset).min(REGISTRY_DUMP_CHUNK as u64) as usize;
+                let bytes = reader.read_stable_storage_range(offset, length)?;
+                output.write_all(&bytes)?;
+                offset += length as u64;
+            }
+            output.flush()?;
+            output.sync_all()?;
+            Ok(REGISTRY_BASE_BLOCK_SIZE as u64 + stable_size as u64)
+        })();
+        match write_result {
+            Ok(bytes_written) => hives.push(WindowsRegistryHiveDump {
+                hive_address: Some(hive_va),
+                hive_file_offset: hive.file_offset,
+                hive_name: hive.name.clone(),
+                status: "dumped",
+                bytes_written,
+                output_path: Some(output_path),
+                diagnostic: None,
+            }),
+            Err(error) => {
+                let _ = fs::remove_file(&output_path);
+                let diagnostic = format!("hive export failed: {error:#}");
+                diagnostics.push(format!("hive 0x{hive_va:x}: {diagnostic}"));
+                hives.push(WindowsRegistryHiveDump {
+                    hive_address: Some(hive_va),
+                    hive_file_offset: hive.file_offset,
+                    hive_name: hive.name.clone(),
+                    status: "incomplete",
+                    bytes_written: 0,
+                    output_path: None,
+                    diagnostic: Some(diagnostic),
+                });
+            }
+        }
+    }
+    if limited {
+        diagnostics.push(format!(
+            "registry hive export reached the {max_hives} hive limit"
+        ));
+    }
+    let source_complete = matches!(
+        hives_result.status,
+        "found" | "not_found_after_completed_checks"
+    );
+    if !source_complete {
+        diagnostics.push(format!(
+            "registry hive scan status is {}",
+            hives_result.status
+        ));
+    }
+    if unresolved_filtered_hives > 0 {
+        diagnostics.push(format!(
+            "{unresolved_filtered_hives} unnamed hives could not be evaluated against the requested name filter"
+        ));
+    }
+    let dumped_count = hives.iter().filter(|hive| hive.status == "dumped").count();
+    let incomplete = limited
+        || !source_complete
+        || unresolved_filtered_hives > 0
+        || hives.iter().any(|hive| hive.status != "dumped");
+    let status = if incomplete {
+        "incomplete"
+    } else if dumped_count == 0 {
+        "not_found_after_completed_checks"
+    } else {
+        "found"
+    };
+    Ok(WindowsRegistryDumpResult {
+        extractor: "windows_dump_registry",
+        status,
+        selected_layout: Some(layout_name),
+        output_directory: destination_dir,
+        hive_count: hives.len(),
+        dumped_count,
+        hives,
+        diagnostics,
+        limitations: vec![
+            "Exports the recovered base block and stable hive storage; volatile hive storage and transaction-log replay are not included.",
+            "Every emitted byte must be readable; an incomplete hive is omitted and reported rather than padded with fabricated data.",
+            "Registry hives may contain deleted or stale cells and do not establish which keys were active at acquisition time.",
+        ],
+    })
 }
 
 pub fn extract_windows_registry(
@@ -767,6 +1050,29 @@ impl<'a> HiveReader<'a> {
         Ok(result)
     }
 
+    fn read_stable_storage_range(&self, offset: u64, length: usize) -> Result<Vec<u8>> {
+        let end = offset
+            .checked_add(length as u64)
+            .context("stable hive range overflows")?;
+        if end > u64::from(self.storage_lengths[0]) {
+            bail!("stable hive range exceeds the captured storage length");
+        }
+        let mut result = Vec::with_capacity(length);
+        let mut cursor = offset;
+        while cursor < end {
+            let index = u32::try_from(cursor).context("stable hive offset exceeds cell index")?;
+            let address = self
+                .cell_address(index)?
+                .checked_sub(4)
+                .context("stable hive mapping underflows cell header")?;
+            let within_page = (cursor & 0xfff) as usize;
+            let chunk = (end - cursor).min((0x1000 - within_page) as u64) as usize;
+            result.extend(self.read_virtual(address, chunk)?);
+            cursor += chunk as u64;
+        }
+        Ok(result)
+    }
+
     fn read_pointer_at(&self, address: u64) -> Result<u64> {
         let bytes = self.read_virtual(address, self.layout.pointer_width)?;
         read_pointer(&bytes, 0, self.layout.pointer_width)
@@ -1042,6 +1348,25 @@ impl<'a> HiveReader<'a> {
                 .ok_or_else(|| anyhow::anyhow!("big-data chunk index is unavailable"))?;
             self.read_cell(index, length)
         })
+    }
+}
+
+fn sanitize_hive_name(name: &str) -> String {
+    let cleaned = name
+        .chars()
+        .map(|character| {
+            if character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-') {
+                character
+            } else {
+                '_'
+            }
+        })
+        .collect::<String>();
+    let cleaned = cleaned.trim_matches('.');
+    if cleaned.is_empty() {
+        "unnamed".into()
+    } else {
+        cleaned.to_string()
     }
 }
 

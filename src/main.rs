@@ -141,7 +141,7 @@ use mae::windows_privileges::scan_windows_privileges;
 use mae::windows_processes::{scan_windows_processes, scan_windows_processes_with_pdb};
 use mae::windows_processghosting::scan_windows_processghosting;
 use mae::windows_psxview::scan_windows_psxview;
-use mae::windows_registry::scan_windows_registry;
+use mae::windows_registry::{dump_windows_registry_hives, scan_windows_registry};
 use mae::windows_registry_hives::scan_windows_registry_hives;
 use mae::windows_scheduled_tasks::scan_windows_scheduled_tasks;
 use mae::windows_service_sids::scan_windows_service_sids;
@@ -1501,6 +1501,18 @@ enum Command {
         image: PathBuf,
         #[arg(long, default_value_t = 5000)]
         max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Export recovered registry hives into a new directory.
+    WindowsDumpRegistry {
+        image: PathBuf,
+        #[arg(long)]
+        output_directory: PathBuf,
+        #[arg(long)]
+        hive_name: Option<String>,
+        #[arg(long, default_value_t = 1000)]
+        max_hives: usize,
         #[arg(long)]
         json: bool,
     },
@@ -7596,6 +7608,53 @@ fn main() -> Result<()> {
                     "Pool tags: {}; candidates: {}; rejected: {}",
                     report.scanned_pool_tags, report.pool_candidates, report.rejected_candidates
                 );
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsDumpRegistry {
+            image,
+            output_directory,
+            hive_name,
+            max_hives,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = dump_windows_registry_hives(
+                &image,
+                output_directory,
+                hive_name.as_deref(),
+                max_hives,
+            )?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Layout: {}", report.selected_layout.unwrap_or("unknown"));
+                println!(
+                    "Hives dumped: {} / {}",
+                    report.dumped_count, report.hive_count
+                );
+                println!("Output directory: {}", report.output_directory.display());
+                for hive in &report.hives {
+                    println!(
+                        "{} | {} | {} bytes | {}",
+                        hive.hive_name.as_deref().unwrap_or("[unnamed]"),
+                        hive.status,
+                        hive.bytes_written,
+                        hive.output_path.as_ref().map_or_else(
+                            || "[no output]".into(),
+                            |path| path.display().to_string()
+                        )
+                    );
+                    if let Some(diagnostic) = &hive.diagnostic {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
                 }
