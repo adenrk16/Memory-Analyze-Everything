@@ -207,7 +207,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `mac.ifconfig.Ifconfig` | Partial (x86_64 profile only; no image comparison yet) | `macos-ifconfig` |
 | `mac.kauth_listeners.Kauth_listeners` | Partial (ISF-described scope listener arrays; callback attribution and image comparison pending) | `macos-kauth` |
 | `mac.kauth_scopes.Kauth_scopes` | Partial (ISF-described scope list; callback attribution and image comparison pending) | `macos-kauth` |
-| `mac.kevents.Kevents` | Missing | `—` |
+| `mac.kevents.Kevents` | Partial (ISF-described per-process klist walks and recognized filter flags; image comparison pending) | `macos-kevents` |
 | `mac.list_files.List_Files` | Missing | `—` |
 | `mac.lsmod.Lsmod` | Partial (ISF-described kmod list; no image comparison) | `macos-lsmod` |
 | `mac.lsof.Lsof` | Missing | `—` |
@@ -460,7 +460,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/ifconfig.mac_ifconfig` | Partial (x86_64 profile only; no image comparison yet) | `macos-ifconfig` |
 | `mac/interest_handlers.mac_interest_handlers` | Missing | `—` |
 | `mac/ip_filters.mac_ip_filters` | Missing | `—` |
-| `mac/kevents.mac_kevents` | Missing | `—` |
+| `mac/kevents.mac_kevents` | Partial (ISF-described per-process klist walks and recognized filter flags; image comparison pending) | `macos-kevents` |
 | `mac/keychaindump.mac_keychaindump` | Missing | `—` |
 | `mac/ldrmodules.mac_ldrmodules` | Missing | `—` |
 | `mac/librarydump.mac_librarydump` | Missing | `—` |

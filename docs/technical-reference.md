@@ -26,6 +26,8 @@ The macOS Bash history extractor scans bounded writable private regions in activ
 
 `mae macos-vfs-events <image>` reads the fixed VFS watcher table and reports active event subscriptions by process. It uses the 13 event flags from the matched ISF-backed implementation; historical and terminated watchers are not recovered.
 
+`mae macos-kevents <image> [--pid PID]` walks each active process's ISF-described file-descriptor klist arrays and `p_klist`, reporting recognized kqueue filters and selected vnode, process, and timer flags. Bounds and unreadable-list diagnostics are reported; processes outside `allproc`, other releases, and image comparison remain pending.
+
 ## Beta installation
 
 See [INSTALL.md](../INSTALL.md) for prerequisites, build steps, Codex setup, a local MCP install smoke, and beta feedback guidance. The repository contains source and reference fixtures, not memory images. Linux x86_64 is the validated host platform for this beta.

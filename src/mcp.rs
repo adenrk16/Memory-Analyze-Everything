@@ -65,6 +65,7 @@ use crate::macos_dyld_maps::scan_macos_dyld_maps;
 use crate::macos_ifconfig::scan_macos_ifconfig;
 use crate::macos_kauth::scan_macos_kauth;
 use crate::macos_kernel_tables::scan_macos_kernel_tables;
+use crate::macos_kevents::scan_macos_kevents;
 use crate::macos_lsmod::scan_macos_lsmod;
 use crate::macos_memory_regions::scan_macos_memory_regions;
 use crate::macos_mounts::scan_macos_mounts;
@@ -804,6 +805,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_kauth",
             "Walk the ISF-described kauth_scopes TAILQ and each scope's fixed-size local listener array. Returns scope identifiers, callback and idata addresses, plus active listener records. Requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; callback module/symbol attribution and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_scopes":{"type":"integer","minimum":1,"maximum":4096,"default":4096},"max_listeners":{"type":"integer","minimum":1,"maximum":61440,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_kevents",
+            "Walk profile-described macOS per-process fd_knlist, fd_knhash, and p_klist collections, reporting recognized kqueue filters and vnode/proc/timer context flags. Accepts an optional process ID. Requires exact-banner macOS symbols and captured x86_64 kernel page tables. Additional releases and image comparison remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_kernel_tables",
@@ -2470,6 +2476,22 @@ fn call_tool(params: &Value) -> Result<Value> {
                 max_results,
                 None,
             )?)?
+        }
+        "mae_macos_kevents" => {
+            let path = required_str(&args, "path")?;
+            let pid = match args.get("pid").and_then(Value::as_i64) {
+                Some(pid) => {
+                    Some(i32::try_from(pid).context("pid must fit in a signed 32-bit integer")?)
+                }
+                None => None,
+            };
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_kevents(&image, pid, max_results, None)?)?
         }
         "mae_macos_kernel_tables" => {
             let path = required_str(&args, "path")?;

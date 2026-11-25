@@ -63,6 +63,7 @@ use mae::macos_dyld_maps::scan_macos_dyld_maps;
 use mae::macos_ifconfig::scan_macos_ifconfig;
 use mae::macos_kauth::scan_macos_kauth;
 use mae::macos_kernel_tables::scan_macos_kernel_tables;
+use mae::macos_kevents::scan_macos_kevents;
 use mae::macos_lsmod::scan_macos_lsmod;
 use mae::macos_memory_regions::scan_macos_memory_regions;
 use mae::macos_mounts::scan_macos_mounts;
@@ -373,6 +374,16 @@ enum Command {
         max_scopes: usize,
         #[arg(long, default_value_t = 10000)]
         max_listeners: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List event filters registered by macOS processes.
+    MacosKevents {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<i32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
         #[arg(long)]
         json: bool,
     },
@@ -2461,6 +2472,46 @@ fn main() -> Result<()> {
                             .map(|address| format!("0x{address:016x}"))
                             .unwrap_or_else(|| "-".to_string()),
                         listener.callback
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosKevents {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_kevents(&image, pid, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                if let Some(source) = report.symbol_source {
+                    println!("Symbols: {source}");
+                }
+                println!("Processes scanned: {}", report.process_count);
+                println!("Knotes visited: {}", report.knote_count);
+                println!("Events: {}", report.events.len());
+                println!("PID      Process          Ident              Filter        Context");
+                for event in report.events {
+                    println!(
+                        "{:<8} {:<16} 0x{:016x} {:<13} {}",
+                        event.process_id,
+                        event.process_name,
+                        event.identifier,
+                        event.filter,
+                        event.context
                     );
                 }
                 for diagnostic in report.diagnostics {

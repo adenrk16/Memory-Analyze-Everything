@@ -138,6 +138,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses the exact-banner ISF-described kauth_scopes TAILQ and embedded kauth_local_listener arrays. The initial profile path covers Mavericks 10.9.3 x64; callback module/symbol attribution, other releases, and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "macos_kevents",
+            description: "Walk macOS process kqueue lists and report recognized event filters.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses exact-banner ISF-described fd_knlist, fd_knhash, and p_klist structures. Decodes the pinned plugin's recognized event types and selected vnode/proc/timer flags. The initial profile path covers Mavericks 10.9.3 x64; other releases and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_kernel_tables",
             description: "Enumerate the macOS syscall and Mach trap handler tables.",
             state: ExtractorState::Implemented,
