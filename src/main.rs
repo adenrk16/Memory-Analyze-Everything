@@ -5091,12 +5091,17 @@ fn main() -> Result<()> {
                 println!("Status: {}", report.status);
                 for row in &report.rows {
                     println!(
-                        "PID {} {} base={:?} image_file={:#x} delete_pending={:?} | {}",
+                        "PID {} {} base={:?} image_file={:?} file_object={:?} delete_pending={:?} delete_on_close={:?} path={:?} | {}",
                         row.process_id,
                         row.process_name,
-                        row.section_base_address,
-                        row.image_file_pointer,
+                        row.section_base_address.or(row.vad_start_address),
+                        row.vad_start_address
+                            .is_none()
+                            .then_some(row.image_file_pointer),
+                        row.file_object_address,
                         row.delete_pending,
+                        row.delete_on_close,
+                        row.mapped_file_name,
                         row.reason
                     );
                 }

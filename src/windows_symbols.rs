@@ -217,6 +217,7 @@ pub struct WindowsPdbVadLayout {
     pub subsection: Option<u64>,
     pub subsection_control_area: Option<u64>,
     pub control_area_file_pointer: Option<u64>,
+    pub control_area_delete_on_close: Option<(u64, u64, u64)>,
     pub file_object: Option<u64>,
     pub file_object_type: Option<u64>,
     pub file_object_name: Option<u64>,
@@ -1183,6 +1184,7 @@ fn parse_vad_layout<'a, S: std::io::Read + std::io::Seek + std::fmt::Debug + 'a>
                 | "_FILE_OBJECT"
                 | "_SUBSECTION"
                 | "_CONTROL_AREA"
+                | "_MMSECTION_FLAGS"
                 | "_POOL_HEADER"
         ) {
             continue;
@@ -1265,6 +1267,10 @@ fn parse_vad_layout<'a, S: std::io::Read + std::io::Seek + std::fmt::Debug + 'a>
     let subsection = get("_MMVAD", "Subsection");
     let subsection_control_area = get("_SUBSECTION", "ControlArea");
     let control_area_file_pointer = get("_CONTROL_AREA", "FilePointer");
+    let control_area_delete_on_close = get("_CONTROL_AREA", "u").and_then(|flags_offset| {
+        bit("_MMSECTION_FLAGS", "DeleteOnClose")
+            .and_then(|(offset, bit, width)| Some((flags_offset.checked_add(offset)?, bit, width)))
+    });
     let file_object = get("_MMVAD", "FileObject");
     let file_object_type = get("_FILE_OBJECT", "Type");
     let file_object_name = get("_FILE_OBJECT", "FileName");
@@ -1288,12 +1294,26 @@ fn parse_vad_layout<'a, S: std::io::Read + std::io::Seek + std::fmt::Debug + 'a>
     ];
     let eprocess_size = types.get("_EPROCESS").map_or(0, |ty| ty.size);
     let file_object_size = types.get("_FILE_OBJECT").map_or(0, |ty| ty.size);
+    let control_area_size = types.get("_CONTROL_AREA").map_or(0, |ty| ty.size);
+    let subsection_size = types.get("_SUBSECTION").map_or(0, |ty| ty.size);
+    let mmvad_size = types.get("_MMVAD").map_or(0, |ty| ty.size);
     let eprocess_image_file_pointer = get("_EPROCESS", "ImageFilePointer")
         .filter(|offset| member_fits(eprocess_size, Some(*offset), 8));
     let eprocess_section_base_address = get("_EPROCESS", "SectionBaseAddress")
         .filter(|offset| member_fits(eprocess_size, Some(*offset), 8));
     let file_object_delete_pending = get("_FILE_OBJECT", "DeletePending")
         .filter(|offset| member_fits(file_object_size, Some(*offset), 1));
+    let subsection = subsection.filter(|offset| member_fits(mmvad_size, Some(*offset), 8));
+    let subsection_control_area =
+        subsection_control_area.filter(|offset| member_fits(subsection_size, Some(*offset), 8));
+    let control_area_file_pointer =
+        control_area_file_pointer.filter(|offset| member_fits(control_area_size, Some(*offset), 8));
+    let control_area_delete_on_close =
+        control_area_delete_on_close.filter(|(offset, bit, width)| {
+            *width > 0
+                && bit.checked_add(*width).is_some_and(|end| end <= 32)
+                && member_fits(control_area_size, Some(*offset), 4)
+        });
     let balanced_node_size = types.get("_RTL_BALANCED_NODE").map_or(0, |ty| ty.size);
     let short_size = vad_short_size.unwrap_or(0);
     let pool_size = pool_header_size.unwrap_or(0);
@@ -1356,6 +1376,7 @@ fn parse_vad_layout<'a, S: std::io::Read + std::io::Seek + std::fmt::Debug + 'a>
         subsection,
         subsection_control_area,
         control_area_file_pointer,
+        control_area_delete_on_close,
         file_object,
         file_object_type,
         file_object_name,
@@ -1402,6 +1423,7 @@ fn compatibility_vad_layout(pdb_guid: &str) -> Option<WindowsPdbVadLayout> {
         subsection: Some(0x48),
         subsection_control_area: Some(0),
         control_area_file_pointer: Some(0x40),
+        control_area_delete_on_close: None,
         file_object: Some(0x80),
         file_object_type: Some(0),
         file_object_name: Some(0x58),

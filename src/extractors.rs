@@ -609,7 +609,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_processghosting",
             description: "Find process image FILE_OBJECT pointers that are null or marked for deletion.",
             state: ExtractorState::Implemented,
-            limitations: "Matching AMD64 PDB layouts only. Checks active processes' EPROCESS.ImageFilePointer and FILE_OBJECT.DeletePending state. VAD ControlArea FilePointer/DeletePending and DeleteOnClose checks, other layouts, and image comparison with Volatility are pending; findings are triage leads.",
+            limitations: "Matching AMD64 PDB layouts only. Checks active processes' EPROCESS.ImageFilePointer and FILE_OBJECT.DeletePending state plus recovered file-backed VAD control areas for DeletePending/DeleteOnClose. VADs without a readable mapped-file name or supported subsection/control-area chain remain unchecked; other layouts and image comparison with Volatility are pending. Findings are triage leads.",
         },
         ExtractorDescriptor {
             id: "windows_peb_masquerade",

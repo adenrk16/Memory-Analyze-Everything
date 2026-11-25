@@ -55,7 +55,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.malware.ldrmodules.LdrModules` | Partial | `windows-modules` |
 | `windows.malware.malfind.Malfind` | Partial | `windows-malfind` |
 | `windows.malware.pebmasquerade.PebMasquerade` | Partial (EPROCESS short name, SeAudit image path when PDB types resolve, PEB image path/command line, and spoofed UNICODE_STRING length checks; image comparison pending) | `windows-peb-masquerade` |
-| `windows.malware.processghosting.ProcessGhosting` | Partial (AMD64 PDB-backed EPROCESS.ImageFilePointer null/delete-pending checks; VAD control-area checks and image comparison pending) | `windows-processghosting` |
+| `windows.malware.processghosting.ProcessGhosting` | Partial (AMD64 PDB-backed EPROCESS.ImageFilePointer and file-backed VAD control-area DeletePending/DeleteOnClose checks; unreadable mappings, other layouts, and image comparison pending) | `windows-processghosting` |
 | `windows.malware.svcdiff.SvcDiff` | Partial (in-memory SCM versus active SYSTEM service registry; differs from Volatility's pool-scan versus active-list comparison) | `windows-svc-diff` |
 | `windows.mbrscan.MBRScan` | Partial (signature/boot-code validation, partition fields and hashes; no disassembly or boot-code dump, image comparison pending) | `windows-mbr-scan` |
 | `windows.memmap.Memmap` | Partial (physical mapping for pages inside recovered VADs; no pages outside VADs, per-process dump output, or image comparison) | `windows-memmap` |
@@ -65,7 +65,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.pedump.PEDump` | Partial (caller-supplied user base reconstructed in selected AMD64 process address spaces, with section-header adjustment, fixed ImageBase, and missing-page manifests; module discovery, x86/kernel mode, and image comparison pending) | `windows-pedump` |
 | `windows.poolscanner.PoolScanner` | Missing | `—` |
 | `windows.privileges.Privs` | Partial | `windows-privileges` |
-| `windows.processghosting.ProcessGhosting` | Partial (deprecated alias; same direct EPROCESS/FileObject checks, with VAD control-area checks and image comparison pending) | `windows-processghosting` |
+| `windows.processghosting.ProcessGhosting` | Partial (deprecated alias; same direct EPROCESS and VAD control-area checks, with unreadable mappings, other layouts, and image comparison pending) | `windows-processghosting` |
 | `windows.pslist.PsList` | Partial | `processes` |
 | `windows.psscan.PsScan` | Partial | `processes` |
 | `windows.pstree.PsTree` | Partial | `windows-pstree` (tree view; Volatility's extra process fields are not all present) |

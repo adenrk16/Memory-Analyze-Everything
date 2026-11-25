@@ -355,7 +355,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_processghosting",
-            "Inspect active AMD64 PDB-backed EPROCESS.ImageFilePointer values and referenced FILE_OBJECT.DeletePending flags. Reports null image pointers and delete-pending image FILE_OBJECTs. VAD ControlArea DeletePending/DeleteOnClose checks and other layouts are pending; findings are triage leads.",
+            "Inspect active AMD64 PDB-backed EPROCESS.ImageFilePointer values and referenced FILE_OBJECT.DeletePending flags, plus file-backed VAD ControlArea.FilePointer DeletePending/DeleteOnClose flags. Reports process or mapped-file paths with null/deleted image objects. Matching PDB layouts only; findings are triage leads and image comparison is pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
