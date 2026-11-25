@@ -20,7 +20,7 @@ pub struct WindowsVirtualRegion {
     pub region_type: String,
     pub type_index: u64,
     pub start_address: u64,
-    pub end_address_exclusive: u64,
+    pub end_address_inclusive: u64,
     pub size_bytes: u64,
 }
 
@@ -54,7 +54,7 @@ pub fn scan_windows_virtmap(image: &MemoryImage) -> Result<WindowsVirtmapResult>
                     .into(),
             ],
             limitations: vec![
-                "Currently supports only AMD64 PDBs containing _MI_VISIBLE_STATE.SystemVaRegions.",
+                "Currently supports AMD64 PDBs containing _MI_VISIBLE_STATE.SystemVaRegions, embedded SystemVaType, or standalone MiSystemVaType.",
             ],
         });
     };
@@ -114,16 +114,28 @@ pub fn scan_windows_virtmap(image: &MemoryImage) -> Result<WindowsVirtmapResult>
     let layouts =
         read_windows_pdb_type_layouts(pdb_path, &["_MI_VISIBLE_STATE", "_MI_SYSTEM_VA_REGION"])?;
     let Some(visible_layout) = layouts.get("_MI_VISIBLE_STATE") else {
-        return Ok(blocked_result(
+        return scan_standalone_system_va_type(
+            image,
+            pdb_path,
             processes.selected_layout,
             symbol_source,
             kernel_base,
-            "The matching PDB does not define _MI_VISIBLE_STATE.",
-        ));
+            system.directory_table_base,
+        );
     };
     if !visible_layout.members.contains_key("SystemVaRegions")
         || !layouts.contains_key("_MI_SYSTEM_VA_REGION")
     {
+        if !visible_layout.members.contains_key("SystemVaType") {
+            return scan_standalone_system_va_type(
+                image,
+                pdb_path,
+                processes.selected_layout,
+                symbol_source,
+                kernel_base,
+                system.directory_table_base,
+            );
+        }
         return scan_visible_state_system_va_type(
             image,
             pdb_path,
@@ -253,7 +265,7 @@ pub fn scan_windows_virtmap(image: &MemoryImage) -> Result<WindowsVirtmapResult>
             u64::from_le_bytes(bytes[base_offset as usize..base_offset as usize + 8].try_into()?);
         let size_bytes =
             u64::from_le_bytes(bytes[size_offset as usize..size_offset as usize + 8].try_into()?);
-        let Some(end) = start.checked_add(size_bytes) else {
+        let Some(end) = start.checked_add(size_bytes.saturating_sub(1)) else {
             diagnostics.push(format!("SystemVaRegions[{index}] end address overflowed."));
             continue;
         };
@@ -264,7 +276,7 @@ pub fn scan_windows_virtmap(image: &MemoryImage) -> Result<WindowsVirtmapResult>
             region_type: region_type.clone(),
             type_index,
             start_address: start,
-            end_address_exclusive: end,
+            end_address_inclusive: end,
             size_bytes,
         });
     }
@@ -292,7 +304,7 @@ pub fn scan_windows_virtmap(image: &MemoryImage) -> Result<WindowsVirtmapResult>
         truncated,
         diagnostics,
         limitations: vec![
-            "Requires AMD64 and a matching PDB with MiVisibleState.SystemVaRegions; older SystemVaType and MiSystemVaType layouts and image comparison are pending.",
+            "Requires AMD64 and a matching PDB with one of the supported MiVisibleState/SystemVaType symbol layouts; x86-specific layouts and image comparison remain pending.",
         ],
     })
 }
@@ -456,7 +468,7 @@ fn scan_visible_state_system_va_type(
                 region_type: label,
                 type_index: previous_type,
                 start_address: active_start,
-                end_address_exclusive: active_start.saturating_add(active_size),
+                end_address_inclusive: active_start.saturating_add(active_size.saturating_sub(1)),
                 size_bytes: active_size,
             });
         }
@@ -481,7 +493,7 @@ fn scan_visible_state_system_va_type(
             region_type: label,
             type_index: previous_type,
             start_address: active_start,
-            end_address_exclusive: active_start.saturating_add(active_size),
+            end_address_inclusive: active_start.saturating_add(active_size.saturating_sub(1)),
             size_bytes: active_size,
         });
     }
@@ -509,7 +521,182 @@ fn scan_visible_state_system_va_type(
         truncated,
         diagnostics,
         limitations: vec![
-            "Supports the PDB-described _MI_VISIBLE_STATE.SystemVaRegions and SystemVaType layouts. Standalone MiSystemVaType and image comparison are pending.",
+            "Supports the PDB-described _MI_VISIBLE_STATE.SystemVaRegions, embedded SystemVaType, and standalone MiSystemVaType layouts on AMD64. x86-specific layouts and image comparison remain pending.",
+        ],
+    })
+}
+
+fn scan_standalone_system_va_type(
+    image: &MemoryImage,
+    pdb_path: &Path,
+    selected_layout: Option<&'static str>,
+    symbol_source: &str,
+    kernel_base: u64,
+    system_dtb: u64,
+) -> Result<WindowsVirtmapResult> {
+    let enums = read_windows_pdb_enum_values(pdb_path, &["_MI_SYSTEM_VA_TYPE"])?
+        .remove("_MI_SYSTEM_VA_TYPE")
+        .unwrap_or_default();
+    if enums.is_empty() {
+        return Ok(blocked_result(
+            selected_layout,
+            symbol_source,
+            kernel_base,
+            "The matching PDB does not define _MI_SYSTEM_VA_TYPE enum values.",
+        ));
+    }
+    let symbols =
+        read_windows_pdb_symbol_rvas(pdb_path, &["MiSystemVaType", "MmSystemRangeStart"])?;
+    let Some(Some(array_rva)) = symbols.get("MiSystemVaType") else {
+        return Ok(blocked_result(
+            selected_layout,
+            symbol_source,
+            kernel_base,
+            "The PDB has no MiSystemVaType symbol for the standalone array path.",
+        ));
+    };
+    let Some(Some(system_range_rva)) = symbols.get("MmSystemRangeStart") else {
+        return Ok(blocked_result(
+            selected_layout,
+            symbol_source,
+            kernel_base,
+            "The matching PDB does not provide the MmSystemRangeStart symbol.",
+        ));
+    };
+    let range_bytes = read_virtual_range_windows_x86_64(
+        image,
+        system_dtb,
+        kernel_base.saturating_add(u64::from(*system_range_rva)),
+        8,
+    )?;
+    let system_range_start = u64::from_le_bytes(range_bytes[..8].try_into()?);
+    if system_range_start == 0 {
+        return Ok(blocked_result(
+            selected_layout,
+            symbol_source,
+            kernel_base,
+            "MmSystemRangeStart resolved to a null pointer.",
+        ));
+    }
+    let entries_to_top =
+        ((1u128 << 64) - u128::from(system_range_start)) / u128::from(LARGE_PAGE_SIZE);
+    let entry_count = u64::try_from(entries_to_top).unwrap_or(u64::MAX);
+    let byte_count = usize::try_from(entry_count)
+        .unwrap_or(usize::MAX)
+        .min(MAX_TYPE_ARRAY_BYTES);
+    if byte_count == 0 {
+        return Ok(blocked_result(
+            selected_layout,
+            symbol_source,
+            kernel_base,
+            "The standalone MiSystemVaType range is empty or exceeds the supported address model.",
+        ));
+    }
+    let array_address = kernel_base.saturating_add(u64::from(*array_rva));
+    let bytes =
+        match read_virtual_range_windows_x86_64(image, system_dtb, array_address, byte_count) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                let mut result = blocked_result(
+                    selected_layout,
+                    symbol_source,
+                    kernel_base,
+                    "The standalone MiSystemVaType array could not be read from captured memory.",
+                );
+                result.diagnostics.push(format!("Read error: {error:#}"));
+                return Ok(result);
+            }
+        };
+    let mut regions = Vec::new();
+    let mut diagnostics = Vec::new();
+    let mut active_type = None::<u64>;
+    let mut active_start = system_range_start;
+    let mut active_size = 0u64;
+    let mut truncated = entry_count > byte_count as u64;
+    for (index, raw) in bytes.iter().copied().enumerate() {
+        let type_index = u64::from(raw);
+        let Some(start) =
+            system_range_start.checked_add((index as u64).saturating_mul(LARGE_PAGE_SIZE))
+        else {
+            diagnostics.push("MiSystemVaType address arithmetic overflowed.".into());
+            break;
+        };
+        if active_type == Some(type_index) {
+            active_size = active_size.saturating_add(LARGE_PAGE_SIZE);
+            continue;
+        }
+        if let Some(previous_type) = active_type {
+            if regions.len() >= MAX_REGIONS {
+                truncated = true;
+                break;
+            }
+            let label = enums
+                .get(&previous_type)
+                .cloned()
+                .unwrap_or_else(|| format!("Unknown({previous_type})"));
+            if !enums.contains_key(&previous_type) {
+                diagnostics.push(format!(
+                    "PDB enum has no _MI_SYSTEM_VA_TYPE label for value {previous_type}."
+                ));
+            }
+            regions.push(WindowsVirtualRegion {
+                region_type: label,
+                type_index: previous_type,
+                start_address: active_start,
+                end_address_inclusive: active_start.saturating_add(active_size.saturating_sub(1)),
+                size_bytes: active_size,
+            });
+        }
+        active_type = Some(type_index);
+        active_start = start;
+        active_size = LARGE_PAGE_SIZE;
+    }
+    if let Some(previous_type) = active_type
+        && regions.len() < MAX_REGIONS
+        && active_size != 0
+    {
+        let label = enums
+            .get(&previous_type)
+            .cloned()
+            .unwrap_or_else(|| format!("Unknown({previous_type})"));
+        if !enums.contains_key(&previous_type) {
+            diagnostics.push(format!(
+                "PDB enum has no _MI_SYSTEM_VA_TYPE label for value {previous_type}."
+            ));
+        }
+        regions.push(WindowsVirtualRegion {
+            region_type: label,
+            type_index: previous_type,
+            start_address: active_start,
+            end_address_inclusive: active_start.saturating_add(active_size.saturating_sub(1)),
+            size_bytes: active_size,
+        });
+    }
+    if truncated {
+        diagnostics.push(format!(
+            "MiSystemVaType spans {entry_count} entries; read was limited to {byte_count} bytes and {MAX_REGIONS} output regions."
+        ));
+    }
+    regions.sort_by(|left, right| {
+        left.region_type
+            .cmp(&right.region_type)
+            .then(left.start_address.cmp(&right.start_address))
+    });
+    Ok(WindowsVirtmapResult {
+        extractor: "windows_virtmap",
+        status: if truncated || !diagnostics.is_empty() {
+            "incomplete"
+        } else {
+            "partial"
+        },
+        selected_layout,
+        symbol_source: Some(symbol_source.to_string()),
+        kernel_base: Some(kernel_base),
+        regions,
+        truncated,
+        diagnostics,
+        limitations: vec![
+            "Supports standalone MiSystemVaType arrays only for AMD64 PDBs with a readable MmSystemRangeStart; x86-specific standalone arrays and image comparison are pending.",
         ],
     })
 }
@@ -530,7 +717,7 @@ fn blocked_result(
         truncated: false,
         diagnostics: vec![diagnostic.to_string()],
         limitations: vec![
-            "Requires AMD64 and a matching PDB with MiVisibleState.SystemVaRegions; older SystemVaType and MiSystemVaType layouts and image comparison are pending.",
+            "Requires AMD64 and a matching PDB with one of the supported MiVisibleState/SystemVaType symbol layouts; x86-specific layouts and image comparison remain pending.",
         ],
     }
 }

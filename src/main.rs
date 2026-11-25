@@ -4414,7 +4414,7 @@ fn main() -> Result<()> {
                         "{:<25} 0x{:016x} 0x{:016x} 0x{:016x}",
                         region.region_type,
                         region.start_address,
-                        region.end_address_exclusive,
+                        region.end_address_inclusive,
                         region.size_bytes
                     );
                 }

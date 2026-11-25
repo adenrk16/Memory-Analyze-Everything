@@ -297,7 +297,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_virtmap",
-            "Enumerate Windows system virtual-address regions using an image-matched AMD64 kernel PDB. Returns the region enum label, start address, end address (exclusive), and byte size. Supports _MI_VISIBLE_STATE.SystemVaRegions and fixed SystemVaType arrays; standalone MiSystemVaType is not yet supported.",
+            "Enumerate Windows system virtual-address regions using an image-matched AMD64 kernel PDB. Returns the region enum label, start address, inclusive end address, and byte size. Supports _MI_VISIBLE_STATE.SystemVaRegions, embedded SystemVaType arrays, and standalone MiSystemVaType arrays; x86-specific layouts are not yet supported.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
