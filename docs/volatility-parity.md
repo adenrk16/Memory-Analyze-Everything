@@ -393,7 +393,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/linux_yarascan.linux_yarascan` | Partial (YARA-X scan over mapped image chunks; process-VMA semantics and image comparison pending) | `yara-scan` |
 | `linux/list_raw.linux_list_raw` | Missing | `—` |
 | `linux/lsmod.linux_lsmod` | Partial | `linux-modules` |
-| `linux/lsmod.linux_moddump` | Missing | `—` |
+| `linux/lsmod.linux_moddump` | Partial (reconstructs a bounded ELF64 section image from profile-described section addresses; inferred size bounds, missing symbol/relocation reconstruction, x86 layouts, and image comparison remain pending) | `linux-moddump` |
 | `linux/lsof.linux_lsof` | Partial | `linux-files` |
 | `linux/malfind.linux_malfind` | Partial (RWX, anonymous RX, and first executable dirty page; no disassembly/dump or image comparison) | `linux-malfind` |
 | `linux/mount.linux_mount` | Partial | `linux-find-files (mount-related paths)` |

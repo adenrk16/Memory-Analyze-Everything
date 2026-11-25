@@ -595,9 +595,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "linux_module_extract",
-            description: "Export a loaded Linux module's bounded core-memory allocation.",
+            description: "Export a loaded Linux module's core allocation as raw bytes or a bounded reconstructed ELF view.",
             state: ExtractorState::Implemented,
-            limitations: "Exports raw loaded core-allocation bytes from a profile-validated module candidate using x86_64 kernel mappings. This is not Volatility's ELF reconstruction: section headers, symbol and string tables, relocations, and normalized symbol values are not restored. Candidates may be stale and all requested bytes must be readable; image comparison is pending.",
+            limitations: "Raw export preserves core-allocation bytes. The ELF reconstruction includes section bytes and a generated ELF64 section table, but does not rebuild symbol tables, relocations, or normalized symbol values; section sizes are inferred from adjacent section starts and the final size uses a 0x4000-byte estimate. Both paths require supported x86_64 profiles; candidates may be stale and requested bytes must be readable.",
         },
         ExtractorDescriptor {
             id: "linux_recover_fs",

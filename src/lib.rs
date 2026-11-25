@@ -231,6 +231,10 @@ pub use linux_memory_regions::{
     LinuxVmaRegexScanResult, dump_linux_memory_map, scan_linux_library_list, scan_linux_memmap,
     scan_linux_memory_regions, scan_linux_vma_regex,
 };
+pub use linux_module_extract::{
+    LinuxModuleElfResult, LinuxModuleElfSection, LinuxModuleExtractResult, dump_linux_module_elf,
+    export_linux_module_core,
+};
 pub use linux_modules::{LinuxModule, LinuxModuleResult, scan_linux_modules};
 pub use linux_netfilter::{LinuxNetfilterHook, LinuxNetfilterResult, scan_linux_netfilter};
 pub use linux_network::{

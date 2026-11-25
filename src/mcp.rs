@@ -45,7 +45,7 @@ use crate::linux_memory_regions::{
     dump_linux_memory_map, scan_linux_library_list, scan_linux_memmap, scan_linux_memory_regions,
     scan_linux_vma_regex,
 };
-use crate::linux_module_extract::export_linux_module_core;
+use crate::linux_module_extract::{dump_linux_module_elf, export_linux_module_core};
 use crate::linux_modules::scan_linux_modules;
 use crate::linux_netfilter::scan_linux_netfilter;
 use crate::linux_network::{scan_linux_tcp, scan_linux_udp};
@@ -1124,6 +1124,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_module_extract",
             "Export a validated Linux module candidate's loaded core allocation as raw bytes using profile-derived kernel mappings. Provide a core_base from mae_linux_modules. The output is not an ELF reconstruction: section tables, symbols, relocations, and normalized symbol values are not restored. Existing destination paths are rejected.",
             json!({"type":"object","properties":{"path":{"type":"string"},"core_base":{"type":"string","description":"Module core base address from mae_linux_modules (hex or decimal)"},"destination":{"type":"string","description":"New local raw output file path; existing paths are rejected"}},"required":["path","core_base","destination"],"additionalProperties":false}),
+        ),
+        write_tool(
+            "mae_linux_moddump",
+            "Reconstruct a supported loaded Linux module as an ELF64 file with recovered section bytes and a generated section table. Provide core_base from mae_linux_modules. Symbol tables, relocations, and normalized symbol values are not rebuilt; inferred section bounds and the final section bound are disclosed. Existing destination paths are rejected.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"core_base":{"type":"string","description":"Module core base address from mae_linux_modules (hex or decimal)"},"destination":{"type":"string","description":"New local ELF destination; existing paths are rejected"}},"required":["path","core_base","destination"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_check_modules",
@@ -3395,6 +3400,13 @@ fn call_tool(params: &Value) -> Result<Value> {
             let destination = required_str(&args, "destination")?;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(export_linux_module_core(&image, core_base, destination)?)?
+        }
+        "mae_linux_moddump" => {
+            let path = required_str(&args, "path")?;
+            let core_base = parse_address(required_str(&args, "core_base")?)?;
+            let destination = required_str(&args, "destination")?;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(dump_linux_module_elf(&image, core_base, destination)?)?
         }
         "mae_linux_check_modules" => {
             let path = required_str(&args, "path")?;

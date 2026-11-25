@@ -43,7 +43,7 @@ use mae::linux_memory_regions::{
     dump_linux_memory_map, scan_linux_library_list, scan_linux_memmap, scan_linux_memory_regions,
     scan_linux_vma_regex,
 };
-use mae::linux_module_extract::export_linux_module_core;
+use mae::linux_module_extract::{dump_linux_module_elf, export_linux_module_core};
 use mae::linux_modules::scan_linux_modules;
 use mae::linux_netfilter::scan_linux_netfilter;
 use mae::linux_network::{scan_linux_tcp, scan_linux_udp};
@@ -1060,6 +1060,17 @@ enum Command {
     },
     /// Export a module's loaded core allocation as raw bytes.
     LinuxModuleExtract {
+        image: PathBuf,
+        /// Core base address from `mae linux-modules` (decimal or 0x-prefixed hex).
+        #[arg(long)]
+        core_base: String,
+        #[arg(long)]
+        destination: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Reconstruct a loaded Linux module as a bounded ELF64 section image.
+    LinuxModdump {
         image: PathBuf,
         /// Core base address from `mae linux-modules` (decimal or 0x-prefixed hex).
         #[arg(long)]
@@ -5356,6 +5367,31 @@ fn main() -> Result<()> {
                 println!("Status: {}", report.status);
                 println!("Module: {}", report.module_name);
                 println!("Core base: 0x{:016x}", report.base_address);
+                println!("Bytes written: {}", report.bytes_written);
+                println!("Format: {}", report.output_format);
+                println!("Output: {}", report.output_path.display());
+                println!("SHA-256: {}", report.output_sha256);
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxModdump {
+            image,
+            core_base,
+            destination,
+            json,
+        } => {
+            let core_base = parse_file_offset(&core_base)?;
+            let image = MemoryImage::open(image)?;
+            let report = dump_linux_module_elf(&image, core_base, destination)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Module: {}", report.module_name);
+                println!("Core base: 0x{:016x}", report.base_address);
+                println!("Sections: {}", report.section_count);
                 println!("Bytes written: {}", report.bytes_written);
                 println!("Format: {}", report.output_format);
                 println!("Output: {}", report.output_path.display());
