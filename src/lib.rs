@@ -63,6 +63,7 @@ pub mod macos_kevents;
 pub mod macos_list_files;
 pub mod macos_lsmod;
 pub mod macos_lsof;
+pub mod macos_malfind;
 pub mod macos_memory_regions;
 pub mod macos_mounts;
 pub mod macos_network;
@@ -242,6 +243,9 @@ pub use macos_kevents::{MacosKevent, MacosKeventsResult, scan_macos_kevents};
 pub use macos_list_files::{MacosFileEntry, MacosListFilesResult, scan_macos_list_files};
 pub use macos_lsmod::{MacosKernelModule, MacosLsmodResult, scan_macos_lsmod};
 pub use macos_lsof::{MacosLsofResult, MacosOpenFile, scan_macos_lsof};
+pub use macos_malfind::{
+    MacosMalfindCandidate, MacosMalfindProcess, MacosMalfindResult, scan_macos_malfind,
+};
 pub use macos_mounts::{MacosMount, MacosMountsResult, scan_macos_mounts};
 pub use macos_process_arguments::{
     MacosProcessArguments, MacosProcessArgumentsResult, scan_macos_process_arguments,

@@ -69,6 +69,7 @@ use crate::macos_kevents::scan_macos_kevents;
 use crate::macos_list_files::scan_macos_list_files;
 use crate::macos_lsmod::scan_macos_lsmod;
 use crate::macos_lsof::scan_macos_lsof;
+use crate::macos_malfind::scan_macos_malfind;
 use crate::macos_memory_regions::scan_macos_memory_regions;
 use crate::macos_mounts::scan_macos_mounts;
 use crate::macos_network::scan_macos_network;
@@ -882,6 +883,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_memory_regions",
             "Enumerate profile-described macOS vm_map entries for active processes, including address bounds, size, current and maximum protections, object offsets, sharing, and sub-map flags. Accepts an optional PID filter and bounded process count. Inconsistent links and entry counts remain incomplete; mappings do not imply that every page is resident. Validated on Mavericks 10.9.3 x64.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional active process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_malfind",
+            "Find executable macOS process mappings and read 64-byte samples through each process's x86_64 page tables. Writable executable mappings are flagged; executable-only mappings remain backing-unresolved candidates. Requires an exact-banner macOS ISF. Disassembly, anonymous backing validation, other releases, and image comparison remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_dyld_maps",
@@ -2653,6 +2659,22 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_memory_regions(&image, pid, max_results, None)?)?
+        }
+        "mae_macos_malfind" => {
+            let path = required_str(&args, "path")?;
+            let pid = match args.get("pid").and_then(Value::as_i64) {
+                Some(pid) => {
+                    Some(i32::try_from(pid).context("pid must fit in a signed 32-bit integer")?)
+                }
+                None => None,
+            };
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_malfind(&image, pid, max_results, None)?)?
         }
         "mae_macos_dyld_maps" => {
             let path = required_str(&args, "path")?;

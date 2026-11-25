@@ -211,7 +211,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `mac.list_files.List_Files` | Partial (ISF-described mount vnode lists and parent paths; image comparison pending) | `macos-list-files` |
 | `mac.lsmod.Lsmod` | Partial (ISF-described kmod list; no image comparison) | `macos-lsmod` |
 | `mac.lsof.Lsof` | Partial (ISF-described descriptor table and vnode path traversal; image comparison pending) | `macos-lsof` |
-| `mac.malfind.Malfind` | Missing | `—` |
+| `mac.malfind.Malfind` | Partial (ISF-described executable mappings and process-page samples; anonymous backing and disassembly pending) | `macos-malfind` |
 | `mac.mount.Mount` | Partial (ISF-described mountlist TAILQ; no image comparison) | `macos-mounts` |
 | `mac.netstat.Netstat` | Partial | `macos-network` |
 | `mac.proc_maps.Maps` | Partial | `macos-memory-regions` |
@@ -476,7 +476,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/mac_volshell.mac_volshell` | Missing | `—` |
 | `mac/mac_yarascan.mac_yarascan` | Missing | `—` |
 | `mac/machine_info.mac_machine_info` | Missing | `—` |
-| `mac/malfind.mac_malfind` | Missing | `—` |
+| `mac/malfind.mac_malfind` | Partial (ISF-described executable mappings and process-page samples; anonymous backing and disassembly pending) | `macos-malfind` |
 | `mac/memdump.mac_memdump` | Missing | `—` |
 | `mac/moddump.mac_moddump` | Missing | `—` |
 | `mac/mount.mac_mount` | Partial (ISF-described mountlist TAILQ; no image comparison) | `macos-mounts` |
