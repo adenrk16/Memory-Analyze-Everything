@@ -24,6 +24,9 @@ pub struct WindowsModule {
     pub size_of_image: u32,
     pub full_name: Option<String>,
     pub base_name: String,
+    pub in_load_order: bool,
+    pub in_initialization_order: bool,
+    pub in_memory_order: bool,
 }
 
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
@@ -89,8 +92,12 @@ pub fn extract_windows_modules(
                 && pdb.ldr_length.is_some()
                 && pdb.ldr_initialized.is_some()
                 && pdb.load_order_module_list.is_some()
+                && pdb.memory_order_module_list.is_some()
+                && pdb.initialization_order_module_list.is_some()
                 && pdb.ldr_entry_size.is_some()
                 && pdb.load_order_links.is_some()
+                && pdb.memory_order_links.is_some()
+                && pdb.initialization_order_links.is_some()
                 && pdb.dll_base.is_some()
                 && pdb.entry_point.is_some()
                 && pdb.size_of_image.is_some()
@@ -196,7 +203,7 @@ pub fn extract_windows_modules(
         completed_checks: {
             let mut checks = vec![
                 "supported Windows EPROCESS candidate scan completed".to_string(),
-                "PEB InLoadOrderModuleList pointers and module entries were checked".to_string(),
+                "PEB InLoadOrderModuleList, InMemoryOrderModuleList, and InInitializationOrderModuleList were checked".to_string(),
             ];
             if let Some(mode) = paging_mode {
                 checks.push(format!(
@@ -213,6 +220,7 @@ pub fn extract_windows_modules(
         limitations: vec![
             "Fixed loader-list layouts cover Windows 7 SP1 x64 and Windows XP SP2/SP3 x86; other AMD64 builds require matching PDB type data.",
             "Process virtual reads use four-level x86_64 and XP x86 PAE/non-PAE selected through KPCR validation. Five-level Windows paging is not inferred.",
+            "This extractor reports entries found in one or more PEB loader lists; it does not yet compare those lists against mapped file-backed VADs, so modules missing from every list are not reported.",
             "PEB loader lists can omit manually mapped or unlinked modules, and terminated processes may retain stale list data.",
             "A module is reported only when its list links, image base, image size, and base name are plausible and mapped.",
             "The output reflects user-mode loader lists, not kernel drivers or every mapped executable region.",
@@ -235,24 +243,34 @@ fn walk_process_modules(
     let (
         pointer_width,
         peb_ldr_offset,
-        ldr_list_offset,
         ldr_length_offset,
         ldr_initialized_offset,
-        entry_offsets,
+        list_offsets,
+        links_offsets,
+        entry_common,
     ) = if let Some(pdb) = pdb_layout {
         (
             8usize,
             pdb.ldr.context("PDB PEB has no Ldr member")?,
-            pdb.load_order_module_list
-                .context("PDB loader data has no InLoadOrderModuleList member")?,
             pdb.ldr_length
                 .context("PDB loader data has no Length member")?,
             pdb.ldr_initialized
                 .context("PDB loader data has no Initialized member")?,
+            [
+                pdb.load_order_module_list.context("missing load list")?,
+                pdb.memory_order_module_list
+                    .context("missing memory list")?,
+                pdb.initialization_order_module_list
+                    .context("missing initialization list")?,
+            ],
+            [
+                pdb.load_order_links.context("missing load links")?,
+                pdb.memory_order_links.context("missing memory links")?,
+                pdb.initialization_order_links
+                    .context("missing initialization links")?,
+            ],
             ModuleEntryOffsets {
-                links: pdb
-                    .load_order_links
-                    .context("PDB loader entry has no InLoadOrderLinks member")?,
+                links: 0,
                 dll_base: pdb
                     .dll_base
                     .context("PDB loader entry has no DllBase member")?,
@@ -272,11 +290,12 @@ fn walk_process_modules(
         )
     } else if x64 {
         (
-            8usize,
-            0x18u64,
-            0x10u64,
-            0u64,
-            4u64,
+            8,
+            0x18,
+            0,
+            4,
+            [0x10, 0x20, 0x30],
+            [0, 0x10, 0x20],
             ModuleEntryOffsets {
                 links: 0,
                 dll_base: 0x30,
@@ -288,11 +307,12 @@ fn walk_process_modules(
         )
     } else {
         (
-            4usize,
-            0x0cu64,
-            0x0cu64,
-            0u64,
-            4u64,
+            4,
+            0x0c,
+            0,
+            4,
+            [0x0c, 0x14, 0x1c],
+            [0, 8, 0x10],
             ModuleEntryOffsets {
                 links: 0,
                 dll_base: 0x18,
@@ -324,13 +344,62 @@ fn walk_process_modules(
         .unwrap_or(u64::MAX);
     if !initialized
         || ldr_length > declared_ldr_size
-        || ldr_length < ldr_list_offset + (pointer_width * 2) as u64
+        || list_offsets
+            .iter()
+            .any(|offset| ldr_length < *offset + (pointer_width * 2) as u64)
     {
         bail!("PEB loader data is not initialized or has an implausible length");
     }
-    let list_head = ldr
-        .checked_add(ldr_list_offset)
-        .context("loader list head address overflow")?;
+    let mut modules: Vec<WindowsModule> = Vec::new();
+    for (index, (list_offset, links_offset)) in
+        list_offsets.into_iter().zip(links_offsets).enumerate()
+    {
+        let list_head = ldr
+            .checked_add(list_offset)
+            .context("loader list head address overflow")?;
+        let mut entry_offsets = entry_common;
+        entry_offsets.links = links_offset;
+        let found = walk_loader_list(
+            image,
+            process,
+            x64,
+            max_results,
+            paging_mode,
+            pointer_width,
+            list_head,
+            entry_offsets,
+            index,
+        )?;
+        for module in found {
+            if let Some(existing) = modules
+                .iter_mut()
+                .find(|item| item.dll_base == module.dll_base)
+            {
+                existing.in_load_order |= module.in_load_order;
+                existing.in_memory_order |= module.in_memory_order;
+                existing.in_initialization_order |= module.in_initialization_order;
+            } else {
+                if modules.len() >= max_results {
+                    bail!("combined PEB loader lists reached the configured module bound");
+                }
+                modules.push(module);
+            }
+        }
+    }
+    Ok(modules)
+}
+
+fn walk_loader_list(
+    image: &MemoryImage,
+    process: &WindowsProcess,
+    x64: bool,
+    max_results: usize,
+    paging_mode: Option<WindowsX86PagingMode>,
+    pointer_width: usize,
+    list_head: u64,
+    entry_offsets: ModuleEntryOffsets,
+    list_index: usize,
+) -> Result<Vec<WindowsModule>> {
     let head = read_list_entry(image, process, x64, list_head, pointer_width, paging_mode)?;
     let mut current = head.flink;
     let mut previous = list_head;
@@ -362,6 +431,9 @@ fn walk_process_modules(
             size_of_image: module.size_of_image,
             full_name: module.full_name,
             base_name: module.base_name,
+            in_load_order: list_index == 0,
+            in_initialization_order: list_index == 2,
+            in_memory_order: list_index == 1,
         });
         previous = current;
         current = links.flink;
@@ -676,8 +748,16 @@ mod tests {
         let entry = 0x0040_4000usize;
         put_u64(&mut bytes, 0x8000 + 0x10, entry as u64);
         put_u64(&mut bytes, 0x8000 + 0x18, entry as u64);
+        put_u64(&mut bytes, 0x8000 + 0x20, entry as u64 + 0x10);
+        put_u64(&mut bytes, 0x8000 + 0x28, entry as u64 + 0x10);
+        put_u64(&mut bytes, 0x8000 + 0x30, entry as u64 + 0x20);
+        put_u64(&mut bytes, 0x8000 + 0x38, entry as u64 + 0x20);
         put_u64(&mut bytes, 0x9000, head as u64);
         put_u64(&mut bytes, 0x9008, head as u64);
+        put_u64(&mut bytes, 0x9010, head as u64 + 0x10);
+        put_u64(&mut bytes, 0x9018, head as u64 + 0x10);
+        put_u64(&mut bytes, 0x9020, head as u64 + 0x20);
+        put_u64(&mut bytes, 0x9028, head as u64 + 0x20);
         put_u64(&mut bytes, 0x9000 + 0x30, 0x0040_0000);
         put_u64(&mut bytes, 0x9000 + 0x38, 0x0040_1000);
         bytes[0x9000 + 0x40..0x9000 + 0x44].copy_from_slice(&0x5000u32.to_le_bytes());
@@ -700,6 +780,9 @@ mod tests {
             Some("C:\\Windows\\sample.dll")
         );
         assert_eq!(result.modules[0].dll_base, 0x0040_0000);
+        assert!(result.modules[0].in_load_order);
+        assert!(result.modules[0].in_initialization_order);
+        assert!(result.modules[0].in_memory_order);
         assert_eq!(result.processes[0].status, "complete");
     }
 }

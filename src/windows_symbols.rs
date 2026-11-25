@@ -392,8 +392,12 @@ pub struct WindowsPdbPebLayout {
     pub ldr_length: Option<u64>,
     pub ldr_initialized: Option<u64>,
     pub load_order_module_list: Option<u64>,
+    pub memory_order_module_list: Option<u64>,
+    pub initialization_order_module_list: Option<u64>,
     pub ldr_entry_size: Option<u64>,
     pub load_order_links: Option<u64>,
+    pub memory_order_links: Option<u64>,
+    pub initialization_order_links: Option<u64>,
     pub dll_base: Option<u64>,
     pub entry_point: Option<u64>,
     pub size_of_image: Option<u64>,
@@ -1492,22 +1496,36 @@ fn parse_peb_layout<'a, S: std::io::Read + std::io::Seek + std::fmt::Debug + 'a>
     let mut ldr_length = None;
     let mut ldr_initialized = None;
     let mut load_order_module_list = None;
+    let mut memory_order_module_list = None;
+    let mut initialization_order_module_list = None;
     if let Some((size, fields)) = layouts.remove("_PEB_LDR_DATA") {
         let length = fields.get("Length").copied();
         let initialized = fields.get("Initialized").copied();
         let list = fields.get("InLoadOrderModuleList").copied();
+        let memory_list = fields.get("InMemoryOrderModuleList").copied();
+        let initialization_list = fields.get("InInitializationOrderModuleList").copied();
         if member_fits(size, length, 4)
             && member_fits(size, initialized, 1)
             && member_fits(size, list, 16)
+            && member_fits(size, memory_list, 16)
+            && member_fits(size, initialization_list, 16)
         {
             ldr_data_size = Some(size);
             ldr_length = length;
             ldr_initialized = initialized;
             load_order_module_list = list;
         }
+        if member_fits(size, memory_list, 16) {
+            memory_order_module_list = memory_list;
+        }
+        if member_fits(size, initialization_list, 16) {
+            initialization_order_module_list = initialization_list;
+        }
     }
     let mut ldr_entry_size = None;
     let mut load_order_links = None;
+    let mut memory_order_links = None;
+    let mut initialization_order_links = None;
     let mut dll_base = None;
     let mut entry_point = None;
     let mut size_of_image = None;
@@ -1515,12 +1533,16 @@ fn parse_peb_layout<'a, S: std::io::Read + std::io::Seek + std::fmt::Debug + 'a>
     let mut base_dll_name = None;
     if let Some((size, fields)) = layouts.remove("_LDR_DATA_TABLE_ENTRY") {
         let links = fields.get("InLoadOrderLinks").copied();
+        let memory_links = fields.get("InMemoryOrderLinks").copied();
+        let initialization_links = fields.get("InInitializationOrderLinks").copied();
         let base = fields.get("DllBase").copied();
         let point = fields.get("EntryPoint").copied();
         let image_size = fields.get("SizeOfImage").copied();
         let full_name = fields.get("FullDllName").copied();
         let base_name = fields.get("BaseDllName").copied();
         if member_fits(size, links, 16)
+            && member_fits(size, memory_links, 16)
+            && member_fits(size, initialization_links, 16)
             && member_fits(size, base, 8)
             && member_fits(size, point, 8)
             && member_fits(size, image_size, 4)
@@ -1529,6 +1551,8 @@ fn parse_peb_layout<'a, S: std::io::Read + std::io::Seek + std::fmt::Debug + 'a>
         {
             ldr_entry_size = Some(size);
             load_order_links = links;
+            memory_order_links = memory_links;
+            initialization_order_links = initialization_links;
             dll_base = base;
             entry_point = point;
             size_of_image = image_size;
@@ -1550,8 +1574,12 @@ fn parse_peb_layout<'a, S: std::io::Read + std::io::Seek + std::fmt::Debug + 'a>
         ldr_length,
         ldr_initialized,
         load_order_module_list,
+        memory_order_module_list,
+        initialization_order_module_list,
         ldr_entry_size,
         load_order_links,
+        memory_order_links,
+        initialization_order_links,
         dll_base,
         entry_point,
         size_of_image,

@@ -48,11 +48,11 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.info.Info` | Partial | `inspect; windows-symbols` |
 | `windows.joblinks.JobLinks` | Partial (matching AMD64 PDB `_EPROCESS.Job` and `_EJOB.ProcessListHead` traversal with reciprocal-link, ownership, cycle, and count checks; process session IDs, image paths, x86/fixed layouts, and image comparison pending) | `windows-joblinks` |
 | `windows.kpcrs.KPCRs` | Partial (AMD64 KPCR/PRCB enumeration via `KiProcessorBlock` and matching PDB; x86 and image comparison pending) | `windows-kpcrs; analyze` |
-| `windows.ldrmodules.LdrModules` | Partial | `windows-modules` |
+| `windows.ldrmodules.LdrModules` | Partial (membership across three PEB loader lists; mapped file-backed VAD comparison and image comparison pending) | `windows-modules` |
 | `windows.malfind.Malfind` | Partial | `windows-malfind` |
 | `windows.malware.drivermodule.DriverModule` | Partial | `windows-kernel-modules` |
 | `windows.malware.hollowprocesses.HollowProcesses` | Partial (same implementation as deprecated alias; supported AMD64 layouts only, image comparison pending) | `windows-hollow-processes` |
-| `windows.malware.ldrmodules.LdrModules` | Partial | `windows-modules` |
+| `windows.malware.ldrmodules.LdrModules` | Partial (membership across three PEB loader lists; mapped file-backed VAD comparison and image comparison pending) | `windows-modules` |
 | `windows.malware.malfind.Malfind` | Partial | `windows-malfind` |
 | `windows.malware.pebmasquerade.PebMasquerade` | Partial (EPROCESS short name, SeAudit image path when PDB types resolve, PEB image path/command line, and spoofed UNICODE_STRING length checks; image comparison pending) | `windows-peb-masquerade` |
 | `windows.malware.processghosting.ProcessGhosting` | Partial (AMD64 PDB-backed EPROCESS.ImageFilePointer and file-backed VAD control-area DeletePending/DeleteOnClose checks; unreadable mappings, other layouts, and image comparison pending) | `windows-processghosting` |
@@ -285,7 +285,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `malware/idt.GDT` | Partial (decodes CPU 0's 128 XP SP3 x86 GDT entries from the validated KPCR pointer; other x86 builds, additional processors, and image comparison pending) | `windows-idt-gdt` |
 | `malware/idt.IDT` | Partial (decodes CPU 0's 256 XP SP3 x86 IDT gates and attributes handlers to linked modules when possible; other x86 builds, additional processors, PE section attribution, and image comparison pending) | `windows-idt-gdt` |
 | `malware/impscan.ImpScan` | Missing | `—` |
-| `malware/malfind.LdrModules` | Missing | `—` |
+| `malware/malfind.LdrModules` | Partial (membership across the three PEB loader lists; mapped file-backed VAD comparison and image comparison pending) | `windows-modules` |
 | `malware/malfind.Malfind` | Partial | `windows-malfind` |
 | `malware/malfind.YaraScan` | Partial (YARA-X scan over mapped image chunks; exact pool/process layer semantics and image comparison pending) | `yara-scan` |
 | `malware/psxview.PsXview` | Partial (physical EPROCESS candidate scan versus active process list only; missing the additional Volatility views and image comparison) | `windows-psxview` |
