@@ -95,6 +95,7 @@ use mae::macos_dump_map::dump_macos_memory_map;
 use mae::macos_dyld_maps::scan_macos_dyld_maps;
 use mae::macos_gkextmap::scan_macos_gkextmap;
 use mae::macos_ifconfig::scan_macos_ifconfig;
+use mae::macos_ip_filters::scan_macos_ip_filters;
 use mae::macos_kauth::scan_macos_kauth;
 use mae::macos_kernel_tables::scan_macos_kernel_tables;
 use mae::macos_kevents::scan_macos_kevents;
@@ -516,6 +517,14 @@ enum Command {
     },
     /// List mapped kext regions from XNU's dedicated kernel-extension VM map.
     MacosGkextmap {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Enumerate macOS IPv4 and IPv6 filter callbacks.
+    MacosIpFilters {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -3965,6 +3974,41 @@ fn main() -> Result<()> {
                         entry.end,
                         if entry.macho_header { "yes" } else { "no" },
                         entry.module_name.as_deref().unwrap_or("unmatched")
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+            }
+        }
+        Command::MacosIpFilters {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_ip_filters(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Filters: {}  Callbacks: {}",
+                    report.filter_count, report.callback_count
+                );
+                println!("Family Filter Operation Address           Status Attribution");
+                for callback in report.callbacks {
+                    println!(
+                        "{} {} {} 0x{:016x} {} {}",
+                        callback.family,
+                        callback.filter_name,
+                        callback.operation,
+                        callback.address,
+                        callback.status,
+                        callback
+                            .kernel_symbol
+                            .or(callback.kext_name)
+                            .unwrap_or_else(|| "unresolved".into())
                     );
                 }
                 for diagnostic in report.diagnostics {

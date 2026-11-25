@@ -90,6 +90,7 @@ pub mod macos_dump_map;
 pub mod macos_dyld_maps;
 pub mod macos_gkextmap;
 pub mod macos_ifconfig;
+pub mod macos_ip_filters;
 pub mod macos_kauth;
 pub mod macos_kernel_tables;
 pub mod macos_kevents;

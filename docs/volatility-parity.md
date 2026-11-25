@@ -459,7 +459,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/gkextmap.mac_lsmod_kext_map` | Partial (walks exact-profile `g_kext_map`, checks mapped 64-bit Mach-O headers, and correlates ranges with linked kmod records; independent symbol resolution, broader releases, and image comparison pending) | `macos-gkextmap` |
 | `mac/ifconfig.mac_ifconfig` | Partial (x86_64 profile only; no image comparison yet) | `macos-ifconfig` |
 | `mac/interest_handlers.mac_interest_handlers` | Missing | `—` |
-| `mac/ip_filters.mac_ip_filters` | Missing | `—` |
+| `mac/ip_filters.mac_ip_filters` | Partial (walks exact-profile IPv4/IPv6 filter queues and reports non-null input/output/detach callbacks with exact kernel symbol and loaded kext range attribution; broader releases and image comparison pending) | `macos-ip-filters` |
 | `mac/kevents.mac_kevents` | Partial (ISF-described per-process klist walks and recognized filter flags; image comparison pending) | `macos-kevents` |
 | `mac/keychaindump.mac_keychaindump` | Missing | `—` |
 | `mac/ldrmodules.mac_ldrmodules` | Partial (Mavericks 10.9.3 x64 Mach-O headers at vm_map range starts joined with dyld images by PID/load address; vnode-pager paths resolved where readable; other pager types, other releases, and image comparison pending) | `macos-ldrmodules` |

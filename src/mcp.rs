@@ -98,6 +98,7 @@ use crate::macos_dump_map::dump_macos_memory_map;
 use crate::macos_dyld_maps::scan_macos_dyld_maps;
 use crate::macos_gkextmap::scan_macos_gkextmap;
 use crate::macos_ifconfig::scan_macos_ifconfig;
+use crate::macos_ip_filters::scan_macos_ip_filters;
 use crate::macos_kauth::scan_macos_kauth;
 use crate::macos_kernel_tables::scan_macos_kernel_tables;
 use crate::macos_kevents::scan_macos_kevents;
@@ -1142,6 +1143,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_gkextmap",
             "Walk XNU's ISF-described g_kext_map and report mapped ranges, 64-bit Mach-O header checks, and matching linked kmod records. The initial profile path covers Mavericks 10.9.3 x64; unmatched map entries are retained and additional releases and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":16384,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_ip_filters",
+            "Walk exact-profile IPv4 and IPv6 ipfilter queues and report non-null input, output, and detach callbacks with exact kernel symbol and loaded kext range attribution. UNKNOWN means unresolved, not proof of a hook. The initial profile path covers Mavericks 10.9.3 x64; other layouts and image comparison remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":24576,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_moddump",
@@ -3799,6 +3805,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 16_384) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_gkextmap(&image, max_results, None)?)?
+        }
+        "mae_macos_ip_filters" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 24_576) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_ip_filters(&image, max_results, None)?)?
         }
         "mae_macos_mounts" => {
             let path = required_str(&args, "path")?;
