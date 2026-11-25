@@ -486,7 +486,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/notifiers.mac_notifiers` | Missing | `—` |
 | `mac/orphan_threads.mac_orphan_threads` | Partial (continuations classified against kernel core text, loaded-kext ranges, and owning process vm_map; backing paths, detached threads, and image comparison pending) | `macos-orphan-threads` |
 | `mac/pgrp_hash_table.mac_pgrp_hash_table` | Missing | `—` |
-| `mac/pid_hash_table.mac_pid_hash_table` | Missing | `—` |
+| `mac/pid_hash_table.mac_pid_hash_table` | Partial (ISF-described PID buckets and proc.p_hash chains; other releases and image comparison pending) | `macos-pid-hash` |
 | `mac/print_boot_cmdline.mac_print_boot_cmdline` | Partial (reads `_PE_state.bootArgs.CommandLine` through an exact-banner ISF and captured x86_64 page tables; broader macOS releases and image comparison pending) | `macos-boot-args` |
 | `mac/proc_maps.mac_proc_maps` | Partial | `macos-memory-regions` |
 | `mac/procdump.mac_procdump` | Missing | `—` |
@@ -495,7 +495,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/pslist.mac_pslist` | Partial | `macos-processes` |
 | `mac/pstasks.mac_tasks` | Partial (independent global tasks queue with BSD process fields and link validation; standalone tasks, other releases, and image comparison pending) | `macos-tasks` |
 | `mac/pstree.mac_pstree` | Partial | `macos-pstree` (tree view; Volatility's UID/GID columns are not all present) |
-| `mac/psxview.mac_psxview` | Partial (allproc and global task-queue cross-view with metadata conflicts; PID-hash, process-group-hash, session-leader views, and image comparison pending) | `macos-psxview` |
+| `mac/psxview.mac_psxview` | Partial (allproc, global task-queue, and PID-hash cross-view with metadata conflicts; process-group-hash, session-leader views, and image comparison pending) | `macos-psxview` |
 | `mac/recover_filesystem.mac_recover_filesystem` | Missing | `—` |
 | `mac/route.mac_route` | Missing | `—` |
 | `mac/session_hash_table.mac_list_sessions` | Missing | `—` |
