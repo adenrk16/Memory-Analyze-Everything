@@ -90,6 +90,7 @@ pub mod windows_privileges;
 pub mod windows_processes;
 pub mod windows_registry;
 pub mod windows_registry_hives;
+pub mod windows_scheduled_tasks;
 pub mod windows_service_sids;
 pub mod windows_services;
 pub mod windows_shellbags;

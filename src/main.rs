@@ -95,6 +95,7 @@ use mae::windows_privileges::scan_windows_privileges;
 use mae::windows_processes::{scan_windows_processes, scan_windows_processes_with_pdb};
 use mae::windows_registry::scan_windows_registry;
 use mae::windows_registry_hives::scan_windows_registry_hives;
+use mae::windows_scheduled_tasks::scan_windows_scheduled_tasks;
 use mae::windows_service_sids::scan_windows_service_sids;
 use mae::windows_services::scan_windows_services;
 use mae::windows_shellbags::scan_windows_shellbags;
@@ -972,6 +973,14 @@ enum Command {
     },
     /// Recover execution and installation evidence from the Amcache registry hive.
     WindowsAmcache {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover scheduled task paths and linked TaskCache registry records.
+    WindowsScheduledTasks {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -5075,6 +5084,34 @@ fn main() -> Result<()> {
                     println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsScheduledTasks {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_scheduled_tasks(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Scheduled tasks: {}", report.tasks.len());
+                for task in &report.tasks {
+                    println!(
+                        "{} | GUID {} | matched TaskCache record {}",
+                        task.task_path,
+                        task.guid.as_deref().unwrap_or("-"),
+                        task.task_key_path
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
                     println!("Limitation: {limitation}");
                 }
             }

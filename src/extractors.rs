@@ -540,6 +540,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Reuses the supported Windows 7/XP registry layouts and PDB-derived AMD64 hive traversal, validated on Windows 10 builds 17134/19041 and Windows 11 build 26100. Checks Windows 8 File/Programs and Windows 10 InventoryApplication, InventoryApplicationFile, and InventoryDriverBinary schemas, but does not yet decode every field or Amcache schema. Missing hives and incomplete cell/depth walks are disclosed; image comparison is pending, and Amcache records do not prove execution.",
         },
         ExtractorDescriptor {
+            id: "windows_scheduled_tasks",
+            description: "Recover task paths and linked registry records from Windows TaskCache.",
+            state: ExtractorState::Implemented,
+            limitations: "Traverses bounded SOFTWARE TaskCache\\Tree and TaskCache\\Tasks keys and links recovered GUIDs. Raw Actions/Triggers data is retained but not decoded into Volatility's schema; XML/runtime cross-checks and image comparison are pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_auditpol",
             description: "Decode configured Windows audit categories from SECURITY\\Policy\\PolAdtEv.",
             state: ExtractorState::Implemented,

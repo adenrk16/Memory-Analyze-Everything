@@ -75,9 +75,9 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.registry.hivelist.HiveList` | Partial | `windows-registry-hives` |
 | `windows.registry.hivescan.HiveScan` | Partial | `windows-registry-hives` |
 | `windows.registry.printkey.PrintKey` | Partial | `windows-registry` |
-| `windows.registry.scheduled_tasks.ScheduledTasks` | Missing | `—` |
+| `windows.registry.scheduled_tasks.ScheduledTasks` | Partial (bounded TaskCache tree traversal and GUID-linked registry values; action/trigger payload decoding, task XML cross-checks, and image comparison pending) | `windows-scheduled-tasks` |
 | `windows.registry.userassist.UserAssist` | Partial | `windows-user-assist` |
-| `windows.scheduled_tasks.ScheduledTasks` | Missing | `—` |
+| `windows.scheduled_tasks.ScheduledTasks` | Partial (deprecated alias; same bounded TaskCache extraction, without Volatility's decoded task schema or image comparison) | `windows-scheduled-tasks` |
 | `windows.sessions.Sessions` | Missing | `—` |
 | `windows.shimcachemem.ShimcacheMem` | Partial | `windows-shimcache` |
 | `windows.ssdt.SSDT` | Partial (native AMD64 KiServiceTable via matching PDB; no x86 or Win32k shadow table, driver PDB names, or image comparison) | `windows-ssdt` |
