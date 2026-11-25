@@ -1210,6 +1210,32 @@ pub fn scan_linux_plthook(
                     .iter()
                     .filter(|region| region.permissions.contains('x'))
                     .collect::<Vec<_>>();
+                let main_elf_paths = process
+                    .regions
+                    .iter()
+                    .filter(|region| {
+                        region.elf_header_valid == Some(true)
+                            && region
+                                .file_path
+                                .as_deref()
+                                .is_some_and(|path| !path.is_empty())
+                    })
+                    .filter_map(|region| {
+                        let end = region.start.checked_add(18)?;
+                        let header = read_user_range(
+                            image,
+                            root,
+                            layout.pointer_width,
+                            region.start,
+                            end,
+                            18,
+                            None,
+                        )?;
+                        (read_u16(&header, 16) == Some(2))
+                            .then(|| region.file_path.clone())
+                            .flatten()
+                    })
+                    .collect::<HashSet<_>>();
                 let mut hooks = Vec::new();
                 let mut relocations_checked = 0usize;
                 let mut incomplete = process.status != "complete";
@@ -1238,30 +1264,44 @@ pub fn scan_linux_plthook(
                             .push(format!("ELF header at 0x{:x} is unreadable", module.start));
                         continue;
                     };
-                    if header.get(4) != Some(&2) || header.get(5) != Some(&1) {
-                        // This first implementation intentionally handles ELF64 LE only.
-                        incomplete = true;
-                        if process_diagnostics.is_empty() {
-                            process_diagnostics.push(format!(
-                                "ELF at 0x{:x} is not a supported little-endian ELF64 image",
-                                module.start
-                            ));
+                    let elf_width = match (header.get(4), header.get(5)) {
+                        (Some(1), Some(1)) => 4usize,
+                        (Some(2), Some(1)) => 8usize,
+                        _ => {
+                            incomplete = true;
+                            if process_diagnostics.is_empty() {
+                                process_diagnostics.push(format!(
+                                    "ELF at 0x{:x} has an unsupported class or byte order",
+                                    module.start
+                                ));
+                            }
+                            continue;
                         }
-                        continue;
-                    }
+                    };
                     let Some(elf_type) = read_u16(&header, 16) else {
                         continue;
                     };
-                    let Some(phoff) = read_u64(&header, 32) else {
+                    let (phoff_offset, phentsize_offset, phnum_offset) = if elf_width == 8 {
+                        (32, 54, 56)
+                    } else {
+                        (28, 42, 44)
+                    };
+                    let Some(phoff) = read_integer(&header, phoff_offset, elf_width) else {
                         continue;
                     };
-                    let Some(phentsize) = read_u16(&header, 54).map(usize::from) else {
+                    let Some(phentsize) = read_u16(&header, phentsize_offset).map(usize::from)
+                    else {
                         continue;
                     };
-                    let Some(phnum) = read_u16(&header, 56).map(usize::from) else {
+                    let Some(phnum) = read_u16(&header, phnum_offset).map(usize::from) else {
                         continue;
                     };
-                    if !matches!(elf_type, 2 | 3) || phentsize < 56 || phnum == 0 || phnum > 4096 {
+                    let min_phentsize = if elf_width == 8 { 56 } else { 32 };
+                    if !matches!(elf_type, 2 | 3)
+                        || phentsize < min_phentsize
+                        || phnum == 0
+                        || phnum > 4096
+                    {
                         continue;
                     }
                     let Some(table_start) = module.start.checked_add(phoff) else {
@@ -1293,7 +1333,12 @@ pub fn scan_linux_plthook(
                             let offset = index * phentsize;
                             (read_u32(&headers, offset) == Some(1))
                                 .then(|| {
-                                    read_u64(&headers, offset + 16).map(|value| value & !0xfff)
+                                    read_integer(
+                                        &headers,
+                                        offset + if elf_width == 8 { 16 } else { 8 },
+                                        elf_width,
+                                    )
+                                    .map(|value| value & !0xfff)
                                 })
                                 .flatten()
                         })
@@ -1307,8 +1352,16 @@ pub fn scan_linux_plthook(
                         (read_u32(&headers, offset) == Some(2))
                             .then(|| {
                                 Some((
-                                    read_u64(&headers, offset + 16)?,
-                                    read_u64(&headers, offset + 40)?,
+                                    read_integer(
+                                        &headers,
+                                        offset + if elf_width == 8 { 16 } else { 8 },
+                                        elf_width,
+                                    )?,
+                                    read_integer(
+                                        &headers,
+                                        offset + if elf_width == 8 { 40 } else { 20 },
+                                        elf_width,
+                                    )?,
                                 ))
                             })
                             .flatten()
@@ -1320,8 +1373,10 @@ pub fn scan_linux_plthook(
                     };
                     let Some(dynamic_len) = usize::try_from(dynamic_size)
                         .ok()
-                        .filter(|length| *length >= 16)
-                        .map(|length| length.min(MAX_DYNAMIC_BYTES) & !15)
+                        .filter(|length| *length >= elf_width * 2)
+                        .map(|length| {
+                            length.min(MAX_DYNAMIC_BYTES) / (elf_width * 2) * (elf_width * 2)
+                        })
                     else {
                         continue;
                     };
@@ -1349,13 +1404,20 @@ pub fn scan_linux_plthook(
                         continue;
                     };
                     let mut tags = HashMap::<u64, u64>::new();
-                    for entry in dynamic.chunks_exact(16) {
-                        let Some(tag) = read_u64(entry, 0) else { break };
+                    let mut needed_offsets = Vec::new();
+                    for entry in dynamic.chunks_exact(elf_width * 2) {
+                        let Some(tag) = read_integer(entry, 0, elf_width) else {
+                            break;
+                        };
                         if tag == 0 {
                             break;
                         }
-                        if let Some(value) = read_u64(entry, 8) {
-                            tags.insert(tag, value);
+                        if let Some(value) = read_integer(entry, elf_width, elf_width) {
+                            if tag == 1 {
+                                needed_offsets.push(value);
+                            } else {
+                                tags.insert(tag, value);
+                            }
                         }
                     }
                     let Some(reloc_address) = tags.get(&23).copied() else {
@@ -1371,12 +1433,12 @@ pub fn scan_linux_plthook(
                     let Some(reloc_kind) = tags.get(&20).copied() else {
                         continue;
                     }; // DT_PLTREL
-                    let entry_size = if reloc_kind == 7 {
-                        24usize
-                    } else if reloc_kind == 17 {
-                        16usize
-                    } else {
-                        continue;
+                    let entry_size = match (elf_width, reloc_kind) {
+                        (8, 7) => 24usize,  // ELF64 RELA
+                        (8, 17) => 16usize, // ELF64 REL
+                        (4, 7) => 12usize,  // ELF32 RELA
+                        (4, 17) => 8usize,  // ELF32 REL
+                        _ => continue,
                     };
                     let byte_limit_count = MAX_DYNAMIC_BYTES / entry_size;
                     let count = (reloc_size / entry_size)
@@ -1425,30 +1487,43 @@ pub fn scan_linux_plthook(
                     }) else {
                         continue;
                     };
+                    let needed_names = needed_offsets
+                        .iter()
+                        .filter_map(|offset| {
+                            let address = strtab.checked_add(*offset)?;
+                            read_user_c_string(image, root, layout.pointer_width, address, None)
+                        })
+                        .collect::<HashSet<_>>();
                     let Some(syment) = tags
                         .get(&11)
                         .copied()
                         .and_then(|value| usize::try_from(value).ok())
-                        .filter(|size| *size >= 24 && *size <= 256)
+                        .filter(|size| {
+                            *size >= if elf_width == 8 { 24 } else { 16 } && *size <= 256
+                        })
                     else {
                         continue;
                     };
                     let mut string_cache = HashMap::<u32, String>::new();
                     for reloc in relocs.chunks_exact(entry_size) {
-                        let Some(slot_offset) = read_u64(reloc, 0) else {
+                        let Some(slot_offset) = read_integer(reloc, 0, elf_width) else {
                             continue;
                         };
-                        let Some(info) = read_u64(reloc, 8) else {
+                        let Some(info) = read_integer(reloc, elf_width, elf_width) else {
                             continue;
                         };
-                        if (info as u32) != 7 {
+                        let (symbol_index, relocation_type) = if elf_width == 8 {
+                            ((info >> 32) as u32, info as u32)
+                        } else {
+                            ((info >> 8) as u32, (info & 0xff) as u32)
+                        };
+                        if relocation_type != 7 {
                             continue;
-                        } // R_X86_64_JUMP_SLOT
-                        let symbol_index = (info >> 32) as u32;
+                        } // R_X86_64_JUMP_SLOT or R_386_JMP_SLOT
                         let Some(slot) = load_bias.checked_add(slot_offset) else {
                             continue;
                         };
-                        let Some(slot_end) = slot.checked_add(8) else {
+                        let Some(slot_end) = slot.checked_add(elf_width as u64) else {
                             continue;
                         };
                         let Some(pointer_bytes) = read_user_range(
@@ -1457,7 +1532,7 @@ pub fn scan_linux_plthook(
                             layout.pointer_width,
                             slot,
                             slot_end,
-                            8,
+                            elf_width,
                             None,
                         ) else {
                             incomplete = true;
@@ -1468,7 +1543,7 @@ pub fn scan_linux_plthook(
                             }
                             continue;
                         };
-                        let Some(target) = read_u64(&pointer_bytes, 0) else {
+                        let Some(target) = read_integer(&pointer_bytes, 0, elf_width) else {
                             continue;
                         };
                         if target == 0 {
@@ -1536,7 +1611,17 @@ pub fn scan_linux_plthook(
                         let target_region = executable
                             .iter()
                             .find(|region| target >= region.start && target < region.end);
-                        if target_region.is_none() {
+                        let target_path = target_vma.and_then(|region| region.file_path.as_deref());
+                        let target_name = target_path
+                            .and_then(|path| path.rsplit('/').next())
+                            .unwrap_or_default();
+                        let expected_target = target_region.is_some()
+                            && target_path.is_some_and(|path| {
+                                path == module_path
+                                    || main_elf_paths.contains(path)
+                                    || needed_names.contains(target_name)
+                            });
+                        if !expected_target {
                             total_hooks += 1;
                             if total_hooks > max_results {
                                 truncated = true;
@@ -1552,10 +1637,10 @@ pub fn scan_linux_plthook(
                                 target_address: Some(target),
                                 target_module: target_vma
                                     .and_then(|region| region.file_path.clone()),
-                                status: if target == 0 {
-                                    "unresolved"
-                                } else {
+                                status: if target_region.is_none() {
                                     "target_outside_executable_mappings"
+                                } else {
+                                    "target_not_in_declared_dependency"
                                 },
                             });
                         }
@@ -1622,7 +1707,7 @@ pub fn scan_linux_plthook(
             truncated,
             diagnostics,
             limitations: vec![
-                "Supports little-endian ELF64 and R_X86_64_JUMP_SLOT relocations; other architectures and relocation formats are not checked.".into(),
+                "Supports little-endian ELF32/ELF64 R_386_JMP_SLOT/R_X86_64_JUMP_SLOT relocations only; other architectures and relocation formats are not checked.".into(),
                 "A target outside all executable VMAs is a review lead; incomplete maps, lazy binding, IFUNC resolution, JIT code, and legitimate trampolines can affect the result.".into(),
                 "Image comparison with Volatility remains pending.".into(),
             ],
@@ -1661,7 +1746,7 @@ fn empty_linux_plthook(
         result_limit: max_results,
         truncated: false,
         diagnostics: vec![diagnostic.into()],
-        limitations: vec!["Supports little-endian ELF64 and R_X86_64_JUMP_SLOT relocations only; image comparison is pending.".into()],
+        limitations: vec!["Supports little-endian ELF32/ELF64 PLT jump-slot relocations only; image comparison is pending.".into()],
     }
 }
 
