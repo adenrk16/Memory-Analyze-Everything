@@ -546,6 +546,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Traverses bounded SOFTWARE TaskCache\\Tree and TaskCache\\Tasks keys and links recovered GUIDs. Decodes executable, COM-handler, email, and message-box actions, common trigger types, and DynamicInfo timestamps; unusual payload variants remain raw with diagnostics. Task XML/runtime cross-checks, full schema parity, and image comparison are pending.",
         },
         ExtractorDescriptor {
+            id: "windows_hollow_processes",
+            description: "Compare Windows process image base, section base, executable VAD protections, and PEB loader modules.",
+            state: ExtractorState::Implemented,
+            limitations: "Supports Windows 7 SP1 x64 and matching PDB-derived AMD64 layouts. Uses Volatility's three-loader-entry/five-VAD minimum evidence filter. Image comparison is pending; mismatches can also reflect capture smear or teardown and do not prove hollowing.",
+        },
+        ExtractorDescriptor {
             id: "windows_peb_masquerade",
             description: "Compare Windows process names and image paths across EPROCESS, audit, and PEB sources.",
             state: ExtractorState::Implemented,

@@ -83,6 +83,7 @@ use crate::windows_driver_objects::scan_windows_driver_objects;
 use crate::windows_envars::scan_windows_envars;
 use crate::windows_files::scan_windows_files;
 use crate::windows_handles::scan_windows_handles;
+use crate::windows_hollow_processes::scan_windows_hollow_processes;
 use crate::windows_iehistory::scan_windows_iehistory;
 use crate::windows_joblinks::scan_windows_joblinks;
 use crate::windows_kernel_modules::{dump_windows_kernel_module, scan_windows_kernel_modules};
@@ -331,6 +332,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_peb_masquerade",
             "Compare the EPROCESS short name, SeAuditProcessCreationInfo image path when available, and PEB ImagePathName/CommandLine. Reports the source strings and flags PEB UNICODE_STRING length or MaximumLength mismatches. Supports PDB-derived AMD64, Windows 7 SP1 x64, and XP SP2/SP3 x86 layouts; discrepancies are indicators and not proof of masquerading.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional PID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_hollow_processes",
+            "Check whether a process PEB image base disagrees with kernel EPROCESS SectionBaseAddress, whether the executable VAD has PAGE_EXECUTE_WRITECOPY protection, and whether loader-listed modules map to VADs with expected protection. Mismatches are indicators, not proof. Supports Windows 7 SP1 x64 fixed offsets and matching AMD64 PDB layouts.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional PID filter"},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_driver_objects",
@@ -1212,6 +1218,17 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_peb_masquerade(&image, pid, max_results)?)?
+        }
+        "mae_windows_hollow_processes" => {
+            let path = required_str(&args, "path")?;
+            let pid = args.get("pid").and_then(Value::as_u64);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 10_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_hollow_processes(&image, pid, max_results)?)?
         }
         "mae_windows_driver_objects" => {
             let path = required_str(&args, "path")?;

@@ -82,6 +82,7 @@ use mae::windows_driver_objects::scan_windows_driver_objects;
 use mae::windows_envars::scan_windows_envars;
 use mae::windows_files::scan_windows_files;
 use mae::windows_handles::scan_windows_handles;
+use mae::windows_hollow_processes::scan_windows_hollow_processes;
 use mae::windows_iehistory::scan_windows_iehistory;
 use mae::windows_joblinks::scan_windows_joblinks;
 use mae::windows_kernel_modules::{dump_windows_kernel_module, scan_windows_kernel_modules};
@@ -913,6 +914,16 @@ enum Command {
     },
     /// Compare EPROCESS, audit, and PEB image-name and path evidence.
     WindowsPebMasquerade {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Check process image bases and VAD protections for hollowing indicators.
+    WindowsHollowProcesses {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u64>,
@@ -4828,6 +4839,36 @@ fn main() -> Result<()> {
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsHollowProcesses {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_hollow_processes(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                for row in &report.rows {
+                    println!(
+                        "PID {} {} | PEB base {:?} | section base {:?} | executable VAD protection {:?}",
+                        row.pid,
+                        row.process_image_name,
+                        row.peb_image_base,
+                        row.section_base_address,
+                        row.executable_vad_protection
+                    );
+                    for note in &row.notes {
+                        println!("  Finding: {note}");
+                    }
+                    for diagnostic in &row.diagnostics {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
                 }
             }
         }

@@ -44,14 +44,14 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.getservicesids.GetServiceSIDs` | Partial (derives S-1-5-80 service SIDs from recovered active SYSTEM service keys; does not filter Volatility's bundled known-service names, image comparison pending) | `windows-service-sids` |
 | `windows.getsids.GetSIDs` | Partial | `windows-sids` |
 | `windows.handles.Handles` | Partial | `windows-handles` |
-| `windows.hollowprocesses.HollowProcesses` | Missing | `—` |
+| `windows.hollowprocesses.HollowProcesses` | Partial (PEB image base versus EPROCESS section base, executable VAD protection, and loader-listed module VAD protection; supported AMD64 layouts only, image comparison pending) | `windows-hollow-processes` |
 | `windows.info.Info` | Partial | `inspect; windows-symbols` |
 | `windows.joblinks.JobLinks` | Partial (matching AMD64 PDB `_EPROCESS.Job` and `_EJOB.ProcessListHead` traversal with reciprocal-link, ownership, cycle, and count checks; process session IDs, image paths, x86/fixed layouts, and image comparison pending) | `windows-joblinks` |
 | `windows.kpcrs.KPCRs` | Partial (AMD64 KPCR/PRCB enumeration via `KiProcessorBlock` and matching PDB; x86 and image comparison pending) | `windows-kpcrs; analyze` |
 | `windows.ldrmodules.LdrModules` | Partial | `windows-modules` |
 | `windows.malfind.Malfind` | Partial | `windows-malfind` |
 | `windows.malware.drivermodule.DriverModule` | Partial | `windows-kernel-modules` |
-| `windows.malware.hollowprocesses.HollowProcesses` | Missing | `—` |
+| `windows.malware.hollowprocesses.HollowProcesses` | Partial (same implementation as deprecated alias; supported AMD64 layouts only, image comparison pending) | `windows-hollow-processes` |
 | `windows.malware.ldrmodules.LdrModules` | Partial | `windows-modules` |
 | `windows.malware.malfind.Malfind` | Partial | `windows-malfind` |
 | `windows.malware.pebmasquerade.PebMasquerade` | Partial (EPROCESS short name, SeAudit image path when PDB types resolve, PEB image path/command line, and spoofed UNICODE_STRING length checks; image comparison pending) | `windows-peb-masquerade` |
