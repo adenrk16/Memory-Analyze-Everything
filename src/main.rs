@@ -74,6 +74,7 @@ use mae::macos_socket_filters::scan_macos_socket_filters;
 use mae::macos_sysctl::scan_macos_sysctl;
 use mae::macos_timers::scan_macos_timers;
 use mae::macos_trustedbsd::scan_macos_trustedbsd;
+use mae::macos_vfsevents::scan_macos_vfsevents;
 use mae::process_memory_read::read_process_memory;
 use mae::process_tree::{
     ProcessTreeResult, scan_linux_process_tree, scan_macos_process_tree, scan_windows_process_tree,
@@ -408,6 +409,14 @@ enum Command {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List processes subscribed to macOS VFS events.
+    MacosVfsEvents {
+        image: PathBuf,
+        #[arg(long, default_value_t = 256)]
+        max_watchers: usize,
         #[arg(long)]
         json: bool,
     },
@@ -2617,6 +2626,42 @@ fn main() -> Result<()> {
                         timer.deadline,
                         timer.entry_time,
                         timer.handler_symbol.as_deref().unwrap_or("-")
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosVfsEvents {
+            image,
+            max_watchers,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_vfsevents(&image, max_watchers, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                if let Some(source) = report.symbol_source {
+                    println!("Symbols: {source}");
+                }
+                println!("Watcher slots: {}", report.watcher_slots);
+                println!("Active watchers: {}", report.watchers.len());
+                println!("PID      Process                          Events");
+                for watcher in report.watchers {
+                    println!(
+                        "{:<8} {:<32} {}",
+                        watcher.pid,
+                        watcher.process_name,
+                        watcher.events.join(",")
                     );
                 }
                 for diagnostic in report.diagnostics {

@@ -221,7 +221,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `mac.socket_filters.Socket_filters` | Partial (ISF-described filter callbacks; kext attribution and image comparison pending) | `macos-socket-filters` |
 | `mac.timers.Timers` | Partial (ISF-described per-CPU clock queues; kext attribution and image comparison pending) | `macos-timers` |
 | `mac.trustedbsd.Trustedbsd` | Partial (ISF-described policy callback tables; kext attribution and image comparison pending) | `macos-trustedbsd` |
-| `mac.vfsevents.VFSevents` | Missing | `—` |
+| `mac.vfsevents.VFSevents` | Partial (ISF-described watcher table and 13 event flags; image comparison pending) | `macos-vfsevents` |
 
 ## Volatility 2.6.1 plugin classes (pinned source inventory)
 
@@ -505,7 +505,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/timers.mac_timers` | Partial (ISF-described per-CPU clock queues; kext attribution and image comparison pending) | `macos-timers` |
 | `mac/trustedbsd.mac_trustedbsd` | Partial (ISF-described policy callback tables; kext attribution and image comparison pending) | `macos-trustedbsd` |
 | `mac/version.mac_version` | Missing | `—` |
-| `mac/vfsevents.mac_vfsevents` | Missing | `—` |
+| `mac/vfsevents.mac_vfsevents` | Partial (ISF-described watcher table and 13 event flags; image comparison pending) | `macos-vfsevents` |
 
 ## Immediate gaps
 

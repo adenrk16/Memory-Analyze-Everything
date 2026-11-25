@@ -24,6 +24,8 @@ The macOS Bash history extractor scans bounded writable private regions in activ
 
 `mae macos-timers <image>` walks each active CPU's profile-described clock timer queue and reports callback addresses, parameters, deadlines, and entry times. Queue traversal checks reciprocal links and is bounded; kext attribution, additional macOS releases, and image comparison remain pending.
 
+`mae macos-vfs-events <image>` reads the fixed VFS watcher table and reports active event subscriptions by process. It uses the 13 event flags from the matched ISF-backed implementation; historical and terminated watchers are not recovered.
+
 ## Beta installation
 
 See [INSTALL.md](../INSTALL.md) for prerequisites, build steps, Codex setup, a local MCP install smoke, and beta feedback guidance. The repository contains source and reference fixtures, not memory images. Linux x86_64 is the validated host platform for this beta.

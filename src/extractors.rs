@@ -162,6 +162,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses exact-banner ISF-described real-time-clock timer queues and callback-entry fields with bounded reciprocal-link walks. The initial profile path covers Mavericks 10.9.3 x64; kext attribution, other releases, and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "macos_vfsevents",
+            description: "Recover active process subscriptions to macOS VFS events.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses the exact-banner ISF-described watcher_table and the 13 event flags. The initial profile path covers Mavericks 10.9.3 x64; other releases and image comparison remain pending. Historical and terminated watchers are not recovered.",
+        },
+        ExtractorDescriptor {
             id: "macos_process_arguments",
             description: "Recover process argument strings through profile-described macOS x86_64 task page tables.",
             state: ExtractorState::Implemented,

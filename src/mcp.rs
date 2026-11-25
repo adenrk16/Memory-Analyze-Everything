@@ -76,6 +76,7 @@ use crate::macos_socket_filters::scan_macos_socket_filters;
 use crate::macos_sysctl::scan_macos_sysctl;
 use crate::macos_timers::scan_macos_timers;
 use crate::macos_trustedbsd::scan_macos_trustedbsd;
+use crate::macos_vfsevents::scan_macos_vfsevents;
 use crate::process_tree::{
     scan_linux_process_tree, scan_macos_process_tree, scan_windows_process_tree,
 };
@@ -823,6 +824,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_timers",
             "Walk ISF-described macOS per-CPU real-time-clock timer queues and report handler addresses, parameters, deadlines, and entry times. Requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; kext attribution and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":65536,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_vfsevents",
+            "Read the ISF-described fixed macOS VFS watcher table and report each process's active filesystem event subscriptions. Requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; additional releases and image comparison remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_watchers":{"type":"integer","minimum":1,"maximum":256,"default":256}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_pstree",
@@ -2524,6 +2530,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 65_536) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_timers(&image, max_results, None)?)?
+        }
+        "mae_macos_vfsevents" => {
+            let path = required_str(&args, "path")?;
+            let max_watchers = args
+                .get("max_watchers")
+                .and_then(Value::as_u64)
+                .unwrap_or(256)
+                .clamp(1, 256) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_vfsevents(&image, max_watchers, None)?)?
         }
         "mae_macos_bash" => {
             let path = required_str(&args, "path")?;
