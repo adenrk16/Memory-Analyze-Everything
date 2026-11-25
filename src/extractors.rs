@@ -1038,6 +1038,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Parses VMSS/VMSN tags and supported page maps; CPU-state and screenshot contents are not decoded, VMEM requires a sidecar, direct snapshot metadata is used as backing only when its ranges validate, and image comparison remains pending.",
         },
         ExtractorDescriptor {
+            id: "windows_sockscan",
+            description: "Scan Windows XP pool allocations for TCPA socket address objects.",
+            state: ExtractorState::Implemented,
+            limitations: "Supports XP SP2/SP3 x86 and validates a strict subset of legacy TCPA records; Windows 2003, other XP profiles, raw FILETIME formatting, complete Volatility pool candidate parity, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_lsadump",
             description: "Decrypt named LSA secrets from the Windows SECURITY hive.",
             state: ExtractorState::Implemented,

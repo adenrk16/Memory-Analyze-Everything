@@ -160,6 +160,7 @@ use mae::windows_shellbags::scan_windows_shellbags;
 use mae::windows_shimcache::scan_windows_shimcache;
 use mae::windows_shutdown_time::scan_windows_shutdown_time;
 use mae::windows_sids::scan_windows_sids;
+use mae::windows_sockscan::scan_windows_sockscan;
 use mae::windows_ssdt::scan_windows_ssdt;
 use mae::windows_statistics::scan_windows_statistics;
 use mae::windows_suspended_threads::scan_windows_suspended_threads;
@@ -1682,6 +1683,14 @@ enum Command {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u64>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan Windows XP pool allocations for TCPA socket address objects.
+    Sockscan {
+        image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -8563,6 +8572,37 @@ fn main() -> Result<()> {
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::Sockscan {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_sockscan(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Sockets: {}", report.sockets.len());
+                for socket in &report.sockets {
+                    println!(
+                        "offset=0x{:x} pid={} {} {}:{} created={}",
+                        socket.object_file_offset,
+                        socket.pid,
+                        socket.protocol,
+                        socket.local_address,
+                        socket.local_port,
+                        socket.created_time_filetime.map_or_else(
+                            || "unknown".to_string(),
+                            |value| format!("FILETIME:{value}")
+                        )
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
             }
         }

@@ -161,6 +161,7 @@ use crate::windows_shellbags::scan_windows_shellbags;
 use crate::windows_shimcache::scan_windows_shimcache;
 use crate::windows_shutdown_time::scan_windows_shutdown_time;
 use crate::windows_sids::scan_windows_sids;
+use crate::windows_sockscan::scan_windows_sockscan;
 use crate::windows_ssdt::scan_windows_ssdt;
 use crate::windows_statistics::scan_windows_statistics;
 use crate::windows_suspended_threads::scan_windows_suspended_threads;
@@ -656,6 +657,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_sessions",
             "List Windows processes with recovered session IDs, SESSIONNAME, USERNAME/USERDOMAIN, and process creation times. Uses the validated active EPROCESS list and resolves session IDs through _EPROCESS.Session into _MM_SESSION_SPACE.SessionId, including the documented Windows 11 24H2 offset-8 fallback. Returns field-level diagnostics and limitations; GUI session enumeration is not included.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_sockscan",
+            "Scan supported Windows XP SP2/SP3 x86 pool allocations for TCPA socket address objects. Returns local address, port, protocol, PID, creation time, and source offsets.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_joblinks",
@@ -2208,6 +2214,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_sessions(&image, pid, max_results)?)?
+        }
+        "mae_sockscan" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_sockscan(&image, max_results)?)?
         }
         "mae_windows_joblinks" => {
             let path = required_str(&args, "path")?;

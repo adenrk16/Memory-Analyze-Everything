@@ -620,6 +620,24 @@ fn extract_windows_xp_connections(
     pid_filter: Option<u64>,
     max_results: usize,
 ) -> Result<WindowsNetworkResult> {
+    extract_windows_xp_pool_records(image, process_result, pid_filter, max_results, false)
+}
+
+pub(crate) fn extract_windows_xp_sockscan(
+    image: &MemoryImage,
+    process_result: &WindowsProcessResult,
+    max_results: usize,
+) -> Result<WindowsNetworkResult> {
+    extract_windows_xp_pool_records(image, process_result, None, max_results, true)
+}
+
+fn extract_windows_xp_pool_records(
+    image: &MemoryImage,
+    process_result: &WindowsProcessResult,
+    pid_filter: Option<u64>,
+    max_results: usize,
+    sockets_only: bool,
+) -> Result<WindowsNetworkResult> {
     let process_names = process_result
         .processes
         .iter()
@@ -637,31 +655,35 @@ fn extract_windows_xp_connections(
         active_tcp_table_detail,
         active_socket_table,
         active_socket_table_detail,
-    ) = match kernel_dtb.zip(paging_mode) {
-        Some((dtb, mode)) => match find_xp_tcpip_module_base(image, dtb, mode) {
-            Ok(tcpip_base) => {
-                let tcp = scan_xp_active_tcp_table(image, dtb, tcpip_base, mode);
-                let sockets = scan_xp_active_socket_table(image, dtb, tcpip_base, mode);
-                let (tcp_table, tcp_detail) = match tcp {
-                    Ok(table) => (Some(table), None),
-                    Err(error) => (None, Some(format!("{error:#}"))),
-                };
-                let (socket_table, socket_detail) = match sockets {
-                    Ok(table) => (Some(table), None),
-                    Err(error) => (None, Some(format!("{error:#}"))),
-                };
-                (tcp_table, tcp_detail, socket_table, socket_detail)
-            }
-            Err(error) => {
-                let detail = Some(format!("{error:#}"));
+    ) = if sockets_only {
+        (None, None, None, None)
+    } else {
+        match kernel_dtb.zip(paging_mode) {
+            Some((dtb, mode)) => match find_xp_tcpip_module_base(image, dtb, mode) {
+                Ok(tcpip_base) => {
+                    let tcp = scan_xp_active_tcp_table(image, dtb, tcpip_base, mode);
+                    let sockets = scan_xp_active_socket_table(image, dtb, tcpip_base, mode);
+                    let (tcp_table, tcp_detail) = match tcp {
+                        Ok(table) => (Some(table), None),
+                        Err(error) => (None, Some(format!("{error:#}"))),
+                    };
+                    let (socket_table, socket_detail) = match sockets {
+                        Ok(table) => (Some(table), None),
+                        Err(error) => (None, Some(format!("{error:#}"))),
+                    };
+                    (tcp_table, tcp_detail, socket_table, socket_detail)
+                }
+                Err(error) => {
+                    let detail = Some(format!("{error:#}"));
+                    (None, detail.clone(), None, detail)
+                }
+            },
+            None => {
+                let detail = Some(String::from(
+                    "no XP System process directory table base or uniquely validated paging mode is available",
+                ));
                 (None, detail.clone(), None, detail)
             }
-        },
-        None => {
-            let detail = Some(String::from(
-                "no XP System process directory table base or uniquely validated paging mode is available",
-            ));
-            (None, detail.clone(), None, detail)
         }
     };
     let mut endpoints = Vec::new();
@@ -672,18 +694,27 @@ fn extract_windows_xp_connections(
     let mut visited_objects = HashSet::new();
 
     image.scan_image_chunks_while(0x1f0, |physical_start, file_start, owned_len, bytes| {
-        for (tag, minimum_allocation, object_kind) in [
-            (
-                XP_TCP_CONNECTION_TAG.as_slice(),
-                0x198u64,
-                XpPoolObjectKind::TcpConnection,
-            ),
-            (
+        let pool_object_kinds = if sockets_only {
+            vec![(
                 XP_ADDRESS_OBJECT_TAG.as_slice(),
                 0x15cu64,
                 XpPoolObjectKind::AddressObject,
-            ),
-        ] {
+            )]
+        } else {
+            vec![
+                (
+                    XP_TCP_CONNECTION_TAG.as_slice(),
+                    0x198u64,
+                    XpPoolObjectKind::TcpConnection,
+                ),
+                (
+                    XP_ADDRESS_OBJECT_TAG.as_slice(),
+                    0x15cu64,
+                    XpPoolObjectKind::AddressObject,
+                ),
+            ]
+        };
+        for (tag, minimum_allocation, object_kind) in pool_object_kinds {
             for tag_offset in memmem::find_iter(bytes, tag) {
                 if tag_offset >= owned_len || tag_offset < 4 {
                     continue;
@@ -792,10 +823,17 @@ fn extract_windows_xp_connections(
     } else {
         "found"
     };
-    let mut completed_checks = vec![
-        "complete mapped-memory scan for legacy TCPT and TCPA pool tags",
-        "x86 pool index, type, allocation size, protocol, endpoint fields, and PID were checked",
-    ];
+    let mut completed_checks = if sockets_only {
+        vec![
+            "complete mapped-memory scan for legacy TCPA address-object pool tags",
+            "x86 pool index, type, allocation size, local protocol/address/port, and PID were checked",
+        ]
+    } else {
+        vec![
+            "complete mapped-memory scan for legacy TCPT and TCPA pool tags",
+            "x86 pool index, type, allocation size, protocol, endpoint fields, and PID were checked",
+        ]
+    };
     if active_tcp_table.is_some() {
         completed_checks.push(
             "XP active TCP control-block table was traversed and TCPT pool rows were cross-checked by physical location",
@@ -811,15 +849,18 @@ fn extract_windows_xp_connections(
             .push("XP PAE/non-PAE mode was selected by validating the KPCR self pointer");
     }
     let mut limitations = Vec::new();
-    if active_tcp_table.is_none() {
+    if active_tcp_table.is_none() && !sockets_only {
         limitations.push(
             "TCPT active tcpip.sys connection-table membership could not be validated; see active_tcp_table_detail.",
         );
     }
-    if active_socket_table.is_none() {
+    if active_socket_table.is_none() && !sockets_only {
         limitations.push(
             "TCPA active tcpip.sys address-object table membership could not be validated; see active_socket_table_detail.",
         );
+    }
+    if sockets_only {
+        limitations.push("The pool candidate parser requires structurally valid TCPA address-object fields and may reject candidates Volatility reports from pool checks alone.");
     }
     limitations.extend([
         "Pool scanning can recover freed or stale objects; a reported row is not proof of a live connection or socket.",

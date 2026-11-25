@@ -326,7 +326,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `registry/shutdown.ShutdownTime` | Partial | `windows-shutdown-time` |
 | `registry/userassist.UserAssist` | Partial | `windows-user-assist` |
 | `sockets.Sockets` | Partial | `windows-network` |
-| `sockscan.SockScan` | Missing | `—` |
+| `sockscan.SockScan` | Partial (scans XP SP2/SP3 x86 TCPA pool records and reports validated local endpoints, PID, and creation time; Windows 2003, full candidate parity, and image comparison pending) | `sockscan` |
 | `ssdt.SSDT` | Partial (native AMD64 KiServiceTable via matching PDB; Volatility 2 x86 and shadow/descriptor-table discovery, driver PDB names, and image comparison pending) | `windows-ssdt` |
 | `strings.Strings` | Partial | `strings (no process mapping)` |
 | `taskmods.DllList` | Partial | `windows-modules` |
