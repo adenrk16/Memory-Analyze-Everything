@@ -1,6 +1,7 @@
 use anyhow::{Context, Result, anyhow};
 use serde_json::{Value, json};
 use std::io::{self, BufRead, Write};
+use std::path::Path;
 
 use crate::analysis::analyze_image;
 use crate::extractors::registry;
@@ -103,6 +104,7 @@ use crate::macos_lsof::scan_macos_lsof;
 use crate::macos_machine_info::scan_macos_machine_info;
 use crate::macos_malfind::scan_macos_malfind;
 use crate::macos_memory_regions::scan_macos_memory_regions;
+use crate::macos_moddump::dump_macos_modules;
 use crate::macos_mounts::scan_macos_mounts;
 use crate::macos_network::scan_macos_network;
 use crate::macos_orphan_threads::scan_macos_orphan_threads;
@@ -1126,6 +1128,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_lsmod",
             "Walk the ISF-described macOS kmod_info list and report module record addresses, names, sizes, and load addresses when present. Requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; additional releases and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":16384,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_moddump",
+            "Export loaded kext memory ranges selected by an optional Rust regular expression over module names. Requires an existing output directory. Files are created without overwriting; unreadable pages are zero-filled and recorded, and each dump includes a SHA-256. Dumps are not reconstructed Mach-O files.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"output_dir":{"type":"string"},"regex":{"type":"string"},"ignore_case":{"type":"boolean","default":false},"max_results":{"type":"integer","minimum":1,"maximum":4096,"default":16},"max_bytes":{"type":"integer","minimum":1,"maximum":268435456,"default":268435456}},"required":["path","output_dir"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_mounts",
@@ -3598,6 +3605,35 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_processes(&image, max_results, None)?)?
+        }
+        "mae_macos_moddump" => {
+            let path = required_str(&args, "path")?;
+            let output_dir = required_str(&args, "output_dir")?;
+            let regex = args.get("regex").and_then(Value::as_str);
+            let ignore_case = args
+                .get("ignore_case")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(16)
+                .clamp(1, 4096) as usize;
+            let max_bytes = args
+                .get("max_bytes")
+                .and_then(Value::as_u64)
+                .unwrap_or(268_435_456)
+                .clamp(1, 268_435_456);
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(dump_macos_modules(
+                &image,
+                regex,
+                ignore_case,
+                Path::new(output_dir),
+                max_results,
+                max_bytes,
+                None,
+            )?)?
         }
         "mae_macos_lsmod" => {
             let path = required_str(&args, "path")?;

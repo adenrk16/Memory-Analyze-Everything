@@ -478,7 +478,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/machine_info.mac_machine_info` | Partial (kernel version, RAM size, and CPU counts from exact-banner ISF-described `machine_info`; initial Mavericks x64 path only, image comparison pending) | `macos-machine-info` |
 | `mac/malfind.mac_malfind` | Partial (ISF-described executable mappings, vnode-pager backing paths, and process-page samples; disassembly and image comparison pending) | `macos-malfind` |
 | `mac/memdump.mac_memdump` | Missing | `—` |
-| `mac/moddump.mac_moddump` | Missing | `—` |
+| `mac/moddump.mac_moddump` | Partial (linked kexts selected by name regex and dumped from kmod_info address/size; unreadable pages zero-filled and reported; unlinked kexts, reconstructed Mach-O, broader releases, and image comparison pending) | `macos-moddump` |
 | `mac/mount.mac_mount` | Partial (ISF-described mountlist TAILQ; no image comparison) | `macos-mounts` |
 | `mac/netconns.mac_network_conns` | Partial | `macos-network` |
 | `mac/netstat.mac_netstat` | Partial | `macos-network` |

@@ -210,6 +210,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; additional releases and image comparison remain pending. Linked records only are reported; unlinked or partially unloaded kernel extensions are not detected.",
         },
         ExtractorDescriptor {
+            id: "macos_moddump",
+            description: "Export loaded macOS kext address ranges selected from the kmod_info list.",
+            state: ExtractorState::Implemented,
+            limitations: "Exports linked modules by kmod_info.address and size, zero-filling unreadable pages and reporting ranges/hash. The output is a contiguous memory dump, not a reconstructed Mach-O; unlinked kexts, broader releases, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_mounts",
             description: "Walk the profile-described macOS mountlist TAILQ and report active mounts.",
             state: ExtractorState::Implemented,

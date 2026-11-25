@@ -101,6 +101,7 @@ use mae::macos_lsof::scan_macos_lsof;
 use mae::macos_machine_info::scan_macos_machine_info;
 use mae::macos_malfind::scan_macos_malfind;
 use mae::macos_memory_regions::scan_macos_memory_regions;
+use mae::macos_moddump::dump_macos_modules;
 use mae::macos_mounts::scan_macos_mounts;
 use mae::macos_network::scan_macos_network;
 use mae::macos_orphan_threads::scan_macos_orphan_threads;
@@ -501,6 +502,23 @@ enum Command {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Export loaded macOS kernel extensions from their in-memory address ranges.
+    #[command(aliases = ["mac-moddump", "mac_moddump"])]
+    MacosModdump {
+        image: PathBuf,
+        #[arg(long)]
+        regex: Option<String>,
+        #[arg(long)]
+        ignore_case: bool,
+        #[arg(long)]
+        output_dir: PathBuf,
+        #[arg(long, default_value_t = 16)]
+        max_results: usize,
+        #[arg(long, default_value_t = 268435456)]
+        max_bytes: u64,
         #[arg(long)]
         json: bool,
     },
@@ -3562,6 +3580,56 @@ fn main() -> Result<()> {
                         process.kernel_virtual_address,
                         process.name
                     );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosModdump {
+            image,
+            regex,
+            ignore_case,
+            output_dir,
+            max_results,
+            max_bytes,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = dump_macos_modules(
+                &image,
+                regex.as_deref(),
+                ignore_case,
+                &output_dir,
+                max_results,
+                max_bytes,
+                None,
+            )?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Matched: {}  dumped: {}",
+                    report.modules_matched,
+                    report.modules_dumped.len()
+                );
+                for module in report.modules_dumped {
+                    println!(
+                        "{} 0x{:016x} {} bytes={} sha256={} status={}",
+                        module.name,
+                        module.module_address,
+                        module.output_path.display(),
+                        module.bytes_written,
+                        module.sha256,
+                        module.status
+                    );
+                    for (start, end) in module.missing_ranges {
+                        println!("  missing 0x{start:x}-0x{end:x}");
+                    }
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

@@ -52,6 +52,8 @@ The macOS Bash history extractor scans bounded writable private regions in activ
 
 `mae macos-lsmod <image>` follows the matched ISF's `kmod` pointer and `kmod_info.next` list to report kernel module names, sizes, record addresses, and load addresses when present. It requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; image comparison and other releases remain pending. Unlinked or partially unloaded extensions are not included.
 
+`mae macos-moddump <image> --output-dir DIR [--regex PATTERN]` exports linked kext ranges using `kmod_info.address` and `size`. It creates files without overwriting, zero-fills unreadable pages, and reports missing ranges and SHA-256 hashes. The dump is a contiguous memory range, not a reconstructed Mach-O; unlinked kexts and other macOS releases remain unsupported. The output directory must already exist.
+
 `mae macos-mounts <image>` follows the matched ISF's `mountlist` TAILQ and reads each mount's profile-described `vfsstatfs` names. Output uses the same Device, Mount Point, and Type field mapping as Volatility 3. It requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; image comparison and other releases remain pending.
 
 `mae macos-sysctl <image>` walks the matched ISF's `sysctl__children` tree and reports OID names, numbers, permission bits, handler addresses, and supported basic values. It bounds list length and tree depth, detects repeated OIDs/lists, and never invokes a handler. Handler module/symbol attribution, additional macOS releases, and image comparison remain pending.
