@@ -10,8 +10,8 @@ use crate::linux_process_memory::{
     isf_member_offset, isf_structure_size,
 };
 use crate::linux_processes::{
-    LinuxProfile, LinuxTask, die_identifier, isf_pointer_width, linux_symbol_address,
-    scan_linux_processes, type_reference, visit_linux_profiles_with,
+    LinuxProcessResult, LinuxProfile, LinuxTask, die_identifier, isf_pointer_width,
+    linux_symbol_address, scan_linux_processes, type_reference, visit_linux_profiles_with,
 };
 
 const MAX_CACHES: usize = 100_000;
@@ -82,6 +82,15 @@ struct ListCount {
 /// Read the legacy SLAB allocator cache inventory (the SLUB allocator is not
 /// implemented by Volatility 2's linux_slabinfo plugin either).
 pub fn scan_linux_slabinfo(image: &MemoryImage, max_results: usize) -> Result<LinuxSlabInfoResult> {
+    let tasks = scan_linux_processes(image, 100_000)?;
+    scan_linux_slabinfo_with_tasks(image, &tasks, max_results)
+}
+
+pub(crate) fn scan_linux_slabinfo_with_tasks(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    max_results: usize,
+) -> Result<LinuxSlabInfoResult> {
     let max_results = max_results.clamp(1, MAX_CACHES);
     let banner_scan = extract_linux_banners(image, 100)?;
     let Some(banner) = banner_scan.banners.first() else {
@@ -117,7 +126,6 @@ pub fn scan_linux_slabinfo(image: &MemoryImage, max_results: usize) -> Result<Li
         },
         |profile, (layout, cache_chain_symbol)| {
             attempts += 1;
-            let tasks = scan_linux_processes(image, 100_000)?;
             if tasks.profile_source.as_deref() != Some(profile.source.as_str()) {
                 return Ok(false);
             }

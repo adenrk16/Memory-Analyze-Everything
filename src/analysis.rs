@@ -44,6 +44,7 @@ use crate::linux_process_spoofing::scan_linux_process_spoofing_with_context;
 use crate::linux_processes::scan_linux_processes;
 use crate::linux_psxview::compare_linux_process_views;
 use crate::linux_route_cache::scan_linux_route_cache_with_tasks;
+use crate::linux_slabinfo::scan_linux_slabinfo_with_tasks;
 use crate::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
 use crate::linux_vmcoreinfo::scan_linux_vmcoreinfo;
 use crate::macos_dmesg::scan_macos_dmesg;
@@ -487,6 +488,22 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                     .map(str::to_string)
                     .collect(),
                 limitations: dmesg.limitations.iter().map(|item| (*item).to_string()).collect(),
+            });
+            let slabinfo = scan_linux_slabinfo_with_tasks(&image, &processes, 1000)?;
+            completed_checks.extend(slabinfo.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: slabinfo.extractor.to_string(),
+                status: slabinfo.status.to_string(),
+                count: slabinfo.cache_count,
+                partial_count: usize::from(slabinfo.status == "incomplete"),
+                truncated: slabinfo.truncated,
+                profile_source: slabinfo.profile_source.clone(),
+                examples: slabinfo.caches.iter().take(10).map(|cache| format!(
+                    "{} active={}/{} objects size={} objects_per_slab={} slabs={}/{}",
+                    cache.name, cache.active_objects, cache.total_objects, cache.object_size,
+                    cache.objects_per_slab, cache.active_slabs, cache.total_slabs
+                )).collect(),
+                limitations: slabinfo.limitations.clone(),
             });
             let boottime = scan_linux_boottime_with_tasks(&image, &processes)?;
             completed_checks.extend(boottime.completed_checks.iter().cloned());
@@ -2908,7 +2925,7 @@ mod tests {
                 .iter()
                 .any(|s| s.contains("not established"))
         );
-        assert_eq!(report.artifact_summaries.len(), 14);
+        assert_eq!(report.artifact_summaries.len(), 15);
         let statuses = report
             .artifact_summaries
             .iter()
@@ -2916,6 +2933,7 @@ mod tests {
             .collect::<HashMap<_, _>>();
         for extractor in [
             "linux_dmesg",
+            "linux_slabinfo",
             "linux_processes",
             "linux_process_groups",
             "linux_process_memory",
