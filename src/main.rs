@@ -1728,6 +1728,7 @@ enum Command {
         json: bool,
     },
     /// List supported Windows kernel notification and bugcheck callbacks.
+    #[command(alias = "callbacks")]
     WindowsCallbacks {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]

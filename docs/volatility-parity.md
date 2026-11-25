@@ -277,7 +277,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `kpcrscan.KPCRScan` | Partial (active AMD64 processors via `KiProcessorBlock`, with PDB-described KPCR version/descriptor pointers and PRCB processor/thread pointers; no physical scan for orphaned KPCRs, x86 layouts, or image comparison) | `windows-kpcrs` |
 | `machoinfo.MachOInfo` | Partial (detects little-endian 32-bit/64-bit Mach-O headers and reports segment file/memory ranges; image comparison pending) | `machoinfo` |
 | `malware/apihooks.ApiHooks` | Missing | `—` |
-| `malware/callbacks.Callbacks` | Missing | `—` |
+| `malware/callbacks.Callbacks` | Partial (AMD64 matching-PDB process/thread/image, bugcheck and registry callbacks plus bounded filesystem/shutdown/debug-print/PnP pool scans; `DbgkLkmdRegisterCallback`, x86, and image comparison pending; pool candidates may be stale) | `callbacks; windows-callbacks` |
 | `malware/cmdhistory.CmdScan` | Partial | `windows-cmdscan` |
 | `malware/cmdhistory.Consoles` | Partial | `windows-consoles` |
 | `malware/devicetree.DeviceTree` | Partial (AMD64 PDB-backed Driver/DEVICE_OBJECT pool candidates and validated device/attachment chains on builds 19041/26100; broader builds and image comparison pending) | `windows-device-tree` |
