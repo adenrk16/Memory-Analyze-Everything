@@ -111,6 +111,7 @@ use crate::macos_network::scan_macos_network;
 use crate::macos_orphan_threads::scan_macos_orphan_threads;
 use crate::macos_pgrp_hash::scan_macos_pgrp_hash;
 use crate::macos_pid_hash::scan_macos_pid_hash;
+use crate::macos_procdump::dump_macos_process_executables;
 use crate::macos_process_arguments::scan_macos_process_arguments;
 use crate::macos_process_environment::scan_macos_process_environment;
 use crate::macos_processes::scan_macos_processes;
@@ -1139,6 +1140,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_memdump",
             "Export readable user virtual pages for an optional PID filter to new process dump files in an existing output directory. The output concatenates readable pages and returns segments mapping file offsets to virtual addresses, missing ranges, and SHA-256 hashes. Results are bounded per process; this is not a reconstructed executable.",
             json!({"type":"object","properties":{"path":{"type":"string"},"output_dir":{"type":"string"},"pid":{"type":"integer","minimum":0},"max_processes":{"type":"integer","minimum":1,"maximum":100000,"default":16},"max_bytes_per_process":{"type":"integer","minimum":1,"maximum":2147483647,"default":536870912}},"required":["path","output_dir"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_procdump",
+            "Export the main 64-bit Mach-O image reported first in each selected process's dyld image-info array. Segment bytes are read from process memory, unreadable ranges are zero-filled and recorded, and outputs include a SHA-256. Output is capped at 512 MiB per process. This is concatenated mapped-segment output, not disk-file layout. Requires exact-banner macOS symbols and captured x86_64 process page tables.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"output_dir":{"type":"string"},"pid":{"type":"integer","minimum":0},"max_processes":{"type":"integer","minimum":1,"maximum":100000,"default":16}},"required":["path","output_dir"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_mounts",
@@ -3638,6 +3644,29 @@ fn call_tool(params: &Value) -> Result<Value> {
                 Path::new(output_dir),
                 max_processes,
                 max_bytes,
+                None,
+            )?)?
+        }
+        "mae_macos_procdump" => {
+            let path = required_str(&args, "path")?;
+            let output_dir = required_str(&args, "output_dir")?;
+            let pid = match args.get("pid").and_then(Value::as_i64) {
+                Some(pid) => {
+                    Some(i32::try_from(pid).context("pid must fit in a signed 32-bit integer")?)
+                }
+                None => None,
+            };
+            let max_processes = args
+                .get("max_processes")
+                .and_then(Value::as_u64)
+                .unwrap_or(16)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(dump_macos_process_executables(
+                &image,
+                pid,
+                Path::new(output_dir),
+                max_processes,
                 None,
             )?)?
         }

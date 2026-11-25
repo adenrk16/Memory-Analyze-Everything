@@ -103,6 +103,7 @@ pub mod macos_network;
 pub mod macos_orphan_threads;
 pub mod macos_pgrp_hash;
 pub mod macos_pid_hash;
+pub mod macos_procdump;
 pub mod macos_process_arguments;
 pub mod macos_process_environment;
 pub mod macos_processes;

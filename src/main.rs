@@ -108,6 +108,7 @@ use mae::macos_network::scan_macos_network;
 use mae::macos_orphan_threads::scan_macos_orphan_threads;
 use mae::macos_pgrp_hash::scan_macos_pgrp_hash;
 use mae::macos_pid_hash::scan_macos_pid_hash;
+use mae::macos_procdump::dump_macos_process_executables;
 use mae::macos_process_arguments::scan_macos_process_arguments;
 use mae::macos_process_environment::scan_macos_process_environment;
 use mae::macos_processes::scan_macos_processes;
@@ -535,6 +536,19 @@ enum Command {
         max_processes: usize,
         #[arg(long, default_value_t = 536870912)]
         max_bytes_per_process: u64,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Export the main Mach-O image from selected macOS processes.
+    #[command(aliases = ["mac-procdump", "mac_procdump"])]
+    MacosProcdump {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<i32>,
+        #[arg(long)]
+        output_dir: PathBuf,
+        #[arg(long, default_value_t = 16)]
+        max_processes: usize,
         #[arg(long)]
         json: bool,
     },
@@ -3645,6 +3659,43 @@ fn main() -> Result<()> {
                     }
                     for diagnostic in process.diagnostics {
                         println!("  Diagnostic: {diagnostic}");
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosProcdump {
+            image,
+            pid,
+            output_dir,
+            max_processes,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report =
+                dump_macos_process_executables(&image, pid, &output_dir, max_processes, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Executable dumps: {}", report.process_count);
+                for dump in report.dumps {
+                    println!(
+                        "PID {} {} {} bytes={} sha256={} status={}",
+                        dump.pid,
+                        dump.process_name,
+                        dump.output_path.display(),
+                        dump.bytes_written,
+                        dump.sha256,
+                        dump.status
+                    );
+                    if let Some(diagnostic) = dump.diagnostic {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
+                    for (start, end) in dump.missing_ranges {
+                        println!("  missing 0x{start:x}-0x{end:x}");
                     }
                 }
                 for limitation in report.limitations {

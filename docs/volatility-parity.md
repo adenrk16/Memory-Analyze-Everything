@@ -490,7 +490,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/pid_hash_table.mac_pid_hash_table` | Partial (ISF-described PID buckets and proc.p_hash chains; other releases and image comparison pending) | `macos-pid-hash` |
 | `mac/print_boot_cmdline.mac_print_boot_cmdline` | Partial (reads `_PE_state.bootArgs.CommandLine` through an exact-banner ISF and captured x86_64 page tables; broader macOS releases and image comparison pending) | `macos-boot-args` |
 | `mac/proc_maps.mac_proc_maps` | Partial | `macos-memory-regions` |
-| `mac/procdump.mac_procdump` | Missing | `—` |
+| `mac/procdump.mac_procdump` | Partial (exports the first dyld image's 64-bit mapped Mach-O segments with zero-filled missing ranges and hashes; p_textvp vnode selection, other architectures, disk-layout reconstruction, and image comparison pending) | `macos-procdump` |
 | `mac/psaux.mac_psaux` | Partial | `macos-process-arguments` |
 | `mac/psenv.mac_psenv` | Partial | `macos-process-environment (initial stack only)` |
 | `mac/pslist.mac_pslist` | Partial | `macos-processes` |
