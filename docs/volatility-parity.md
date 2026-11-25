@@ -447,7 +447,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/compressed_swap.mac_compressed_swap` | Missing | `—` |
 | `mac/contacts.mac_contacts` | Missing | `—` |
 | `mac/dead_procs.mac_dead_procs` | Partial (walks free elements in the `proc` zone and reports residual PID/parent/name/state plus UID/GID/PGID and active-list overlap; stale/reused records, broader profiles, and image comparison pending) | `macos-dead-procs` |
-| `mac/dead_sockets.mac_dead_sockets` | Missing | `—` |
+| `mac/dead_sockets.mac_dead_sockets` | Partial (walks free elements in the `socket` zone and decodes AF_UNIX paths and TCP/UDP/Internet PCB endpoints/state; stale/reused structures, broader profiles, and image comparison pending) | `macos-dead-sockets` |
 | `mac/dead_vnodes.mac_dead_vnodes` | Partial (walks free elements in the `vnodes` zone and reports residual vnode metadata/path, cross-checking active mount lists; stale/reused structures, broader profiles, and image comparison pending) | `macos-dead-vnodes` |
 | `mac/devfs.mac_devfs` | Partial (examines active-mount character/block device vnodes, major-indexed cdevsw callbacks, and exact kernel-symbol/kmod attribution; freed devfs nodes, broader profiles, and image comparison pending) | `macos-devfs` |
 | `mac/dlyd_maps.mac_dyld_maps` | Partial (Mavericks 10.9.3 x64 dyld image-info arrays with PID, process name, load address, and image path; other releases, malformed/missing metadata cases, and broader output comparison pending) | `macos-dyld-maps` |

@@ -90,6 +90,7 @@ use crate::macos_check_fop::scan_macos_check_fop;
 use crate::macos_check_mig_table::scan_macos_check_mig_table;
 use crate::macos_check_syscall_shadow::scan_macos_check_syscall_shadow;
 use crate::macos_dead_procs::scan_macos_dead_processes;
+use crate::macos_dead_sockets::scan_macos_dead_sockets;
 use crate::macos_dead_vnodes::scan_macos_dead_vnodes;
 use crate::macos_devfs::scan_macos_devfs;
 use crate::macos_dmesg::scan_macos_dmesg;
@@ -1240,6 +1241,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_dead_vnodes",
             "Recover residual vnode records from the `vnodes` zone free-elements list. Reports addresses, residual paths/names, parent and mount pointers, type/flags/ID, active mount-list overlap, and bounded read diagnostics. Freed metadata may be stale or reused. Requires exact-banner macOS symbols and captured x86_64 kernel page tables.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_dead_sockets",
+            "Recover residual socket records from the `socket` zone free-elements list. Decodes AF_UNIX paths and TCP/UDP/other Internet endpoints, TCP states, socket type/state, and PCB pointers. Freed objects may be stale or reused; exact-banner symbols and captured x86_64 kernel page tables are required.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_kernel_tables",
@@ -3981,6 +3987,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 1_000_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_dead_vnodes(&image, max_results, None)?)?
+        }
+        "mae_macos_dead_sockets" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_dead_sockets(&image, max_results, None)?)?
         }
         "mae_macos_check_mig_table" => {
             let path = required_str(&args, "path")?;

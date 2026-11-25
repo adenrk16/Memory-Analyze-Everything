@@ -336,6 +336,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Traverses free_elements of the profile-described vnodes zone and reports residual vnode metadata and reconstructed paths. Free structures may be stale/reused; parent paths may be incomplete. Requires exact-banner macOS symbols and x86_64 kernel page tables; initial profile support and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "macos_dead_sockets",
+            description: "Recover candidate freed socket records from the macOS socket zone.",
+            state: ExtractorState::Implemented,
+            limitations: "Reads residual Internet PCB endpoint/state data and AF_UNIX socket paths from socket-zone free elements. Freed metadata can be stale or reused. Requires exact-banner macOS symbols and x86_64 kernel page tables; initial profile support and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_kernel_tables",
             description: "Enumerate the macOS syscall and Mach trap handler tables.",
             state: ExtractorState::Implemented,

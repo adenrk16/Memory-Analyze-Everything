@@ -64,7 +64,7 @@ pub struct MacosPcbTableCount {
 }
 
 #[derive(Clone, Copy)]
-struct Layout {
+pub(crate) struct Layout {
     info_list_head: u64,
     info_count: u64,
     info_hash_base: u64,
@@ -222,7 +222,7 @@ pub fn scan_macos_network(
     })
 }
 
-fn derive_layout(isf: &Value) -> Result<Layout> {
+pub(crate) fn derive_layout(isf: &Value) -> Result<Layout> {
     let info = fields(isf, "inpcbinfo")?;
     let pcb = fields(isf, "inpcb")?;
     let head = fields(isf, "inpcbhead")?;
@@ -361,7 +361,7 @@ fn walk_chain(
     Ok(())
 }
 
-fn read_connection(
+pub(crate) fn read_connection(
     image: &MemoryImage,
     root: u64,
     pcb: u64,

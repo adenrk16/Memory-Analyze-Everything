@@ -87,6 +87,7 @@ use mae::macos_check_fop::scan_macos_check_fop;
 use mae::macos_check_mig_table::scan_macos_check_mig_table;
 use mae::macos_check_syscall_shadow::scan_macos_check_syscall_shadow;
 use mae::macos_dead_procs::scan_macos_dead_processes;
+use mae::macos_dead_sockets::scan_macos_dead_sockets;
 use mae::macos_dead_vnodes::scan_macos_dead_vnodes;
 use mae::macos_devfs::scan_macos_devfs;
 use mae::macos_dmesg::scan_macos_dmesg;
@@ -718,6 +719,15 @@ enum Command {
     /// Recover candidate freed vnode records from the macOS vnodes zone.
     #[command(aliases = ["mac-dead-vnodes", "mac_dead_vnodes"])]
     MacosDeadVnodes {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover candidate terminated socket records from the macOS socket zone.
+    #[command(aliases = ["mac-dead-sockets", "mac_dead_sockets"])]
+    MacosDeadSockets {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -4564,6 +4574,52 @@ fn main() -> Result<()> {
                         }
                     );
                     for diagnostic in vnode.diagnostics {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosDeadSockets {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_dead_sockets(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Candidate freed sockets: {}", report.socket_count);
+                println!("Proto Family Local IP:Port       Remote IP:Port      State UNIX path");
+                for socket in report.sockets {
+                    println!(
+                        "{:<5} {:>6} {:<22} {:<22} {:<12} {} [0x{:x}]",
+                        socket.protocol.as_deref().unwrap_or("?"),
+                        socket
+                            .address_family
+                            .map_or_else(|| "?".into(), |n| n.to_string()),
+                        socket
+                            .local_address
+                            .as_ref()
+                            .zip(socket.local_port)
+                            .map_or_else(|| "".into(), |(a, p)| format!("{a}:{p}")),
+                        socket
+                            .remote_address
+                            .as_ref()
+                            .zip(socket.remote_port)
+                            .map_or_else(|| "".into(), |(a, p)| format!("{a}:{p}")),
+                        socket.tcp_state.as_deref().unwrap_or(""),
+                        socket.unix_path.as_deref().unwrap_or(""),
+                        socket.socket_address
+                    );
+                    for diagnostic in socket.diagnostics {
                         println!("  Diagnostic: {diagnostic}");
                     }
                 }

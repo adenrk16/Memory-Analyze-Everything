@@ -116,6 +116,8 @@ The macOS Bash history extractor scans bounded writable private regions in activ
 
 `mae macos-dead-vnodes <image>` follows the `vnodes` zone free-elements chain and reports residual vnode names, paths, parent/mount pointers, type, flags, and ID. It compares addresses with the active mount vnode lists. Free records and reconstructed paths may be stale or incomplete.
 
+`mae macos-dead-sockets <image>` follows the `socket` zone free-elements chain and decodes residual AF_UNIX paths or TCP/UDP/Internet PCB endpoints and TCP states. Free records may be stale or reused; incomplete endpoint data is returned with diagnostics.
+
 `mae macos-malfind <image> [--pid PID]` resolves vnode-pager backing paths for executable mappings, flags writable-executable and executable mappings without a vnode path, and attempts a 64-byte read through each process's x86_64 page tables. Unreadable ranges remain explicit; an executable mapping without a vnode path is a candidate for review, not confirmed injection. Disassembly and image comparison remain pending.
 
 `mae macos-ldrmodules <image> [--pid PID]` checks process vm_map range starts for Mach-O headers and compares them with dyld's loaded-image addresses by PID. It reports each mapping's vm_map and dyld membership and resolves readable vnode-pager paths; anonymous and other pager types remain pathless. The initial path supports the exact Mavericks 10.9.3 x64 profile; other releases and image comparison remain pending.
