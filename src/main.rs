@@ -170,6 +170,7 @@ use mae::windows_etwpatch::scan_windows_etwpatch;
 use mae::windows_evtlogs::scan_windows_evtlogs;
 use mae::windows_files::scan_windows_files;
 use mae::windows_getcellroutine::scan_windows_getcellroutine;
+use mae::windows_gui_sessions::scan_windows_gui_sessions;
 use mae::windows_handles::scan_windows_handles;
 use mae::windows_hashdump::scan_windows_hashdump;
 use mae::windows_hibinfo::scan_windows_hibinfo;
@@ -2387,6 +2388,15 @@ enum Command {
     /// Print Windows GUI windows with parent/child indentation.
     #[command(name = "windows-wintree", alias = "wintree")]
     WindowsWinTree {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Summarize recovered Windows GUI stations and desktops by session ID.
+    #[command(name = "windows-gui-sessions")]
+    WindowsGuiSessions {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -11890,6 +11900,39 @@ fn main() -> Result<()> {
                 }
                 for diagnostic in &report.diagnostics {
                     println!("Diagnostic: {diagnostic}");
+                }
+            }
+        }
+        Command::WindowsGuiSessions {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_gui_sessions(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Stations: {}", report.window_station_status);
+                println!("Desktops: {}", report.desktop_status);
+                for session in &report.sessions {
+                    println!(
+                        "Session {} | stations={} | desktops={} | desktop-thread owners={}",
+                        session.session_id,
+                        session.window_stations.join(", "),
+                        session.desktops.join(", "),
+                        session.processes.len()
+                    );
+                    for process in &session.processes {
+                        println!("  PID {} {}", process.pid, process.process_name);
+                    }
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
                 }
             }
         }

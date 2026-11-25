@@ -174,6 +174,7 @@ use crate::windows_etwpatch::scan_windows_etwpatch;
 use crate::windows_evtlogs::scan_windows_evtlogs;
 use crate::windows_files::scan_windows_files;
 use crate::windows_getcellroutine::scan_windows_getcellroutine;
+use crate::windows_gui_sessions::scan_windows_gui_sessions;
 use crate::windows_handles::scan_windows_handles;
 use crate::windows_hashdump::scan_windows_hashdump;
 use crate::windows_hibinfo::scan_windows_hibinfo;
@@ -812,6 +813,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_windows_wintree",
             "Return the Windows 7 SP1 x64 GUI window walk with parent window addresses and tree depths, alongside titles and recovered process attribution. Uses the same identity-matched win32k layouts and PID 4 mapping limits as mae_windows_windows; other sessions remain outside this partial view.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_gui_sessions",
+            "Group Windows 7 SP1 x64 window stations and desktop-thread owners by recovered session ID. This partial GUI inventory uses PID 4 mappings; it does not enumerate _MM_SESSION_SPACE fields, paged-pool ranges, session images, or every process in each session.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -2845,6 +2851,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_wintree(&image, max_results)?)?
+        }
+        "mae_windows_gui_sessions" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_gui_sessions(&image, max_results)?)?
         }
         "mae_sockscan" => {
             let path = required_str(&args, "path")?;

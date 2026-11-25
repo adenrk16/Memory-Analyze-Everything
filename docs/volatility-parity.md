@@ -260,7 +260,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `gui/gditimers.GDITimers` | Missing | `—` |
 | `gui/messagehooks.MessageHooks` | Missing | `—` |
 | `gui/screenshot.Screenshot` | Missing | `—` |
-| `gui/sessions.Sessions` | Missing | `—` |
+| `gui/sessions.Sessions` | Partial (Windows 7 SP1 x64 GUI stations, desktops, and recovered desktop-thread owners grouped by session ID; `_MM_SESSION_SPACE` fields, paged-pool ranges, session images, all session processes, and image comparison pending) | `windows-gui-sessions` |
 | `gui/userhandles.UserHandles` | Missing | `—` |
 | `gui/windows.WinTree` | Partial (Windows 7 SP1 x64 parent/child window hierarchy from the bounded `spwndNext`/`spwndChild` walk; other sessions and image comparison pending) | `windows-wintree` |
 | `gui/windows.Windows` | Partial (Windows 7 SP1 x64 station/desktop window enumeration, bounded titles, procedures, and recovered process owners; other sessions and image comparison pending) | `windows-windows` |

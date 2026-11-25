@@ -166,6 +166,7 @@ pub mod windows_etwpatch;
 pub mod windows_evtlogs;
 pub mod windows_files;
 pub mod windows_getcellroutine;
+pub mod windows_gui_sessions;
 pub mod windows_handles;
 pub mod windows_hashdump;
 pub mod windows_hibinfo;

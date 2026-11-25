@@ -1200,6 +1200,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Windows 7 SP1 x64 only, with identity-matched win32k GUI layouts. Walks the top-level window tree through next/child pointers, validates each window's desktop link, reads bounded titles and window procedures, and maps THREADINFO to recovered EPROCESS records. Other sessions and image comparison remain pending; damaged links can truncate the tree.",
         },
         ExtractorDescriptor {
+            id: "windows_gui_sessions",
+            description: "Group recovered Windows GUI stations, desktops, and desktop-thread owners by session ID.",
+            state: ExtractorState::Implemented,
+            limitations: "Windows 7 SP1 x64 only, using PID 4 station/desktop mappings. This is a partial GUI session inventory: it does not enumerate _MM_SESSION_SPACE fields, paged-pool ranges, session images, or all processes in each session; pool candidates may be stale and image comparison remains pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_wintree",
             description: "Display recovered Windows GUI windows as a parent/child tree.",
             state: ExtractorState::Implemented,

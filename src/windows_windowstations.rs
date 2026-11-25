@@ -344,6 +344,16 @@ pub fn extract_windows_desktops(
 ) -> Result<WindowsDesktopsResult> {
     let max_results = max_results.clamp(1, MAX_STATIONS);
     let stations = extract_windows_windowstations(image, processes, max_results)?;
+    extract_windows_desktops_with_stations(image, processes, max_results, &stations)
+}
+
+pub fn extract_windows_desktops_with_stations(
+    image: &MemoryImage,
+    processes: &WindowsProcessResult,
+    max_results: usize,
+    stations: &WindowsWindowStationsResult,
+) -> Result<WindowsDesktopsResult> {
+    let max_results = max_results.clamp(1, MAX_STATIONS);
     if stations.status == "blocked" {
         return Ok(blocked_desktops_result(
             processes.selected_layout,
@@ -648,7 +658,7 @@ pub fn extract_windows_desktops(
         extractor: "windows-desktops",
         status: "incomplete",
         selected_layout: processes.selected_layout,
-        gui_symbol_source: stations.gui_symbol_source,
+        gui_symbol_source: stations.gui_symbol_source.clone(),
         rows,
         station_status: stations.status,
         desktop_lists_status: if lists_complete { "complete" } else { "incomplete" },
