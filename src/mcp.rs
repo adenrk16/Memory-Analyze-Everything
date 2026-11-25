@@ -94,7 +94,7 @@ use crate::process_tree::{
 use crate::regex_scan::regex_scan_image;
 use crate::search::{SearchEncoding, search_image};
 use crate::strings::extract_image_strings;
-use crate::timeline::scan_windows_timeline;
+use crate::timeline::scan_timeline;
 use crate::vmscan::scan_vmscan;
 use crate::windows_amcache::scan_windows_amcache;
 use crate::windows_atoms::scan_windows_atoms;
@@ -262,8 +262,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_timeliner",
-            "Build a time-ordered Windows timeline from MFT, Shimcache, UserAssist, Scheduled Tasks, Amcache, thread, unloaded-module, network, and session timestamps. Returns raw FILETIME, Unix microseconds, UTC display, event type, source, and evidence offsets. Linux and macOS sources are not included; incomplete sources are reported, and artifacts may be stale or smeared.",
-            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"max_events":{"type":"integer","minimum":1,"maximum":100000,"default":100000}},"required":["path"],"additionalProperties":false}),
+            "Build a time-ordered timeline from supported Windows, Linux, and macOS timestamp sources. Windows includes MFT, Shimcache, UserAssist, Scheduled Tasks, Amcache, threads, unloaded modules, network endpoints, and sessions; Linux includes Bash history and boot time; macOS includes Bash history. Returns raw FILETIME where applicable, Unix microseconds, UTC display, event type, source, and evidence offsets. Incomplete sources are reported, and recovered artifacts may be stale or smeared.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"max_events":{"type":"integer","minimum":1,"maximum":100000,"default":100000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_vmscan",
@@ -1164,7 +1164,7 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .unwrap_or(100_000)
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_windows_timeline(&image, max_events)?)?
+            serde_json::to_value(scan_timeline(&image, max_events)?)?
         }
         "mae_vmscan" => {
             let path = required_str(&args, "path")?;

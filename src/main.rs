@@ -93,7 +93,7 @@ use mae::process_tree::{
 use mae::regex_scan::regex_scan_image;
 use mae::search::{SearchEncoding, search_image};
 use mae::strings::{StringEncoding, extract_image_strings};
-use mae::timeline::scan_windows_timeline;
+use mae::timeline::scan_timeline;
 use mae::vmscan::scan_vmscan;
 use mae::windows_amcache::scan_windows_amcache;
 use mae::windows_atoms::scan_windows_atoms;
@@ -1374,7 +1374,7 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Build a time-ordered timeline from supported Windows timestamp sources.
+    /// Build a time-ordered timeline from supported Windows, Linux, or macOS sources.
     Timeliner {
         image: PathBuf,
         #[arg(long, default_value_t = 100_000)]
@@ -7055,7 +7055,7 @@ fn main() -> Result<()> {
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_windows_timeline(&image, max_events)?;
+            let report = scan_timeline(&image, max_events)?;
             if json {
                 emit(&report, true)?;
             } else {

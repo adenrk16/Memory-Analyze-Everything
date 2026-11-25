@@ -1,7 +1,13 @@
 use anyhow::Result;
 use serde::Serialize;
 
-use crate::image::MemoryImage;
+use crate::image::{ImageFormat, MemoryImage};
+use crate::linux_banner::extract_linux_banners;
+use crate::linux_bash_history::scan_linux_bash_history_with_tasks;
+use crate::linux_boottime::scan_linux_boottime_with_tasks;
+use crate::linux_processes::scan_linux_processes;
+use crate::macos_bash::scan_macos_bash;
+use crate::macos_version::scan_macos_version;
 use crate::windows_amcache::extract_windows_amcache;
 use crate::windows_mftscan::scan_windows_mft;
 use crate::windows_network::extract_windows_network;
@@ -28,7 +34,7 @@ pub enum TimelineEventType {
 
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
 pub struct TimelineEvent {
-    pub timestamp_filetime: u64,
+    pub timestamp_filetime: Option<u64>,
     pub timestamp_unix_microseconds: i64,
     pub timestamp_utc: String,
     pub event_type: TimelineEventType,
@@ -56,8 +62,26 @@ pub struct TimelineResult {
     pub limitations: Vec<&'static str>,
 }
 
-/// Aggregate available Windows timestamp extractors into one bounded timeline.
-pub fn scan_windows_timeline(image: &MemoryImage, max_events: usize) -> Result<TimelineResult> {
+/// Detect the image OS and aggregate its available timestamp sources.
+pub fn scan_timeline(image: &MemoryImage, max_events: usize) -> Result<TimelineResult> {
+    if image.format() == ImageFormat::WindowsCrashDump {
+        return scan_windows_timeline_sources(image, max_events);
+    }
+    if image.format() == ImageFormat::ElfCore {
+        return scan_linux_timeline_sources(image, max_events);
+    }
+    if !extract_linux_banners(image, 1)?.banners.is_empty() {
+        return scan_linux_timeline_sources(image, max_events);
+    }
+    if !scan_macos_version(image, 1)?.banners.is_empty() {
+        return scan_macos_timeline_sources(image, max_events);
+    }
+    // Windows raw captures lack a universally reliable container signature;
+    // retain the existing PDB/profile-driven Windows extraction fallback.
+    scan_windows_timeline_sources(image, max_events)
+}
+
+fn scan_windows_timeline_sources(image: &MemoryImage, max_events: usize) -> Result<TimelineResult> {
     let max_events = max_events.clamp(1, MAX_EVENTS);
     let source_limit = max_events.min(MAX_SOURCE_ROWS).max(1);
     let mut events = Vec::new();
@@ -619,7 +643,7 @@ pub fn scan_windows_timeline(image: &MemoryImage, max_events: usize) -> Result<T
 
     events.sort_unstable_by_key(|event| {
         (
-            event.timestamp_filetime,
+            event.timestamp_unix_microseconds,
             event.event_type,
             event.source,
             event.source_offset,
@@ -653,10 +677,228 @@ pub fn scan_windows_timeline(image: &MemoryImage, max_events: usize) -> Result<T
             "valid Windows FILETIMEs were converted and available events were sorted chronologically".into(),
         ],
         limitations: vec![
-            "Only Windows sources are currently included; Linux and macOS timeline sources remain pending. Process creation events are included through session-associated rows when user attribution is available.",
+            "This Windows timeline omits process creation events when session user attribution is unavailable; Linux and macOS events are added by the platform-specific dispatch paths.",
             "Each source has its own result cap. A partial or blocked source keeps the overall timeline incomplete and is listed in source_diagnostics.",
             "Carved MFT records, registry artifacts, threads, and unloaded-module rows can be stale or smeared; timeline rows are evidence candidates, not proof that an action succeeded.",
             "FILETIME display follows Volatility's whole-second UTC rendering; raw FILETIME and Unix microseconds retain stored subsecond values.",
+        ],
+    })
+}
+
+fn scan_linux_timeline_sources(image: &MemoryImage, max_events: usize) -> Result<TimelineResult> {
+    let max_events = max_events.clamp(1, MAX_EVENTS);
+    let source_limit = max_events.min(MAX_SOURCE_ROWS).max(1);
+    let mut events = Vec::new();
+    let mut source_count = 0usize;
+    let mut source_records = 0usize;
+    let mut source_incomplete = false;
+    let mut source_diagnostics = Vec::new();
+    let tasks = match scan_linux_processes(image, 100_000) {
+        Ok(tasks) => tasks,
+        Err(error) => {
+            source_incomplete = true;
+            source_diagnostics.push(format!("linux.pslist process context failed: {error:#}"));
+            return finish_timeline(
+                events,
+                source_count,
+                source_records,
+                source_incomplete,
+                source_diagnostics,
+                max_events,
+                vec!["No Linux timeline source could run without process context."],
+            );
+        }
+    };
+
+    match scan_linux_bash_history_with_tasks(image, &tasks, None, source_limit) {
+        Ok(report) => {
+            source_count += 1;
+            source_records += report.total_entry_count;
+            source_incomplete |= source_status_is_incomplete(report.status) || report.truncated;
+            note_source_status(&mut source_diagnostics, "linux.bash", report.status);
+            for process in report.processes {
+                if let Some(diagnostic) = process.diagnostic {
+                    source_diagnostics
+                        .push(format!("linux.bash PID {}: {diagnostic}", process.pid));
+                }
+                for entry in process.entries {
+                    push_unix_seconds_event(
+                        &mut events,
+                        entry.timestamp_unix_seconds,
+                        TimelineEventType::Created,
+                        "linux.bash",
+                        &format!("{} ({}): {}", entry.process_name, entry.pid, entry.command),
+                        Some(entry.entry_virtual_address),
+                        None,
+                        None,
+                        None,
+                    );
+                }
+            }
+        }
+        Err(error) => {
+            source_incomplete = true;
+            source_diagnostics.push(format!("linux.bash failed: {error:#}"));
+        }
+    }
+
+    match scan_linux_boottime_with_tasks(image, &tasks) {
+        Ok(report) => {
+            source_count += 1;
+            source_records += report.boot_times.len();
+            source_incomplete |= report.status != "complete";
+            note_source_status(&mut source_diagnostics, "linux.boottime", report.status);
+            if report.boot_times.is_empty() {
+                if let Some(timestamp) = report.boot_time_unix_nanoseconds {
+                    push_unix_nanoseconds_event(
+                        &mut events,
+                        timestamp,
+                        TimelineEventType::Created,
+                        "linux.boottime",
+                        "System boot time",
+                        None,
+                    );
+                }
+            } else {
+                for boot_time in report.boot_times {
+                    push_unix_nanoseconds_event(
+                        &mut events,
+                        boot_time.boot_time_unix_nanoseconds,
+                        TimelineEventType::Created,
+                        "linux.boottime",
+                        &format!(
+                            "System boot time for time namespace {:?} (representative PID {:?})",
+                            boot_time.time_namespace_id, boot_time.representative_pid
+                        ),
+                        None,
+                    );
+                }
+            }
+            if report.status == "partial" || report.status == "incomplete" {
+                source_diagnostics.extend(
+                    report
+                        .limitations
+                        .iter()
+                        .map(|item| format!("linux.boottime: {item}")),
+                );
+            }
+        }
+        Err(error) => {
+            source_incomplete = true;
+            source_diagnostics.push(format!("linux.boottime failed: {error:#}"));
+        }
+    }
+
+    finish_timeline(
+        events,
+        source_count,
+        source_records,
+        source_incomplete,
+        source_diagnostics,
+        max_events,
+        vec![
+            "Linux Bash history timestamps and timekeeper-derived boot times were queried using one shared process inventory.",
+            "Volatility Linux process creation-time events remain unavailable because MAE's Linux task records do not yet expose start_time.",
+        ],
+    )
+}
+
+fn scan_macos_timeline_sources(image: &MemoryImage, max_events: usize) -> Result<TimelineResult> {
+    let max_events = max_events.clamp(1, MAX_EVENTS);
+    let source_limit = max_events.min(MAX_SOURCE_ROWS).max(1);
+    let mut events = Vec::new();
+    let mut source_count = 0usize;
+    let mut source_records = 0usize;
+    let mut source_incomplete = false;
+    let mut source_diagnostics = Vec::new();
+    match scan_macos_bash(image, None, source_limit, None) {
+        Ok(report) => {
+            source_count += 1;
+            source_records += report.total_entry_count;
+            source_incomplete |= source_status_is_incomplete(report.status) || report.truncated;
+            note_source_status(&mut source_diagnostics, "mac.bash", report.status);
+            for process in report.processes {
+                if let Some(diagnostic) = process.diagnostic {
+                    source_diagnostics.push(format!("mac.bash PID {}: {diagnostic}", process.pid));
+                }
+                for entry in process.entries {
+                    push_unix_seconds_event(
+                        &mut events,
+                        entry.timestamp_unix_seconds,
+                        TimelineEventType::Created,
+                        "mac.bash",
+                        &format!("{} ({}): {}", entry.process_name, entry.pid, entry.command),
+                        Some(entry.entry_virtual_address),
+                        None,
+                        None,
+                        None,
+                    );
+                }
+            }
+        }
+        Err(error) => {
+            source_incomplete = true;
+            source_diagnostics.push(format!("mac.bash failed: {error:#}"));
+        }
+    }
+    finish_timeline(
+        events,
+        source_count,
+        source_records,
+        source_incomplete,
+        source_diagnostics,
+        max_events,
+        vec![
+            "macOS Bash history timestamps from recovered shell history entries were queried.",
+            "Volatility macOS process creation-time events and other macOS timeline sources remain pending.",
+        ],
+    )
+}
+
+fn finish_timeline(
+    mut events: Vec<TimelineEvent>,
+    source_count: usize,
+    source_records: usize,
+    source_incomplete: bool,
+    source_diagnostics: Vec<String>,
+    max_events: usize,
+    completed_checks: Vec<&'static str>,
+) -> Result<TimelineResult> {
+    events.sort_unstable_by_key(|event| {
+        (
+            event.timestamp_unix_microseconds,
+            event.event_type,
+            event.source,
+            event.source_offset,
+        )
+    });
+    let events_collected = events.len();
+    let truncated = events_collected > max_events;
+    events.truncate(max_events);
+    let event_count = events.len();
+    let status = if truncated || source_incomplete {
+        "incomplete"
+    } else if events.is_empty() {
+        "not_found_after_completed_checks"
+    } else {
+        "found"
+    };
+    Ok(TimelineResult {
+        extractor: "timeliner",
+        status,
+        source_count,
+        source_records,
+        event_count,
+        events_collected,
+        events,
+        result_limit: max_events,
+        truncated,
+        source_diagnostics,
+        completed_checks: completed_checks.into_iter().map(str::to_string).collect(),
+        limitations: vec![
+            "Each source has its own result cap. A partial or blocked source keeps the aggregate incomplete and is listed in source_diagnostics.",
+            "Recovered shell history and boot metadata are evidence candidates; they do not prove a command completed successfully or explain how the system booted.",
+            "Windows FILETIME values retain their raw FILETIME alongside Unix microseconds; Linux and macOS events have no FILETIME value.",
         ],
     })
 }
@@ -680,9 +922,11 @@ fn push_event(
         return;
     };
     events.push(TimelineEvent {
-        timestamp_filetime: filetime,
+        timestamp_filetime: Some(filetime),
         timestamp_unix_microseconds,
-        timestamp_utc: crate::windows_threads::format_filetime(filetime),
+        timestamp_utc: format_unix_microseconds(
+            timestamp_unix_microseconds.div_euclid(1_000_000) * 1_000_000,
+        ),
         event_type,
         source,
         description: description.to_string(),
@@ -693,12 +937,123 @@ fn push_event(
     });
 }
 
+#[allow(clippy::too_many_arguments)]
+fn push_unix_seconds_event(
+    events: &mut Vec<TimelineEvent>,
+    seconds: u64,
+    event_type: TimelineEventType,
+    source: &'static str,
+    description: &str,
+    source_offset: Option<u64>,
+    record_number: Option<u32>,
+    record_file_offset: Option<u64>,
+    attribute_file_offset: Option<u64>,
+) {
+    let Some(microseconds) = i128::from(seconds)
+        .checked_mul(1_000_000)
+        .and_then(|value| i64::try_from(value).ok())
+    else {
+        return;
+    };
+    push_unix_microseconds_event(
+        events,
+        microseconds,
+        event_type,
+        source,
+        description,
+        source_offset,
+        record_number,
+        record_file_offset,
+        attribute_file_offset,
+    );
+}
+
+fn push_unix_nanoseconds_event(
+    events: &mut Vec<TimelineEvent>,
+    nanoseconds: i64,
+    event_type: TimelineEventType,
+    source: &'static str,
+    description: &str,
+    source_offset: Option<u64>,
+) {
+    let microseconds = nanoseconds.div_euclid(1_000);
+    push_unix_microseconds_event(
+        events,
+        microseconds,
+        event_type,
+        source,
+        description,
+        source_offset,
+        None,
+        None,
+        None,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn push_unix_microseconds_event(
+    events: &mut Vec<TimelineEvent>,
+    microseconds: i64,
+    event_type: TimelineEventType,
+    source: &'static str,
+    description: &str,
+    source_offset: Option<u64>,
+    record_number: Option<u32>,
+    record_file_offset: Option<u64>,
+    attribute_file_offset: Option<u64>,
+) {
+    events.push(TimelineEvent {
+        timestamp_filetime: None,
+        timestamp_unix_microseconds: microseconds,
+        timestamp_utc: format_unix_microseconds(microseconds),
+        event_type,
+        source,
+        description: description.to_string(),
+        source_offset,
+        record_number,
+        record_file_offset,
+        attribute_file_offset,
+    });
+}
+
+fn format_unix_microseconds(timestamp: i64) -> String {
+    let seconds = timestamp.div_euclid(1_000_000);
+    let micros = timestamp.rem_euclid(1_000_000);
+    let days = seconds.div_euclid(86_400);
+    let seconds_of_day = seconds.rem_euclid(86_400);
+    let (year, month, day) = civil_from_days(days);
+    let hour = seconds_of_day / 3600;
+    let minute = seconds_of_day % 3600 / 60;
+    let second = seconds_of_day % 60;
+    format!("{year:04}-{month:02}-{day:02} {hour:02}:{minute:02}:{second:02}.{micros:06} UTC")
+}
+
+fn civil_from_days(days_since_unix_epoch: i64) -> (i64, i64, i64) {
+    let z = days_since_unix_epoch + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let day_of_era = z - era * 146_097;
+    let year_of_era =
+        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let mut year = year_of_era + era * 400;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let month_prime = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * month_prime + 2) / 5 + 1;
+    let month = if month_prime < 10 {
+        month_prime + 3
+    } else {
+        month_prime - 9
+    };
+    if month <= 2 {
+        year += 1;
+    }
+    (year, month, day)
+}
+
 fn filetime_to_unix_microseconds(filetime: u64) -> Option<i64> {
     const WINDOWS_TO_UNIX_EPOCH_SECONDS: i128 = 11_644_473_600;
     const TICKS_PER_SECOND: i128 = 10_000_000;
-    const MIN_VALID_FILETIME: u64 = 116_444_736_000_000_000;
     const MAX_VALID_FILETIME: u64 = 2_650_467_743_999_999_990;
-    if !(MIN_VALID_FILETIME..=MAX_VALID_FILETIME).contains(&filetime) {
+    if filetime > MAX_VALID_FILETIME {
         return None;
     }
     let ticks = i128::from(filetime);
@@ -707,7 +1062,11 @@ fn filetime_to_unix_microseconds(filetime: u64) -> Option<i64> {
 }
 
 fn note_source_status(diagnostics: &mut Vec<String>, source: &str, status: &str) {
-    if matches!(status, "incomplete" | "blocked") {
+    if source_status_is_incomplete(status) {
         diagnostics.push(format!("{source} returned {status}"));
     }
+}
+
+fn source_status_is_incomplete(status: &str) -> bool {
+    matches!(status, "incomplete" | "blocked" | "partial")
 }
