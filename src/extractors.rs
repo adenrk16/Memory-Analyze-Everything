@@ -673,9 +673,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "windows_kdbgscan",
-            description: "Scan memory for plausible AMD64 KDBG structures and validate candidate mappings.",
+            description: "Scan AMD64 memory for KDBG candidates or recover XP x86 KDBG through the validated KPCR chain.",
             state: ExtractorState::Implemented,
-            limitations: "Reuses the bounded physical KDBG owner-tag scan and checks candidates against PID 4 virtual mappings. XP x86 structures, Windows 8+ encoded KdCopyDataBlock signatures, profile suggestions, and image comparison are pending; a physically plausible candidate does not establish active kernel state.",
+            limitations: "AMD64 reuses the bounded physical KDBG owner-tag scan and checks candidates against PID 4 virtual mappings; XP SP3 x86 follows the active KPCR.KdVersionBlock chain rather than exhaustively scanning physical candidates. Other x86 builds, Windows 8+ encoded KdCopyDataBlock signatures, profile suggestions, and image comparison are pending; a physically plausible candidate does not establish active kernel state.",
         },
         ExtractorDescriptor {
             id: "windows_idt_gdt",

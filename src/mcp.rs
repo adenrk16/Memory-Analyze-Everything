@@ -455,7 +455,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_kdbgscan",
-            "Scan for plausible AMD64 KDBG structures and validate candidate physical bytes through PID 4 page tables. Reports physical/file offsets, mapped virtual aliases, kernel base, PsLoadedModuleList, validation status, bounds, and limitations. XP x86 and Windows 8+ encoded KdCopyDataBlock scanning are not implemented.",
+            "Scan AMD64 memory for plausible KDBG structures and validate candidate physical bytes through PID 4 page tables; on XP SP3 x86, recover the active KDBG through the validated KPCR.KdVersionBlock chain. Reports physical/file offsets when available, virtual addresses, kernel base, PsLoadedModuleList, validation status, bounds, and limitations. Other x86 builds and Windows 8+ encoded KdCopyDataBlock scanning are not implemented.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":4096,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

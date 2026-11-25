@@ -4,6 +4,9 @@ use serde::Serialize;
 use crate::image::MemoryImage;
 use crate::windows_kernel_modules::{KDBG_SCAN_LIMIT, KDBG_SIZE, find_kdbg_candidates};
 use crate::windows_processes::scan_windows_processes;
+use crate::windows_x86_paging::{
+    XP_KPCR_ADDRESS, detect_xp_paging_mode, read_xp_range, read_xp_u32, translate_xp_address,
+};
 use crate::x86_paging::{map_kernel_physical_addresses_x86_64, read_virtual_range_windows_x86_64};
 
 const MAX_RESULTS: usize = KDBG_SCAN_LIMIT;
@@ -12,7 +15,7 @@ const MODULE_LIST_INDEX: usize = 0x48;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct WindowsKdbgCandidate {
-    pub physical_address: u64,
+    pub physical_address: Option<u64>,
     pub file_offset: Option<u64>,
     pub virtual_addresses: Vec<u64>,
     pub kernel_base: u64,
@@ -59,6 +62,14 @@ pub fn scan_windows_kdbgscan(
             "the System process directory-table base is unavailable",
         ));
     }
+    if processes.selected_layout == Some("Windows XP SP3 x86") {
+        return Ok(scan_xp_kdbg(
+            image,
+            processes.selected_layout,
+            system.directory_table_base,
+            max_results,
+        ));
+    }
     if processes
         .selected_layout
         .is_some_and(|layout| layout.contains("x86") || layout.contains("XP"))
@@ -66,7 +77,7 @@ pub fn scan_windows_kdbgscan(
         return Ok(blocked(
             processes.selected_layout,
             max_results,
-            "KDBG candidate scanning currently supports AMD64 structures; XP x86 KDBG layouts are not covered",
+            "KDBG scanning supports AMD64 and the Windows XP SP3 x86 KPCR-to-KDBG path; other x86 layouts are not covered",
         ));
     }
 
@@ -94,7 +105,7 @@ pub fn scan_windows_kdbgscan(
                     .into_iter()
                     .take(max_results)
                     .map(|candidate| WindowsKdbgCandidate {
-                        physical_address: candidate.physical_address,
+                        physical_address: Some(candidate.physical_address),
                         file_offset: image.physical_to_file_offset(candidate.physical_address),
                         virtual_addresses: Vec::new(),
                         kernel_base: candidate.kernel_base,
@@ -156,7 +167,7 @@ pub fn scan_windows_kdbgscan(
             ));
         }
         candidates.push(WindowsKdbgCandidate {
-            physical_address: candidate.physical_address,
+            physical_address: Some(candidate.physical_address),
             file_offset: image.physical_to_file_offset(candidate.physical_address),
             virtual_addresses,
             kernel_base: candidate.kernel_base,
@@ -214,6 +225,131 @@ fn valid_kdbg(bytes: &[u8]) -> bool {
         && read_u64(bytes, MODULE_LIST_INDEX).is_some_and(is_kernel_pointer)
 }
 
+fn scan_xp_kdbg(
+    image: &MemoryImage,
+    selected_layout: Option<&'static str>,
+    system_dtb: u64,
+    result_limit: usize,
+) -> WindowsKdbgScanResult {
+    let result = (|| -> anyhow::Result<(WindowsKdbgCandidate, Vec<String>)> {
+        let paging_mode = detect_xp_paging_mode(image, system_dtb)?;
+        let kpcr_self = u64::from(read_xp_u32(
+            image,
+            system_dtb,
+            paging_mode,
+            XP_KPCR_ADDRESS + 0x1c,
+        )?);
+        if kpcr_self != XP_KPCR_ADDRESS {
+            anyhow::bail!("XP KPCR self pointer failed validation");
+        }
+        let kd_version_block = u64::from(read_xp_u32(
+            image,
+            system_dtb,
+            paging_mode,
+            XP_KPCR_ADDRESS + 0x34,
+        )?);
+        if !is_x86_kernel_pointer(kd_version_block) {
+            anyhow::bail!("XP KPCR KdVersionBlock pointer is invalid");
+        }
+        let debugger_data_pointer = u64::from(read_xp_u32(
+            image,
+            system_dtb,
+            paging_mode,
+            kd_version_block + 0x20,
+        )?);
+        if !is_x86_kernel_pointer(debugger_data_pointer) {
+            anyhow::bail!("XP KdVersionBlock debugger-data pointer is invalid");
+        }
+        let kdbg_address = u64::from(read_xp_u32(
+            image,
+            system_dtb,
+            paging_mode,
+            debugger_data_pointer,
+        )?);
+        if !is_x86_kernel_pointer(kdbg_address) {
+            anyhow::bail!("XP debugger-data pointer is not a kernel address");
+        }
+        let kdbg = read_xp_range(image, system_dtb, paging_mode, kdbg_address, 0x50)?;
+        if read_u32(&kdbg, 0x10) != Some(u32::from_le_bytes(*b"KDBG"))
+            || !read_u32(&kdbg, 0x14).is_some_and(|size| (0x100..=0x1000).contains(&size))
+        {
+            anyhow::bail!("XP KDBG owner tag or structure size is invalid");
+        }
+        let kernel_base = u64::from(
+            read_u32(&kdbg, 0x18)
+                .ok_or_else(|| anyhow::anyhow!("XP KDBG KernelBase is unreadable"))?,
+        );
+        let loaded_module_list = u64::from(
+            read_u32(&kdbg, 0x48)
+                .ok_or_else(|| anyhow::anyhow!("XP KDBG PsLoadedModuleList is unreadable"))?,
+        );
+        if !is_x86_kernel_pointer(kernel_base) || !is_x86_kernel_pointer(loaded_module_list) {
+            anyhow::bail!("XP KDBG KernelBase or PsLoadedModuleList is invalid");
+        }
+        let physical_address = translate_xp_address(image, system_dtb, paging_mode, kdbg_address)
+            .ok()
+            .flatten();
+        let file_offset =
+            physical_address.and_then(|address| image.physical_to_file_offset(address));
+        let mut diagnostics = Vec::new();
+        if physical_address.is_none() {
+            diagnostics.push(
+                "KDBG was read virtually but its physical address could not be recovered".into(),
+            );
+        }
+        Ok((
+            WindowsKdbgCandidate {
+                physical_address,
+                file_offset,
+                virtual_addresses: vec![kdbg_address],
+                kernel_base,
+                loaded_module_list,
+                system_page_table_validated: true,
+                diagnostic: None,
+            },
+            diagnostics,
+        ))
+    })();
+    match result {
+        Ok((candidate, diagnostics)) => WindowsKdbgScanResult {
+            extractor: "windows_kdbgscan",
+            status: if diagnostics.is_empty() { "found" } else { "incomplete" },
+            selected_layout,
+            system_directory_table_base: Some(system_dtb),
+            candidates_scanned: 1,
+            candidates_validated: 1,
+            candidates: vec![candidate],
+            result_limit,
+            truncated: false,
+            diagnostics,
+            completed_checks: vec![
+                "validated the XP KPCR self pointer and PAE/non-PAE mode".into(),
+                "followed KPCR.KdVersionBlock to the debugger-data pointer and KDBG".into(),
+                "validated KDBG owner tag, size, KernelBase, and PsLoadedModuleList through PID 4 page tables".into(),
+            ],
+            limitations: limitations(),
+        },
+        Err(error) => WindowsKdbgScanResult {
+            extractor: "windows_kdbgscan",
+            status: "incomplete",
+            selected_layout,
+            system_directory_table_base: Some(system_dtb),
+            candidates_scanned: 0,
+            candidates_validated: 0,
+            candidates: Vec::new(),
+            result_limit,
+            truncated: false,
+            diagnostics: vec![format!("XP KPCR-to-KDBG recovery failed: {error:#}")],
+            completed_checks: vec!["selected the XP SP3 x86 layout and System page tables".into()],
+            limitations: limitations(),
+        },
+    }
+}
+
+fn is_x86_kernel_pointer(value: u64) -> bool {
+    (0x8000_0000..=u32::MAX as u64).contains(&value)
+}
+
 fn is_kernel_pointer(value: u64) -> bool {
     value >= 0xffff_8000_0000_0000
 }
@@ -232,7 +368,8 @@ fn read_u64(bytes: &[u8], offset: usize) -> Option<u64> {
 
 fn limitations() -> Vec<&'static str> {
     vec![
-        "The current scanner recognizes bounded AMD64 KDBG structures; XP x86 and Windows 8+ encoded KdCopyDataBlock signatures are not implemented.",
+        "AMD64 uses a bounded physical scan; XP SP3 x86 recovers the active KDBG through KPCR.KdVersionBlock rather than exhaustively scanning all physical candidates.",
+        "Other x86 Windows builds and Windows 8+ encoded KdCopyDataBlock signatures are not implemented.",
         "A physically plausible KDBG is not proof of active kernel state; PID 4 mapping validation is reported separately.",
         "The scan stops after 4,096 valid physical candidates and image comparison with Volatility 2 is pending.",
     ]

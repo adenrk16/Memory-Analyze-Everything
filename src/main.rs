@@ -1327,7 +1327,7 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Scan memory for plausible AMD64 KDBG structures and validate their mappings.
+    /// Scan AMD64 KDBG candidates or recover XP x86 KDBG through the KPCR chain.
     WindowsKdbgScan {
         image: PathBuf,
         #[arg(long, default_value_t = 1000)]
@@ -7012,8 +7012,11 @@ fn main() -> Result<()> {
                 );
                 for candidate in &report.candidates {
                     println!(
-                        "Physical 0x{:x} (file {}) | Kernel 0x{:016x} | PsLoadedModuleList 0x{:016x} | {}",
-                        candidate.physical_address,
+                        "Physical {} (file {}) | Kernel 0x{:016x} | PsLoadedModuleList 0x{:016x} | {}",
+                        candidate.physical_address.map_or_else(
+                            || "unavailable".to_string(),
+                            |address| format!("0x{address:x}")
+                        ),
                         candidate.file_offset.map_or_else(
                             || "unavailable".to_string(),
                             |offset| format!("0x{offset:x}")
