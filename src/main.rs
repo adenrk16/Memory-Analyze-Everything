@@ -92,6 +92,7 @@ use mae::process_tree::{
 use mae::regex_scan::regex_scan_image;
 use mae::search::{SearchEncoding, search_image};
 use mae::strings::{StringEncoding, extract_image_strings};
+use mae::vmscan::scan_vmscan;
 use mae::windows_amcache::scan_windows_amcache;
 use mae::windows_atoms::scan_windows_atoms;
 use mae::windows_auditpol::scan_windows_auditpol;
@@ -187,6 +188,14 @@ enum Command {
     /// Identify an image format and report its size.
     Inspect {
         image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan mapped physical pages for validated Intel VMCS structures.
+    Vmscan {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
         #[arg(long)]
         json: bool,
     },
@@ -1804,6 +1813,37 @@ fn main() -> Result<()> {
                 println!("Read only:   {}", info.read_only);
                 for evidence in info.format_evidence {
                     println!("Evidence:    {evidence}");
+                }
+            }
+        }
+        Command::Vmscan {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_vmscan(&image, max_results);
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Physical pages scanned: {}", report.scanned_pages);
+                println!("VMCS candidates: {}", report.hit_count);
+                for hit in report.hits {
+                    println!(
+                        "{} revision={} physical=0x{:x} EPT=0x{:x} guest_CR3=0x{:x}",
+                        hit.architecture,
+                        hit.revision_id,
+                        hit.physical_offset,
+                        hit.ept,
+                        hit.guest_cr3
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
                 }
             }
         }

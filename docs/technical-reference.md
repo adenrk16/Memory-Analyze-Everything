@@ -1,5 +1,7 @@
 # MAE detailed implementation and validation reference
 
+`mae vmscan <image>` scans the start of every mapped physical page for five known Intel VMCS revision signatures, then validates the abort field, VMCS link pointer, host CR4 virtualization bit, guest/host CR3 values, and reserved guest CR4 bits. Results include architecture, physical offset, EPT, and guest CR3. It scans only mapped physical ranges; unsupported mappings and result limits are reported. The MCP equivalent is `mae_vmscan`. Image comparison with Volatility remains pending.
+
 `mae isf-info <profile.json.xz>` reports ISF metadata and counts of symbols, user types, base types, and enums. It accepts plain JSON and XZ-compressed JSON profiles up to 512 MiB uncompressed. The MCP equivalent is `mae_isf_info` with a `path` argument. This inventories a profile; it does not verify compatibility with a memory image.
 
 `mae macos-version <image>` scans mapped image bytes for printable Darwin kernel version banners and reports file offsets and physical addresses when available. It does not require symbols or page tables. Repeated banners can be copied or stale data; the extractor does not establish which banner belongs to the active kernel.

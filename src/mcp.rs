@@ -93,6 +93,7 @@ use crate::process_tree::{
 use crate::regex_scan::regex_scan_image;
 use crate::search::{SearchEncoding, search_image};
 use crate::strings::extract_image_strings;
+use crate::vmscan::scan_vmscan;
 use crate::windows_amcache::scan_windows_amcache;
 use crate::windows_atoms::scan_windows_atoms;
 use crate::windows_auditpol::scan_windows_auditpol;
@@ -251,6 +252,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_inspect_image",
             "Identify a memory image's size and recognized container signature. This is a fast, read-only first step.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_vmscan",
+            "Scan the start of every mapped physical page for the five known Intel VMCS revision signatures bundled with Volatility 3 Framework 2.28.2. Validate abort status, VMCS link pointer, host virtualization bit, guest/host CR3 values, and reserved guest CR4 bits; return architecture, physical offset, EPT, and guest CR3. Scanning is limited to mapped physical ranges and reports result caps and unsupported image mappings.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_isf_info",
@@ -1136,6 +1142,16 @@ fn call_tool(params: &Value) -> Result<Value> {
         "mae_inspect_image" => {
             let path = required_str(&args, "path")?;
             serde_json::to_value(inspect_image(path)?)?
+        }
+        "mae_vmscan" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_vmscan(&image, max_results))?
         }
         "mae_isf_info" => {
             let path = required_str(&args, "path")?;

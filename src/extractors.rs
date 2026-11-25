@@ -30,6 +30,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Maps little-endian LiME, ELF core, Windows full dumps, x86/x64 Windows bitmap dumps, and VMware .vmem images with sibling .vmsn/.vmss metadata. A .vmem without metadata remains byte-scannable without physical addresses; unknown formats are treated as raw bytes. Other container types are unsupported.",
         },
         ExtractorDescriptor {
+            id: "vmscan",
+            description: "Scan mapped physical pages for known Intel VMCS structures and validate VMCS control fields.",
+            state: ExtractorState::Implemented,
+            limitations: "Recognizes the five architecture signatures bundled with Volatility 3 Framework 2.28.2 and scans page starts in mapped physical ranges. A structurally valid VMCS does not prove that it was active at capture time; image comparison with Volatility is pending.",
+        },
+        ExtractorDescriptor {
             id: "linux_lime_info",
             description: "Report validated physical-memory ranges from LiME segment headers.",
             state: ExtractorState::Implemented,

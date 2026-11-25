@@ -19,7 +19,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `layerwriter.LayerWriter` | Missing | — |
 | `regexscan.RegExScan` | Partial (Rust regex syntax; no look-around/backreferences; no image comparison) | `regex-scan` |
 | `timeliner.Timeliner` | Missing | — |
-| `vmscan.Vmscan` | Missing | — |
+| `vmscan.Vmscan` | Partial (validates page-start VMCS candidates for the five bundled Intel revisions with abort, link-pointer, CR4, and CR3 checks; image comparison pending) | `vmscan` |
 | `yarascan` | Partial (YARA-X scan over mapped image chunks; process VMA layers and image comparison pending) | `yara-scan` |
 
 ## Windows plugins (103)
