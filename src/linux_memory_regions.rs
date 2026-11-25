@@ -3414,6 +3414,25 @@ fn read_dentry_path(
     )
 }
 
+pub(crate) fn recover_mount_cache_path(
+    image: &MemoryImage,
+    profile: &LinuxProfile,
+    direct_map_base: u64,
+    mount_address: u64,
+    superblock_root: u64,
+) -> Option<String> {
+    let layout = parse_region_layout(profile)?;
+    let dentry_layout = dentry_path_layout(&layout)?;
+    read_mounted_dentry_path(
+        image,
+        superblock_root,
+        Some(mount_address),
+        &layout,
+        direct_map_base,
+        &dentry_layout,
+    )
+}
+
 #[derive(Clone, Copy)]
 struct DentryPathLayout {
     pointer_width: usize,

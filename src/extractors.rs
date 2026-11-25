@@ -573,7 +573,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_mount_cache",
             description: "Recover allocated or SLAB-marked unallocated Linux mount structures.",
             state: ExtractorState::Implemented,
-            limitations: "Enumerates mount and vfsmount objects from the legacy mount or mnt_cache SLAB cache. Reports profile-available device/filesystem metadata, raw dentry addresses, and flags; mount path reconstruction, SLUB, and image comparison remain pending.",
+            limitations: "Enumerates mount and vfsmount objects from the legacy mount or mnt_cache SLAB cache. Reports profile-available device/filesystem metadata, reconstructed mount paths, raw dentry addresses, and read-only state; SLUB, namespace visibility, and image comparison remain pending.",
         },
         ExtractorDescriptor {
             id: "linux_sk_buff_cache",

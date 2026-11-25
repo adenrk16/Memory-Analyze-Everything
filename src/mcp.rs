@@ -1261,7 +1261,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_mount_cache",
-            "Enumerate mount or vfsmount objects from legacy Linux SLAB caches with profile-available device, filesystem, flags, parent, and root metadata. Set unallocated=true to include objects marked free by SLAB metadata. SLUB and mount path reconstruction are unsupported.",
+            "Enumerate mount or vfsmount objects from legacy Linux SLAB caches with profile-available device, filesystem, flags, parent, root, reconstructed path, and read-only metadata. Set unallocated=true to include objects marked free by SLAB metadata. SLUB and mount-namespace visibility are unsupported.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000},"unallocated":{"type":"boolean","default":false,"description":"Include objects marked free by legacy SLAB metadata"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

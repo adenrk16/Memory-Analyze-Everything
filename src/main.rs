@@ -4413,11 +4413,13 @@ fn main() -> Result<()> {
                 );
                 for entry in report.entries {
                     println!(
-                        "{} dev={} fs={} id={} flags={:?} [{}]",
+                        "{} {} dev={} fs={} id={} ro={:?} flags={:?} [{}]",
                         entry.mount_address,
+                        entry.path.as_deref().unwrap_or("<unknown path>"),
                         entry.device_name.as_deref().unwrap_or("<unknown>"),
                         entry.filesystem_type.as_deref().unwrap_or("<unknown>"),
                         entry.filesystem_id.as_deref().unwrap_or("<unknown>"),
+                        entry.read_only,
                         entry.flags,
                         entry.allocation
                     );
