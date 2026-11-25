@@ -102,6 +102,7 @@ use crate::macos_orphan_threads::scan_macos_orphan_threads;
 use crate::macos_process_arguments::scan_macos_process_arguments;
 use crate::macos_process_environment::scan_macos_process_environment;
 use crate::macos_processes::scan_macos_processes;
+use crate::macos_psxview::scan_macos_psxview;
 use crate::macos_socket_filters::scan_macos_socket_filters;
 use crate::macos_strings::scan_macos_strings;
 use crate::macos_sysctl::scan_macos_sysctl;
@@ -1137,6 +1138,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_macos_tasks",
             "Walk the exact-profile global macOS tasks queue and report each task's linked BSD process ID, parent ID, UID, GID, name, and kernel addresses. List links and bounds are validated. Requires exact-banner x86_64 symbols; tasks without BSD process records and other releases remain outside the current profile path.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_psxview",
+            "Compare active BSD process records from the allproc list and the global tasks queue, showing visibility by source and record metadata conflicts. One-view entries are cross-view review leads, not proof of concealment. The PID hash, process-group hash, session-leader views, other releases, and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -3584,6 +3590,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_tasks(&image, max_results, None)?)?
+        }
+        "mae_macos_psxview" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_psxview(&image, max_results, None)?)?
         }
         "mae_macos_orphan_threads" => {
             let path = required_str(&args, "path")?;

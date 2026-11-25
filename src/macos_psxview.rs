@@ -1,0 +1,118 @@
+use anyhow::Result;
+use serde::Serialize;
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use crate::image::MemoryImage;
+use crate::macos_processes::scan_macos_processes;
+use crate::macos_tasks::scan_macos_tasks_with_process_scan;
+
+const MAX_PROCESSES: usize = 100_000;
+
+#[derive(Clone, Debug, Serialize)]
+pub struct MacosProcessView {
+    pub process_address: u64,
+    pub process_id: i32,
+    pub process_name: String,
+    pub in_allproc: bool,
+    pub in_tasks: bool,
+    pub metadata_conflict: bool,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct MacosPsxviewResult {
+    pub extractor: &'static str,
+    pub status: &'static str,
+    pub kernel_banner: Option<String>,
+    pub symbol_source: Option<String>,
+    pub allproc_count: usize,
+    pub task_view_count: usize,
+    pub discrepancy_count: usize,
+    pub result_limit: usize,
+    pub truncated: bool,
+    pub processes: Vec<MacosProcessView>,
+    pub diagnostics: Vec<String>,
+    pub limitations: Vec<&'static str>,
+}
+
+/// Compare active process records found by allproc and the independent global tasks queue.
+pub fn scan_macos_psxview(
+    image: &MemoryImage,
+    max_results: usize,
+    symbols_path: Option<&Path>,
+) -> Result<MacosPsxviewResult> {
+    let max_results = max_results.clamp(1, MAX_PROCESSES);
+    let process_scan = scan_macos_processes(image, MAX_PROCESSES, symbols_path)?;
+    let task_scan = scan_macos_tasks_with_process_scan(image, &process_scan, MAX_PROCESSES)?;
+    let mut views = BTreeMap::<u64, (Option<(i32, String)>, Option<(i32, String)>)>::new();
+    for process in &process_scan.processes {
+        views.entry(process.kernel_virtual_address).or_default().0 =
+            Some((process.pid, process.name.clone()));
+    }
+    for process in &task_scan.processes {
+        views.entry(process.process_address).or_default().1 =
+            Some((process.process_id, process.name.clone()));
+    }
+    let allproc_count = process_scan.processes.len();
+    let task_view_count = task_scan.processes.len();
+    let truncated = process_scan.truncated || task_scan.truncated || views.len() > max_results;
+    let mut processes = Vec::with_capacity(views.len().min(max_results));
+    let mut discrepancy_count = 0usize;
+    for (address, (allproc, tasks)) in views.into_iter().take(max_results) {
+        let metadata_conflict = allproc
+            .as_ref()
+            .zip(tasks.as_ref())
+            .is_some_and(|(left, right)| left.0 != right.0 || left.1 != right.1);
+        let discrepancy = allproc.is_none() || tasks.is_none() || metadata_conflict;
+        if discrepancy {
+            discrepancy_count += 1;
+        }
+        let (pid, name) = allproc
+            .clone()
+            .or_else(|| tasks.clone())
+            .unwrap_or_default();
+        processes.push(MacosProcessView {
+            process_address: address,
+            process_id: pid,
+            process_name: name,
+            in_allproc: allproc.is_some(),
+            in_tasks: tasks.is_some(),
+            metadata_conflict,
+        });
+    }
+    let mut diagnostics = Vec::new();
+    if process_scan.status != "complete" {
+        diagnostics.extend(process_scan.limitations.iter().take(20).cloned());
+    }
+    if task_scan.status != "complete" {
+        diagnostics.extend(task_scan.diagnostics.iter().take(20).cloned());
+        if diagnostics.is_empty() {
+            diagnostics.push(format!("global task-list status is {}", task_scan.status));
+        }
+    }
+    let status = if truncated || !diagnostics.is_empty() {
+        "incomplete"
+    } else if discrepancy_count > 0 {
+        "found"
+    } else {
+        "complete"
+    };
+    Ok(MacosPsxviewResult {
+        extractor: "macos_psxview",
+        status,
+        kernel_banner: process_scan.kernel_banner.clone(),
+        symbol_source: process_scan.symbol_source.clone(),
+        allproc_count,
+        task_view_count,
+        discrepancy_count,
+        result_limit: max_results,
+        truncated,
+        processes,
+        diagnostics,
+        limitations: vec![
+            "Cross-checks only the allproc process list and global task queue; PID hash, process-group hash, and session-leader views are not included.",
+            "Only active task records with a non-null BSD process pointer are compared; exited, detached, and historical process objects are not recovered.",
+            "A one-view process or metadata disagreement is a review lead, not proof of concealment; image comparison remains pending.",
+        ],
+    })
+}

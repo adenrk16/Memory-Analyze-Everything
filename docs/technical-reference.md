@@ -70,6 +70,8 @@ The macOS Bash history extractor scans bounded writable private regions in activ
 
 `mae macos-tasks <image>` walks the profile-described global task queue and resolves each task's `bsd_info` pointer to process metadata. This gives an independent process view alongside `macos-processes`' `allproc` walk. Queue links are validated and bounded; tasks without BSD process records, other releases, and image comparison remain pending.
 
+`mae macos-psxview <image>` compares process-structure addresses found in `allproc` and the global task queue, reports each source's visibility, and flags metadata conflicts. PID-hash, process-group-hash, and session-leader sources are not yet included. One-view entries are leads for review, not proof of concealment.
+
 `mae macos-orphan-threads <image>` classifies non-null thread continuation addresses against validated kernel core text, loaded-kext ranges, and the owning process's `vm_map`; unknown addresses are reported with `UNKNOWN` status. It reuses one process scan for thread, kext, and VM-map enumeration. The initial profile path covers Mavericks 10.9.3 x64; process backing paths, detached threads, and image comparison remain pending.
 
 `mae macos-lsof <image> [--pid PID]` walks active process descriptor tables and reports recognized vnode paths plus typed socket, pipe, and other file descriptors. Vnode paths follow parent and mount relationships with cycle and length bounds. The initial exact-symbol layout covers Mavericks 10.9.3 x64; other releases and image comparison remain pending.

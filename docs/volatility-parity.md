@@ -495,7 +495,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/pslist.mac_pslist` | Partial | `macos-processes` |
 | `mac/pstasks.mac_tasks` | Partial (independent global tasks queue with BSD process fields and link validation; standalone tasks, other releases, and image comparison pending) | `macos-tasks` |
 | `mac/pstree.mac_pstree` | Partial | `macos-pstree` (tree view; Volatility's UID/GID columns are not all present) |
-| `mac/psxview.mac_psxview` | Missing | `—` |
+| `mac/psxview.mac_psxview` | Partial (allproc and global task-queue cross-view with metadata conflicts; PID-hash, process-group-hash, session-leader views, and image comparison pending) | `macos-psxview` |
 | `mac/recover_filesystem.mac_recover_filesystem` | Missing | `—` |
 | `mac/route.mac_route` | Missing | `—` |
 | `mac/session_hash_table.mac_list_sessions` | Missing | `—` |

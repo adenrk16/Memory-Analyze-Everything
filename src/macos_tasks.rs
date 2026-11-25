@@ -6,7 +6,7 @@ use std::path::Path;
 
 use crate::image::MemoryImage;
 use crate::macos_processes::{
-    load_isf, read_virtual_bytes, read_virtual_u64, scan_macos_processes,
+    MacosProcessResult, load_isf, read_virtual_bytes, read_virtual_u64, scan_macos_processes,
 };
 
 const MAX_TASKS: usize = 100_000;
@@ -48,8 +48,16 @@ pub fn scan_macos_tasks(
     max_results: usize,
     symbols_path: Option<&Path>,
 ) -> Result<MacosTasksResult> {
-    let max_results = max_results.clamp(1, MAX_TASKS);
     let process_scan = scan_macos_processes(image, MAX_TASKS, symbols_path)?;
+    scan_macos_tasks_with_process_scan(image, &process_scan, max_results)
+}
+
+pub(crate) fn scan_macos_tasks_with_process_scan(
+    image: &MemoryImage,
+    process_scan: &MacosProcessResult,
+    max_results: usize,
+) -> Result<MacosTasksResult> {
+    let max_results = max_results.clamp(1, MAX_TASKS);
     let (Some(symbol_source), Some(kernel_root), Some(slide)) = (
         process_scan.symbol_source.as_deref(),
         process_scan.kernel_page_table_root,
@@ -264,7 +272,7 @@ pub fn scan_macos_tasks(
     Ok(MacosTasksResult {
         extractor: "macos_tasks",
         status,
-        kernel_banner: process_scan.kernel_banner,
+        kernel_banner: process_scan.kernel_banner.clone(),
         kaslr_slide: Some(slide),
         kernel_page_table_root: Some(kernel_root),
         symbol_source: Some(symbol_source.to_owned()),
@@ -281,10 +289,7 @@ pub fn scan_macos_tasks(
     })
 }
 
-fn blocked_result(
-    process_scan: &crate::macos_processes::MacosProcessResult,
-    max_results: usize,
-) -> MacosTasksResult {
+fn blocked_result(process_scan: &MacosProcessResult, max_results: usize) -> MacosTasksResult {
     MacosTasksResult {
         extractor: "macos_tasks",
         status: process_scan.status,

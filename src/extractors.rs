@@ -228,6 +228,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Walks the exact-banner ISF-described tasks queue, resolves task.bsd_info to proc, and reports PID, PPID, UID, GID, and process name. The initial profile path covers Mavericks 10.9.3 x64; standalone tasks without BSD records, other releases, and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "macos_psxview",
+            description: "Compare active macOS process visibility across allproc and the task queue.",
+            state: ExtractorState::Implemented,
+            limitations: "Cross-checks process-structure addresses from allproc and the global tasks queue. PID-hash, process-group-hash, session-leader sources, other releases, and image comparison remain pending; discrepancies are review leads rather than proof of concealment.",
+        },
+        ExtractorDescriptor {
             id: "macos_lsof",
             description: "List active macOS process file descriptors and recover vnode paths.",
             state: ExtractorState::Implemented,

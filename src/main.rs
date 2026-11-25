@@ -100,6 +100,7 @@ use mae::macos_orphan_threads::scan_macos_orphan_threads;
 use mae::macos_process_arguments::scan_macos_process_arguments;
 use mae::macos_process_environment::scan_macos_process_environment;
 use mae::macos_processes::scan_macos_processes;
+use mae::macos_psxview::scan_macos_psxview;
 use mae::macos_socket_filters::scan_macos_socket_filters;
 use mae::macos_strings::scan_macos_strings;
 use mae::macos_sysctl::scan_macos_sysctl;
@@ -529,6 +530,14 @@ enum Command {
     },
     /// List macOS processes linked through the global kernel task queue.
     MacosTasks {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Cross-check macOS processes found through allproc and the global task queue.
+    MacosPsxview {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -3660,6 +3669,48 @@ fn main() -> Result<()> {
                         process.name,
                         process.task_address,
                         process.process_address
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosPsxview {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_psxview(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                if let Some(source) = report.symbol_source {
+                    println!("Symbols: {source}");
+                }
+                println!("allproc records: {}", report.allproc_count);
+                println!("task-list records: {}", report.task_view_count);
+                println!("Discrepancies: {}", report.discrepancy_count);
+                println!(
+                    "Address           PID      Process          allproc tasks metadata-conflict"
+                );
+                for process in report.processes {
+                    println!(
+                        "0x{:016x} {:<8} {:<16} {:<7} {:<5} {}",
+                        process.process_address,
+                        process.process_id,
+                        process.process_name,
+                        process.in_allproc,
+                        process.in_tasks,
+                        process.metadata_conflict
                     );
                 }
                 for diagnostic in report.diagnostics {

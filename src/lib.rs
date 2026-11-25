@@ -95,6 +95,7 @@ pub mod macos_orphan_threads;
 pub mod macos_process_arguments;
 pub mod macos_process_environment;
 pub mod macos_processes;
+pub mod macos_psxview;
 pub mod macos_socket_filters;
 pub mod macos_strings;
 pub mod macos_sysctl;
