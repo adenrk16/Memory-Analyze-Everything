@@ -9,7 +9,10 @@ use std::path::{Path, PathBuf};
 use crate::image::MemoryImage;
 use crate::windows_files::{WindowsFileCandidate, extract_windows_files};
 use crate::windows_processes::WindowsProcessResult;
-use crate::windows_symbols::{WindowsPdbNamedTypeLayout, read_windows_pdb_type_layouts};
+use crate::windows_symbols::{
+    WindowsPdbNamedTypeLayout, read_windows_pdb_array_member_count,
+    read_windows_pdb_type_layouts,
+};
 use crate::x86_paging::read_virtual_range_windows_x86_64;
 
 const PDB_AMD64: &str = "PDB-derived AMD64 EPROCESS";
@@ -18,6 +21,8 @@ const MAX_FILE_SIZE: u64 = 1024 * 1024 * 1024;
 const MAX_PTES_PER_FILE: usize = (MAX_FILE_SIZE / PAGE_SIZE) as usize;
 const MAX_TOTAL_CACHE_PTES: usize = 65_536;
 const MAX_SUBSECTIONS: usize = 65_536;
+const VACB_SIZE: u64 = 256 * 1024;
+const VACB_OFFSET_MASK: u64 = 0xffff_ffff_ffff_0000;
 const FILE_DEVICE_DISK: u32 = 7;
 const FILE_DEVICE_NETWORK_FILE_SYSTEM: u32 = 0x14;
 const PFN_MASK: u64 = 0x000f_ffff_ffff_f000;
@@ -27,7 +32,7 @@ pub struct WindowsCachedSectionDump {
     pub file_object_virtual_address: u64,
     pub file_name: Option<String>,
     pub cache_kind: &'static str,
-    pub control_area_virtual_address: u64,
+    pub cache_structure_virtual_address: u64,
     pub output_file: PathBuf,
     pub declared_size: u64,
     pub resident_pages_written: usize,
@@ -101,6 +106,8 @@ pub fn dump_windows_cached_sections(
         "_CONTROL_AREA",
         "_SEGMENT",
         "_SUBSECTION",
+        "_SHARED_CACHE_MAP",
+        "_VACB",
     ];
     let types = read_windows_pdb_type_layouts(pdb_path, &requested)?;
     let Some(file_type) = types.get("_FILE_OBJECT") else {
@@ -145,6 +152,20 @@ pub fn dump_windows_cached_sections(
             "PDB does not describe _SUBSECTION",
         ));
     };
+    let Some(shared_cache_map_type) = types.get("_SHARED_CACHE_MAP") else {
+        return Ok(blocked(
+            Some(layout),
+            max_files,
+            "PDB does not describe _SHARED_CACHE_MAP",
+        ));
+    };
+    let Some(vacb_type) = types.get("_VACB") else {
+        return Ok(blocked(
+            Some(layout),
+            max_files,
+            "PDB does not describe _VACB",
+        ));
+    };
     let file_device =
         member(file_type, "DeviceObject").context("_FILE_OBJECT.DeviceObject is missing")?;
     let file_section_ptrs = member(file_type, "SectionObjectPointer")
@@ -155,6 +176,32 @@ pub fn dump_windows_cached_sections(
         .context("_SECTION_OBJECT_POINTERS.DataSectionObject is missing")?;
     let image_section = member(section_ptrs_type, "ImageSectionObject")
         .context("_SECTION_OBJECT_POINTERS.ImageSectionObject is missing")?;
+    let shared_cache_map = member(section_ptrs_type, "SharedCacheMap")
+        .context("_SECTION_OBJECT_POINTERS.SharedCacheMap is missing")?;
+    let cache_map_file_size = member(shared_cache_map_type, "FileSize")
+        .context("_SHARED_CACHE_MAP.FileSize is missing")?;
+    let initial_vacbs = member(shared_cache_map_type, "InitialVacbs")
+        .context("_SHARED_CACHE_MAP.InitialVacbs is missing")?;
+    let vacb_map = member(vacb_type, "SharedCacheMap")
+        .context("_VACB.SharedCacheMap is missing")?;
+    let vacb_base = member(vacb_type, "BaseAddress")
+        .context("_VACB.BaseAddress is missing")?;
+    let vacb_overlay = member(vacb_type, "Overlay")
+        .context("_VACB.Overlay is missing")?;
+    let initial_vacb_count = read_windows_pdb_array_member_count(
+        pdb_path,
+        "_SHARED_CACHE_MAP",
+        "InitialVacbs",
+        8,
+    )?
+    .context("PDB does not describe _SHARED_CACHE_MAP.InitialVacbs array")?;
+    if !(1..=16).contains(&initial_vacb_count) {
+        return Ok(blocked(
+            Some(layout),
+            max_files,
+            "PDB InitialVacbs array count is outside the supported bounds",
+        ));
+    }
     let control_area_segment =
         member(control_area_type, "Segment").context("_CONTROL_AREA.Segment is missing")?;
     let segment_control_area =
@@ -265,6 +312,43 @@ pub fn dump_windows_cached_sections(
                 )),
             }
         }
+        let cache_map = read_ptr(
+            image,
+            system_dtb,
+            section_ptrs
+                .checked_add(shared_cache_map)
+                .context("SharedCacheMap pointer address overflows")?,
+        )?;
+        if cache_map != 0 {
+            section_count += 1;
+            if dumps.len() < max_files {
+                match dump_initial_vacbs(
+                    image,
+                    system_dtb,
+                    file,
+                    file_address,
+                    cache_map,
+                    cache_map_file_size,
+                    initial_vacbs,
+                    initial_vacb_count as usize,
+                    vacb_map,
+                    vacb_base,
+                    vacb_overlay,
+                    output_directory.as_ref(),
+                    max_file_size,
+                    &mut remaining_ptes,
+                ) {
+                    Ok(Some(dump)) => dumps.push(dump),
+                    Ok(None) => {}
+                    Err(error) => diagnostics.push(format!(
+                        "{} SharedCacheMap at {cache_map:#x}: {error:#}",
+                        file.file_name.as_deref().unwrap_or("unnamed file")
+                    )),
+                }
+            } else {
+                truncated = true;
+            }
+        }
         if dumps.len() >= max_files {
             truncated = true;
             break;
@@ -299,7 +383,7 @@ pub fn dump_windows_cached_sections(
         diagnostics,
         limitations: vec![
             "Exports resident pages from PDB-described DataSectionObject and ImageSectionObject ControlArea/Subsection MMPTE chains, preserving file offsets; nonresident pages remain sparse and are counted.",
-            "The initial implementation requires verified PDB-derived AMD64 layouts. SharedCacheMap/VACB extraction, x86/fixed layouts, active-handle and VAD-specific candidate discovery, and image comparison remain pending.",
+            "The initial implementation requires verified PDB-derived AMD64 layouts. SharedCacheMap extraction covers the fixed InitialVacbs array; the dynamic VACB index, x86/fixed layouts, active-handle and VAD-specific candidate discovery, and image comparison remain pending.",
             "Pool-carved FILE_OBJECT candidates may be stale or freed; output is cache content associated with the structure, not proof the file was open at capture time.",
         ],
     })
@@ -523,7 +607,7 @@ fn dump_control_area(
         file_object_virtual_address: file_address,
         file_name: file.file_name.clone(),
         cache_kind,
-        control_area_virtual_address: control_area,
+        cache_structure_virtual_address: control_area,
         output_file,
         declared_size: size,
         resident_pages_written,
@@ -534,6 +618,126 @@ fn dump_control_area(
         } else {
             "partial"
         },
+    }))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn dump_initial_vacbs(
+    image: &MemoryImage,
+    dtb: u64,
+    file: &WindowsFileCandidate,
+    file_address: u64,
+    cache_map: u64,
+    file_size_offset: u64,
+    initial_vacbs_offset: u64,
+    initial_vacb_count: usize,
+    vacb_map_offset: u64,
+    vacb_base_offset: u64,
+    vacb_overlay_offset: u64,
+    output_directory: &Path,
+    max_file_size: u64,
+    remaining_ptes: &mut usize,
+) -> Result<Option<WindowsCachedSectionDump>> {
+    let size = read_u64(
+        image,
+        dtb,
+        cache_map
+            .checked_add(file_size_offset)
+            .context("SHARED_CACHE_MAP.FileSize address overflows")?,
+    )?;
+    if size == 0 || size > max_file_size.min(MAX_FILE_SIZE) {
+        anyhow::bail!("SharedCacheMap file size is invalid or exceeds the configured limit");
+    }
+    let name = file.file_name.as_deref().unwrap_or("unnamed");
+    let output_file = output_directory.join(format!(
+        "file.{file_address:#x}.{cache_map:#x}.SharedCacheMap.{}.dat",
+        safe_name(name)
+    ));
+    fs::create_dir_all(output_directory)?;
+    let mut output = OpenOptions::new()
+        .write(true)
+        .read(true)
+        .create_new(true)
+        .open(&output_file)
+        .with_context(|| format!("cannot create cache dump without overwriting: {}", output_file.display()))?;
+    let mut cleanup = OutputFileCleanup { path: output_file.clone(), keep: false };
+    output.set_len(size)?;
+    let mut resident_pages_written = 0usize;
+    let mut unavailable_pages = 0usize;
+    let mut seen_vacbs = HashSet::new();
+    for index in 0..initial_vacb_count {
+        let slot = cache_map
+            .checked_add(initial_vacbs_offset)
+            .and_then(|address| address.checked_add((index as u64).checked_mul(8)?))
+            .context("InitialVacbs slot address overflows")?;
+        let vacb = read_ptr(image, dtb, slot)?;
+        if vacb == 0 || !seen_vacbs.insert(vacb) {
+            continue;
+        }
+        if read_ptr(
+            image,
+            dtb,
+            vacb.checked_add(vacb_map_offset).context("VACB owner address overflows")?,
+        )? != cache_map {
+            continue;
+        }
+        let base = read_ptr(
+            image,
+            dtb,
+            vacb.checked_add(vacb_base_offset).context("VACB BaseAddress overflows")?,
+        )?;
+        let raw_offset = read_u64(
+            image,
+            dtb,
+            vacb.checked_add(vacb_overlay_offset).context("VACB Overlay address overflows")?,
+        )?;
+        let file_offset = raw_offset & VACB_OFFSET_MASK;
+        if base == 0 || file_offset >= size || file_offset % VACB_SIZE != 0 {
+            continue;
+        }
+        let view_length = VACB_SIZE.min(size - file_offset);
+        let page_count = view_length.div_ceil(PAGE_SIZE) as usize;
+        for page_index in 0..page_count {
+            if *remaining_ptes == 0 {
+                break;
+            }
+            *remaining_ptes -= 1;
+            let offset = (page_index as u64) * PAGE_SIZE;
+            let virtual_address = base.checked_add(offset).context("VACB page address overflows")?;
+            let length = (view_length - offset).min(PAGE_SIZE) as usize;
+            match read_virtual(image, dtb, virtual_address, length) {
+                Ok(bytes) => {
+                    output.seek(SeekFrom::Start(file_offset + offset))?;
+                    output.write_all(&bytes)?;
+                    resident_pages_written += 1;
+                }
+                Err(_) => unavailable_pages += 1,
+            }
+        }
+        if *remaining_ptes == 0 {
+            break;
+        }
+    }
+    if resident_pages_written == 0 {
+        drop(output);
+        let _ = fs::remove_file(&output_file);
+        return Ok(None);
+    }
+    output.sync_all()?;
+    drop(output);
+    let sha256 = hash_file(&output_file)?;
+    cleanup.keep = true;
+    Ok(Some(WindowsCachedSectionDump {
+        file_object_virtual_address: file_address,
+        file_name: file.file_name.clone(),
+        cache_kind: "SharedCacheMap",
+        cache_structure_virtual_address: cache_map,
+        output_file,
+        declared_size: size,
+        resident_pages_written,
+        unavailable_pages,
+        sha256,
+        status: if unavailable_pages == 0 { "complete" } else { "partial" },
     }))
 }
 
