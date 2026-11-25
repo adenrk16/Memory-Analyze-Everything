@@ -372,6 +372,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Walks the ISF-described llinfo_arp list and linked route records on the initial Mavericks 10.9.3 x64 profile. Reports IPv4 keys, link-layer gateways, interfaces, and available counters; formatted time/expiry/delta, other releases, and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "macos_list_raw",
+            description: "Match raw sockets to owning macOS processes and file descriptors.",
+            state: ExtractorState::Implemented,
+            limitations: "Joins rawcb_list_head socket pointers to DTYPE_SOCKET descriptors from the active task queue on the initial Mavericks 10.9.3 x64 profile. Unmatched raw sockets and truncated lists are reported; other releases and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_dmesg",
             description: "Recover the XNU circular kernel message buffer through the exact-banner macOS ISF.",
             state: ExtractorState::Implemented,

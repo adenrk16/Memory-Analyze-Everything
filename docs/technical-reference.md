@@ -86,6 +86,8 @@ The macOS Bash history extractor scans bounded writable private regions in activ
 
 `mae macos-arp <image>` walks the `llinfo_arp` list and resolves each neighbor's IPv4 route key, link-layer gateway address, interface, and available counters. It shares the route decoder and adds cycle and result bounds. The initial layout covers Mavericks 10.9.3 x64; normalized time/expiration/delta fields, other releases, and image comparison remain pending.
 
+`mae macos-list-raw <image>` walks `rawcb_list_head` and joins each raw socket pointer to `DTYPE_SOCKET` descriptors from processes in the global task queue. It reports process names, PIDs, file descriptors, socket addresses, unmatched raw sockets, and bounded list diagnostics. The initial layout covers Mavericks 10.9.3 x64; other releases and image comparison remain pending.
+
 `mae macos-list-files <image>` walks vnode lists from each active mount and reports reachable vnode addresses and parent-derived paths. TAILQs, parent chains, and results are bounded; vnodes outside those lists and image comparison remain pending.
 
 `mae macos-malfind <image> [--pid PID]` resolves vnode-pager backing paths for executable mappings, flags writable-executable and executable mappings without a vnode path, and attempts a 64-byte read through each process's x86_64 page tables. Unreadable ranges remain explicit; an executable mapping without a vnode path is a candidate for review, not confirmed injection. Disassembly and image comparison remain pending.

@@ -86,6 +86,7 @@ pub mod macos_kauth;
 pub mod macos_kernel_tables;
 pub mod macos_kevents;
 pub mod macos_list_files;
+pub mod macos_list_raw;
 pub mod macos_lsmod;
 pub mod macos_lsof;
 pub mod macos_machine_info;

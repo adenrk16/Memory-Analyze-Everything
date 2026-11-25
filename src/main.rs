@@ -91,6 +91,7 @@ use mae::macos_kauth::scan_macos_kauth;
 use mae::macos_kernel_tables::scan_macos_kernel_tables;
 use mae::macos_kevents::scan_macos_kevents;
 use mae::macos_list_files::scan_macos_list_files;
+use mae::macos_list_raw::scan_macos_list_raw;
 use mae::macos_lsmod::scan_macos_lsmod;
 use mae::macos_lsof::scan_macos_lsof;
 use mae::macos_machine_info::scan_macos_machine_info;
@@ -784,6 +785,14 @@ enum Command {
     },
     /// Recover global TCP, UDP, and raw PCB records from a macOS memory image.
     MacosNetwork {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Match macOS raw sockets to processes and file descriptors.
+    MacosListRaw {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -4733,6 +4742,44 @@ fn main() -> Result<()> {
                         connection.remote_port,
                         connection.state
                     );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosListRaw {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_list_raw(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                if let Some(source) = report.symbol_source {
+                    println!("Symbols: {source}");
+                }
+                println!("Raw control blocks: {}", report.rawcb_count);
+                println!("Socket descriptors: {}", report.socket_descriptor_count);
+                println!("Matched sockets: {}", report.matched_count);
+                println!("Process          PID      FD     Socket address");
+                for socket in report.sockets {
+                    println!(
+                        "{:<16} {:<8} {:<6} 0x{:016x}",
+                        socket.process_name,
+                        socket.process_id,
+                        socket.file_descriptor,
+                        socket.socket_address
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
