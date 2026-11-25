@@ -83,6 +83,7 @@ use crate::windows_driver_irp::scan_windows_driver_irp;
 use crate::windows_driver_objects::scan_windows_driver_objects;
 use crate::windows_envars::scan_windows_envars;
 use crate::windows_files::scan_windows_files;
+use crate::windows_getcellroutine::scan_windows_getcellroutine;
 use crate::windows_handles::scan_windows_handles;
 use crate::windows_hollow_processes::scan_windows_hollow_processes;
 use crate::windows_iehistory::scan_windows_iehistory;
@@ -378,6 +379,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_registry_hives",
             "Scan Windows 7 SP1 x64, XP SP3 x86, or Windows 8.1+ AMD64 images with a matching kernel PDB for CM10-tag allocations containing validated registry hives. Returns source offsets, optional kernel virtual aliases and hive names, active HiveList membership when the full reciprocal list validates, pool metadata, page-frame source, and explicit limits; pool candidates may be stale or freed.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_getcellroutine",
+            "Inspect each recovered registry hive's _HHIVE.GetCellRoutine pointer and compare it with validated loaded kernel-module address ranges. Reports handlers owned by non-kernel modules or absent from the active module map, matching Volatility's suspicious/unresolved behavior. Requires a matching AMD64 kernel PDB; XP x86 and exact function-symbol attribution remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_registry",
@@ -1306,6 +1312,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_mutants(&image, max_results)?)?
+        }
+        "mae_windows_getcellroutine" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_getcellroutine(&image, max_results)?)?
         }
         "mae_windows_registry_hives" => {
             let path = required_str(&args, "path")?;

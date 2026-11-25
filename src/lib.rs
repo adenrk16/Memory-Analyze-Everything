@@ -77,6 +77,7 @@ pub mod windows_driver_irp;
 pub mod windows_driver_objects;
 pub mod windows_envars;
 pub mod windows_files;
+pub mod windows_getcellroutine;
 pub mod windows_handles;
 pub mod windows_hollow_processes;
 pub mod windows_iehistory;

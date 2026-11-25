@@ -82,6 +82,7 @@ use mae::windows_driver_irp::scan_windows_driver_irp;
 use mae::windows_driver_objects::scan_windows_driver_objects;
 use mae::windows_envars::scan_windows_envars;
 use mae::windows_files::scan_windows_files;
+use mae::windows_getcellroutine::scan_windows_getcellroutine;
 use mae::windows_handles::scan_windows_handles;
 use mae::windows_hollow_processes::scan_windows_hollow_processes;
 use mae::windows_iehistory::scan_windows_iehistory;
@@ -995,6 +996,14 @@ enum Command {
     WindowsRegistryHives {
         image: PathBuf,
         #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Report registry hives whose GetCellRoutine handler is outside the Windows kernel.
+    WindowsGetCellRoutine {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -5175,6 +5184,35 @@ fn main() -> Result<()> {
                 );
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsGetCellRoutine {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_getcellroutine(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                for row in &report.rows {
+                    println!(
+                        "{} at 0x{:x} -> {:#x} | module {} | {:?}",
+                        row.hive_name.as_deref().unwrap_or("[unknown hive]"),
+                        row.hive_file_offset,
+                        row.get_cell_routine,
+                        row.module_name.as_deref().unwrap_or("[unmapped]"),
+                        row.status
+                    );
+                    if let Some(diagnostic) = &row.diagnostic {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
             }
         }

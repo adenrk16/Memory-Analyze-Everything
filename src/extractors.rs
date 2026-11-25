@@ -552,6 +552,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Traverses bounded SYSTEM and SOFTWARE Microsoft\\SystemCertificates keys, decodes friendly names and certificate data, and computes SHA-256 hashes. User stores, issuer/validity/chain analysis, data above the registry read bound, and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "windows_getcellroutine",
+            description: "Check registry hive GetCellRoutine handlers against loaded kernel modules.",
+            state: ExtractorState::Implemented,
+            limitations: "PDB-derived AMD64 only. Handler attribution uses kernel-module address ranges instead of exact function symbols; unresolved addresses can reflect missing modules or pages. XP layouts and image comparison are pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_hollow_processes",
             description: "Compare Windows process image base, section base, executable VAD protections, and PEB loader modules.",
             state: ExtractorState::Implemented,
