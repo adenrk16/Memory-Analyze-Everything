@@ -1075,7 +1075,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_check_inline_kernel",
-            "Disassemble bounded core-kernel function prologues from exact-profile kallsyms and report direct JMP/CALL, MOV-immediate/JMP, or PUSH/RET redirects outside known core and module text. This does not cover Volatility's file_operations, procfs, protocol, or afinfo pointer collections; findings are review leads.",
+            "Disassemble bounded candidate prologues from exact-profile core kallsyms, modern network seq_operations, and syscall table handlers; report direct JMP/CALL, MOV-immediate/JMP, or PUSH/RET redirects outside known core and module text. File_operations, procfs, and protocol pointer collections remain incomplete; findings are review leads.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

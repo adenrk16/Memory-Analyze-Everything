@@ -5819,7 +5819,7 @@ fn main() -> Result<()> {
                 emit(&report, true)?;
             } else {
                 println!("Status: {}", report.status);
-                println!("Functions checked: {}", report.functions_checked);
+                println!("Candidate addresses checked: {}", report.functions_checked);
                 println!("Inline redirect leads: {}", report.finding_count);
                 for finding in report.findings {
                     println!(

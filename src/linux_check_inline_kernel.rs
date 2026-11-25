@@ -1,9 +1,11 @@
 use anyhow::Result;
 use iced_x86::{Decoder, DecoderOptions, FlowControl, Instruction, Mnemonic, OpKind};
 use serde::Serialize;
-use std::collections::HashSet;
+use std::collections::BTreeMap;
 
 use crate::image::MemoryImage;
+use crate::linux_check_afinfo::scan_linux_check_afinfo_with_tasks;
+use crate::linux_check_syscall::scan_linux_check_syscall_with_tasks;
 use crate::linux_dmesg::read_kernel_virtual_range;
 use crate::linux_kallsyms::{LinuxKallsymsResult, scan_linux_kallsyms_with_tasks};
 use crate::linux_modules::{LinuxModuleResult, scan_linux_modules};
@@ -18,6 +20,7 @@ const PROLOGUE_BYTES: usize = 16;
 #[derive(Clone, Debug, Serialize)]
 pub struct LinuxInlineKernelFinding {
     pub symbol: String,
+    pub sources: Vec<String>,
     pub function_address: u64,
     pub hook_type: String,
     pub target_address: u64,
@@ -166,15 +169,42 @@ fn scan_inline_with_context(
         })
         .collect::<Vec<_>>();
     function_symbols.sort_by_key(|symbol| symbol.address);
-    let mut seen = HashSet::new();
-    function_symbols.retain(|symbol| seen.insert(symbol.address));
+    let mut candidates: BTreeMap<u64, Vec<String>> = BTreeMap::new();
+    for symbol in function_symbols {
+        candidates
+            .entry(symbol.address)
+            .or_default()
+            .push(format!("core-symbol:{}", symbol.name));
+    }
+
+    let afinfo = scan_linux_check_afinfo_with_tasks(image, tasks)?;
+    for finding in &afinfo.findings {
+        candidates
+            .entry(finding.handler_address)
+            .or_default()
+            .push(format!(
+                "seq_operations:{}:{}",
+                finding.operations_symbol, finding.member
+            ));
+    }
+    let syscall = scan_linux_check_syscall_with_tasks(image, tasks)?;
+    for table in &syscall.tables {
+        for handler in &table.handlers {
+            if handler.handler_address != 0 {
+                candidates
+                    .entry(handler.handler_address)
+                    .or_default()
+                    .push(format!("syscall:{}[{}]", handler.table_name, handler.index));
+            }
+        }
+    }
     let mut findings = Vec::new();
     let mut diagnostics = Vec::new();
     let mut unreadable = 0usize;
     let mut checked = 0usize;
     let mut attempted = 0usize;
     let mut truncated = false;
-    for symbol in function_symbols {
+    for (address, mut sources) in candidates {
         if attempted >= MAX_FUNCTION_ATTEMPTS {
             truncated = true;
             break;
@@ -185,20 +215,23 @@ fn scan_inline_with_context(
         }
         attempted += 1;
         let Some(bytes) =
-            read_kernel_virtual_range(image, root, direct_map, symbol.address, PROLOGUE_BYTES)
+            read_kernel_virtual_range(image, root, direct_map, address, PROLOGUE_BYTES)
         else {
             unreadable += 1;
             continue;
         };
         checked += 1;
-        if let Some((hook_type, target)) = detect_redirect(&bytes, symbol.address, &code_ranges) {
+        if let Some((hook_type, target)) = detect_redirect(&bytes, address, &code_ranges) {
             let target_module = code_ranges
                 .iter()
                 .find(|range| target >= range.start && target < range.end)
                 .and_then(|range| range.module.clone());
+            sources.sort();
+            sources.dedup();
             findings.push(LinuxInlineKernelFinding {
-                symbol: symbol.name.clone(),
-                function_address: symbol.address,
+                symbol: sources.join(","),
+                sources,
+                function_address: address,
                 hook_type,
                 target_address: target,
                 target_module,
@@ -208,7 +241,7 @@ fn scan_inline_with_context(
     }
     if unreadable > 0 {
         diagnostics.push(format!(
-            "{unreadable} kernel function prologue(s) were unreadable"
+            "{unreadable} candidate address prologue(s) were unreadable"
         ));
     }
     if kallsyms.status != "partial" || kallsyms.truncated {
@@ -240,7 +273,17 @@ fn scan_inline_with_context(
         ));
     }
     if truncated {
-        diagnostics.push("function or finding scan reached its configured bound".into());
+        diagnostics.push("candidate or finding scan reached its configured bound".into());
+    }
+    for (name, status) in [
+        ("seq_operations", afinfo.status),
+        ("syscall table", syscall.status),
+    ] {
+        if matches!(status, "blocked" | "unsupported" | "incomplete") {
+            diagnostics.push(format!(
+                "{name} pointer candidates may be incomplete (scan status {status})"
+            ));
+        }
     }
     let status = if truncated || unreadable > 0 || !diagnostics.is_empty() {
         "incomplete"
@@ -264,7 +307,8 @@ fn scan_inline_with_context(
         truncated,
         diagnostics,
         completed_checks: vec![
-            format!("decoded up to four instructions from {checked} bounded core-kernel function prologues"),
+            format!("decoded up to four instructions from {checked} unique core-symbol and recovered handler addresses"),
+            format!("included {} modern network seq_operations handlers and {} syscall table handler entries as candidates", afinfo.finding_count, syscall.syscall_count),
             "checked direct JMP/CALL destinations, MOV-immediate to same-register JMP, and PUSH-immediate/RET redirects against core and profile-described module .text ranges".into(),
         ],
         limitations: limitations(),
@@ -354,7 +398,7 @@ fn is_known_code(address: u64, ranges: &[CodeRange]) -> bool {
 
 fn limitations() -> Vec<String> {
     vec![
-        "This implements the Volatility plugin's known-function prologue checks over core kallsyms; file_operations, procfs, protocol tables, and afinfo pointer collections are not included.".into(),
+        "In addition to core kallsyms, this checks handlers recovered from modern network seq_operations globals and syscall tables. Volatility's file_operations, procfs, and protocol pointer collections remain incomplete.".into(),
         "Only x86_64 direct branches and common MOV/JMP or PUSH/RET redirect forms are decoded. Indirect memory branches, alternative instruction sites, and other architectures remain unsupported.".into(),
         "Module executable ranges require profile-described .text section data. Any target outside known text is a lead, not proof of malicious patching; image comparison remains pending.".into(),
     ]
