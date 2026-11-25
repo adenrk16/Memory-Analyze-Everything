@@ -294,6 +294,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses Rust regex syntax without look-around or backreferences. Matches cannot cross mapped memory-region boundaries, output bytes are context-limited, and image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
+            id: "yara_scan",
+            description: "Compile YARA rules with YARA-X and scan mapped memory-image chunks.",
+            state: ExtractorState::Implemented,
+            limitations: "Scans image-memory chunks, not OS-specific process VMA layers; addresses are physical where mapped. Matches crossing chunk boundaries require sufficient overlap, timeout applies per chunk, and YARA-X does not implement every YARA feature identically. Image comparison with Volatility is pending.",
+        },
+        ExtractorDescriptor {
             id: "linux_vmaregexscan",
             description: "Scan Linux process virtual-memory areas with a byte regular expression through user page tables.",
             state: ExtractorState::Implemented,

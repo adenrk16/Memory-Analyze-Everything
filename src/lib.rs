@@ -151,6 +151,7 @@ pub mod windows_verinfo;
 pub mod windows_virtmap;
 pub mod windows_x86_paging;
 pub mod x86_paging;
+pub mod yara_scan;
 
 pub use analysis::{AnalysisReport, analyze_image, save_analysis_report};
 pub use file_artifacts::{

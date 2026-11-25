@@ -153,6 +153,7 @@ use crate::windows_vad_dump::dump_windows_vad;
 use crate::windows_vad_regex_scan::scan_windows_vad_regex;
 use crate::windows_verinfo::scan_windows_verinfo;
 use crate::windows_virtmap::scan_windows_virtmap;
+use crate::yara_scan::scan_yara_image;
 
 const SERVER_NAME: &str = "mae-codex";
 const SERVER_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -688,6 +689,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_regex_scan",
             "Scan mapped image bytes using Rust byte-regex syntax. Returns match offsets, physical addresses when known, full match length, UTF-8-lossy text, and bounded hex context. Look-around and backreferences are not supported, and matches cannot cross memory-region boundaries.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pattern":{"type":"string"},"max_size":{"type":"integer","minimum":1,"maximum":1048576,"default":128,"description":"Maximum returned bytes per match"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path","pattern"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_yara_scan",
+            "Compile a YARA source string with YARA-X and scan mapped memory-image chunks. Returns rule, pattern, image offset, physical address when known, and matched length. This scans image-memory chunks rather than OS-specific process VMA layers; chunk-boundary matches require sufficient overlap, and timeout applies per chunk.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"rules":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000},"overlap":{"type":"integer","minimum":1,"maximum":16777216,"default":1048576},"timeout_ms":{"type":"integer","minimum":1,"maximum":600000,"default":30000}},"required":["path","rules"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_vmaregexscan",
@@ -2165,6 +2171,33 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(regex_scan_image(&image, pattern, max_size, max_results)?)?
+        }
+        "mae_yara_scan" => {
+            let path = required_str(&args, "path")?;
+            let source = required_str(&args, "rules")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 1_000_000) as usize;
+            let overlap = args
+                .get("overlap")
+                .and_then(Value::as_u64)
+                .unwrap_or(1_048_576)
+                .clamp(1, 16_777_216) as usize;
+            let timeout_ms = args
+                .get("timeout_ms")
+                .and_then(Value::as_u64)
+                .unwrap_or(30_000)
+                .clamp(1, 600_000);
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_yara_image(
+                &image,
+                source,
+                max_results,
+                overlap,
+                timeout_ms,
+            )?)?
         }
         "mae_linux_vmaregexscan" => {
             let path = required_str(&args, "path")?;

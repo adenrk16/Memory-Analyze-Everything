@@ -34,6 +34,8 @@ The macOS Bash history extractor scans bounded writable private regions in activ
 
 `mae macos-malfind <image> [--pid PID]` resolves vnode-pager backing paths for executable mappings, flags writable-executable and executable mappings without a vnode path, and attempts a 64-byte read through each process's x86_64 page tables. Unreadable ranges remain explicit; an executable mapping without a vnode path is a candidate for review, not confirmed injection. Disassembly and image comparison remain pending.
 
+`mae yara-scan <image> <rule-file>` compiles YARA rules with YARA-X and scans mapped image-memory chunks, returning rule and pattern matches with image offsets and physical addresses when the image map provides them. `--overlap` controls cross-chunk match coverage, `--timeout-ms` applies to each chunk, and `--max-results` bounds output. OS-specific process VMA scanning and full YARA compatibility remain pending.
+
 ## Beta installation
 
 See [INSTALL.md](../INSTALL.md) for prerequisites, build steps, Codex setup, a local MCP install smoke, and beta feedback guidance. The repository contains source and reference fixtures, not memory images. Linux x86_64 is the validated host platform for this beta.

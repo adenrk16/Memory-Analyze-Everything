@@ -153,6 +153,7 @@ use mae::windows_vad_dump::dump_windows_vad;
 use mae::windows_vad_regex_scan::scan_windows_vad_regex;
 use mae::windows_verinfo::scan_windows_verinfo;
 use mae::windows_virtmap::scan_windows_virtmap;
+use mae::yara_scan::scan_yara_image;
 use mae::{analyze_image, mcp};
 use serde::Serialize;
 use std::path::PathBuf;
@@ -327,6 +328,19 @@ enum Command {
         max_size: usize,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan mapped memory-image chunks with a YARA rule file.
+    YaraScan {
+        image: PathBuf,
+        rule_file: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long, default_value_t = 1024 * 1024)]
+        overlap: usize,
+        #[arg(long, default_value_t = 30000)]
+        timeout_ms: u64,
         #[arg(long)]
         json: bool,
     },
@@ -2307,6 +2321,44 @@ fn main() -> Result<()> {
                         hit.text,
                         hit.bytes_hex
                     );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::YaraScan {
+            image,
+            rule_file,
+            max_results,
+            overlap,
+            timeout_ms,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let source = std::fs::read_to_string(&rule_file)?;
+            let report = scan_yara_image(&image, &source, max_results, overlap, timeout_ms)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Rules: {}", report.rule_count);
+                println!("Matches: {}", report.match_count);
+                for hit in report.matches {
+                    println!(
+                        "rule={} namespace={} pattern={} image=0x{:x} physical={} length={}",
+                        hit.rule,
+                        hit.namespace,
+                        hit.pattern.as_deref().unwrap_or("<condition>"),
+                        hit.image_offset,
+                        hit.physical_address
+                            .map_or_else(|| "unknown".into(), |address| format!("0x{address:x}")),
+                        hit.match_length
+                            .map_or_else(|| "-".into(), |length| length.to_string())
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

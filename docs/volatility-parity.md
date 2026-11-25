@@ -20,7 +20,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `regexscan.RegExScan` | Partial (Rust regex syntax; no look-around/backreferences; no image comparison) | `regex-scan` |
 | `timeliner.Timeliner` | Missing | — |
 | `vmscan.Vmscan` | Missing | — |
-| `yarascan` | Missing (optional dependency prevented Volatility from loading it in the inventory host) | — |
+| `yarascan` | Partial (YARA-X scan over mapped image chunks; process VMA layers and image comparison pending) | `yara-scan` |
 
 ## Windows plugins (103)
 
@@ -287,7 +287,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `malware/impscan.ImpScan` | Missing | `—` |
 | `malware/malfind.LdrModules` | Missing | `—` |
 | `malware/malfind.Malfind` | Partial | `windows-malfind` |
-| `malware/malfind.YaraScan` | Missing | `—` |
+| `malware/malfind.YaraScan` | Partial (YARA-X scan over mapped image chunks; exact pool/process layer semantics and image comparison pending) | `yara-scan` |
 | `malware/psxview.PsXview` | Partial (physical EPROCESS candidate scan versus active process list only; missing the additional Volatility views and image comparison) | `windows-psxview` |
 | `malware/servicediff.ServiceDiff` | Missing | `—` |
 | `malware/svcscan.SvcScan` | Partial | `windows-services` |
@@ -390,7 +390,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/linux_strings.linux_strings` | Missing | `—` |
 | `linux/linux_truecrypt.linux_truecrypt_passphrase` | Missing | `—` |
 | `linux/linux_volshell.linux_volshell` | Missing | `—` |
-| `linux/linux_yarascan.linux_yarascan` | Missing | `—` |
+| `linux/linux_yarascan.linux_yarascan` | Partial (YARA-X scan over mapped image chunks; process-VMA semantics and image comparison pending) | `yara-scan` |
 | `linux/list_raw.linux_list_raw` | Missing | `—` |
 | `linux/lsmod.linux_lsmod` | Partial | `linux-modules` |
 | `linux/lsmod.linux_moddump` | Missing | `—` |
@@ -474,7 +474,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/lsof.mac_lsof` | Partial (ISF-described descriptor table and vnode path traversal; image comparison pending) | `macos-lsof` |
 | `mac/mac_strings.mac_strings` | Missing | `—` |
 | `mac/mac_volshell.mac_volshell` | Missing | `—` |
-| `mac/mac_yarascan.mac_yarascan` | Missing | `—` |
+| `mac/mac_yarascan.mac_yarascan` | Partial (YARA-X scan over mapped image chunks; process-VMA semantics and image comparison pending) | `yara-scan` |
 | `mac/machine_info.mac_machine_info` | Missing | `—` |
 | `mac/malfind.mac_malfind` | Partial (ISF-described executable mappings, vnode-pager backing paths, and process-page samples; disassembly and image comparison pending) | `macos-malfind` |
 | `mac/memdump.mac_memdump` | Missing | `—` |
