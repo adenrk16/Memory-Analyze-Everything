@@ -78,6 +78,7 @@ pub mod macos_arp;
 pub mod macos_bash;
 pub mod macos_bash_hash;
 pub mod macos_boot_args;
+pub mod macos_check_syscall_shadow;
 pub mod macos_dmesg;
 pub mod macos_dump_map;
 pub mod macos_dyld_maps;

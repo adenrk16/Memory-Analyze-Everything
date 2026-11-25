@@ -62,6 +62,8 @@ The macOS Bash history extractor scans bounded writable private regions in activ
 
 `mae macos-socket-filters <image>` walks the ISF-described socket-filter list and reports non-null callbacks for the 15 standard filter operations, along with the filter name and first associated socket. Kext attribution, later socket entries, additional macOS releases, and image comparison remain pending.
 
+`mae macos-check-syscall-shadow <image>` disassembles the supported x86_64 syscall dispatch functions and compares RIP-relative ADD/CMP table references with `_sysent`. A differing reference is a shadow-table candidate, not proof that the table is active or malicious. The initial exact-banner ISF path does not cover 32-bit layouts or additional releases.
+
 `mae macos-trustedbsd <image>` walks the ISF-described mac_policy_list and each policy's mac_policy_ops table, reporting non-null callback members and exact kernel symbol matches. Kext attribution, additional macOS releases, and image comparison remain pending; non-null callbacks alone do not prove malicious hooks.
 
 `mae macos-timers <image>` walks each active CPU's profile-described clock timer queue and reports callback addresses, parameters, deadlines, and entry times. Queue traversal checks reciprocal links and is bounded; kext attribution, additional macOS releases, and image comparison remain pending.

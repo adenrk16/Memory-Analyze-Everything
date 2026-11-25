@@ -83,6 +83,7 @@ use mae::macos_arp::scan_macos_arp;
 use mae::macos_bash::scan_macos_bash;
 use mae::macos_bash_hash::scan_macos_bash_hash;
 use mae::macos_boot_args::scan_macos_boot_args;
+use mae::macos_check_syscall_shadow::scan_macos_check_syscall_shadow;
 use mae::macos_dmesg::scan_macos_dmesg;
 use mae::macos_dump_map::dump_macos_memory_map;
 use mae::macos_dyld_maps::scan_macos_dyld_maps;
@@ -618,6 +619,12 @@ enum Command {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Find syscall dispatch instructions that reference shadow syscall tables.
+    MacosCheckSyscallShadow {
+        image: PathBuf,
         #[arg(long)]
         json: bool,
     },
@@ -4135,6 +4142,35 @@ fn main() -> Result<()> {
                         entry.index,
                         entry.handler_address,
                         entry.handler_symbol.as_deref().unwrap_or("-")
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosCheckSyscallShadow { image, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_check_syscall_shadow(&image, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                println!("Candidates: {}", report.candidates.len());
+                for candidate in report.candidates {
+                    println!(
+                        "{} at 0x{:x}: references 0x{:x} (sysent 0x{:x}) -- {}",
+                        candidate.dispatch_function,
+                        candidate.instruction_address,
+                        candidate.referenced_table_address,
+                        candidate.expected_sysent_address,
+                        candidate.instruction
                     );
                 }
                 for diagnostic in report.diagnostics {
