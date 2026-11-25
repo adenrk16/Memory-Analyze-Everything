@@ -114,6 +114,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses exact-release local DWARF or exact-banner ISF layouts and x86/x86_64 page tables; Linux x86_64 paging uses the runtime ELF VMCOREINFO flag or an exact recovered task-address-to-physical mapping, wider user addresses identify LA57 when the flag is absent, and unresolved low-address mode remains incomplete. Absent pages remain incomplete, kernel threads are not applicable, and buffers are capped at 1 MiB.",
         },
         ExtractorDescriptor {
+            id: "linux_dynamic_env",
+            description: "Recover NAME=VALUE environment entries for Linux process leaders.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses exact-release DWARF or exact-banner ISF mm_struct.env_start/env_end ranges and x86/x86_64 user page tables. It does not reproduce Volatility 2's Bash-specific task.bash_environment() helper; environment buffers are capped at 1 MiB and image comparison is pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_processes",
             description: "Walk the macOS kernel allproc list using a matching ISF and captured x86_64 page tables.",
             state: ExtractorState::Implemented,

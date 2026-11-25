@@ -19,6 +19,7 @@ use mae::linux_check_syscall::scan_linux_check_syscall;
 use mae::linux_check_tty::scan_linux_check_tty;
 use mae::linux_cpuinfo::scan_linux_cpuinfo;
 use mae::linux_dmesg::scan_linux_dmesg;
+use mae::linux_dynamic_env::scan_linux_dynamic_environment;
 use mae::linux_ebpf::scan_linux_ebpf;
 use mae::linux_elfs::scan_linux_elfs;
 use mae::linux_fbdev::scan_linux_fbdev;
@@ -585,6 +586,16 @@ enum Command {
     },
     /// Recover Linux process arguments and environment strings through user page tables.
     LinuxProcessMemory {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u32>,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover Linux process environment entries under the Volatility 2 dynamic-env plugin name.
+    LinuxDynamicEnv {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u32>,
@@ -3387,6 +3398,37 @@ fn main() -> Result<()> {
                     }
                     for variable in process.environment {
                         println!("  Environment: {variable}");
+                    }
+                    if let Some(diagnostic) = process.diagnostic {
+                        println!("  Detail: {diagnostic}");
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxDynamicEnv {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            let report = scan_linux_dynamic_environment(&image, &tasks, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Variables: {}", report.variable_count);
+                for process in report.processes {
+                    println!(
+                        "PID {} ({}) status={}",
+                        process.pid, process.comm, process.status
+                    );
+                    for variable in process.variables {
+                        println!("  {}={}", variable.name, variable.value);
                     }
                     if let Some(diagnostic) = process.diagnostic {
                         println!("  Detail: {diagnostic}");

@@ -18,6 +18,7 @@ pub mod linux_check_tty;
 pub mod linux_cpuinfo;
 pub mod linux_credentials;
 pub mod linux_dmesg;
+pub mod linux_dynamic_env;
 pub mod linux_ebpf;
 pub mod linux_elfs;
 pub mod linux_fbdev;
@@ -190,6 +191,10 @@ pub use linux_check_tty::{LinuxCheckTtyResult, LinuxTtyCallback, scan_linux_chec
 pub use linux_cpuinfo::{LinuxCpuInfoResult, scan_linux_cpuinfo};
 pub use linux_credentials::LinuxCredentials;
 pub use linux_dmesg::{LinuxDmesgResult, scan_linux_dmesg};
+pub use linux_dynamic_env::{
+    LinuxDynamicEnvironmentProcess, LinuxDynamicEnvironmentResult, LinuxDynamicEnvironmentVariable,
+    scan_linux_dynamic_environment,
+};
 pub use linux_ebpf::{LinuxEbpfProgram, LinuxEbpfResult, scan_linux_ebpf};
 pub use linux_file_descriptors::{
     LinuxFileDescriptor, LinuxFileDescriptorResult, LinuxProcessFiles, scan_linux_file_descriptors,
