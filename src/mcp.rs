@@ -135,6 +135,7 @@ use crate::macos_process_environment::scan_macos_process_environment;
 use crate::macos_processes::scan_macos_processes;
 use crate::macos_profile::scan_macos_profile;
 use crate::macos_psxview::scan_macos_psxview;
+use crate::macos_recover_filesystem::recover_macos_filesystem;
 use crate::macos_routes::scan_macos_routes;
 use crate::macos_sessions::scan_macos_sessions;
 use crate::macos_socket_filters::scan_macos_socket_filters;
@@ -1331,6 +1332,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_dump_file",
             "Export resident cached pages for a vnode address returned by mae_macos_list_files. File offsets are preserved; missing cache pages are zero-filled and listed. Output is created without overwriting. The initial profile path covers Mavericks 10.9.3 x64; additional releases and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"vnode_address":{"type":"string","description":"Decimal or 0x-prefixed vnode address from mae_macos_list_files"},"output":{"type":"string"},"max_bytes":{"type":"integer","minimum":4096,"maximum":1073741824,"default":1073741824}},"required":["path","vnode_address","output"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_recover_filesystem",
+            "Recreate safe directories and export resident cached pages for regular files reachable from active mounted vnode lists. Missing pages are zero-filled and reported. Requires an existing output directory; file outputs are created without overwriting. The initial profile path covers Mavericks 10.9.3 x64.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"output_dir":{"type":"string"},"max_files":{"type":"integer","minimum":1,"maximum":16384,"default":1000},"max_file_bytes":{"type":"integer","minimum":4096,"maximum":1073741824,"default":268435456},"max_total_bytes":{"type":"integer","minimum":4096,"maximum":4294967296u64,"default":1073741824}},"required":["path","output_dir"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_list_zones",
@@ -4323,6 +4329,32 @@ fn call_tool(params: &Value) -> Result<Value> {
                 vnode_address,
                 output,
                 max_bytes,
+                None,
+            )?)?
+        }
+        "mae_macos_recover_filesystem" => {
+            let path = required_str(&args, "path")?;
+            let output_dir = Path::new(required_str(&args, "output_dir")?);
+            let max_files = args
+                .get("max_files")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 16_384) as usize;
+            let max_file_bytes = args
+                .get("max_file_bytes")
+                .and_then(Value::as_u64)
+                .unwrap_or(268_435_456);
+            let max_total_bytes = args
+                .get("max_total_bytes")
+                .and_then(Value::as_u64)
+                .unwrap_or(1_073_741_824);
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(recover_macos_filesystem(
+                &image,
+                output_dir,
+                max_files,
+                max_file_bytes,
+                max_total_bytes,
                 None,
             )?)?
         }

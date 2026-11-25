@@ -497,7 +497,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/pstasks.mac_tasks` | Partial (independent global tasks queue with BSD process fields and link validation; standalone tasks, other releases, and image comparison pending) | `macos-tasks` |
 | `mac/pstree.mac_pstree` | Partial | `macos-pstree` (tree view; Volatility's UID/GID columns are not all present) |
 | `mac/psxview.mac_psxview` | Partial (allproc, global task-queue, PID-hash, process-group-hash, and session-leader cross-view with metadata conflicts; image comparison pending) | `macos-psxview` |
-| `mac/recover_filesystem.mac_recover_filesystem` | Missing | `—` |
+| `mac/recover_filesystem.mac_recover_filesystem` | Partial (recreates safe paths for active mounted vnodes and exports regular-file UBC cache pages; missing pages are zero-filled and reported; resource forks, metadata, other releases, and image comparison pending) | `macos-recover-filesystem` |
 | `mac/route.mac_route` | Partial (ISF-described IPv4 radix tree, route keys, gateways, interface names, packet counters, and raw XNU time fields; IPv6 routes, formatted time/expiry/delta, broader releases, and image comparison pending) | `macos-routes` |
 | `mac/socket_filters.mac_socket_filters` | Partial (ISF-described filter callbacks; kext attribution and image comparison pending) | `macos-socket-filters` |
 | `mac/threads.mac_threads` | Partial (active-process task thread queues with IDs, states, priorities, continuation addresses, and kernel stacks; user stack mappings, registers, continuation symbol attribution, orphan threads, and image comparison pending) | `macos-threads` |

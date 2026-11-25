@@ -49,18 +49,58 @@ pub fn dump_macos_file(
     else {
         bail!("vnode 0x{vnode_address:x} was not found in the active mounted vnode lists");
     };
+    dump_macos_file_from_index(
+        image,
+        &files,
+        vnode_address,
+        &vnode.path,
+        output_path,
+        max_bytes,
+    )
+}
+
+pub(crate) fn dump_macos_file_from_index(
+    image: &MemoryImage,
+    files: &crate::macos_list_files::MacosListFilesResult,
+    vnode_address: u64,
+    file_path: &str,
+    output_path: &Path,
+    max_bytes: u64,
+) -> Result<MacosDumpFileResult> {
     let (Some(source), Some(root)) = (files.symbol_source.as_deref(), files.kernel_page_table_root)
     else {
         bail!("exact-banner macOS symbols and a captured kernel page-table root are required");
     };
     let isf = load_isf(Path::new(source))?;
+    dump_macos_file_with_isf(
+        image,
+        files,
+        &isf,
+        root,
+        vnode_address,
+        file_path,
+        output_path,
+        max_bytes,
+    )
+}
+
+pub(crate) fn dump_macos_file_with_isf(
+    image: &MemoryImage,
+    files: &crate::macos_list_files::MacosListFilesResult,
+    isf: &Value,
+    root: u64,
+    vnode_address: u64,
+    file_path: &str,
+    output_path: &Path,
+    max_bytes: u64,
+) -> Result<MacosDumpFileResult> {
     let vnode_type = user_type(&isf, "vnode")?;
     let vnode_size = struct_size(vnode_type, "vnode")?;
-    let vnode_bytes = read_virtual_bytes(image, root, vnode_address, vnode_size)?;
-    let vnode_kind = read_u16(&vnode_bytes, field(vnode_type, "v_type")?)?;
+    let vnode_kind = macos_vnode_kind(image, root, isf, vnode_address)?;
     if vnode_kind != 1 {
         bail!("vnode 0x{vnode_address:x} is not a regular file (v_type={vnode_kind})");
     }
+    let vnode_bytes = read_virtual_bytes(image, root, vnode_address, vnode_size)?;
     let union_name = field_type_name(vnode_type, "v_un")?;
     let union_type = user_type(&isf, union_name)?;
     let ubc_offset = field(union_type, "vu_ubcinfo")?;
@@ -181,10 +221,10 @@ pub fn dump_macos_file(
     Ok(MacosDumpFileResult {
         extractor: "macos_dump_file",
         status: if partial { "partial" } else { "complete" },
-        kernel_banner: files.kernel_banner,
-        symbol_source: files.symbol_source,
+        kernel_banner: files.kernel_banner.clone(),
+        symbol_source: files.symbol_source.clone(),
         vnode_address,
-        file_path: Some(vnode.path.clone()),
+        file_path: Some(file_path.to_owned()),
         file_size,
         output_path: output_path.to_path_buf(),
         cached_pages,
@@ -198,6 +238,22 @@ pub fn dump_macos_file(
             "This recovers the in-memory cached file contents, not a complete disk filesystem or original metadata.",
         ],
     })
+}
+
+pub(crate) fn macos_vnode_kind(
+    image: &MemoryImage,
+    root: u64,
+    isf: &Value,
+    vnode_address: u64,
+) -> Result<u16> {
+    let vnode_type = user_type(isf, "vnode")?;
+    let bytes = read_virtual_bytes(
+        image,
+        root,
+        vnode_address,
+        struct_size(vnode_type, "vnode")?,
+    )?;
+    read_u16(&bytes, field(vnode_type, "v_type")?)
 }
 
 fn find_missing_ranges(size: u64, covered: &[(u64, u64)]) -> Vec<(u64, u64)> {

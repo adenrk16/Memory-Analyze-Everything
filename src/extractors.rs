@@ -396,6 +396,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses profile-described vnode UBC, memory-object, and vm_page layouts to export cached pages at file offsets. Missing pages are zero-filled and reported; the output is create-only. Initial profile coverage is Mavericks 10.9.3 x64, and broader macOS releases and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "macos_recover_filesystem",
+            description: "Recreate active vnode paths and export resident cached macOS files.",
+            state: ExtractorState::Implemented,
+            limitations: "Walks active mount vnodes once, recreates safe paths beneath an existing output directory, and exports resident UBC pages for regular files. Missing pages are zero-filled; resource forks and original metadata are omitted. Initial profile coverage is Mavericks 10.9.3 x64, with broader releases and image comparison pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_list_zones",
             description: "Enumerate macOS allocator zones and count metadata.",
             state: ExtractorState::Implemented,

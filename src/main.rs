@@ -132,6 +132,7 @@ use mae::macos_process_environment::scan_macos_process_environment;
 use mae::macos_processes::scan_macos_processes;
 use mae::macos_profile::scan_macos_profile;
 use mae::macos_psxview::scan_macos_psxview;
+use mae::macos_recover_filesystem::recover_macos_filesystem;
 use mae::macos_routes::scan_macos_routes;
 use mae::macos_sessions::scan_macos_sessions;
 use mae::macos_socket_filters::scan_macos_socket_filters;
@@ -1048,6 +1049,21 @@ enum Command {
         output: PathBuf,
         #[arg(long, default_value_t = 1073741824)]
         max_bytes: u64,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover resident cached files from active macOS vnode lists.
+    #[command(aliases = ["mac-recover-filesystem", "mac_recover_filesystem"])]
+    MacosRecoverFilesystem {
+        image: PathBuf,
+        #[arg(long, required = true)]
+        output_dir: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_files: usize,
+        #[arg(long, default_value_t = 268435456)]
+        max_file_bytes: u64,
+        #[arg(long, default_value_t = 1073741824)]
+        max_total_bytes: u64,
         #[arg(long)]
         json: bool,
     },
@@ -6022,6 +6038,55 @@ fn main() -> Result<()> {
                 println!("Output: {}", report.output_path.display());
                 for (start, end) in report.missing_ranges {
                     println!("Missing: 0x{start:x}-0x{end:x}");
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosRecoverFilesystem {
+            image,
+            output_dir,
+            max_files,
+            max_file_bytes,
+            max_total_bytes,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = recover_macos_filesystem(
+                &image,
+                &output_dir,
+                max_files,
+                max_file_bytes,
+                max_total_bytes,
+                None,
+            )?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Vnodes: {}  directories: {}  files: {}  bytes: {}",
+                    report.vnodes_seen,
+                    report.directories_created,
+                    report.files_recovered,
+                    report.bytes_recovered
+                );
+                for file in report.files {
+                    println!(
+                        "{} {} bytes={} status={} sha256={}",
+                        file.output_path.display(),
+                        file.source_path,
+                        file.bytes_recovered,
+                        file.status,
+                        file.sha256
+                    );
+                    for (start, end) in file.missing_ranges {
+                        println!("  missing 0x{start:x}-0x{end:x}");
+                    }
                 }
                 for diagnostic in report.diagnostics {
                     println!("Diagnostic: {diagnostic}");

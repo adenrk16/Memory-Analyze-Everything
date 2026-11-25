@@ -128,6 +128,7 @@ pub mod macos_process_environment;
 pub mod macos_processes;
 pub mod macos_profile;
 pub mod macos_psxview;
+pub mod macos_recover_filesystem;
 pub mod macos_routes;
 pub mod macos_sessions;
 pub mod macos_socket_filters;
@@ -399,6 +400,9 @@ pub use macos_process_environment::{
     scan_macos_process_environment,
 };
 pub use macos_processes::{MacosProcess, MacosProcessResult, scan_macos_processes};
+pub use macos_recover_filesystem::{
+    MacosRecoverFilesystemResult, MacosRecoveredFile, recover_macos_filesystem,
+};
 pub use macos_socket_filters::{
     MacosSocketFilterHandler, MacosSocketFiltersResult, scan_macos_socket_filters,
 };
