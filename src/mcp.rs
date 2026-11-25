@@ -89,6 +89,7 @@ use crate::macos_boot_args::scan_macos_boot_args;
 use crate::macos_check_fop::scan_macos_check_fop;
 use crate::macos_check_mig_table::scan_macos_check_mig_table;
 use crate::macos_check_syscall_shadow::scan_macos_check_syscall_shadow;
+use crate::macos_devfs::scan_macos_devfs;
 use crate::macos_dmesg::scan_macos_dmesg;
 use crate::macos_dump_map::dump_macos_memory_map;
 use crate::macos_dyld_maps::scan_macos_dyld_maps;
@@ -1140,6 +1141,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_memdump",
             "Export readable user virtual pages for an optional PID filter to new process dump files in an existing output directory. The output concatenates readable pages and returns segments mapping file offsets to virtual addresses, missing ranges, and SHA-256 hashes. Results are bounded per process; this is not a reconstructed executable.",
             json!({"type":"object","properties":{"path":{"type":"string"},"output_dir":{"type":"string"},"pid":{"type":"integer","minimum":0},"max_processes":{"type":"integer","minimum":1,"maximum":100000,"default":16},"max_bytes_per_process":{"type":"integer","minimum":1,"maximum":2147483647,"default":536870912}},"required":["path","output_dir"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_devfs",
+            "Inspect active-mount character and block device vnodes, resolve their major/minor numbers, read the indexed cdevsw callbacks, and attribute handlers to exact kernel symbols or linked kmods when possible. Callback presence is reported for investigation and is not by itself proof of hooking. Requires matching macOS symbols and captured x86_64 kernel page tables.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_procdump",
@@ -3646,6 +3652,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 max_bytes,
                 None,
             )?)?
+        }
+        "mae_macos_devfs" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 1_000_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_devfs(&image, max_results, None)?)?
         }
         "mae_macos_procdump" => {
             let path = required_str(&args, "path")?;

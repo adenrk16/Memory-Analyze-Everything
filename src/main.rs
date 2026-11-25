@@ -86,6 +86,7 @@ use mae::macos_boot_args::scan_macos_boot_args;
 use mae::macos_check_fop::scan_macos_check_fop;
 use mae::macos_check_mig_table::scan_macos_check_mig_table;
 use mae::macos_check_syscall_shadow::scan_macos_check_syscall_shadow;
+use mae::macos_devfs::scan_macos_devfs;
 use mae::macos_dmesg::scan_macos_dmesg;
 use mae::macos_dump_map::dump_macos_memory_map;
 use mae::macos_dyld_maps::scan_macos_dyld_maps;
@@ -536,6 +537,15 @@ enum Command {
         max_processes: usize,
         #[arg(long, default_value_t = 536870912)]
         max_bytes_per_process: u64,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect macOS devfs device nodes and cdevsw callback handlers.
+    #[command(aliases = ["mac-devfs", "mac_devfs"])]
+    MacosDevfs {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
         #[arg(long)]
         json: bool,
     },
@@ -3660,6 +3670,41 @@ fn main() -> Result<()> {
                     for diagnostic in process.diagnostics {
                         println!("  Diagnostic: {diagnostic}");
                     }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosDevfs {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_devfs(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Device nodes: {}", report.device_count);
+                println!("Handlers: {}", report.handler_count);
+                for row in report.handlers {
+                    println!(
+                        "{} vnode=0x{:x} dev={}:{} cdevsw=0x{:x} {}=0x{:x} symbol={} module={}",
+                        row.device_path,
+                        row.vnode_address,
+                        row.device_major,
+                        row.device_minor,
+                        row.cdevsw_address,
+                        row.callback,
+                        row.handler_address,
+                        row.kernel_symbol.as_deref().unwrap_or("?"),
+                        row.module.as_deref().unwrap_or("?")
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

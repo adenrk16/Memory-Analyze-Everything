@@ -58,6 +58,8 @@ The macOS Bash history extractor scans bounded writable private regions in activ
 
 `mae macos-procdump <image> --output-dir DIR [--pid PID]` exports the first image in each selected process's dyld image-info array as concatenated in-memory Mach-O segment bytes, capped at 512 MiB per process. Missing 4 KiB ranges are zero-filled and reported; each dump includes a SHA-256. This is memory-layout output, not a disk-layout executable. The current implementation supports 64-bit Mach-O images and x86_64 process page tables with an exact-banner macOS ISF.
 
+`mae macos-devfs <image>` checks character/block device vnodes recovered from active mount lists, resolves each device's major number into `cdevsw`, and reports non-null callback handlers with exact kernel-symbol and loaded-kmod attribution when available. A callback pointer is an investigation lead, not proof of hooking. The initial implementation targets the Mavericks 10.9.3 x64 ISF.
+
 `mae macos-mounts <image>` follows the matched ISF's `mountlist` TAILQ and reads each mount's profile-described `vfsstatfs` names. Output uses the same Device, Mount Point, and Type field mapping as Volatility 3. It requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; image comparison and other releases remain pending.
 
 `mae macos-sysctl <image>` walks the matched ISF's `sysctl__children` tree and reports OID names, numbers, permission bits, handler addresses, and supported basic values. It bounds list length and tree depth, detects repeated OIDs/lists, and never invokes a handler. Handler module/symbol attribution, additional macOS releases, and image comparison remain pending.

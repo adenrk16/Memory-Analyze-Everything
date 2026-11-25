@@ -228,6 +228,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Selects the first dyld image-info entry as the main executable fallback; exports concatenated mapped segment bytes rather than disk layout, capped at 512 MiB per process. Unreadable ranges are zero-filled and reported. Supports 64-bit Mach-O and x86_64 process page tables; exact-banner macOS symbols are required and image comparison remains pending.",
         },
         ExtractorDescriptor {
+            id: "macos_devfs",
+            description: "Inspect active macOS devfs device vnodes and cdevsw handler pointers.",
+            state: ExtractorState::Implemented,
+            limitations: "Examines only character/block device vnodes found through active mount lists, joins major numbers to profile-described cdevsw entries, and attributes exact kernel symbols or loaded kmods when available. Callback presence is not proof of hooking. Exact-banner Mavericks 10.9.3 x64 profile currently; image comparison pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_mounts",
             description: "Walk the profile-described macOS mountlist TAILQ and report active mounts.",
             state: ExtractorState::Implemented,
