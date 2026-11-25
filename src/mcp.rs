@@ -94,7 +94,7 @@ use crate::windows_malfind::scan_windows_malfind;
 use crate::windows_mbrscan::scan_windows_mbrs;
 use crate::windows_memmap::scan_windows_memmap;
 use crate::windows_memory_regions::scan_windows_memory_regions;
-use crate::windows_mftscan::scan_windows_mft;
+use crate::windows_mftscan::scan_windows_mft_with_options;
 use crate::windows_modules::scan_windows_modules;
 use crate::windows_mutants::scan_windows_mutants;
 use crate::windows_network::scan_windows_network;
@@ -377,8 +377,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_mftscan",
-            "Scan memory-image bytes for NTFS FILE/BAAD MFT records and parse resident STANDARD_INFORMATION, FILE_NAME, and $DATA metadata. Resident $DATA includes a bounded 256-byte preview and full-value SHA-256; nonresident $DATA reports its real size without recovering data runs. Carved records can be stale or smeared and are not proven to belong to a mounted volume.",
-            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
+            "Scan memory-image bytes for NTFS FILE/BAAD MFT records and parse resident STANDARD_INFORMATION, FILE_NAME, and $DATA metadata. Resident $DATA includes a bounded 256-byte preview and full-value SHA-256; optionally request complete resident values as Base64, capped at 16 MiB total. Nonresident $DATA reports its real size without recovering data runs. Carved records can be stale or smeared and are not proven to belong to a mounted volume.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000},"include_resident_data":{"type":"boolean","default":false,"description":"Include full resident $DATA values as Base64, with a 16 MiB scan-wide cap"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_threads",
@@ -1351,7 +1351,15 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .unwrap_or(5000)
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_windows_mft(&image, max_results)?)?
+            let include_resident_data = args
+                .get("include_resident_data")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            serde_json::to_value(scan_windows_mft_with_options(
+                &image,
+                max_results,
+                include_resident_data,
+            )?)?
         }
         "mae_windows_threads" => {
             let path = required_str(&args, "path")?;

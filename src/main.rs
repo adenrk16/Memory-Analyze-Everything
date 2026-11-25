@@ -93,7 +93,7 @@ use mae::windows_malfind::scan_windows_malfind;
 use mae::windows_mbrscan::scan_windows_mbrs;
 use mae::windows_memmap::scan_windows_memmap;
 use mae::windows_memory_regions::scan_windows_memory_regions;
-use mae::windows_mftscan::scan_windows_mft;
+use mae::windows_mftscan::scan_windows_mft_with_options;
 use mae::windows_modules::scan_windows_modules;
 use mae::windows_mutants::scan_windows_mutants;
 use mae::windows_network::scan_windows_network;
@@ -994,6 +994,11 @@ enum Command {
         image: PathBuf,
         #[arg(long, default_value_t = 5000)]
         max_results: usize,
+        #[arg(
+            long,
+            help = "Include full resident $DATA values as Base64, capped at 16 MiB total"
+        )]
+        include_resident_data: bool,
         #[arg(long)]
         json: bool,
     },
@@ -5229,10 +5234,11 @@ fn main() -> Result<()> {
         Command::WindowsMftscan {
             image,
             max_results,
+            include_resident_data,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_windows_mft(&image, max_results)?;
+            let report = scan_windows_mft_with_options(&image, max_results, include_resident_data)?;
             if json {
                 emit(&report, true)?;
             } else {

@@ -525,7 +525,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_mftscan",
             description: "Carve NTFS MFT records and parse resident filename and timestamp attributes.",
             state: ExtractorState::Implemented,
-            limitations: "Parses resident STANDARD_INFORMATION and FILE_NAME metadata, bounded resident $DATA previews and hashes, and nonresident $DATA sizes. Nonresident data runs, full ADS content, and full timeline output are not recovered. Carved records may be stale or smeared. Volatility image comparison is pending.",
+            limitations: "Parses resident STANDARD_INFORMATION and FILE_NAME metadata, bounded resident $DATA previews and hashes, and nonresident $DATA sizes. Full resident values can be requested as Base64 up to a 16 MiB scan-wide cap; nonresident data runs and full timeline output are not recovered. Carved records may be stale or smeared. Volatility image comparison is pending.",
         },
         ExtractorDescriptor {
             id: "windows_threads",

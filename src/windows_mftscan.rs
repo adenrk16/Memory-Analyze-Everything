@@ -1,4 +1,5 @@
 use anyhow::Result;
+use base64::Engine;
 use memchr::memmem;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -9,6 +10,7 @@ use crate::image::MemoryImage;
 const MAX_RECORDS: usize = 100_000;
 const MAX_RECORD_SIZE: usize = 64 * 1024;
 const MAX_DATA_PREVIEW: usize = 256;
+const MAX_RESIDENT_DATA_EXPORT: usize = 16 * 1024 * 1024;
 const MFT_SIGNATURES: [&[u8; 4]; 2] = [b"FILE", b"BAAD"];
 
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
@@ -32,6 +34,8 @@ pub struct WindowsMftAttributeRow {
     pub data_preview_hex: Option<String>,
     pub data_sha256: Option<String>,
     pub data_preview_truncated: bool,
+    pub resident_data_base64: Option<String>,
+    pub data_export_status: &'static str,
     pub filename: Option<String>,
     pub filename_namespace: Option<u8>,
     pub parent_record_number: Option<u64>,
@@ -60,6 +64,14 @@ pub struct WindowsMftScanResult {
 
 /// Carve and parse resident NTFS MFT metadata from memory-image bytes.
 pub fn scan_windows_mft(image: &MemoryImage, max_results: usize) -> Result<WindowsMftScanResult> {
+    scan_windows_mft_with_options(image, max_results, false)
+}
+
+pub fn scan_windows_mft_with_options(
+    image: &MemoryImage,
+    max_results: usize,
+    include_resident_data: bool,
+) -> Result<WindowsMftScanResult> {
     let max_results = max_results.clamp(1, MAX_RECORDS);
     let mut rows = Vec::new();
     let mut seen = HashSet::new();
@@ -67,6 +79,7 @@ pub fn scan_windows_mft(image: &MemoryImage, max_results: usize) -> Result<Windo
     let mut valid_records = 0usize;
     let mut rejected_records = 0usize;
     let mut truncated = false;
+    let mut resident_data_exported = 0usize;
     image.scan_image_chunks_while(
         MAX_RECORD_SIZE,
         |physical_start, file_start, owned_len, bytes| {
@@ -106,18 +119,32 @@ pub fn scan_windows_mft(image: &MemoryImage, max_results: usize) -> Result<Windo
                         rejected_records = rejected_records.saturating_add(1);
                         continue;
                     };
-                    let parsed = parse_attributes(
+                    let mut parsed = parse_attributes(
                         &record,
                         &record_info,
                         file_offset,
                         physical_start.and_then(|base| base.checked_add(start as u64)),
                         fixup_status,
+                        include_resident_data,
                     );
                     if parsed.is_empty() {
                         rejected_records = rejected_records.saturating_add(1);
                         continue;
                     }
                     valid_records = valid_records.saturating_add(1);
+                    for row in &mut parsed {
+                        if row.resident_data_base64.is_some() {
+                            let size = row.data_size.unwrap_or(0) as usize;
+                            if resident_data_exported.saturating_add(size)
+                                <= MAX_RESIDENT_DATA_EXPORT
+                            {
+                                resident_data_exported += size;
+                            } else {
+                                row.resident_data_base64 = None;
+                                row.data_export_status = "global_export_limit";
+                            }
+                        }
+                    }
                     for row in parsed {
                         if rows.len() == max_results {
                             truncated = true;
@@ -141,8 +168,8 @@ pub fn scan_windows_mft(image: &MemoryImage, max_results: usize) -> Result<Windo
     Ok(WindowsMftScanResult {
         extractor: "windows-mftscan", status, records_scanned, valid_records, rejected_records,
         rows, result_limit: max_results, truncated, page_frame_source: image.page_frame_source(),
-        completed_checks: vec!["bounded memory-image scan for FILE and BAAD MFT signatures completed".into(), "record lengths, update-sequence arrays, attribute bounds, and resident metadata lengths were checked".into()],
-        limitations: vec!["Parses resident STANDARD_INFORMATION and FILE_NAME attributes only; nonresident attributes, ADS content, and full NTFS timelines are not recovered.", "MFT carving scans mapped image bytes and may find stale, duplicate, smeared, or embedded records; records are not proven to belong to a mounted volume.", "Update-sequence fixups are applied when valid; invalid fixups are reported and parsed in their raw form if the remaining record structure validates.", "Image-backed field-by-field comparison with Volatility 3 MFTScan is pending."],
+        completed_checks: vec!["bounded memory-image scan for FILE and BAAD MFT signatures completed".into(), "record lengths, update-sequence arrays, attribute bounds, and resident metadata lengths were checked".into(), format!("resident data export {} ({} byte total cap)", if include_resident_data { "requested" } else { "not requested" }, MAX_RESIDENT_DATA_EXPORT)],
+        limitations: vec!["Parses resident STANDARD_INFORMATION, FILE_NAME, and $DATA attributes; nonresident data runs and full NTFS timelines are not recovered.", "Full resident $DATA bytes are included only when explicitly requested and are capped at 16 MiB per scan; previews and SHA-256 are available without full export.", "MFT carving scans mapped image bytes and may find stale, duplicate, smeared, or embedded records; records are not proven to belong to a mounted volume.", "Update-sequence fixups are applied when valid; invalid fixups are reported and parsed in their raw form if the remaining record structure validates.", "Image-backed field-by-field comparison with Volatility 3 MFTScan is pending."],
     })
 }
 
@@ -225,6 +252,7 @@ fn parse_attributes(
     file_offset: u64,
     physical: Option<u64>,
     fixup_status: &'static str,
+    include_resident_data: bool,
 ) -> Vec<WindowsMftAttributeRow> {
     let mut rows = Vec::new();
     let mut cursor = header.first_attribute;
@@ -258,45 +286,58 @@ fn parse_attributes(
                 cursor += length;
                 continue;
             }
-            let (data_size, data_preview_hex, data_sha256, data_preview_truncated) =
-                if nonresident == 0 {
-                    let value_length = read_u32(record, cursor + 16).map(|n| n as usize);
-                    let value_offset = read_u16(record, cursor + 20).map(|n| n as usize);
-                    let Some((value_length, value_offset)) = value_length.zip(value_offset) else {
-                        cursor += length;
-                        continue;
-                    };
-                    if value_offset < 0x18
-                        || value_offset
-                            .checked_add(value_length)
-                            .is_none_or(|end| end > length)
-                    {
-                        cursor += length;
-                        continue;
-                    }
-                    let Some(data) =
-                        record.get(cursor + value_offset..cursor + value_offset + value_length)
-                    else {
-                        cursor += length;
-                        continue;
-                    };
-                    let preview_len = data.len().min(MAX_DATA_PREVIEW);
-                    let preview = data[..preview_len]
-                        .iter()
-                        .map(|byte| format!("{byte:02x}"))
-                        .collect::<String>();
-                    (
-                        Some(value_length as u64),
-                        Some(preview),
-                        Some(format!("{:x}", Sha256::digest(data))),
-                        data.len() > preview_len,
-                    )
-                } else {
-                    let size = (length >= 0x38)
-                        .then(|| read_u64(record, cursor + 0x30))
-                        .flatten();
-                    (size, None, None, false)
+            let (
+                data_size,
+                data_preview_hex,
+                data_sha256,
+                data_preview_truncated,
+                resident_data_base64,
+                data_export_status,
+            ) = if nonresident == 0 {
+                let value_length = read_u32(record, cursor + 16).map(|n| n as usize);
+                let value_offset = read_u16(record, cursor + 20).map(|n| n as usize);
+                let Some((value_length, value_offset)) = value_length.zip(value_offset) else {
+                    cursor += length;
+                    continue;
                 };
+                if value_offset < 0x18
+                    || value_offset
+                        .checked_add(value_length)
+                        .is_none_or(|end| end > length)
+                {
+                    cursor += length;
+                    continue;
+                }
+                let Some(data) =
+                    record.get(cursor + value_offset..cursor + value_offset + value_length)
+                else {
+                    cursor += length;
+                    continue;
+                };
+                let preview_len = data.len().min(MAX_DATA_PREVIEW);
+                let preview = data[..preview_len]
+                    .iter()
+                    .map(|byte| format!("{byte:02x}"))
+                    .collect::<String>();
+                (
+                    Some(value_length as u64),
+                    Some(preview),
+                    Some(format!("{:x}", Sha256::digest(data))),
+                    data.len() > preview_len,
+                    include_resident_data
+                        .then(|| base64::engine::general_purpose::STANDARD.encode(data)),
+                    if include_resident_data {
+                        "included"
+                    } else {
+                        "not_requested"
+                    },
+                )
+            } else {
+                let size = (length >= 0x38)
+                    .then(|| read_u64(record, cursor + 0x30))
+                    .flatten();
+                (size, None, None, false, None, "nonresident_not_exported")
+            };
             let value_relative_offset = if nonresident == 0 {
                 read_u16(record, cursor + 20)
                     .map(|offset| offset as u64)
@@ -333,6 +374,8 @@ fn parse_attributes(
                 data_preview_hex,
                 data_sha256,
                 data_preview_truncated,
+                resident_data_base64,
+                data_export_status,
                 filename: None,
                 filename_namespace: None,
                 parent_record_number: None,
@@ -452,6 +495,8 @@ fn parse_attributes(
             data_preview_hex: None,
             data_sha256: None,
             data_preview_truncated: false,
+            resident_data_base64: None,
+            data_export_status: "not_applicable",
             filename,
             filename_namespace: namespace,
             parent_record_number,

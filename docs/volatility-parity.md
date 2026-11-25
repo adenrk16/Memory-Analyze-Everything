@@ -112,7 +112,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.malware.skeleton_key_check` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.malware.suspicious_threads` | Partial (active AMD64 PDB thread-start/VAD checks for file backing and PAGE_EXECUTE_WRITECOPY; executable-path mismatch and image comparison pending) | `windows-suspicious-threads` |
 | `windows.malware.unhooked_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
-| `windows.mftscan` | Partial (bounded FILE/BAAD carving, resident STANDARD_INFORMATION/FILE_NAME parsing, bounded resident $DATA previews, and nonresident stream sizes; timeline, full ADS data, and image comparison pending) | `windows-mftscan` |
+| `windows.mftscan` | Partial (bounded FILE/BAAD carving, resident STANDARD_INFORMATION/FILE_NAME parsing, resident $DATA previews or opt-in full values capped at 16 MiB, and nonresident stream sizes; timelines, nonresident data runs, and image comparison pending) | `windows-mftscan` |
 | `windows.netscan.NetScan` | Partial (pool-tagged TCP/UDP endpoints on Windows 7 SP1 x64, XP SP3 x86, and Windows 11 24H2; Windows 7 x64 matches the supplied Volatility 2 capture, broader Volatility 3 structure/layout parity pending) | `windows-netscan; windows-network` |
 | `windows.netstat.NetStat` | Partial (XP SP3 x86 TCP/address-table cross-checks; other supported layouts currently use pool scanning; active tcpip.sys port-table traversal and Volatility 3 image comparison pending) | `windows-netstat; windows-network` |
 | `windows.orphan_kernel_threads` | Missing (Volatility dependency unavailable in inventory host) | `—` |
@@ -294,7 +294,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `malware/threads.Threads` | Partial (Windows 7 SP1 x64 and XP SP3 x86 pool-tag scans plus PDB-derived AMD64 ETHREAD lists; broader builds and image comparison are pending) | `windows-threads` |
 | `malware/timers.Timers` | Missing | `—` |
 | `mbrparser.MBRParser` | Missing | `—` |
-| `mftparser.MFTParser` | Partial (FILE/BAAD carving and resident file metadata, with bounded resident $DATA previews and nonresident stream sizes; full data runs and image comparison pending) | `windows-mftscan` |
+| `mftparser.MFTParser` | Partial (FILE/BAAD carving and resident file metadata, with previews or opt-in full resident $DATA values capped at 16 MiB, and nonresident stream sizes; full data runs and image comparison pending) | `windows-mftscan` |
 | `moddump.ModDump` | Partial (AMD64 loaded kernel module virtual image export with zero-filled unreadable pages and a missing-range manifest; no PE disk-layout reconstruction, XP x86 support, or image comparison) | `windows-kernel-module-dump` |
 | `modscan.ModScan` | Partial | `windows-kernel-modules` |
 | `modscan.ThrdScan` | Missing | `—` |
