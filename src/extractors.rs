@@ -1008,6 +1008,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Checks main executable IAT entries only; DLL IATs, export-table, inline, Winsock, and kernel hooks are pending. Outside-library targets are review leads because forwarded exports may resolve in other modules. Module attribution relies on supported PEB loader lists; image comparison is pending.",
         },
         ExtractorDescriptor {
+            id: "windows_direct_syscalls",
+            description: "Detect direct x64 SYSCALL invocation blocks in supported Windows process VADs.",
+            state: ExtractorState::Implemented,
+            limitations: "Scans AMD64 Windows 7/PDB-derived process VADs smaller than 10,000,000 bytes with bounded per-process and total scan sizes, excluding ntdll.dll and win32u.dll. Requires writes to RAX and R10, a SYSCALL instruction, and return; supports neither WOW64 nor x86 and has not been image-compared. Findings are technique indicators, not proof of malicious intent.",
+        },
+        ExtractorDescriptor {
             id: "windows_impscan",
             description: "Disassemble executable main-image sections and locate indirect calls or jumps referencing parsed IAT slots.",
             state: ExtractorState::Implemented,

@@ -116,6 +116,7 @@ use crate::windows_command_lines::scan_windows_command_lines;
 use crate::windows_consoles::scan_windows_consoles;
 use crate::windows_debugregisters::scan_windows_debugregisters;
 use crate::windows_device_tree::scan_windows_device_tree;
+use crate::windows_direct_syscalls::scan_windows_direct_syscalls;
 use crate::windows_dlldump::scan_windows_dlldump;
 use crate::windows_driver_irp::scan_windows_driver_irp;
 use crate::windows_driver_module::scan_windows_driver_modules;
@@ -415,6 +416,16 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_windows_api_hooks",
             "Compare main executable IAT targets with supported Windows process module ranges. Returns the target address/module and whether it falls inside the named import library. Outside-library targets are review leads because forwarded exports can resolve in other DLLs; this does not prove a hook.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_direct_system_calls",
+            "Find x64 direct SYSCALL invocation blocks in supported Windows process VADs. Reports process, mapped range/path, address, disassembly, byte coverage, and per-process diagnostics. Excludes ntdll.dll and win32u.dll and treats matches as technique indicators rather than proof of malicious intent.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_malware_direct_system_calls",
+            "Volatility malware/direct_system_calls-compatible entry point. Find direct x64 SYSCALL invocation blocks in supported Windows process VADs, with validated register writes and a return instruction. Excludes ntdll.dll and win32u.dll. Results are indicators for review, not proof of malicious intent.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -1696,6 +1707,17 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_api_hooks(&image, pid, max_results)?)?
+        }
+        "mae_windows_direct_system_calls" | "mae_windows_malware_direct_system_calls" => {
+            let path = required_str(&args, "path")?;
+            let pid = args.get("pid").and_then(Value::as_u64);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_direct_syscalls(&image, pid, max_results)?)?
         }
         "mae_windows_impscan" => {
             let path = required_str(&args, "path")?;
@@ -4203,7 +4225,9 @@ mod tests {
         assert!(names.contains(&"mae_windows_iehistory"));
         assert!(names.contains(&"mae_windows_impscan"));
         assert!(names.contains(&"mae_windows_api_hooks"));
-        assert_eq!(names.len(), 76);
+        assert!(names.contains(&"mae_windows_direct_system_calls"));
+        assert!(names.contains(&"mae_windows_malware_direct_system_calls"));
+        assert_eq!(names.len(), 80);
         assert!(names.contains(&"mae_macos_network"));
         assert!(names.contains(&"mae_macos_version"));
         assert!(names.contains(&"mae_macos_machine_info"));

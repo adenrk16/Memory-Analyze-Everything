@@ -10,6 +10,8 @@
 
 `mae atomscan <image>` (also `mae atoms`) scans supported Windows kernel images for `AtmT` atom-table pool allocations and decodes string atoms. It reports table and entry addresses, atom IDs, reference counts, handle indexes, pinned state, and pool-scan coverage. Windows 7 SP1 x64 and XP SP3 x86 are supported. Window-station/session attribution, other atom-table discovery paths, and image comparison remain pending. MCP equivalents are `mae_atomscan` and `mae_atoms`.
 
+`mae direct-system-calls <image> [--pid PID]` scans supported AMD64 Windows process VADs smaller than 10,000,000 bytes for code that writes RAX and R10, executes `SYSCALL`, then returns. It excludes `ntdll.dll` and `win32u.dll`, caps scanning at 64 MiB per process and 512 MiB per image, and reports disassembly, VAD path/range, and coverage. A match is a technique indicator, not proof of malicious intent. WOW64, XP x86, and image comparison remain pending. MCP equivalents are `mae_windows_direct_system_calls` and `mae_windows_malware_direct_system_calls`.
+
 `mae macos-version <image>` scans mapped image bytes for printable Darwin kernel version banners and reports file offsets and physical addresses when available. It does not require symbols or page tables. Repeated banners can be copied or stale data; the extractor does not establish which banner belongs to the active kernel.
 
 `mae macos-machine-info <image>` reads XNU's profile-described `machine_info` record and reports kernel major/minor version, RAM bytes, and maximum, physical, and logical CPU counts. It requires an exact-banner macOS ISF and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; broader releases and image comparison remain pending.

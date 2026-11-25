@@ -100,13 +100,13 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.cmdscan` | Partial (Windows 7/XP resident console command-history structures; broader builds, history-size registry search, and image comparison pending) | `windows-cmdscan` |
 | `windows.consoles` | Partial (Windows 7/XP console history, attached process, title, and resident screen-buffer recovery; broader builds, executable alias lists, and image comparison pending) | `windows-consoles` |
 | `windows.debugregisters` | Partial (matching AMD64 PDB trap-frame offsets; reports DR0-DR3 mapped to file-backed VADs; module/symbol attribution and image comparison pending) | `windows-debugregisters` |
-| `windows.direct_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.direct_system_calls` | Partial (bounded AMD64 VAD scan for RAX/R10 setup, SYSCALL, and return blocks, excluding ntdll/win32u; WOW64, x86, broader VAD coverage, and image comparison pending) | `direct-system-calls; windows-direct-system-calls` |
 | `windows.etwpatch` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.hashdump` | Partial (local SAM LM/NT hashes from SYSTEM boot key; revisions 2/3 and user hash revisions 1/2 supported; hive coverage and image comparison pending) | `windows-hashdump` |
 | `windows.iat` | Partial (main-executable imports from process PEB, including IAT slot and current target; separate DLL imports, forwarded-export resolution, broader layouts, and image comparison pending) | `windows-iat` |
 | `windows.indirect_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.lsadump` | Partial (named CurrVal secrets from SECURITY with legacy XP DES/RC4 or Vista+ AES; secret schemas, old values, hive coverage, and image comparison pending) | `windows-lsadump` |
-| `windows.malware.direct_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.malware.direct_system_calls` | Partial (bounded AMD64 VAD scan for direct syscall invocation blocks; WOW64, x86, broader VAD coverage, and image comparison pending) | `direct-system-calls; mae_windows_malware_direct_system_calls` |
 | `windows.malware.indirect_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.malware.psxview` | Partial (physical EPROCESS candidate scan versus validated active list; not pool-tag PsScan and no PspCidTable/CSRSS/session/desktop/thread views; image comparison pending) | `windows-psxview` |
 | `windows.malware.skeleton_key_check` | Missing (Volatility dependency unavailable in inventory host) | `—` |

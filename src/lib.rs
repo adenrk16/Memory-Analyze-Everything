@@ -110,6 +110,7 @@ pub mod windows_command_lines;
 pub mod windows_consoles;
 pub mod windows_debugregisters;
 pub mod windows_device_tree;
+pub mod windows_direct_syscalls;
 pub mod windows_dlldump;
 pub mod windows_driver_irp;
 pub mod windows_driver_module;
@@ -348,6 +349,10 @@ pub use windows_consoles::{
 };
 pub use windows_device_tree::{
     WindowsDeviceTreeResult, WindowsDeviceTreeRow, scan_windows_device_tree,
+};
+pub use windows_direct_syscalls::{
+    WindowsDirectSyscallFinding, WindowsDirectSyscallProcess, WindowsDirectSyscallsResult,
+    scan_windows_direct_syscalls,
 };
 pub use windows_dlldump::{
     WindowsDllDumpEntry, WindowsDllDumpResult, extract_windows_dlldump, scan_windows_dlldump,

@@ -115,6 +115,7 @@ use mae::windows_command_lines::scan_windows_command_lines;
 use mae::windows_consoles::scan_windows_consoles;
 use mae::windows_debugregisters::scan_windows_debugregisters;
 use mae::windows_device_tree::scan_windows_device_tree;
+use mae::windows_direct_syscalls::scan_windows_direct_syscalls;
 use mae::windows_dlldump::scan_windows_dlldump;
 use mae::windows_driver_irp::scan_windows_driver_irp;
 use mae::windows_driver_module::scan_windows_driver_modules;
@@ -1209,6 +1210,17 @@ enum Command {
     /// Disassemble executable main-image sections and locate indirect calls to imported APIs.
     #[command(alias = "impscan")]
     WindowsImpScan {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Find validated direct SYSCALL invocation blocks in supported Windows processes.
+    #[command(aliases = ["direct-system-calls", "direct_syscalls"])]
+    WindowsDirectSystemCalls {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u64>,
@@ -6310,6 +6322,46 @@ fn main() -> Result<()> {
                     if let Some(diagnostic) = &process.diagnostic {
                         println!("PID {}: {diagnostic}", process.pid);
                     }
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsDirectSystemCalls {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_direct_syscalls(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Processes: {}; VAD regions: {}; bytes scanned: {}; truncated: {}",
+                    report.processes_scanned,
+                    report.regions_scanned,
+                    report.bytes_scanned,
+                    report.truncated
+                );
+                println!("PID      Process          Address            Range                Path");
+                for finding in &report.findings {
+                    println!(
+                        "{:<8} {:<16} 0x{:016x} 0x{:016x}-0x{:016x} {}",
+                        finding.pid,
+                        finding.process_name,
+                        finding.address,
+                        finding.range_start,
+                        finding.range_end,
+                        finding.range_path.as_deref().unwrap_or("<private>")
+                    );
+                    println!("         {}", finding.disassembly);
                 }
                 for diagnostic in report.diagnostics {
                     println!("Diagnostic: {diagnostic}");
