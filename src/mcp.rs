@@ -134,6 +134,7 @@ use crate::windows_unloaded_modules::scan_windows_unloaded_modules;
 use crate::windows_userassist::scan_windows_userassist;
 use crate::windows_vad_dump::dump_windows_vad;
 use crate::windows_vad_regex_scan::scan_windows_vad_regex;
+use crate::windows_verinfo::scan_windows_verinfo;
 use crate::windows_virtmap::scan_windows_virtmap;
 
 const SERVER_NAME: &str = "mae-codex";
@@ -305,6 +306,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_truecrypt_passphrase",
             "Search a recovered loaded truecrypt.sys module's PE .data section for cached Password structures. Returns passphrase bytes that meet the minimum length, printable ASCII, and three-zero-padding checks, plus whether the expected NUL terminator is present and module/address evidence. Only loaded TrueCrypt modules are scanned; unloaded modules and other encryption products are not covered.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"minimum_length":{"type":"integer","minimum":1,"maximum":64,"default":5},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_verinfo",
+            "Extract product major, minor, product, and build versions from RT_VERSION resources in loaded Windows process modules and kernel drivers. Returns one row per image and marks images with no readable fixed version resource explicitly. Reads the loaded PE virtual image; Volatility's optional extensive physical OriginalFilename fallback is not implemented.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_command_lines",
@@ -1239,6 +1245,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 minimum_length,
                 max_results,
             )?)?
+        }
+        "mae_windows_verinfo" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_verinfo(&image, max_results)?)?
         }
         "mae_windows_command_lines" => {
             let path = required_str(&args, "path")?;

@@ -134,6 +134,7 @@ use mae::windows_unloaded_modules::scan_windows_unloaded_modules;
 use mae::windows_userassist::scan_windows_userassist;
 use mae::windows_vad_dump::dump_windows_vad;
 use mae::windows_vad_regex_scan::scan_windows_vad_regex;
+use mae::windows_verinfo::scan_windows_verinfo;
 use mae::windows_virtmap::scan_windows_virtmap;
 use mae::{analyze_image, mcp};
 use serde::Serialize;
@@ -867,6 +868,14 @@ enum Command {
         #[arg(long, default_value_t = 5, value_name = "1-64")]
         minimum_length: usize,
         #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Extract product version fields from loaded Windows PE resource trees.
+    WindowsVerinfo {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -4470,6 +4479,47 @@ fn main() -> Result<()> {
                 }
             }
         }
+        Command::WindowsVerinfo {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_verinfo(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Process modules: {}", report.process_modules_status);
+                println!("Kernel modules: {}", report.kernel_modules_status);
+                println!("Images scanned: {}", report.modules_scanned);
+                println!(
+                    "PID      Process          Base              Name                           Major Minor Product Build"
+                );
+                for record in &report.records {
+                    println!(
+                        "{:<8} {:<16} 0x{:016x} {:<30} {:>5} {:>5} {:>7} {:>5}",
+                        record.pid.map_or_else(|| "-".into(), |pid| pid.to_string()),
+                        record.process_name.as_deref().unwrap_or("-"),
+                        record.image_base,
+                        record.image_name,
+                        display_version(record.major),
+                        display_version(record.minor),
+                        display_version(record.product),
+                        display_version(record.build)
+                    );
+                    if let Some(diagnostic) = &record.diagnostic {
+                        println!("  diagnostic: {diagnostic}");
+                    }
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
         Command::WindowsPstree {
             image,
             max_results,
@@ -6615,6 +6665,10 @@ fn parse_file_offset(value: &str) -> Result<u64> {
     } else {
         Ok(value.parse()?)
     }
+}
+
+fn display_version(value: Option<u16>) -> String {
+    value.map_or_else(|| "-".to_string(), |value| value.to_string())
 }
 
 fn emit<T: Serialize>(value: &T, _json: bool) -> Result<()> {

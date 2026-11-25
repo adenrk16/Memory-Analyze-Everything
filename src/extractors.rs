@@ -756,6 +756,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Scans a loaded PE module's .data section for printable, length-validated Password structures with Volatility's three-zero-padding check; NUL termination is reported but not required. Supports Windows 7/PDB AMD64 and XP SP2/SP3 x86 module mappings; unloaded modules and other products are not scanned, and image comparison is pending.",
         },
         ExtractorDescriptor {
+            id: "windows_verinfo",
+            description: "Extract PE product-version fields from loaded Windows process modules and kernel drivers.",
+            state: ExtractorState::Implemented,
+            limitations: "Reads RT_VERSION resources from loaded process and kernel PE images using x64 or XP x86 page tables. The optional Volatility extensive physical-layer OriginalFilename scan is not implemented; version resource trees are bounded and image comparison is pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_memmap",
             description: "Translate Windows process VAD virtual pages to physical addresses and captured image offsets.",
             state: ExtractorState::Implemented,
