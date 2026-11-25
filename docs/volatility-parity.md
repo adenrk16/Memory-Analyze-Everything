@@ -81,7 +81,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.sessions.Sessions` | Partial (per-process session IDs through matching PDB `_EPROCESS.Session` and `_MM_SESSION_SPACE.SessionId`, environment-derived user/session name, and creation time; fixed-layout session fields, GUI session-space enumeration, and image comparison pending) | `windows-sessions` |
 | `windows.shimcachemem.ShimcacheMem` | Partial | `windows-shimcache` |
 | `windows.ssdt.SSDT` | Partial (native AMD64 KiServiceTable via matching PDB; no x86 or Win32k shadow table, driver PDB names, or image comparison) | `windows-ssdt` |
-| `windows.statistics.Statistics` | Missing | `—` |
+| `windows.statistics.Statistics` | Partial (AMD64 system page-table scan counts valid, large, nonpresent, and unreadable pages; nonpresent entries are not split into pagefile/transition classes and image comparison pending) | `windows-statistics` |
 | `windows.strings.Strings` | Partial | `strings` (no process mapping) |
 | `windows.svcdiff.SvcDiff` | Partial (in-memory SCM versus active SYSTEM service registry; differs from Volatility's pool-scan versus active-list comparison) | `windows-svc-diff` |
 | `windows.svclist.SvcList` | Partial | `windows-services` |

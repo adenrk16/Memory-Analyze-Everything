@@ -738,6 +738,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Windows 6.1.7601 x64 and XP SP3 x86 fixed layouts plus supported AMD64 VAD layouts from a matching kernel PDB; XP PAE/non-PAE mode is selected through unique KPCR self-pointer validation. Mapped FILE_OBJECT.FileName values are optional when the backing-object chain is available, working-set residency is not included, and VAD ranges do not prove captured page contents.",
         },
         ExtractorDescriptor {
+            id: "windows_statistics",
+            description: "Count mapped, nonpresent, large, and unreadable AMD64 Windows virtual pages from the System process page tables.",
+            state: ExtractorState::Implemented,
+            limitations: "AMD64 four-level page-table traversal only; nonpresent PTEs are not split into pagefile, transition, and other states. Traversal is capped at 500,000 page tables, and image comparison with Volatility is pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_memmap",
             description: "Translate Windows process VAD virtual pages to physical addresses and captured image offsets.",
             state: ExtractorState::Implemented,

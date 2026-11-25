@@ -117,6 +117,7 @@ pub mod windows_shimcache_mem;
 pub mod windows_shutdown_time;
 pub mod windows_sids;
 pub mod windows_ssdt;
+pub mod windows_statistics;
 pub mod windows_suspended_threads;
 pub mod windows_suspicious_threads;
 pub mod windows_svc_diff;
@@ -329,6 +330,7 @@ pub use windows_shutdown_time::{
 };
 pub use windows_sids::{WindowsSid, WindowsSidProcess, WindowsSidsResult, scan_windows_sids};
 pub use windows_ssdt::{WindowsSsdtEntry, WindowsSsdtResult, scan_windows_ssdt};
+pub use windows_statistics::{WindowsStatisticsResult, scan_windows_statistics};
 pub use windows_svc_diff::{
     WindowsServiceMismatch, WindowsSvcDiffResult, diff_windows_services, extract_windows_svc_diff,
     scan_windows_svc_diff,

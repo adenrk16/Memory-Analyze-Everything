@@ -121,6 +121,7 @@ use mae::windows_shimcache::scan_windows_shimcache;
 use mae::windows_shutdown_time::scan_windows_shutdown_time;
 use mae::windows_sids::scan_windows_sids;
 use mae::windows_ssdt::scan_windows_ssdt;
+use mae::windows_statistics::scan_windows_statistics;
 use mae::windows_suspended_threads::scan_windows_suspended_threads;
 use mae::windows_suspicious_threads::scan_windows_suspicious_threads;
 use mae::windows_svc_diff::scan_windows_svc_diff;
@@ -843,6 +844,12 @@ enum Command {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Count AMD64 Windows mapped and nonpresent pages from the system page tables.
+    WindowsStatistics {
+        image: PathBuf,
         #[arg(long)]
         json: bool,
     },
@@ -4339,6 +4346,30 @@ fn main() -> Result<()> {
                 }
                 for diagnostic in &report.diagnostics {
                     println!("Diagnostic: {diagnostic}");
+                }
+            }
+        }
+        Command::WindowsStatistics { image, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_statistics(&image)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Architecture: {}", report.architecture);
+                if let Some(dtb) = report.directory_table_base {
+                    println!("Directory table base: 0x{dtb:x}");
+                }
+                println!("Valid pages: {}", report.valid_pages);
+                println!("Large page mappings: {}", report.large_page_mappings);
+                println!("Nonpresent pages: {}", report.nonpresent_pages);
+                println!("Unreadable pages: {}", report.unreadable_pages);
+                println!("Page tables read: {}", report.page_tables_read);
+                if report.truncated {
+                    println!("Scan truncated: yes");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
                 }
             }
         }

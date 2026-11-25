@@ -122,6 +122,7 @@ use crate::windows_shimcache::scan_windows_shimcache;
 use crate::windows_shutdown_time::scan_windows_shutdown_time;
 use crate::windows_sids::scan_windows_sids;
 use crate::windows_ssdt::scan_windows_ssdt;
+use crate::windows_statistics::scan_windows_statistics;
 use crate::windows_suspended_threads::scan_windows_suspended_threads;
 use crate::windows_suspicious_threads::scan_windows_suspicious_threads;
 use crate::windows_svc_diff::scan_windows_svc_diff;
@@ -287,6 +288,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_psxview",
             "Compare each validated Windows EPROCESS physical candidate with its membership in the reciprocal ActiveProcessLinks list. Returns both view bits and flags candidate-only/active-only rows. Only these two views are implemented; the physical scan is not Volatility's pool-tag PsScan, and PspCidTable/CSRSS/session/desktop/thread views remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_statistics",
+            "Walk AMD64 Windows System page tables and count mapped 4 KiB pages, large-page mappings, nonpresent virtual pages, unreadable ranges, and page tables read. Nonpresent entries are grouped together rather than distinguished as pagefile, transition, or other states; the traversal is capped at 500,000 page tables.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_command_lines",
@@ -1192,6 +1198,11 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_psxview(&image, max_results)?)?
+        }
+        "mae_windows_statistics" => {
+            let path = required_str(&args, "path")?;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_statistics(&image)?)?
         }
         "mae_windows_command_lines" => {
             let path = required_str(&args, "path")?;
