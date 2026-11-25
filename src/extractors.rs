@@ -213,7 +213,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "macos_malfind",
             description: "Find executable macOS process mappings and read bounded process-memory samples.",
             state: ExtractorState::Implemented,
-            limitations: "Uses exact-profile vm_map protections and per-process x86_64 page tables. Writable executable mappings are flagged, with executable-only mappings retained as backing-unresolved candidates. The initial profile path supports Mavericks 10.9.3 x64; disassembly, anonymous backing validation, other releases, and image comparison remain pending.",
+            limitations: "Uses exact-profile vm_map protections, per-process x86_64 page tables, and vm_object/vnode-pager traversal for backing paths. The initial profile path supports Mavericks 10.9.3 x64; disassembly, non-vnode pager attribution, other releases, and image comparison remain pending.",
         },
         ExtractorDescriptor {
             id: "macos_dyld_maps",

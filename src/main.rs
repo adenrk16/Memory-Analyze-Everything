@@ -2990,15 +2990,19 @@ fn main() -> Result<()> {
                 println!("Candidates: {}", report.candidate_count);
                 for candidate in report.candidates {
                     println!(
-                        "PID {} {} 0x{:x}-0x{:x} {} [{} / {}]",
+                        "PID {} {} 0x{:x}-0x{:x} {} [{} / {} / {}]",
                         candidate.process_id,
                         candidate.process_name,
                         candidate.start,
                         candidate.end,
                         candidate.protection,
                         candidate.classification,
+                        candidate.backing_status,
                         candidate.sample_status
                     );
+                    if let Some(path) = candidate.backing_path {
+                        println!("  Backing path: {path}");
+                    }
                     if let Some(sample) = candidate.sample_hex {
                         println!("  {sample}");
                     }

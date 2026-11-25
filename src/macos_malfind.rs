@@ -5,7 +5,7 @@ use std::path::Path;
 
 use crate::image::MemoryImage;
 use crate::macos_memory_regions::{MacosMemoryRegion, scan_macos_memory_regions};
-use crate::macos_processes::{load_isf, read_virtual_u32, read_virtual_u64};
+use crate::macos_processes::{load_isf, read_virtual_bytes, read_virtual_u32, read_virtual_u64};
 use crate::x86_paging::read_virtual_range_x86_64;
 
 const MAX_PROCESSES: usize = 100_000;
@@ -19,6 +19,8 @@ pub struct MacosMalfindCandidate {
     pub end: u64,
     pub protection: String,
     pub classification: &'static str,
+    pub backing_path: Option<String>,
+    pub backing_status: &'static str,
     pub sample_hex: Option<String>,
     pub sample_length: usize,
     pub sample_status: &'static str,
@@ -51,8 +53,8 @@ pub struct MacosMalfindResult {
     pub limitations: Vec<String>,
 }
 
-/// Find writable executable mappings and other executable ranges requiring
-/// backing-file review, with a 64-byte sample read through each task's CR3.
+/// Find writable-executable mappings and anonymous executable ranges, with a
+/// bounded sample read through each task's CR3 and vnode backing paths.
 pub fn scan_macos_malfind(
     image: &MemoryImage,
     pid_filter: Option<i32>,
@@ -67,7 +69,37 @@ pub fn scan_macos_malfind(
     let Some(kernel_root) = regions.kernel_page_table_root else {
         return Ok(blocked_result(regions, max_results, pid_filter));
     };
+    let Some(slide) = regions.kaslr_slide else {
+        return Ok(blocked_result(regions, max_results, pid_filter));
+    };
     let isf = load_isf(Path::new(symbol_source))?;
+    let map_entry_fields = type_fields(&isf, "vm_map_entry")?;
+    let object_union_offset = field_offset(map_entry_fields, "object")?;
+    let object_union_type = map_entry_fields
+        .pointer("/object/type/name")
+        .and_then(Value::as_str)
+        .context("ISF vm_map_entry.object has no union type")?;
+    let object_union_fields = type_fields(&isf, object_union_type)?;
+    let vm_object_pointer_offset = field_offset(object_union_fields, "vm_object")?;
+    let vm_object_fields = type_fields(&isf, "vm_object")?;
+    let vm_object_size = type_size(&isf, "vm_object")?;
+    let vm_object_shadow = field_offset(vm_object_fields, "shadow")?;
+    let vm_object_pager = field_offset(vm_object_fields, "pager")?;
+    let memory_object_fields = type_fields(&isf, "memory_object")?;
+    let memory_object_size = type_size(&isf, "memory_object")?;
+    let pager_ops = field_offset(memory_object_fields, "mo_pager_ops")?;
+    let vnode_pager_fields = type_fields(&isf, "vnode_pager")?;
+    let vnode_pager_size = type_size(&isf, "vnode_pager")?;
+    let vnode_handle = field_offset(vnode_pager_fields, "vnode_handle")?;
+    let vnode_fields = type_fields(&isf, "vnode")?;
+    let vnode_size = type_size(&isf, "vnode")?;
+    let vnode_name = field_offset(vnode_fields, "v_name")?;
+    let vnode_parent = field_offset(vnode_fields, "v_parent")?;
+    let vnode_pager_ops = isf
+        .pointer("/symbols/vnode_pager_ops/address")
+        .and_then(Value::as_u64)
+        .and_then(|address| address.checked_add(slide))
+        .context("ISF vnode_pager_ops symbol is missing or overflows after KASLR slide")?;
     let proc_fields = type_fields(&isf, "proc")?;
     let task_offset = field_offset(proc_fields, "task")?;
     let task_fields = type_fields(&isf, "task")?;
@@ -123,7 +155,40 @@ pub fn scan_macos_malfind(
         let mut per_process_count = 0;
         let mut stop_after_process = false;
         for region in &region_process.regions {
-            let Some(classification) = classify(region) else {
+            if !region.protection_text.contains('x') {
+                continue;
+            }
+            let backing = match resolve_backing(
+                image,
+                kernel_root,
+                region.entry_address,
+                region.sub_map,
+                object_union_offset,
+                vm_object_pointer_offset,
+                vm_object_size,
+                vm_object_shadow,
+                vm_object_pager,
+                memory_object_size,
+                pager_ops,
+                vnode_pager_size,
+                vnode_handle,
+                vnode_pager_ops,
+                vnode_size,
+                vnode_name,
+                vnode_parent,
+            ) {
+                Ok(backing) => backing,
+                Err(error) => {
+                    saw_partial = true;
+                    BackingInfo {
+                        path: None,
+                        status: "unknown",
+                        diagnostic: Some(format!("backing lookup failed: {error:#}")),
+                    }
+                }
+            };
+            let Some(classification) = classify(region, backing.path.is_some(), backing.status)
+            else {
                 continue;
             };
             if results.len() >= max_results {
@@ -135,7 +200,7 @@ pub fn scan_macos_malfind(
                 .end
                 .saturating_sub(region.start)
                 .min(SAMPLE_BYTES as u64) as usize;
-            let (sample_hex, sample_status, diagnostic) =
+            let (sample_hex, sample_status, sample_diagnostic) =
                 match read_virtual_range_x86_64(image, user_root, region.start, sample_length) {
                     Ok(bytes) => (Some(hex(&bytes)), "readable", None),
                     Err(error) => (
@@ -147,6 +212,14 @@ pub fn scan_macos_malfind(
                         )),
                     ),
                 };
+            let diagnostic = match (backing.diagnostic.clone(), sample_diagnostic) {
+                (Some(backing), Some(sample)) => Some(format!("{backing}; {sample}")),
+                (Some(message), None) | (None, Some(message)) => Some(message),
+                (None, None) => None,
+            };
+            if backing.status == "unknown" {
+                saw_partial = true;
+            }
             if sample_status != "readable" {
                 saw_partial = true;
             }
@@ -157,6 +230,8 @@ pub fn scan_macos_malfind(
                 end: region.end,
                 protection: region.protection_text.clone(),
                 classification,
+                backing_path: backing.path,
+                backing_status: backing.status,
                 sample_hex,
                 sample_length,
                 sample_status,
@@ -186,7 +261,7 @@ pub fn scan_macos_malfind(
     };
     let mut limitations = vec![
         "The initial exact-symbol path supports the validated macOS Mavericks 10.9.3 x86_64 profile; other releases are not validated.".to_string(),
-        "Executable anonymous backing is not resolved, so executable-only mappings are candidates for review rather than confirmed injection.".to_string(),
+        "Only vnode-pager file backing is resolved; other pager types remain classified as executable mappings without a vnode path.".to_string(),
         "Samples are raw bytes; MAE does not currently emit Volatility's disassembly column.".to_string(),
         "Image-backed comparison against Volatility Malfind remains pending.".to_string(),
     ];
@@ -210,19 +285,208 @@ pub fn scan_macos_malfind(
         completed_checks: vec![
             "selected active processes from the ISF-validated allproc list".into(),
             "used the ISF-described vm_map protections and region bounds".into(),
+            "followed vm_object shadow chains and vnode pager operations to resolve file-backed executable mappings".into(),
             "verified x86_64 process map mode and read samples through each process CR3".into(),
         ],
         limitations,
     })
 }
 
-fn classify(region: &MacosMemoryRegion) -> Option<&'static str> {
+fn classify(
+    region: &MacosMemoryRegion,
+    has_vnode_path: bool,
+    backing_status: &str,
+) -> Option<&'static str> {
     match region.protection_text.as_str() {
         "rwx" => Some("writable_executable"),
-        "r-x" => Some("executable_backing_unresolved"),
-        "--x" => Some("execute_only_backing_unresolved"),
+        "r-x" if has_vnode_path => None,
+        "r-x" if backing_status == "unknown" => Some("executable_backing_unresolved"),
+        "r-x" if backing_status == "anonymous" => Some("anonymous_executable"),
+        "r-x" => Some("executable_without_vnode_path"),
+        "--x" if backing_status == "unknown" => Some("execute_only_backing_unresolved"),
+        "--x" if backing_status == "anonymous" => Some("anonymous_execute_only"),
+        "--x" if !has_vnode_path => Some("execute_only_without_vnode_path"),
         _ => None,
     }
+}
+
+struct BackingInfo {
+    path: Option<String>,
+    status: &'static str,
+    diagnostic: Option<String>,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn resolve_backing(
+    image: &MemoryImage,
+    kernel_root: u64,
+    entry: u64,
+    is_sub_map: bool,
+    object_union_offset: u64,
+    vm_object_pointer_offset: u64,
+    vm_object_size: usize,
+    shadow_offset: u64,
+    pager_offset: u64,
+    memory_object_size: usize,
+    pager_ops_offset: u64,
+    vnode_pager_size: usize,
+    vnode_handle_offset: u64,
+    expected_pager_ops: u64,
+    vnode_size: usize,
+    vnode_name_offset: u64,
+    vnode_parent_offset: u64,
+) -> Result<BackingInfo> {
+    if is_sub_map {
+        return Ok(BackingInfo {
+            path: Some("sub_map".into()),
+            status: "sub_map",
+            diagnostic: None,
+        });
+    }
+    let union = entry
+        .checked_add(object_union_offset)
+        .context("vm_map_entry.object address overflows")?;
+    let mut object = read_virtual_u64(
+        image,
+        kernel_root,
+        union
+            .checked_add(vm_object_pointer_offset)
+            .context("vm_map_object.vm_object address overflows")?,
+    )?;
+    if object == 0 {
+        return Ok(BackingInfo {
+            path: None,
+            status: "anonymous",
+            diagnostic: None,
+        });
+    }
+    let mut seen = std::collections::HashSet::new();
+    let mut reached_base_object = false;
+    for _ in 0..256 {
+        if !is_kernel_pointer(object) || !seen.insert(object) {
+            bail!("invalid or cyclic vm_object shadow chain at 0x{object:x}");
+        }
+        let bytes = read_virtual_bytes(image, kernel_root, object, vm_object_size)?;
+        let shadow = read_u64(&bytes, shadow_offset as usize)?;
+        if shadow == 0 {
+            reached_base_object = true;
+            break;
+        }
+        object = shadow;
+    }
+    if !reached_base_object {
+        bail!("vm_object shadow chain exceeds 256 entries");
+    }
+    let vm_object = read_virtual_bytes(image, kernel_root, object, vm_object_size)?;
+    let pager = read_u64(&vm_object, pager_offset as usize)?;
+    if pager == 0 || !is_kernel_pointer(pager) {
+        return Ok(BackingInfo {
+            path: None,
+            status: "non_vnode",
+            diagnostic: None,
+        });
+    }
+    let memory_object = read_virtual_bytes(image, kernel_root, pager, memory_object_size)?;
+    let ops = read_u64(&memory_object, pager_ops_offset as usize)?;
+    if ops != expected_pager_ops {
+        return Ok(BackingInfo {
+            path: None,
+            status: "non_vnode",
+            diagnostic: None,
+        });
+    }
+    let vnode_pager = read_virtual_bytes(image, kernel_root, pager, vnode_pager_size)?;
+    let vnode_address = read_u64(&vnode_pager, vnode_handle_offset as usize)?;
+    if vnode_address == 0 || !is_kernel_pointer(vnode_address) {
+        return Ok(BackingInfo {
+            path: None,
+            status: "unknown",
+            diagnostic: Some("vnode pager has an invalid vnode_handle".into()),
+        });
+    }
+    let path = vnode_path(
+        image,
+        kernel_root,
+        vnode_address,
+        vnode_size,
+        vnode_name_offset,
+        vnode_parent_offset,
+    )?;
+    if path.is_empty() {
+        Ok(BackingInfo {
+            path: None,
+            status: "unknown",
+            diagnostic: Some("vnode pager resolved but vnode path is empty".into()),
+        })
+    } else {
+        Ok(BackingInfo {
+            path: Some(path),
+            status: "file_backed",
+            diagnostic: None,
+        })
+    }
+}
+
+fn vnode_path(
+    image: &MemoryImage,
+    root: u64,
+    mut vnode: u64,
+    vnode_size: usize,
+    name_offset: u64,
+    parent_offset: u64,
+) -> Result<String> {
+    let mut seen = std::collections::HashSet::new();
+    let mut components = Vec::new();
+    while vnode != 0 && components.len() < 1024 {
+        if !is_kernel_pointer(vnode) || !seen.insert(vnode) {
+            bail!("invalid or cyclic vnode parent chain at 0x{vnode:x}");
+        }
+        let bytes = read_virtual_bytes(image, root, vnode, vnode_size)?;
+        let name = read_u64(&bytes, name_offset as usize)?;
+        if name != 0 {
+            let component = read_kernel_c_string(image, root, name, 255)?;
+            if !component.is_empty() {
+                components.push(component);
+            }
+        }
+        vnode = read_u64(&bytes, parent_offset as usize)?;
+    }
+    if vnode != 0 {
+        bail!("vnode parent chain exceeds 1,024 entries");
+    }
+    components.reverse();
+    Ok(if components.is_empty() {
+        String::new()
+    } else {
+        format!("/{}", components.join("/"))
+    })
+}
+
+fn read_kernel_c_string(
+    image: &MemoryImage,
+    root: u64,
+    mut address: u64,
+    max: usize,
+) -> Result<String> {
+    let mut result = Vec::new();
+    while result.len() < max {
+        let page_remaining = (0x1000 - (address & 0xfff)) as usize;
+        let count = (max - result.len()).min(page_remaining);
+        let bytes = read_virtual_bytes(image, root, address, count)?;
+        if let Some(end) = bytes.iter().position(|byte| *byte == 0) {
+            result.extend_from_slice(&bytes[..end]);
+            return Ok(String::from_utf8_lossy(&result).into_owned());
+        }
+        result.extend_from_slice(&bytes);
+        address = address
+            .checked_add(count as u64)
+            .context("kernel string address overflows")?;
+    }
+    Ok(String::from_utf8_lossy(&result).into_owned())
+}
+
+fn is_kernel_pointer(address: u64) -> bool {
+    address >= 0xffff_ff80_0000_0000 && address < 0xffff_ffff_ffff_f000 && address & 7 == 0
 }
 
 fn process_cr3(
@@ -289,6 +553,13 @@ fn type_fields<'a>(isf: &'a Value, name: &str) -> Result<&'a Value> {
     isf.pointer(&format!("/user_types/{name}/fields"))
         .with_context(|| format!("ISF does not describe {name} fields"))
 }
+fn type_size(isf: &Value, name: &str) -> Result<usize> {
+    isf.pointer(&format!("/user_types/{name}/size"))
+        .and_then(Value::as_u64)
+        .and_then(|size| usize::try_from(size).ok())
+        .filter(|size| *size > 0 && *size <= 16 * 1024)
+        .with_context(|| format!("ISF does not define a valid size for {name}"))
+}
 fn field_offset(fields: &Value, name: &str) -> Result<u64> {
     fields
         .pointer(&format!("/{name}/offset"))
@@ -308,6 +579,14 @@ fn hex(bytes: &[u8]) -> String {
         .map(|byte| format!("{byte:02x}"))
         .collect::<Vec<_>>()
         .join(" ")
+}
+fn read_u64(bytes: &[u8], offset: usize) -> Result<u64> {
+    Ok(u64::from_le_bytes(
+        bytes
+            .get(offset..offset + 8)
+            .context("truncated ISF-described macOS structure")?
+            .try_into()?,
+    ))
 }
 fn blocked_result(
     regions: crate::macos_memory_regions::MacosMemoryRegionsResult,

@@ -14,6 +14,7 @@ const MAX_REGIONS_PER_PROCESS: usize = 100_000;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct MacosMemoryRegion {
+    pub entry_address: u64,
     pub start: u64,
     pub end: u64,
     pub size: u64,
@@ -44,6 +45,7 @@ pub struct MacosMemoryRegionsResult {
     pub kernel_banner: Option<String>,
     pub symbol_source: Option<String>,
     pub kernel_page_table_root: Option<u64>,
+    pub kaslr_slide: Option<u64>,
     pub processes: Vec<MacosProcessMemoryRegions>,
     pub process_count: usize,
     pub region_count: usize,
@@ -172,6 +174,7 @@ pub fn scan_macos_memory_regions(
         kernel_banner: process_scan.kernel_banner,
         symbol_source: Some(symbol_source),
         kernel_page_table_root: process_scan.kernel_page_table_root,
+        kaslr_slide: process_scan.kaslr_slide,
         process_count: processes.len(),
         region_count,
         partial_count,
@@ -321,6 +324,7 @@ fn recover_process_regions(
         let protection = extract_bits(flags, protection_bits);
         let max_protection = extract_bits(max_flags, max_protection_bits);
         regions.push(MacosMemoryRegion {
+            entry_address: entry,
             start,
             end,
             size: end - start,
@@ -397,6 +401,7 @@ fn empty_result(
         kernel_banner,
         symbol_source: None,
         kernel_page_table_root: None,
+        kaslr_slide: None,
         processes: Vec::new(),
         process_count: 0,
         region_count: 0,
