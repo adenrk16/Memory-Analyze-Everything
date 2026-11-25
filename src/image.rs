@@ -49,7 +49,9 @@ pub struct WindowsCrashDumpInfo {
     pub debugger_data_block: u64,
     pub comment: String,
     pub system_uptime_100ns: u64,
+    pub system_uptime: String,
     pub system_time_filetime: u64,
+    pub system_time_utc: Option<String>,
     pub physical_pages: u64,
     pub physical_runs: u32,
     pub bitmap_header_size: Option<u64>,
@@ -312,7 +314,9 @@ impl MemoryImage {
             debugger_data_block,
             comment,
             system_uptime_100ns: read_u64_le(&self.map, uptime_offset).ok()?,
+            system_uptime: format_uptime(read_u64_le(&self.map, uptime_offset).ok()?),
             system_time_filetime: read_u64_le(&self.map, system_time_offset).ok()?,
+            system_time_utc: filetime_to_iso8601(read_u64_le(&self.map, system_time_offset).ok()?),
             physical_pages,
             physical_runs,
             bitmap_header_size,
@@ -983,6 +987,57 @@ fn read_u32_le(bytes: &[u8], offset: usize) -> Result<u32> {
     Ok(u32::from_le_bytes(raw.try_into().unwrap()))
 }
 
+fn format_uptime(ticks_100ns: u64) -> String {
+    let total_microseconds = ticks_100ns / 10;
+    let total_seconds = total_microseconds / 1_000_000;
+    let days = total_seconds / 86_400;
+    let hours = (total_seconds % 86_400) / 3_600;
+    let minutes = (total_seconds % 3_600) / 60;
+    let seconds = total_seconds % 60;
+    let micros = total_microseconds % 1_000_000;
+    if days > 0 {
+        format!("{days}d {hours:02}:{minutes:02}:{seconds:02}.{micros:06}")
+    } else {
+        format!("{hours:02}:{minutes:02}:{seconds:02}.{micros:06}")
+    }
+}
+
+fn filetime_to_iso8601(filetime: u64) -> Option<String> {
+    const UNIX_EPOCH_FILETIME: u64 = 116_444_736_000_000_000;
+    const TICKS_PER_SECOND: u64 = 10_000_000;
+    let unix_ticks = i128::from(filetime) - i128::from(UNIX_EPOCH_FILETIME);
+    let unix_seconds = i64::try_from(unix_ticks.div_euclid(i128::from(TICKS_PER_SECOND))).ok()?;
+    let subsecond_ticks = unix_ticks.rem_euclid(i128::from(TICKS_PER_SECOND));
+    let days = unix_seconds.div_euclid(86_400);
+    let day_seconds = unix_seconds.rem_euclid(86_400);
+
+    // Gregorian civil date from days since 1970-01-01.
+    let shifted_days = days.checked_add(719_468)?;
+    let era = if shifted_days >= 0 {
+        shifted_days / 146_097
+    } else {
+        (shifted_days - 146_096) / 146_097
+    };
+    let day_of_era = shifted_days - era * 146_097;
+    let year_of_era =
+        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let mut year = year_of_era + era * 400;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let month_prime = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * month_prime + 2) / 5 + 1;
+    let month = month_prime + if month_prime < 10 { 3 } else { -9 };
+    year += i64::from(month <= 2);
+    if !(0..=9999).contains(&year) {
+        return None;
+    }
+    let hour = day_seconds / 3_600;
+    let minute = (day_seconds % 3_600) / 60;
+    let second = day_seconds % 60;
+    Some(format!(
+        "{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{subsecond_ticks:07}Z"
+    ))
+}
+
 fn read_uint_le(bytes: &[u8], offset: usize, width: usize) -> Result<u64> {
     match width {
         4 => Ok(u64::from(read_u32_le(bytes, offset)?)),
@@ -1326,7 +1381,9 @@ mod tests {
                 debugger_data_block: 0x8040_0000,
                 comment: String::new(),
                 system_uptime_100ns: 0,
+                system_uptime: "00:00:00.000000".into(),
                 system_time_filetime: 0,
+                system_time_utc: Some("1601-01-01T00:00:00.0000000Z".into()),
                 physical_pages: 3,
                 physical_runs: 2,
                 bitmap_header_size: None,
@@ -1388,7 +1445,9 @@ mod tests {
                 debugger_data_block: 0xffff_e009_25d8_8080,
                 comment: String::new(),
                 system_uptime_100ns: 0,
+                system_uptime: "00:00:00.000000".into(),
                 system_time_filetime: 0,
+                system_time_utc: Some("1601-01-01T00:00:00.0000000Z".into()),
                 physical_pages: 2,
                 physical_runs: 1,
                 bitmap_header_size: None,

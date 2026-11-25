@@ -2760,7 +2760,11 @@ fn main() -> Result<()> {
                         dump.physical_pages, dump.physical_runs
                     );
                     println!("Uptime:      {} x 100 ns", dump.system_uptime_100ns);
+                    println!("             {}", dump.system_uptime);
                     println!("System time: FILETIME {}", dump.system_time_filetime);
+                    if let Some(system_time) = dump.system_time_utc {
+                        println!("             {system_time}");
+                    }
                     println!("Comment:     {}", dump.comment);
                     if let (Some(header), Some(bitmap), Some(pages)) =
                         (dump.bitmap_header_size, dump.bitmap_size, dump.bitmap_pages)

@@ -193,7 +193,7 @@ The `windows-psxview` command and `mae_windows_psxview` tool produce a two-view 
 
 `mae configwriter IMAGE --output-directory DIR` writes `config.json` with the image format, size, primary layer, and MAE build identity. Add `--extra` to write `config.extra` with mapped memory regions, detection evidence, and the registered extractor inventory. Existing output files are never overwritten. This describes MAE's active image configuration; it does not recreate Volatility's automagic context configuration.
 
-`mae inspect IMAGE` reports Windows full and bitmap crash-dump header details, including bugcheck parameters, processor count, key kernel pointers, physical runs, raw FILETIME/uptime values, comment, and bitmap summary fields when available. Kernel and small crash dumps are not supported.
+`mae inspect IMAGE` reports Windows full and bitmap crash-dump header details, including bugcheck parameters, processor count, key kernel pointers, physical runs, raw and formatted uptime/time, comment, and bitmap summary fields when available. Kernel and small crash dumps are not supported.
 
 `windows-suspended-threads` identifies recovered AMD64 PDB-backed ETHREAD records with a nonzero nested KTHREAD suspend count and a state other than Terminated. It includes start addresses but does not resolve them to module paths or symbols, so Volatility's module attribution and WorkFoldersShell false-positive filter remain pending. A suspended thread is a review lead, not a malware verdict.
 

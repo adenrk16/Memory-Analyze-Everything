@@ -30,7 +30,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.bigpools.BigPools` | Partial (AMD64 PDB-backed `PoolBigPageTable`; one-million-entry/64 MiB bounds, x86 layouts and image comparison pending) | `windows-big-pools` |
 | `windows.callbacks.Callbacks` | Partial (PDB-backed image/thread/process notifications, bugcheck and registry callbacks, plus bounded IoFs/IoSh/Cbrb/DbCb/Pnp pool scans; pool rows may be stale/freed, x86 and image comparison pending) | `windows-callbacks` |
 | `windows.cmdline.CmdLine` | Partial | `windows-command-lines` |
-| `windows.crashinfo.Crashinfo` | Partial (full/bitmap dump header signature, versions, bugcheck, processor count, key kernel pointers, physical runs, uptime/time, comment, and bitmap summary; kernel/small dumps and image comparison pending) | `inspect` |
+| `windows.crashinfo.Crashinfo` | Partial (full/bitmap dump header signature, versions, bugcheck, processor count, key kernel pointers, physical runs, formatted uptime/UTC time, comment, and bitmap summary; kernel/small dumps and image comparison pending) | `inspect` |
 | `windows.deskscan.DeskScan` | Missing | `—` |
 | `windows.desktops.Desktops` | Missing | `—` |
 | `windows.devicetree.DeviceTree` | Partial (AMD64 PDB-backed Driver/DEVICE_OBJECT pool candidates and validated device/attachment chains on builds 19041/26100; broader builds and image comparison pending) | `windows-device-tree` |
