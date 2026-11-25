@@ -116,6 +116,7 @@ pub mod windows_handles;
 pub mod windows_hashdump;
 pub mod windows_hollow_processes;
 pub mod windows_iat;
+pub mod windows_idt_gdt;
 pub mod windows_iehistory;
 pub mod windows_joblinks;
 pub mod windows_kdbgscan;
@@ -344,6 +345,9 @@ pub use windows_handles::{
 };
 pub use windows_hashdump::{WindowsHashdumpEntry, WindowsHashdumpResult, scan_windows_hashdump};
 pub use windows_iat::{WindowsIatEntry, WindowsIatProcess, WindowsIatResult, scan_windows_iat};
+pub use windows_idt_gdt::{
+    WindowsGdtEntry, WindowsIdtEntry, WindowsIdtGdtResult, scan_windows_idt_gdt,
+};
 pub use windows_iehistory::{
     WindowsIeHistoryRecord, WindowsIeHistoryResult, extract_windows_iehistory,
     extract_windows_iehistory_with_options, scan_windows_iehistory,

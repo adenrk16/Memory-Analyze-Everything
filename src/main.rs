@@ -121,6 +121,7 @@ use mae::windows_handles::scan_windows_handles;
 use mae::windows_hashdump::scan_windows_hashdump;
 use mae::windows_hollow_processes::scan_windows_hollow_processes;
 use mae::windows_iat::scan_windows_iat;
+use mae::windows_idt_gdt::scan_windows_idt_gdt;
 use mae::windows_iehistory::scan_windows_iehistory_with_options;
 use mae::windows_joblinks::scan_windows_joblinks;
 use mae::windows_kdbgscan::scan_windows_kdbgscan;
@@ -1331,6 +1332,12 @@ enum Command {
         image: PathBuf,
         #[arg(long, default_value_t = 1000)]
         max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Display XP x86 interrupt and global descriptor tables.
+    WindowsIdtGdt {
+        image: PathBuf,
         #[arg(long)]
         json: bool,
     },
@@ -7024,6 +7031,57 @@ fn main() -> Result<()> {
                     }
                     if let Some(diagnostic) = &candidate.diagnostic {
                         println!("  Diagnostic: {diagnostic}");
+                    }
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsIdtGdt { image, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_idt_gdt(&image)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                if let Some(cpu) = report.cpu_number {
+                    println!("CPU: {cpu}");
+                }
+                if let Some(base) = report.idt_base {
+                    println!("IDT: 0x{base:08x} ({} entries)", report.idt_entries.len());
+                    for entry in &report.idt_entries {
+                        println!(
+                            "  {:03x} selector=0x{:04x} handler=0x{:08x} type={} DPL={} present={} module={}",
+                            entry.index,
+                            entry.selector,
+                            entry.handler_address,
+                            entry.gate_type,
+                            entry.dpl,
+                            entry.present,
+                            entry.module_name.as_deref().unwrap_or("unknown")
+                        );
+                    }
+                }
+                if let Some(base) = report.gdt_base {
+                    println!("GDT: 0x{base:08x} ({} entries)", report.gdt_entries.len());
+                    for entry in &report.gdt_entries {
+                        println!(
+                            "  selector=0x{:04x} base=0x{:08x} limit=0x{:08x} type={} DPL={} granularity={} present={}",
+                            entry.selector,
+                            entry.base,
+                            entry.limit,
+                            entry.descriptor_type,
+                            entry.dpl,
+                            entry.granularity,
+                            entry.present
+                        );
                     }
                 }
                 for diagnostic in &report.diagnostics {

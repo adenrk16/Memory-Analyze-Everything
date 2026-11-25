@@ -678,6 +678,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Reuses the bounded physical KDBG owner-tag scan and checks candidates against PID 4 virtual mappings. XP x86 structures, Windows 8+ encoded KdCopyDataBlock signatures, profile suggestions, and image comparison are pending; a physically plausible candidate does not establish active kernel state.",
         },
         ExtractorDescriptor {
+            id: "windows_idt_gdt",
+            description: "Decode the XP x86 Interrupt Descriptor Table and Global Descriptor Table.",
+            state: ExtractorState::Implemented,
+            limitations: "Reads the XP SP3 fixed KPCR IDT/GDT pointers and decodes CPU 0's 256 IDT and 128 GDT entries. IDT owner attribution uses linked kernel modules but omits PE section attribution; Windows 7 x86, other x86 builds, AMD64, additional CPUs, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_kernel_module_dump",
             description: "Export a loaded AMD64 Windows kernel module's virtual image with a missing-page manifest.",
             state: ExtractorState::Implemented,

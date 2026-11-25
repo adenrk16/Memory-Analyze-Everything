@@ -122,6 +122,7 @@ use crate::windows_handles::scan_windows_handles;
 use crate::windows_hashdump::scan_windows_hashdump;
 use crate::windows_hollow_processes::scan_windows_hollow_processes;
 use crate::windows_iat::scan_windows_iat;
+use crate::windows_idt_gdt::scan_windows_idt_gdt;
 use crate::windows_iehistory::scan_windows_iehistory_with_options;
 use crate::windows_joblinks::scan_windows_joblinks;
 use crate::windows_kdbgscan::scan_windows_kdbgscan;
@@ -456,6 +457,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_kdbgscan",
             "Scan for plausible AMD64 KDBG structures and validate candidate physical bytes through PID 4 page tables. Reports physical/file offsets, mapped virtual aliases, kernel base, PsLoadedModuleList, validation status, bounds, and limitations. XP x86 and Windows 8+ encoded KdCopyDataBlock scanning are not implemented.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":4096,"default":1000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_idt_gdt",
+            "Decode the XP SP3 x86 CPU 0 IDT and GDT through the System page tables. Returns all 256 interrupt gates and 128 GDT descriptors, including handler addresses, selectors, descriptor types, privilege levels, limits, flags, and best-effort linked-module attribution. Other Windows builds and x64 are not supported.",
+            json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_dump_windows_kernel_module",
@@ -1697,6 +1703,11 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 4096) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_kdbgscan(&image, max_results)?)?
+        }
+        "mae_windows_idt_gdt" => {
+            let path = required_str(&args, "path")?;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_idt_gdt(&image)?)?
         }
         "mae_dump_windows_kernel_module" => {
             let path = required_str(&args, "path")?;

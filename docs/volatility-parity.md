@@ -282,8 +282,8 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `malware/cmdhistory.Consoles` | Partial | `windows-consoles` |
 | `malware/devicetree.DeviceTree` | Partial (AMD64 PDB-backed Driver/DEVICE_OBJECT pool candidates and validated device/attachment chains on builds 19041/26100; broader builds and image comparison pending) | `windows-device-tree` |
 | `malware/devicetree.DriverIrp` | Partial (decodes 28 major-function dispatch addresses from supported Driver-object pool candidates with optional module/PDB attribution; image comparison pending) | `windows-driver-irp` |
-| `malware/idt.GDT` | Missing | `—` |
-| `malware/idt.IDT` | Missing | `—` |
+| `malware/idt.GDT` | Partial (decodes CPU 0's 128 XP SP3 x86 GDT entries from the validated KPCR pointer; other x86 builds, additional processors, and image comparison pending) | `windows-idt-gdt` |
+| `malware/idt.IDT` | Partial (decodes CPU 0's 256 XP SP3 x86 IDT gates and attributes handlers to linked modules when possible; other x86 builds, additional processors, PE section attribution, and image comparison pending) | `windows-idt-gdt` |
 | `malware/impscan.ImpScan` | Missing | `—` |
 | `malware/malfind.LdrModules` | Missing | `—` |
 | `malware/malfind.Malfind` | Partial | `windows-malfind` |
