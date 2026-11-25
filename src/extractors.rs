@@ -222,6 +222,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Scans writable private process mappings for SQLite 3 headers and bounded :ABPerson records using exact-banner x86_64 ISFs and validated user page tables. Backing paths are not exposed by the current VM-map reader, so private copy-on-write mappings cannot be fully excluded; SQLite page parsing and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "macos_notes",
+            description: "Export HTML note records from macOS Notes process memory.",
+            state: ExtractorState::Implemented,
+            limitations: "Scans writable private mappings of Notes-named processes for bounded <html>...</html> records using exact-banner x86_64 ISFs and validated user page tables. Requires an output directory and creates files without overwriting. Backing paths are not exposed, so private copy-on-write mappings cannot be excluded; other layouts and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_lsmod",
             description: "Walk the profile-described macOS kmod_info list and report kernel modules.",
             state: ExtractorState::Implemented,

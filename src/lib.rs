@@ -111,6 +111,7 @@ pub mod macos_memory_regions;
 pub mod macos_moddump;
 pub mod macos_mounts;
 pub mod macos_network;
+pub mod macos_notes;
 pub mod macos_orphan_threads;
 pub mod macos_pgrp_hash;
 pub mod macos_pid_hash;

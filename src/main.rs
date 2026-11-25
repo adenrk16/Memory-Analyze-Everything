@@ -115,6 +115,7 @@ use mae::macos_memory_regions::scan_macos_memory_regions;
 use mae::macos_moddump::dump_macos_modules;
 use mae::macos_mounts::scan_macos_mounts;
 use mae::macos_network::scan_macos_network;
+use mae::macos_notes::dump_macos_notes;
 use mae::macos_orphan_threads::scan_macos_orphan_threads;
 use mae::macos_pgrp_hash::scan_macos_pgrp_hash;
 use mae::macos_pid_hash::scan_macos_pid_hash;
@@ -921,6 +922,19 @@ enum Command {
         image: PathBuf,
         #[arg(long)]
         pid: Option<i32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Export bounded HTML notes from writable private Notes process mappings.
+    #[command(aliases = ["mac-notesapp", "mac_notesapp"])]
+    MacosNotes {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<i32>,
+        #[arg(long = "output-dir")]
+        output_directory: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -5477,6 +5491,46 @@ fn main() -> Result<()> {
                             "PID {} {} [{}]: {}",
                             process.pid, process.process_name, process.status, diagnostic
                         );
+                    }
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosNotes {
+            image,
+            pid,
+            output_directory,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = dump_macos_notes(&image, pid, &output_directory, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!(
+                    "Status: {}; Notes processes: {}; extracted files: {}",
+                    report.status,
+                    report.notes_processes,
+                    report.dumps.len()
+                );
+                for dump in &report.dumps {
+                    println!(
+                        "PID {} {} 0x{:x} {} bytes {} {}",
+                        dump.pid,
+                        dump.process_name,
+                        dump.virtual_address,
+                        dump.bytes_written,
+                        dump.status,
+                        dump.output_path.display()
+                    );
+                    if let Some(diagnostic) = &dump.diagnostic {
+                        println!("  Diagnostic: {diagnostic}");
                     }
                 }
                 for diagnostic in &report.diagnostics {

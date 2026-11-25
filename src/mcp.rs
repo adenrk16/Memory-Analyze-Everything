@@ -118,6 +118,7 @@ use crate::macos_memory_regions::scan_macos_memory_regions;
 use crate::macos_moddump::dump_macos_modules;
 use crate::macos_mounts::scan_macos_mounts;
 use crate::macos_network::scan_macos_network;
+use crate::macos_notes::dump_macos_notes;
 use crate::macos_orphan_threads::scan_macos_orphan_threads;
 use crate::macos_pgrp_hash::scan_macos_pgrp_hash;
 use crate::macos_pid_hash::scan_macos_pid_hash;
@@ -1428,6 +1429,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_contacts",
             "Recover :ABPerson contact records from writable private macOS process mappings whose first bytes identify SQLite 3. Uses exact-banner x86_64 ISFs and profile-derived process page tables. Returns PID, process name, user virtual address, contact text, per-process coverage, unreadable-page counts, and bounds. Backing paths are unavailable, so private copy-on-write mappings cannot be fully excluded; SQLite pages are not parsed.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a macOS memory image"},"pid":{"type":"integer","minimum":0,"description":"Optional active process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_notes",
+            "Find bounded <html>...</html> records in writable private mappings of active macOS processes whose names contain Notes. Uses exact-banner x86_64 ISFs, profile-derived task page tables, and explicit process/image byte bounds. Writes each note to a new file under output_directory and refuses to overwrite existing files. Returns output paths, SHA-256 hashes, virtual addresses, coverage, unreadable-page counts, and diagnostics; backing file paths are not available and private copy-on-write mappings cannot be fully excluded.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a macOS memory image"},"output_directory":{"type":"string","description":"Directory for create-only HTML note files"},"pid":{"type":"integer","minimum":0,"description":"Optional Notes process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":10000}},"required":["path","output_directory"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_process_environment",
@@ -4444,6 +4450,29 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_contacts(&image, pid, max_results, None)?)?
         }
+        "mae_macos_notes" => {
+            let path = required_str(&args, "path")?;
+            let output_directory = Path::new(required_str(&args, "output_directory")?);
+            let pid = match args.get("pid").and_then(Value::as_i64) {
+                Some(pid) => {
+                    Some(i32::try_from(pid).context("pid must fit in a signed 32-bit integer")?)
+                }
+                None => None,
+            };
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 10_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(dump_macos_notes(
+                &image,
+                pid,
+                &output_directory,
+                max_results,
+                None,
+            )?)?
+        }
         "mae_macos_process_environment" | "mae_macos_bash_env" => {
             let path = required_str(&args, "path")?;
             let pid = match args.get("pid").and_then(Value::as_i64) {
@@ -5650,7 +5679,8 @@ mod tests {
         assert!(names.contains(&"mae_atomscan"));
         assert!(names.contains(&"mae_atoms"));
         assert!(names.contains(&"mae_macos_contacts"));
-        assert_eq!(names.len(), 79);
+        assert!(names.contains(&"mae_macos_notes"));
+        assert_eq!(names.len(), 80);
         assert!(names.contains(&"mae_windows_memory_regions"));
         assert!(names.contains(&"mae_windows_malfind"));
         assert!(names.contains(&"mae_windows_network"));
