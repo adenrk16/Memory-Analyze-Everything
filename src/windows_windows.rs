@@ -19,6 +19,8 @@ const OBJECT_HEADER_INFO_MASK: u64 = 0x1a;
 #[derive(Clone, Debug, Serialize)]
 pub struct WindowsWindow {
     pub virtual_address: u64,
+    pub parent_window_virtual_address: Option<u64>,
+    pub tree_depth: usize,
     pub file_offset: Option<u64>,
     pub session_id: u32,
     pub window_station: String,
@@ -53,6 +55,15 @@ pub fn scan_windows_windows(
 ) -> Result<WindowsWindowsResult> {
     let processes = scan_windows_processes(image, MAX_WINDOWS)?;
     extract_windows_windows(image, &processes, max_results)
+}
+
+pub fn scan_windows_wintree(
+    image: &MemoryImage,
+    max_results: usize,
+) -> Result<WindowsWindowsResult> {
+    let mut report = scan_windows_windows(image, max_results)?;
+    report.extractor = "windows-wintree";
+    Ok(report)
 }
 
 pub fn extract_windows_windows(
@@ -245,9 +256,9 @@ pub fn extract_windows_windows(
                         .flatten()
                 });
                 if let Some(top_window) = top_window.filter(|address| *address != 0) {
-                    let mut pending = VecDeque::from([top_window]);
+                    let mut pending = VecDeque::from([(top_window, None, 0usize)]);
                     let mut seen_windows = HashSet::new();
-                    while let Some(window) = pending.pop_front() {
+                    while let Some((window, parent_window, tree_depth)) = pending.pop_front() {
                         if rows.len() >= max_results {
                             truncated = true;
                             break;
@@ -304,10 +315,15 @@ pub fn extract_windows_windows(
                             );
                             window_tree_complete = false;
                         }
-                        for pointer in [next, child].into_iter().flatten() {
-                            if pointer != 0 {
-                                pending.push_back(pointer);
-                            }
+                        if let Some(pointer) = next.filter(|pointer| *pointer != 0) {
+                            pending.push_back((pointer, parent_window, tree_depth));
+                        }
+                        if let Some(pointer) = child.filter(|pointer| *pointer != 0) {
+                            pending.push_back((
+                                pointer,
+                                Some(window),
+                                tree_depth.saturating_add(1),
+                            ));
                         }
                         let thread_info = read_u64_at(
                             image,
@@ -364,6 +380,8 @@ pub fn extract_windows_windows(
                         .filter(|value| *value == 0 || *value > 0x1000);
                         rows.push(WindowsWindow {
                             virtual_address: window,
+                            parent_window_virtual_address: parent_window,
+                            tree_depth,
                             file_offset: physical
                                 .and_then(|address| image.physical_to_file_offset(address)),
                             session_id: station.session_id,

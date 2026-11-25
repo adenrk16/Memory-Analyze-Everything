@@ -238,7 +238,7 @@ use crate::windows_vad_yara_scan::scan_windows_vad_yara;
 use crate::windows_verinfo::scan_windows_verinfo;
 use crate::windows_virtmap::scan_windows_virtmap;
 use crate::windows_win10cookie::scan_windows_ob_header_cookie;
-use crate::windows_windows::scan_windows_windows;
+use crate::windows_windows::{scan_windows_windows, scan_windows_wintree};
 use crate::windows_windowstations::{
     scan_windows_deskscan, scan_windows_desktops, scan_windows_windowstations,
 };
@@ -807,6 +807,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_windows_windows",
             "Enumerate Windows 7 SP1 x64 GUI windows by station and desktop using identity-matched win32k layouts. Reports bounded title, window procedure, source address, and the recovered owning process for windows found through the desktop window tree. Uses PID 4 mappings, so other sessions remain outside this partial view.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_wintree",
+            "Return the Windows 7 SP1 x64 GUI window walk with parent window addresses and tree depths, alongside titles and recovered process attribution. Uses the same identity-matched win32k layouts and PID 4 mapping limits as mae_windows_windows; other sessions remain outside this partial view.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -2830,6 +2835,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_windows(&image, max_results)?)?
+        }
+        "mae_windows_wintree" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_wintree(&image, max_results)?)?
         }
         "mae_sockscan" => {
             let path = required_str(&args, "path")?;

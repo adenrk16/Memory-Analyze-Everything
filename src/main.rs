@@ -235,7 +235,7 @@ use mae::windows_vad_yara_scan::scan_windows_vad_yara;
 use mae::windows_verinfo::scan_windows_verinfo;
 use mae::windows_virtmap::scan_windows_virtmap;
 use mae::windows_win10cookie::scan_windows_ob_header_cookie;
-use mae::windows_windows::scan_windows_windows;
+use mae::windows_windows::{scan_windows_windows, scan_windows_wintree};
 use mae::windows_windowstations::{
     scan_windows_deskscan, scan_windows_desktops, scan_windows_windowstations,
 };
@@ -2378,6 +2378,15 @@ enum Command {
     /// Enumerate Windows 7 x64 GUI windows and their owning processes.
     #[command(name = "windows-windows")]
     WindowsWindows {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Print Windows GUI windows with parent/child indentation.
+    #[command(name = "windows-wintree", alias = "wintree")]
+    WindowsWinTree {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -11855,6 +11864,32 @@ fn main() -> Result<()> {
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsWinTree {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_wintree(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                for row in &report.rows {
+                    println!(
+                        "{}{} [{}:{}] 0x{:016x}",
+                        ".".repeat(row.tree_depth.min(64)),
+                        row.title.as_deref().unwrap_or("<untitled>"),
+                        row.process_name,
+                        row.pid,
+                        row.virtual_address
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
             }
         }

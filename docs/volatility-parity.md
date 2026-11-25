@@ -262,8 +262,8 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `gui/screenshot.Screenshot` | Missing | `—` |
 | `gui/sessions.Sessions` | Missing | `—` |
 | `gui/userhandles.UserHandles` | Missing | `—` |
-| `gui/windows.WinTree` | Missing | `—` |
-| `gui/windows.Windows` | Missing | `—` |
+| `gui/windows.WinTree` | Partial (Windows 7 SP1 x64 parent/child window hierarchy from the bounded `spwndNext`/`spwndChild` walk; other sessions and image comparison pending) | `windows-wintree` |
+| `gui/windows.Windows` | Partial (Windows 7 SP1 x64 station/desktop window enumeration, bounded titles, procedures, and recovered process owners; other sessions and image comparison pending) | `windows-windows` |
 | `gui/windowstations.WndScan` | Partial (named `Wind` window-station pool candidates on Windows 7 SP1 x64; desktop objects and other sessions pending) | `windows-windowstations` |
 | `handles.Handles` | Partial | `windows-handles` |
 | `hibinfo.HibInfo` | Partial (recognizes hibr/wake and parses PO_MEMORY_IMAGE header metadata, checks the first Xpress marker; hibernation decompression, CR registers, PEB/Windows version, and image comparison pending) | `hibinfo` |
