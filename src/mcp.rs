@@ -94,6 +94,7 @@ use crate::windows_memory_regions::scan_windows_memory_regions;
 use crate::windows_modules::scan_windows_modules;
 use crate::windows_mutants::scan_windows_mutants;
 use crate::windows_network::scan_windows_network;
+use crate::windows_peb_masquerade::scan_windows_peb_masquerade;
 use crate::windows_pedump::scan_windows_pe_dump;
 use crate::windows_privileges::scan_windows_privileges;
 use crate::windows_processes::{scan_windows_processes, scan_windows_processes_with_pdb};
@@ -325,6 +326,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_pedump",
             "Reconstruct an in-memory PE at a supplied user-mode base in the selected Windows process or processes. Supply a new output directory; missing 4 KiB pages are zero-filled and listed in per-file manifests, and output section headers are adjusted to memory-layout addresses like Volatility PEDump. Supports AMD64 page tables; x86 and kernel-module mode are pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"base":{"type":"string","description":"Decimal or 0x-prefixed hexadecimal user-mode PE base"},"pid":{"type":"integer","minimum":0,"description":"Optional PID filter; omit to inspect all recovered active processes"},"output_directory":{"type":"string","description":"Directory for new dump and manifest files"},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":1000}},"required":["path","base","output_directory"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_peb_masquerade",
+            "Compare the EPROCESS short name, SeAuditProcessCreationInfo image path when available, and PEB ImagePathName/CommandLine. Reports the source strings and flags PEB UNICODE_STRING length or MaximumLength mismatches. Supports PDB-derived AMD64, Windows 7 SP1 x64, and XP SP2/SP3 x86 layouts; discrepancies are indicators and not proof of masquerading.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional PID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_driver_objects",
@@ -1195,6 +1201,17 @@ fn call_tool(params: &Value) -> Result<Value> {
                 output_directory,
                 max_results,
             )?)?
+        }
+        "mae_windows_peb_masquerade" => {
+            let path = required_str(&args, "path")?;
+            let pid = args.get("pid").and_then(Value::as_u64);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_peb_masquerade(&image, pid, max_results)?)?
         }
         "mae_windows_driver_objects" => {
             let path = required_str(&args, "path")?;

@@ -93,6 +93,7 @@ use mae::windows_memory_regions::scan_windows_memory_regions;
 use mae::windows_modules::scan_windows_modules;
 use mae::windows_mutants::scan_windows_mutants;
 use mae::windows_network::scan_windows_network;
+use mae::windows_peb_masquerade::scan_windows_peb_masquerade;
 use mae::windows_pedump::scan_windows_pe_dump;
 use mae::windows_privileges::scan_windows_privileges;
 use mae::windows_processes::{scan_windows_processes, scan_windows_processes_with_pdb};
@@ -906,6 +907,16 @@ enum Command {
         #[arg(long)]
         output_directory: PathBuf,
         #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Compare EPROCESS, audit, and PEB image-name and path evidence.
+    WindowsPebMasquerade {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
+        #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -4777,6 +4788,40 @@ fn main() -> Result<()> {
                         dump.missing_page_count
                     );
                     println!("Manifest: {}", dump.manifest_file.display());
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsPebMasquerade {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_peb_masquerade(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                for row in &report.rows {
+                    println!(
+                        "PID {} {} | EPROCESS audit {:?} | PEB path {:?} | ImagePath spoofed {:?} | command line spoofed {:?}",
+                        row.pid,
+                        row.process_image_name,
+                        row.eprocess_audit_image_path,
+                        row.peb_image_path,
+                        row.peb_image_path_spoofed,
+                        row.peb_command_line_spoofed
+                    );
+                    for diagnostic in &row.diagnostics {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
                 }
                 for diagnostic in &report.diagnostics {
                     println!("Diagnostic: {diagnostic}");

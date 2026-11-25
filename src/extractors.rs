@@ -546,6 +546,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Traverses bounded SOFTWARE TaskCache\\Tree and TaskCache\\Tasks keys and links recovered GUIDs. Decodes executable, COM-handler, email, and message-box actions, common trigger types, and DynamicInfo timestamps; unusual payload variants remain raw with diagnostics. Task XML/runtime cross-checks, full schema parity, and image comparison are pending.",
         },
         ExtractorDescriptor {
+            id: "windows_peb_masquerade",
+            description: "Compare Windows process names and image paths across EPROCESS, audit, and PEB sources.",
+            state: ExtractorState::Implemented,
+            limitations: "PDB-derived AMD64, Windows 7 SP1 x64, and XP SP2/SP3 x86 PEB layouts are supported. SeAuditProcessCreationInfo needs matching PDB type layouts. PEB Length/MaximumLength mismatches are evidence of inconsistency, not proof of masquerading; image comparison is pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_pedump",
             description: "Reconstruct an in-memory PE image at a requested process virtual base.",
             state: ExtractorState::Implemented,

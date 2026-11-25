@@ -54,7 +54,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.malware.hollowprocesses.HollowProcesses` | Missing | `—` |
 | `windows.malware.ldrmodules.LdrModules` | Partial | `windows-modules` |
 | `windows.malware.malfind.Malfind` | Partial | `windows-malfind` |
-| `windows.malware.pebmasquerade.PebMasquerade` | Missing | `—` |
+| `windows.malware.pebmasquerade.PebMasquerade` | Partial (EPROCESS short name, SeAudit image path when PDB types resolve, PEB image path/command line, and spoofed UNICODE_STRING length checks; image comparison pending) | `windows-peb-masquerade` |
 | `windows.malware.processghosting.ProcessGhosting` | Missing | `—` |
 | `windows.malware.svcdiff.SvcDiff` | Partial (in-memory SCM versus active SYSTEM service registry; differs from Volatility's pool-scan versus active-list comparison) | `windows-svc-diff` |
 | `windows.mbrscan.MBRScan` | Partial (signature/boot-code validation, partition fields and hashes; no disassembly or boot-code dump, image comparison pending) | `windows-mbr-scan` |

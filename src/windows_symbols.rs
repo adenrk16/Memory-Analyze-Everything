@@ -168,6 +168,7 @@ pub struct WindowsPdbPebLayout {
     pub peb_size: u64,
     pub process_parameters: Option<u64>,
     pub process_parameters_size: u64,
+    pub image_path: Option<u64>,
     pub command_line: Option<u64>,
     pub environment: Option<u64>,
     pub environment_size: Option<u64>,
@@ -1046,11 +1047,13 @@ fn parse_peb_layout<'a, S: std::io::Read + std::io::Seek + std::fmt::Debug + 'a>
         return Ok(None);
     };
     let process_parameters = peb_fields.get("ProcessParameters").copied();
+    let image_path = parameter_fields.get("ImagePathName").copied();
     let command_line = parameter_fields.get("CommandLine").copied();
     let environment = parameter_fields.get("Environment").copied();
     let environment_size = parameter_fields.get("EnvironmentSize").copied();
     if !member_fits(peb_size, process_parameters, 8)
         || !member_fits(parameters_size, command_line, 16)
+        || image_path.is_some_and(|offset| !member_fits(parameters_size, Some(offset), 16))
         || environment.is_some_and(|offset| !member_fits(parameters_size, Some(offset), 8))
         || environment_size.is_some_and(|offset| !member_fits(parameters_size, Some(offset), 4))
     {
@@ -1110,6 +1113,7 @@ fn parse_peb_layout<'a, S: std::io::Read + std::io::Seek + std::fmt::Debug + 'a>
         peb_size,
         process_parameters,
         process_parameters_size: parameters_size,
+        image_path,
         command_line,
         environment,
         environment_size,
