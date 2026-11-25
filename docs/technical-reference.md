@@ -241,6 +241,8 @@ Linux library-list extraction reads ELF program headers at mapped VMA starts, lo
 
 `mae linux-plthook IMAGE [--pid PID]` and `mae_linux_plthook` inspect little-endian ELF32/ELF64 PLT jump-slot relocations and report GOT pointers outside the ELF itself, the main executable, or loaded transitive `DT_NEEDED` dependencies, matched by SONAME and file basename. This is a triage heuristic: IFUNCs, JIT mappings, missing pages, and legitimate trampolines can affect results. Other architectures, relocation types, and image comparison remain pending.
 
+`mae linux-api-hooks IMAGE [--pid PID]` and `mae_linux_apihooks` follow resolved PLT targets and inspect up to four x86/x86_64 instructions for direct JMP/CALL, MOV-immediate/JMP, or PUSH/RET redirects into another process mapping. This does not cover non-PLT imports or other instruction forms; reported redirects are leads for review.
+
 Linux ptrace extraction checks active tasks' profile-described `task_struct.ptrace`, `parent`, `ptraced`, and `ptrace_entry` fields. Use `mae linux-ptrace IMAGE`. It reports tracer and tracee TIDs, known flag names, and the raw flag word. It requires a complete active-task walk for full coverage and has not yet been compared against Volatility on an image.
 
 Linux PID-table extraction walks the XArray-backed IDR in the initial PID namespace, follows `pid.tasks[PIDTYPE_PID]` to each task, and reports PID/TID, parent PID, command name, and active-list membership. Use `mae linux-pid-hash-table IMAGE`. Legacy `pid_hash` and radix-tree IDR formats, nested PID namespaces, and image comparison with Volatility remain unsupported; incomplete tree or task reads are reported.

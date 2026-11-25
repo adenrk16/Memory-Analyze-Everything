@@ -44,8 +44,9 @@ use mae::linux_lime_info::scan_linux_lime_info;
 use mae::linux_list_raw::scan_linux_list_raw;
 use mae::linux_malfind::scan_linux_malfind;
 use mae::linux_memory_regions::{
-    dump_linux_memory_map, scan_linux_library_list, scan_linux_librarydump, scan_linux_memmap,
-    scan_linux_memory_regions, scan_linux_plthook, scan_linux_procdump, scan_linux_vma_regex,
+    dump_linux_memory_map, scan_linux_apihooks, scan_linux_library_list, scan_linux_librarydump,
+    scan_linux_memmap, scan_linux_memory_regions, scan_linux_plthook, scan_linux_procdump,
+    scan_linux_vma_regex,
 };
 use mae::linux_module_extract::{dump_linux_module_elf, export_linux_module_core};
 use mae::linux_modules::scan_linux_modules;
@@ -984,6 +985,16 @@ enum Command {
     },
     /// Inspect Linux ELF PLT relocations for GOT targets outside executable mappings.
     LinuxPltHook {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Detect Linux user-mode API entry redirects reached through PLT slots.
+    LinuxApiHooks {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u32>,
@@ -5229,6 +5240,47 @@ fn main() -> Result<()> {
                                 .map(|address| format!("0x{address:x}"))
                                 .unwrap_or_else(|| "unreadable".into()),
                             hook.status
+                        );
+                    }
+                    if let Some(diagnostic) = process.diagnostic {
+                        println!("PID {}: {diagnostic}", process.pid);
+                    }
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxApiHooks {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            let report = scan_linux_apihooks(&image, &tasks, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("PLT targets checked: {}", report.relocation_targets_checked);
+                println!("API hook leads: {}", report.hook_count);
+                for process in report.processes {
+                    for hook in process.api_hooks {
+                        println!(
+                            "PID {} {} {}!{} at 0x{:x}: {} -> 0x{:x} ({})",
+                            hook.pid,
+                            hook.comm,
+                            hook.hook_vma,
+                            hook.symbol,
+                            hook.hooked_address,
+                            hook.hook_type,
+                            hook.hook_address,
+                            hook.hook_library
                         );
                     }
                     if let Some(diagnostic) = process.diagnostic {

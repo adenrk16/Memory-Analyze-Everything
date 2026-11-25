@@ -390,6 +390,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Checks little-endian ELF32 R_386_JMP_SLOT and ELF64 R_X86_64_JUMP_SLOT relocations against the same ELF, main executable, and loaded transitive DT_NEEDED/SONAME dependency closure. Other architectures/relocations, unresolved dependency names, IFUNCs, JIT mappings, inaccessible pages, and image comparison remain limitations.",
         },
         ExtractorDescriptor {
+            id: "linux_apihooks",
+            description: "Inspect resolved Linux PLT targets for user-mode inline API redirects.",
+            state: ExtractorState::Implemented,
+            limitations: "Scans x86/x86_64 little-endian ELF PLT jump-slot targets for direct JMP/CALL, MOV-immediate/JMP, and PUSH/RET redirects into a different process mapping. Other symbol sources, instruction forms, architectures, incomplete mappings, and image comparison remain limitations; findings are review leads rather than proof of hooking.",
+        },
+        ExtractorDescriptor {
             id: "linux_ldrmodules",
             description: "Compare ELF mappings found in process VMAs with dynamic-loader link_map entries.",
             state: ExtractorState::Implemented,

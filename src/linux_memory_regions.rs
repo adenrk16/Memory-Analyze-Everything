@@ -1,4 +1,5 @@
 use anyhow::Result;
+use iced_x86::{Decoder, DecoderOptions, FlowControl, Instruction, Mnemonic, OpKind};
 use regex::bytes::Regex;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -34,6 +35,7 @@ const MALFIND_PREVIEW_BYTES: usize = 64;
 const MAX_DUMP_MAP_BYTES: usize = 256 * 1024 * 1024;
 const MAX_LIBRARY_DUMP_TOTAL_BYTES: u64 = 1024 * 1024 * 1024;
 const MAX_MEMMAP_ROWS: usize = 100_000;
+const MAX_API_HOOK_ATTEMPTS: usize = 500_000;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct LinuxMemoryMapDumpResult {
@@ -199,7 +201,41 @@ pub struct LinuxPltHookProcess {
     pub status: &'static str,
     pub relocations_checked: usize,
     pub hooks: Vec<LinuxPltHook>,
+    pub api_hooks: Vec<LinuxApiHook>,
+    pub api_hooks_truncated: bool,
+    pub api_hooks_incomplete: bool,
+    pub api_hook_diagnostic: Option<String>,
     pub diagnostic: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxApiHook {
+    pub pid: u32,
+    pub comm: String,
+    pub hook_vma: String,
+    pub symbol: String,
+    pub hooked_address: u64,
+    pub hook_type: String,
+    pub hook_address: u64,
+    pub hook_library: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxApiHooksResult {
+    pub extractor: &'static str,
+    pub status: &'static str,
+    pub kernel_release: Option<String>,
+    pub profile_source: Option<String>,
+    pub pid_filter: Option<u32>,
+    pub process_count: usize,
+    pub relocation_targets_checked: usize,
+    pub hook_count: usize,
+    pub processes: Vec<LinuxPltHookProcess>,
+    pub result_limit: usize,
+    pub truncated: bool,
+    pub diagnostics: Vec<String>,
+    pub completed_checks: Vec<String>,
+    pub limitations: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -234,6 +270,7 @@ struct LinuxPltObservation {
     symbol: String,
     relocation_address: u64,
     target_address: u64,
+    bitness: u32,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -1147,6 +1184,16 @@ pub fn scan_linux_plthook(
     pid_filter: Option<u32>,
     max_results: usize,
 ) -> Result<LinuxPltHookResult> {
+    scan_linux_plthook_internal(image, tasks, pid_filter, max_results, false)
+}
+
+fn scan_linux_plthook_internal(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    pid_filter: Option<u32>,
+    max_results: usize,
+    include_api_hooks: bool,
+) -> Result<LinuxPltHookResult> {
     const MAX_RELOCATIONS_PER_IMAGE: usize = 1_000_000;
     const MAX_HOOKS: usize = 100_000;
     const MAX_DYNAMIC_BYTES: usize = 1024 * 1024;
@@ -1184,6 +1231,7 @@ pub fn scan_linux_plthook(
             let mut diagnostics = Vec::new();
             let mut total_checked = 0usize;
             let mut total_hooks = 0usize;
+            let mut api_hook_attempts = 0usize;
             let mut truncated = maps.truncated;
             for process in &maps.processes {
                 if pid_filter.is_some_and(|pid| pid != process.pid) {
@@ -1205,6 +1253,12 @@ pub fn scan_linux_plthook(
                         status: "incomplete",
                         relocations_checked: 0,
                         hooks: Vec::new(),
+                        api_hooks: Vec::new(),
+                        api_hooks_truncated: false,
+                        api_hooks_incomplete: true,
+                        api_hook_diagnostic: Some(
+                            "process leader task candidate is unavailable".into(),
+                        ),
                         diagnostic: Some("process leader task candidate is unavailable".into()),
                     });
                     continue;
@@ -1218,6 +1272,12 @@ pub fn scan_linux_plthook(
                         status: "incomplete",
                         relocations_checked: 0,
                         hooks: Vec::new(),
+                        api_hooks: Vec::new(),
+                        api_hooks_truncated: false,
+                        api_hooks_incomplete: true,
+                        api_hook_diagnostic: Some(
+                            "process page-table root could not be validated".into(),
+                        ),
                         diagnostic: Some("process page-table root could not be validated".into()),
                     });
                     continue;
@@ -1256,6 +1316,10 @@ pub fn scan_linux_plthook(
                     })
                     .collect::<HashSet<_>>();
                 let mut hooks = Vec::new();
+                let mut api_hooks = Vec::new();
+                let mut api_hooks_truncated = false;
+                let mut api_hooks_incomplete = false;
+                let mut api_hook_diagnostic = None;
                 let mut relocations_checked = 0usize;
                 let mut incomplete = process.status != "complete";
                 let mut process_diagnostics = Vec::new();
@@ -1665,6 +1729,7 @@ pub fn scan_linux_plthook(
                             symbol,
                             relocation_address: slot,
                             target_address: target,
+                            bitness: if elf_width == 4 { 32 } else { 64 },
                         });
                     }
                     if truncated {
@@ -1688,6 +1753,13 @@ pub fn scan_linux_plthook(
                     }
                 }
                 for observation in observations {
+                    if include_api_hooks {
+                        if api_hook_attempts >= MAX_API_HOOK_ATTEMPTS {
+                            api_hooks_truncated = true;
+                            continue;
+                        }
+                        api_hook_attempts += 1;
+                    }
                     let source_info = dependencies_by_path.get(&observation.module_path);
                     let mut allowed = HashSet::from([observation.module_path.clone()]);
                     allowed.insert(elf_path_basename(&observation.module_path).to_string());
@@ -1729,6 +1801,63 @@ pub fn scan_linux_plthook(
                         observation.target_address >= region.start
                             && observation.target_address < region.end
                     });
+                    if include_api_hooks {
+                        let target_bytes = read_user_range(
+                            image,
+                            root,
+                            layout.pointer_width,
+                            observation.target_address,
+                            observation.target_address.saturating_add(24),
+                            24,
+                            None,
+                        );
+                        let target_unreadable = target_bytes.is_none();
+                        if let Some(bytes) = target_bytes
+                            && let Some((hook_type, hook_address)) = detect_user_api_redirect(
+                                &bytes,
+                                observation.target_address,
+                                observation.bitness,
+                            )
+                        {
+                            let hook_vma = target_vma
+                                .map(|region| describe_user_mapping(region))
+                                .unwrap_or_else(|| "<Unknown mapping>".into());
+                            let hook_region = process.regions.iter().find(|region| {
+                                hook_address >= region.start && hook_address < region.end
+                            });
+                            let hook_library = hook_region
+                                .map(|region| describe_user_mapping(region))
+                                .unwrap_or_else(|| "<Unknown mapping>".into());
+                            let same_mapping =
+                                target_vma
+                                    .zip(hook_region)
+                                    .is_some_and(|(source, destination)| {
+                                        source.start == destination.start
+                                    });
+                            if !same_mapping {
+                                if api_hooks.len() < max_results {
+                                    api_hooks.push(LinuxApiHook {
+                                        pid: observation.pid,
+                                        comm: observation.comm.clone(),
+                                        hook_vma,
+                                        symbol: observation.symbol.clone(),
+                                        hooked_address: observation.target_address,
+                                        hook_type,
+                                        hook_address,
+                                        hook_library,
+                                    });
+                                } else {
+                                    api_hooks_truncated = true;
+                                }
+                            }
+                        }
+                        if target_unreadable {
+                            api_hooks_incomplete = true;
+                            api_hook_diagnostic.get_or_insert_with(|| {
+                                "one or more resolved PLT target prologues were unreadable".into()
+                            });
+                        }
+                    }
                     let target_executable = executable.iter().any(|region| {
                         observation.target_address >= region.start
                             && observation.target_address < region.end
@@ -1779,6 +1908,10 @@ pub fn scan_linux_plthook(
                     },
                     relocations_checked,
                     hooks,
+                    api_hooks,
+                    api_hooks_truncated,
+                    api_hooks_incomplete,
+                    api_hook_diagnostic,
                     diagnostic: (!process_diagnostics.is_empty())
                         .then(|| process_diagnostics.join("; ")),
                 });
@@ -1834,6 +1967,155 @@ pub fn scan_linux_plthook(
             "no matching Linux profile was available",
         )
     }))
+}
+
+pub fn scan_linux_apihooks(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    pid_filter: Option<u32>,
+    max_results: usize,
+) -> Result<LinuxApiHooksResult> {
+    const MAX_HOOKS: usize = 100_000;
+    let max_results = max_results.clamp(1, MAX_HOOKS);
+    let mut plthook = scan_linux_plthook_internal(image, tasks, pid_filter, max_results, true)?;
+    let observed_hook_count = plthook
+        .processes
+        .iter()
+        .map(|process| process.api_hooks.len())
+        .sum::<usize>();
+    let mut remaining = max_results;
+    for process in &mut plthook.processes {
+        if process.api_hooks.len() > remaining {
+            process.api_hooks.truncate(remaining);
+            process.api_hooks_truncated = true;
+        }
+        remaining = remaining.saturating_sub(process.api_hooks.len());
+    }
+    let hook_count = observed_hook_count.min(max_results);
+    let api_incomplete = plthook
+        .processes
+        .iter()
+        .any(|process| process.api_hooks_incomplete);
+    for process in &plthook.processes {
+        if let Some(diagnostic) = &process.api_hook_diagnostic {
+            plthook
+                .diagnostics
+                .push(format!("PID {}: {diagnostic}", process.pid));
+        }
+    }
+    let truncated = plthook.truncated
+        || observed_hook_count > max_results
+        || plthook
+            .processes
+            .iter()
+            .any(|process| process.api_hooks_truncated);
+    let status = if matches!(plthook.status, "blocked" | "unsupported") {
+        plthook.status
+    } else if plthook.status == "incomplete" || api_incomplete || truncated {
+        "incomplete"
+    } else if hook_count > 0 {
+        "found"
+    } else if plthook.relocations_checked > 0 {
+        "not_found_after_completed_checks"
+    } else {
+        "incomplete"
+    };
+    Ok(LinuxApiHooksResult {
+        extractor: "linux_apihooks",
+        status,
+        kernel_release: plthook.kernel_release,
+        profile_source: plthook.profile_source,
+        pid_filter,
+        process_count: plthook.process_count,
+        relocation_targets_checked: plthook.relocations_checked,
+        hook_count,
+        processes: plthook.processes,
+        result_limit: max_results,
+        truncated,
+        diagnostics: plthook.diagnostics,
+        completed_checks: vec![
+            format!(
+                "inspected {} resolved x86/x86_64 PLT targets",
+                plthook.relocations_checked
+            ),
+            "decoded up to four instructions from each readable target entry and compared branch destinations with process mappings".into(),
+        ],
+        limitations: vec![
+            "Checks x86_64 and x86 PLT jump-slot targets for direct JMP/CALL, MOV-immediate/JMP, and PUSH/RET redirects into a different process mapping. Other instruction forms and symbol sources are not covered.".into(),
+            "PLT target resolution depends on exact-profile process mappings and readable user pages; missing dynamic metadata or mappings can leave coverage incomplete.".into(),
+            "Image comparison with Volatility remains pending.".into(),
+        ],
+    })
+}
+
+fn detect_user_api_redirect(bytes: &[u8], address: u64, bitness: u32) -> Option<(String, u64)> {
+    let mut decoder = Decoder::with_ip(bitness, bytes, address, DecoderOptions::NONE);
+    let mut previous: Option<Instruction> = None;
+    let mut decoded = 0usize;
+    while decoder.can_decode() && decoded < 4 {
+        let instruction = decoder.decode();
+        if instruction.is_invalid() {
+            break;
+        }
+        decoded += 1;
+        let near = matches!(
+            instruction.op0_kind(),
+            OpKind::NearBranch16 | OpKind::NearBranch32 | OpKind::NearBranch64
+        );
+        if instruction.flow_control() == FlowControl::UnconditionalBranch && near {
+            return Some(("JMP".into(), instruction.near_branch_target()));
+        }
+        if instruction.flow_control() == FlowControl::Call && near {
+            return Some(("CALL".into(), instruction.near_branch_target()));
+        }
+        if instruction.mnemonic() == Mnemonic::Jmp
+            && instruction.op0_kind() == OpKind::Register
+            && let Some(previous_instruction) = previous
+            && previous_instruction.mnemonic() == Mnemonic::Mov
+            && previous_instruction.op0_kind() == OpKind::Register
+            && previous_instruction.op_register(0) == instruction.op_register(0)
+            && is_immediate_operand(previous_instruction.op1_kind())
+        {
+            return Some(("MOV/JMP".into(), previous_instruction.immediate(1)));
+        }
+        if instruction.mnemonic() == Mnemonic::Ret
+            && let Some(previous_instruction) = previous
+            && previous_instruction.mnemonic() == Mnemonic::Push
+            && is_immediate_operand(previous_instruction.op0_kind())
+        {
+            return Some(("PUSH/RET".into(), previous_instruction.immediate(0)));
+        }
+        previous = Some(instruction);
+    }
+    None
+}
+
+fn is_immediate_operand(kind: OpKind) -> bool {
+    matches!(
+        kind,
+        OpKind::Immediate8
+            | OpKind::Immediate8_2nd
+            | OpKind::Immediate16
+            | OpKind::Immediate32
+            | OpKind::Immediate64
+            | OpKind::Immediate8to16
+            | OpKind::Immediate8to32
+            | OpKind::Immediate8to64
+            | OpKind::Immediate32to64
+    )
+}
+
+fn describe_user_mapping(region: &LinuxMemoryRegion) -> String {
+    region
+        .file_path
+        .clone()
+        .filter(|path| !path.is_empty())
+        .unwrap_or_else(|| {
+            format!(
+                "[{:x}-{:x},{}]",
+                region.start, region.end, region.permissions
+            )
+        })
 }
 
 fn empty_linux_plthook(

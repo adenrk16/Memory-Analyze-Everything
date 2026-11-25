@@ -46,8 +46,9 @@ use crate::linux_lime_info::scan_linux_lime_info;
 use crate::linux_list_raw::scan_linux_list_raw;
 use crate::linux_malfind::scan_linux_malfind;
 use crate::linux_memory_regions::{
-    dump_linux_memory_map, scan_linux_library_list, scan_linux_librarydump, scan_linux_memmap,
-    scan_linux_memory_regions, scan_linux_plthook, scan_linux_procdump, scan_linux_vma_regex,
+    dump_linux_memory_map, scan_linux_apihooks, scan_linux_library_list, scan_linux_librarydump,
+    scan_linux_memmap, scan_linux_memory_regions, scan_linux_plthook, scan_linux_procdump,
+    scan_linux_vma_regex,
 };
 use crate::linux_module_extract::{dump_linux_module_elf, export_linux_module_core};
 use crate::linux_modules::scan_linux_modules;
@@ -986,6 +987,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_linux_plthook",
             "Inspect little-endian ELF32/ELF64 PLT jump-slot relocations and report GOT pointers outside the ELF, main executable, or loaded transitive DT_NEEDED/SONAME dependency closure. Findings are review leads; other architectures and relocation types are not checked.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_apihooks",
+            "Inspect resolved x86/x86_64 Linux PLT targets for direct JMP/CALL, MOV-immediate/JMP, or PUSH/RET redirects into a different process mapping. This is a bounded user-mode API hook scan; findings are leads for review.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -3155,6 +3161,21 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             let tasks = scan_linux_processes(&image, 100_000)?;
             serde_json::to_value(scan_linux_plthook(&image, &tasks, pid, max_results)?)?
+        }
+        "mae_linux_apihooks" => {
+            let path = required_str(&args, "path")?;
+            let pid = args
+                .get("pid")
+                .and_then(Value::as_u64)
+                .and_then(|pid| u32::try_from(pid).ok());
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            serde_json::to_value(scan_linux_apihooks(&image, &tasks, pid, max_results)?)?
         }
         "mae_linux_librarydump" => {
             let path = required_str(&args, "path")?;

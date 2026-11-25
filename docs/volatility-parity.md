@@ -352,7 +352,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 
 | Volatility 2 command class | MAE status | MAE path |
 |---|---|---|
-| `linux/apihooks.linux_apihooks` | Missing | `—` |
+| `linux/apihooks.linux_apihooks` | Partial (x86/x86_64 PLT-resolved API entrypoints checked for JMP/CALL, MOV-immediate/JMP, and PUSH/RET redirects across process mappings; non-PLT imports, other instruction forms, and image comparison pending) | `linux-api-hooks` |
 | `linux/arp.linux_arp` | Partial (x86_64 exact-profile IPv4/IPv6 neighbor hash-table traversal with device and MAC fields; legacy array and linked table heads supported; image comparison pending) | `linux-arp` |
 | `linux/aslr_shift.linux_aslr_shift` | Partial (validated x86_64 init_task virtual/physical shifts relative to the conventional 0xffffffff80000000 link base; 32-bit layouts and image comparison pending) | `linux-aslr-shift` |
 | `linux/banner.linux_banner` | Partial | `linux-banner` |
