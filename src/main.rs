@@ -4179,12 +4179,13 @@ fn main() -> Result<()> {
                 );
                 for row in &report.rows {
                     println!(
-                        "file=0x{:x} physical={} pid={} virtual={} {:?} {}",
+                        "file=0x{:x} physical={} pid={} module={} virtual={} {:?} {}",
                         row.file_offset,
                         row.physical_address
                             .map_or_else(|| "unknown".into(), |value| format!("0x{value:x}")),
                         row.process_id
                             .map_or_else(|| "unmapped".into(), |value| value.to_string()),
+                        row.kernel_module.as_deref().unwrap_or("-"),
                         row.virtual_address
                             .map_or_else(|| "unknown".into(), |value| format!("0x{value:x}")),
                         row.encoding,

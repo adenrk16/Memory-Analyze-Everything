@@ -285,7 +285,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "macos_strings",
             description: "Extract captured physical strings and attribute them to macOS process virtual mappings.",
             state: ExtractorState::Implemented,
-            limitations: "Attributes captured x86_64 process user mappings through exact-profile page tables. Kernel and kext mappings, uncaptured pages, and image comparison remain pending; page and result bounds are reported.",
+            limitations: "Attributes captured x86_64 process user mappings, loaded-kext ranges, and validated vm_kernel_stext..vm_kernel_etext kernel text through exact-profile page tables. Kernel data, uncaptured pages, other architectures, and image comparison remain pending; page and result bounds are reported.",
         },
         ExtractorDescriptor {
             id: "macos_dump_map",

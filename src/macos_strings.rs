@@ -4,6 +4,7 @@ use serde_json::Value;
 use std::path::Path;
 
 use crate::image::MemoryImage;
+use crate::macos_lsmod::scan_macos_lsmod_with_process_scan;
 use crate::macos_memory_regions::scan_macos_memory_regions;
 use crate::macos_processes::{
     load_isf, read_virtual_u32, read_virtual_u64, scan_macos_processes, translate_x64,
@@ -11,8 +12,12 @@ use crate::macos_processes::{
 use crate::strings::{MemoryString, StringEncoding, extract_image_strings};
 
 const MAX_MACOS_STRING_ROWS: usize = 100_000;
-const MAX_PROCESS_PAGES: usize = 250_000;
+const MAX_PROCESS_PAGES: usize = 150_000;
+const MAX_KEXT_PAGES: usize = 50_000;
+const MAX_KERNEL_PAGES: usize = 50_000;
 const PAGE_SIZE: u64 = 4096;
+const KERNEL_BASE: u64 = 0xffff_ff80_0000_0000;
+const MAX_KERNEL_TEXT_SIZE: u64 = 0x4000_0000;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct MacosStringRow {
@@ -20,6 +25,7 @@ pub struct MacosStringRow {
     pub physical_address: Option<u64>,
     pub process_id: Option<i32>,
     pub process_name: Option<String>,
+    pub kernel_module: Option<String>,
     pub virtual_address: Option<u64>,
     pub encoding: StringEncoding,
     pub text: String,
@@ -48,8 +54,9 @@ struct MappingSpan {
     physical_start: u64,
     physical_end: u64,
     virtual_start: u64,
-    pid: i32,
-    name: String,
+    pid: Option<i32>,
+    name: Option<String>,
+    module: Option<String>,
 }
 
 #[derive(Clone, Copy)]
@@ -98,9 +105,13 @@ pub fn scan_macos_strings(
     let mut spans = Vec::new();
     let mut diagnostics = Vec::new();
     let mut incomplete_processes = 0usize;
-    let mut page_attempts = 0usize;
+    let mut process_page_attempts = 0usize;
+    let mut kext_page_attempts = 0usize;
+    let mut kernel_page_attempts = 0usize;
     let mut unreadable_pages = 0usize;
-    let mut page_limit_reached = false;
+    let mut process_page_limit_reached = false;
+    let mut kext_page_limit_reached = false;
+    let mut kernel_page_limit_reached = false;
     for process_regions in &regions.processes {
         let Some(process) = process_scan
             .processes
@@ -139,11 +150,11 @@ pub fn scan_macos_strings(
         for region in &process_regions.regions {
             let mut virtual_address = region.start;
             while virtual_address < region.end {
-                if page_attempts >= MAX_PROCESS_PAGES {
-                    page_limit_reached = true;
+                if process_page_attempts >= MAX_PROCESS_PAGES {
+                    process_page_limit_reached = true;
                     break;
                 }
-                page_attempts += 1;
+                process_page_attempts += 1;
                 let page_length =
                     (PAGE_SIZE - virtual_address % PAGE_SIZE).min(region.end - virtual_address);
                 match translate_x64(image, root, virtual_address) {
@@ -157,8 +168,9 @@ pub fn scan_macos_strings(
                                 physical_start: physical_address,
                                 physical_end,
                                 virtual_start: virtual_address,
-                                pid: process.pid,
-                                name: process.name.clone(),
+                                pid: Some(process.pid),
+                                name: Some(process.name.clone()),
+                                module: None,
                             });
                         } else {
                             unreadable_pages += 1;
@@ -168,25 +180,145 @@ pub fn scan_macos_strings(
                 }
                 virtual_address += page_length;
             }
-            if page_limit_reached {
+            if process_page_limit_reached {
                 break;
             }
         }
-        if page_limit_reached {
+        if process_page_limit_reached {
             break;
         }
     }
-    if page_limit_reached {
+    let modules = scan_macos_lsmod_with_process_scan(image, &process_scan, 16_384)?;
+    if modules.status != "found" {
+        incomplete_processes += 1;
         add_diagnostic(
             &mut diagnostics,
-            format!("process-page attribution reached the {MAX_PROCESS_PAGES} page bound"),
+            format!("macOS kernel-module scan returned {}", modules.status),
+        );
+        diagnostics.extend(modules.diagnostics.iter().take(20).cloned());
+    }
+    let module_root = modules.kernel_page_table_root.unwrap_or(kernel_root);
+    for module in &modules.modules {
+        let Some(base) = module.module_address else {
+            continue;
+        };
+        let Some(end) = base.checked_add(module.size) else {
+            incomplete_processes += 1;
+            add_diagnostic(
+                &mut diagnostics,
+                format!("kext {} address range overflows", module.name),
+            );
+            continue;
+        };
+        let mut virtual_address = base;
+        while virtual_address < end {
+            if kext_page_attempts >= MAX_KEXT_PAGES {
+                kext_page_limit_reached = true;
+                break;
+            }
+            kext_page_attempts += 1;
+            let page_length = (PAGE_SIZE - virtual_address % PAGE_SIZE).min(end - virtual_address);
+            match translate_x64(image, module_root, virtual_address) {
+                Ok(physical_address)
+                    if image
+                        .read_physical_range(physical_address, page_length as usize)
+                        .is_ok() =>
+                {
+                    if let Some(physical_end) = physical_address.checked_add(page_length) {
+                        spans.push(MappingSpan {
+                            physical_start: physical_address,
+                            physical_end,
+                            virtual_start: virtual_address,
+                            pid: None,
+                            name: None,
+                            module: Some(module.name.clone()),
+                        });
+                    } else {
+                        unreadable_pages += 1;
+                    }
+                }
+                _ => unreadable_pages += 1,
+            }
+            virtual_address += page_length;
+        }
+        if kext_page_limit_reached {
+            break;
+        }
+    }
+    if process_page_limit_reached {
+        add_diagnostic(
+            &mut diagnostics,
+            format!("process attribution reached its {MAX_PROCESS_PAGES} page bound"),
+        );
+    }
+    if kext_page_limit_reached {
+        add_diagnostic(
+            &mut diagnostics,
+            format!("kext attribution reached its {MAX_KEXT_PAGES} page bound"),
+        );
+    }
+    match kernel_text_bounds(image, kernel_root, &isf, process_scan.kaslr_slide) {
+        Ok(Some((base, end))) => {
+            let mut virtual_address = base;
+            while virtual_address < end {
+                if kernel_page_attempts >= MAX_KERNEL_PAGES {
+                    kernel_page_limit_reached = true;
+                    break;
+                }
+                kernel_page_attempts += 1;
+                let page_length =
+                    (PAGE_SIZE - virtual_address % PAGE_SIZE).min(end - virtual_address);
+                match translate_x64(image, kernel_root, virtual_address) {
+                    Ok(physical_address)
+                        if image
+                            .read_physical_range(physical_address, page_length as usize)
+                            .is_ok() =>
+                    {
+                        if let Some(physical_end) = physical_address.checked_add(page_length) {
+                            spans.push(MappingSpan {
+                                physical_start: physical_address,
+                                physical_end,
+                                virtual_start: virtual_address,
+                                pid: None,
+                                name: None,
+                                module: Some("kernel core text".into()),
+                            });
+                        } else {
+                            unreadable_pages += 1;
+                        }
+                    }
+                    _ => unreadable_pages += 1,
+                }
+                virtual_address += page_length;
+            }
+        }
+        Ok(None) => {
+            incomplete_processes += 1;
+            add_diagnostic(
+                &mut diagnostics,
+                "exact-profile vm_kernel_stext/vm_kernel_etext bounds were unavailable or invalid"
+                    .into(),
+            );
+        }
+        Err(error) => {
+            incomplete_processes += 1;
+            add_diagnostic(
+                &mut diagnostics,
+                format!("kernel core text bounds could not be read: {error:#}"),
+            );
+        }
+    }
+    if kernel_page_limit_reached {
+        add_diagnostic(
+            &mut diagnostics,
+            format!("kernel core text attribution reached its {MAX_KERNEL_PAGES} page bound"),
         );
     }
     if unreadable_pages > 0 {
         add_diagnostic(
             &mut diagnostics,
             format!(
-                "{unreadable_pages} process VMA page(s) were unmapped or absent from the capture"
+                "{unreadable_pages} process, kext, or kernel text page(s) were unmapped or absent from the capture"
             ),
         );
     }
@@ -240,6 +372,8 @@ pub fn scan_macos_strings(
             break;
         }
     }
+    let page_limit_reached =
+        process_page_limit_reached || kext_page_limit_reached || kernel_page_limit_reached;
     let truncated = input_truncated || regions.truncated || page_limit_reached || row_limit_reached;
     if input_truncated {
         add_diagnostic(
@@ -286,10 +420,12 @@ pub fn scan_macos_strings(
         diagnostics,
         completed_checks: vec![
             "extracted printable ASCII/UTF-16LE strings from captured physical image bytes".into(),
-            format!("translated {page_attempts} bounded macOS process VMA pages and matched physical string addresses to process virtual mappings"),
+            format!("translated {} bounded process, kext, and kernel text pages and matched physical string addresses to virtual mappings", process_page_attempts + kext_page_attempts + kernel_page_attempts),
+            format!("included {} recovered loaded-kext ranges from the macOS module list", modules.modules.len()),
+            "included the validated vm_kernel_stext..vm_kernel_etext core text range when available".into(),
         ],
         limitations: vec![
-            "Only captured x86_64 process user mappings are attributed; Volatility kernel and loaded-kext mappings are not included.".into(),
+            "Captured x86_64 process user mappings, loaded-kext ranges, and the validated kernel core text range are attributed; kernel data and other architectures are not included.".into(),
             "Uncaptured physical pages, unreadable VMAs, and pages beyond the attribution bound remain unattributed; diagnostics identify incomplete coverage.".into(),
             "Shared physical pages can produce multiple process attribution rows. Image comparison with Volatility remains pending.".into(),
         ],
@@ -339,6 +475,37 @@ fn process_page_table_root(
     Ok(root)
 }
 
+fn kernel_text_bounds(
+    image: &MemoryImage,
+    kernel_root: u64,
+    isf: &Value,
+    kaslr_slide: Option<u64>,
+) -> Result<Option<(u64, u64)>> {
+    let Some(slide) = kaslr_slide else {
+        return Ok(None);
+    };
+    let (Some(start_symbol), Some(end_symbol)) = (
+        isf.pointer("/symbols/vm_kernel_stext/address")
+            .and_then(Value::as_u64),
+        isf.pointer("/symbols/vm_kernel_etext/address")
+            .and_then(Value::as_u64),
+    ) else {
+        return Ok(None);
+    };
+    let start_slot = start_symbol
+        .checked_add(slide)
+        .context("vm_kernel_stext symbol address overflows after KASLR slide")?;
+    let end_slot = end_symbol
+        .checked_add(slide)
+        .context("vm_kernel_etext symbol address overflows after KASLR slide")?;
+    let start = read_virtual_u64(image, kernel_root, start_slot)?;
+    let end = read_virtual_u64(image, kernel_root, end_slot)?;
+    if start < KERNEL_BASE || end <= start || end - start > MAX_KERNEL_TEXT_SIZE {
+        return Ok(None);
+    }
+    Ok(Some((start, end)))
+}
+
 fn find_mappings<'a>(
     spans: &'a [MappingSpan],
     prefix_max_end: &[u64],
@@ -377,8 +544,9 @@ fn attributed_row(
     MacosStringRow {
         file_offset: string.offset,
         physical_address: string.physical_address,
-        process_id: Some(span.pid),
-        process_name: Some(span.name.clone()),
+        process_id: span.pid,
+        process_name: span.name.clone(),
+        kernel_module: span.module.clone(),
         virtual_address: Some(virtual_address),
         encoding: string.encoding,
         text: string.text.clone(),
@@ -391,6 +559,7 @@ fn unattributed_row(string: &MemoryString) -> MacosStringRow {
         physical_address: string.physical_address,
         process_id: None,
         process_name: None,
+        kernel_module: None,
         virtual_address: None,
         encoding: string.encoding,
         text: string.text.clone(),

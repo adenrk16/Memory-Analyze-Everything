@@ -5,7 +5,7 @@ use std::path::Path;
 
 use crate::image::MemoryImage;
 use crate::macos_processes::{
-    load_isf, read_virtual_bytes, read_virtual_u64, scan_macos_processes,
+    MacosProcessResult, load_isf, read_virtual_bytes, read_virtual_u64, scan_macos_processes,
 };
 
 const MAX_MODULES: usize = 16_384;
@@ -43,18 +43,26 @@ pub fn scan_macos_lsmod(
     max_results: usize,
     symbols_path: Option<&Path>,
 ) -> Result<MacosLsmodResult> {
-    let max_results = max_results.clamp(1, MAX_MODULES);
     let process_scan = scan_macos_processes(image, 100_000, symbols_path)?;
+    scan_macos_lsmod_with_process_scan(image, &process_scan, max_results)
+}
+
+pub(crate) fn scan_macos_lsmod_with_process_scan(
+    image: &MemoryImage,
+    process_scan: &MacosProcessResult,
+    max_results: usize,
+) -> Result<MacosLsmodResult> {
+    let max_results = max_results.clamp(1, MAX_MODULES);
     let (Some(symbol_source), Some(kernel_root), Some(slide)) = (
         process_scan.symbol_source.as_deref(),
         process_scan.kernel_page_table_root,
         process_scan.kaslr_slide,
     ) else {
         return Ok(blocked_result(
-            process_scan.kernel_banner,
+            process_scan.kernel_banner.clone(),
             process_scan.kaslr_slide,
             process_scan.kernel_page_table_root,
-            process_scan.symbol_source,
+            process_scan.symbol_source.clone(),
             max_results,
             process_scan.status,
             process_scan.limitations.join("; "),
@@ -190,7 +198,7 @@ pub fn scan_macos_lsmod(
     Ok(MacosLsmodResult {
         extractor: "macos_lsmod",
         status,
-        kernel_banner: process_scan.kernel_banner,
+        kernel_banner: process_scan.kernel_banner.clone(),
         kaslr_slide: Some(slide),
         kernel_page_table_root: Some(kernel_root),
         symbol_source: Some(symbol_source.to_string()),

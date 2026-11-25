@@ -1223,7 +1223,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_macos_strings",
-            "Extract bounded printable ASCII/UTF-16LE strings from physical image bytes and attribute captured pages to exact-profile x86_64 process VMAs. Kernel and kext mapping attribution is not included; skipped pages and bounded coverage are reported.",
+            "Extract bounded printable ASCII/UTF-16LE strings from physical image bytes and attribute captured pages to exact-profile x86_64 process VMAs, recovered loaded-kext ranges, and the validated vm_kernel_stext..vm_kernel_etext kernel text range. Kernel data, skipped pages, and bounded coverage are reported as limitations.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","description":"Optional active process ID filter"},"min_chars":{"type":"integer","minimum":2,"maximum":1024,"default":8},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000},"encoding":{"type":"string","enum":["ascii","utf16le","both"],"default":"both"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

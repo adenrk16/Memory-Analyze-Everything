@@ -245,7 +245,7 @@ Linux library-list extraction reads ELF program headers at mapped VMA starts, lo
 
 `mae macos-dump-map IMAGE --pid PID --map-start ADDRESS --output FILE` and `mae_macos_dump_map` export one selected x86_64 process `vm_map` range. Unreadable pages are zero-filled and reported in `missing_ranges`; output files are created without overwriting an existing path. The automatic multi-map process dump and other architectures remain unsupported.
 
-`mae macos-strings IMAGE` and `mae_macos_strings` scan captured physical image bytes for bounded ASCII and UTF-16LE strings, then map captured physical pages through exact-profile process page tables to user virtual addresses. Use `--pid PID`, `--min-chars N`, `--max-results N`, and `--encoding ascii|utf16le|both` to narrow the scan. Kernel and kext mappings and other architectures are not covered.
+`mae macos-strings IMAGE` and `mae_macos_strings` scan captured physical image bytes for bounded ASCII and UTF-16LE strings, then map captured physical pages through exact-profile page tables to process user mappings, loaded-kext ranges, and the validated `vm_kernel_stext..vm_kernel_etext` kernel text range. Use `--pid PID`, `--min-chars N`, `--max-results N`, and `--encoding ascii|utf16le|both` to narrow the scan. Kernel data, other architectures, uncaptured pages, and pages beyond the independent process, kext, and kernel bounds are not covered.
 
 Linux ptrace extraction checks active tasks' profile-described `task_struct.ptrace`, `parent`, `ptraced`, and `ptrace_entry` fields. Use `mae linux-ptrace IMAGE`. It reports tracer and tracee TIDs, known flag names, and the raw flag word. It requires a complete active-task walk for full coverage and has not yet been compared against Volatility on an image.
 
