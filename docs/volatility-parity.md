@@ -176,7 +176,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.netfilter.Netfilter` | Partial (modern x86_64 IPv4/IPv6 per-network-namespace hook arrays; older layouts, ARP, bridge, DECnet, NETDEV hooks, and image comparison are pending) | `linux-netfilter` |
 | `linux.pagecache.Files` | Partial | `linux-page-cache; linux-export-cached-file` |
 | `linux.pagecache.InodePages` | Partial | `linux-page-cache` |
-| `linux.pagecache.RecoverFs` | Missing | `—` |
+| `linux.pagecache.RecoverFs` | Partial (mounted regular files only; symlinks, metadata, and image comparison pending) | `linux-recover-fs` |
 | `linux.pidhashtable.PIDHashTable` | Partial (XArray-backed init PID namespace IDR; no old pid_hash/radix-tree path or image comparison) | `linux-pid-hash-table` |
 | `linux.proc.Maps` | Partial | `linux-memory-regions` |
 | `linux.psaux.PsAux` | Partial | `linux-process-memory` |

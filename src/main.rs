@@ -49,6 +49,7 @@ use mae::linux_process_spoofing::scan_linux_process_spoofing;
 use mae::linux_processes::scan_linux_processes;
 use mae::linux_psxview::scan_linux_psxview;
 use mae::linux_ptrace::scan_linux_ptrace;
+use mae::linux_recover_fs::scan_linux_recover_fs;
 use mae::linux_route_cache::scan_linux_route_cache;
 use mae::linux_tracepoints::scan_linux_tracepoints;
 use mae::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
@@ -730,6 +731,16 @@ enum Command {
         destination: PathBuf,
         #[arg(long, default_value_t = 4096)]
         max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover mounted Linux regular files into a gzip-compressed tar archive.
+    LinuxRecoverFs {
+        image: PathBuf,
+        #[arg(long)]
+        destination: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_files: usize,
         #[arg(long)]
         json: bool,
     },
@@ -3774,6 +3785,35 @@ fn main() -> Result<()> {
                         "Missing source bytes: 0x{:x}-0x{:x} (end exclusive)",
                         range.start_offset, range.end_offset
                     );
+                }
+            }
+        }
+        Command::LinuxRecoverFs {
+            image,
+            destination,
+            max_files,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_recover_fs(&image, destination, max_files)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Archive: {}", report.output_path.display());
+                println!("Recovered files: {}", report.recovered_file_count);
+                println!("Directories: {}", report.directory_count);
+                println!("Partial files: {}", report.partial_file_count);
+                println!("Skipped entries: {}", report.skipped_entry_count);
+                println!("Recovered bytes: {}", report.recovered_bytes);
+                if let Some(digest) = report.output_sha256 {
+                    println!("SHA-256: {digest}");
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
                 }
             }
         }

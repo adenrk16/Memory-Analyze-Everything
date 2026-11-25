@@ -51,6 +51,7 @@ use crate::linux_process_spoofing::scan_linux_process_spoofing;
 use crate::linux_processes::scan_linux_processes;
 use crate::linux_psxview::scan_linux_psxview;
 use crate::linux_ptrace::scan_linux_ptrace;
+use crate::linux_recover_fs::scan_linux_recover_fs;
 use crate::linux_route_cache::scan_linux_route_cache;
 use crate::linux_tracepoints::scan_linux_tracepoints;
 use crate::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
@@ -853,6 +854,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_page_cache",
             "Enumerate resident Linux XArray page-cache pages for an inode address recovered by a validated MAE result, including inode addresses from mounted superblock inode lists returned by mae_linux_find_file. Returns page indexes, physical and source offsets, bounded previews, and unreadable-page counts. Supports x86_64 XArray layouts; it does not discover inode structures outside the mounted filesystem lists or reconstruct fragmented files.",
             json!({"type":"object","properties":{"path":{"type":"string"},"inode_address":{"type":"string","description":"Kernel virtual inode address from mae_linux_file_descriptors (hex or decimal)"},"max_results":{"type":"integer","minimum":1,"maximum":65536,"default":4096}},"required":["path","inode_address"],"additionalProperties":false}),
+        ),
+        write_tool(
+            "mae_linux_recover_fs",
+            "Recover mounted Linux regular files into a new gzip-compressed USTAR archive. Requires an exact supported kernel profile and combines mounted dentry paths with resident page-cache contents. Missing cached bytes are zero-filled and reported as partial; symlinks and non-regular inode types are skipped. Existing destination paths are rejected.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Source memory image"},"destination":{"type":"string","description":"New local .tar.gz destination; existing paths are rejected"},"max_files":{"type":"integer","minimum":1,"maximum":10000,"default":1000}},"required":["path","destination"],"additionalProperties":false}),
         ),
         write_tool(
             "mae_export_linux_cached_file",
@@ -2519,6 +2525,17 @@ fn call_tool(params: &Value) -> Result<Value> {
                 max_results,
             )?)?
         }
+        "mae_linux_recover_fs" => {
+            let path = required_str(&args, "path")?;
+            let destination = required_str(&args, "destination")?;
+            let max_files = args
+                .get("max_files")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 10_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_recover_fs(&image, destination, max_files)?)?
+        }
         "mae_export_linux_cached_file" => {
             let path = required_str(&args, "path")?;
             let inode_address = parse_address(required_str(&args, "inode_address")?)?;
@@ -2973,7 +2990,7 @@ mod tests {
         assert!(names.contains(&"mae_windows_shimcache"));
         assert!(names.contains(&"mae_windows_shellbags"));
         assert!(names.contains(&"mae_windows_iehistory"));
-        assert_eq!(names.len(), 61);
+        assert_eq!(names.len(), 62);
         assert!(names.contains(&"mae_macos_network"));
         assert!(names.contains(&"mae_linux_dmesg"));
         assert!(names.contains(&"mae_list_extractors"));
@@ -3024,6 +3041,7 @@ mod tests {
         assert!(names.contains(&"mae_linux_file_descriptors"));
         assert!(names.contains(&"mae_linux_find_file"));
         assert!(names.contains(&"mae_linux_page_cache"));
+        assert!(names.contains(&"mae_linux_recover_fs"));
         assert!(names.contains(&"mae_export_linux_cached_file"));
         let cache_export = tools
             .iter()

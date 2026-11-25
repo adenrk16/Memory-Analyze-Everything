@@ -426,6 +426,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Profile-described XArray and legacy radix-tree layouts require exact profile fields and kernel page tables. An inode address can come from a file descriptor, memory region, mounted dentry tree, or superblock inode list; an inode-list row may have no recoverable path. Explicit reconstruction writes a sparse file and manifest with missing ranges; holes are zero-filled and exports are partial when any source pages are unavailable.",
         },
         ExtractorDescriptor {
+            id: "linux_recover_fs",
+            description: "Reconstruct mounted Linux regular files into a compressed archive.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses exact-profile mounted dentry paths and resident XArray or radix-tree page-cache data. Missing pages are zero-filled and reported partial. Symlinks, special files, pathless inodes, hard-link identity, and original metadata are not preserved; each file is capped at 256 MiB and the archive data at 1 GiB. Image comparison with Volatility RecoverFs is pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_command_lines",
             description: "Read Windows process command lines through supported PEB structures and process page tables.",
             state: ExtractorState::Implemented,

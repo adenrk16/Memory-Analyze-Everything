@@ -40,6 +40,7 @@ The first working slice provides:
 - Linux Bash history recovered from heap-resident `_hist_entry` pointer records, validated on the Debian x86 Ulysses CTF capture against all 60 Volatility 2.6.1 rows;
 - Linux process virtual-memory mappings through profile-described legacy `vm_area_struct` lists, VMA red-black trees, or x86_64 maple trees, with permissions, offsets, and optional dentry-plus-mount paths;
 - Linux process file descriptors through profile-described `files_struct` and `fdtable` chains, including mounted paths and socket/pipe inode names;
+- Linux mounted regular-file recovery to a gzip USTAR archive using resident page-cache pages; missing pages are zero-filled and reported partial, while symlinks, special files, and original metadata are not yet preserved;
 - Linux current working directories from profile-described `task_struct.fs` and `fs_struct.pwd` paths;
 - Linux online processor vendor and model identifiers from profile-described `cpuinfo_x86` structures;
 - Linux IPv4 and IPv6 neighbor-cache entries from profile-described `neigh_table` hash buckets;
