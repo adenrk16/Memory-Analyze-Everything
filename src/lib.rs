@@ -63,6 +63,7 @@ pub mod linux_vma_yara;
 pub mod linux_vmcoreinfo;
 pub mod machoinfo;
 pub mod macos_bash;
+pub mod macos_bash_hash;
 pub mod macos_boot_args;
 pub mod macos_dmesg;
 pub mod macos_dyld_maps;

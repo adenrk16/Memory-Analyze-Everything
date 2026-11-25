@@ -67,6 +67,7 @@ use mae::linux_vma_yara::scan_linux_vma_yara;
 use mae::linux_vmcoreinfo::scan_linux_vmcoreinfo;
 use mae::machoinfo::scan_macho_info;
 use mae::macos_bash::scan_macos_bash;
+use mae::macos_bash_hash::scan_macos_bash_hash;
 use mae::macos_boot_args::scan_macos_boot_args;
 use mae::macos_dmesg::scan_macos_dmesg;
 use mae::macos_dyld_maps::scan_macos_dyld_maps;
@@ -584,6 +585,19 @@ enum Command {
         image: PathBuf,
         #[arg(long)]
         pid: Option<i32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover command-to-path hash tables from macOS Bash process memory.
+    #[command(aliases = ["mac-bash-hash", "mac_bash_hash"])]
+    MacosBashHash {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<i32>,
+        #[arg(long)]
+        scan_all_processes: bool,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -3667,6 +3681,38 @@ fn main() -> Result<()> {
                     if let Some(diagnostic) = process.diagnostic {
                         println!("  Diagnostic: {diagnostic}");
                     }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosBashHash {
+            image,
+            pid,
+            scan_all_processes,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_bash_hash(&image, pid, scan_all_processes, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Processes scanned: {}; tables: {}; entries: {}",
+                    report.processes_scanned, report.table_count, report.entry_count
+                );
+                println!("PID      Process          Hits   Command                    Full path");
+                for entry in &report.entries {
+                    println!(
+                        "{:<8} {:<16} {:>5}   {:<26} {}",
+                        entry.pid, entry.process_name, entry.hits, entry.command, entry.full_path
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

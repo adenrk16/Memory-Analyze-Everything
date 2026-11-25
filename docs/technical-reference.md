@@ -30,6 +30,8 @@
 
 `mae macos-boot-args <image>` reads the profile-described `_PE_state.bootArgs` pointer and returns the `boot_args.CommandLine` kernel boot arguments. It requires an exact-banner macOS ISF and captured x86_64 kernel page tables. The legacy Volatility 2 alias is `mac-print-boot-cmdline`; the MCP tool is `mae_macos_boot_args`.
 
+`mae macos-bash-hash <image> [--pid PID] [--scan-all-processes]` recovers 64-bucket Bash command-to-path cache records from writable private process regions. By default it scans processes named `bash`; `--scan-all-processes` includes other processes. Hit counts and cached paths do not prove that a command ran successfully. The MCP tool is `mae_macos_bash_hash`.
+
 `mae machoinfo <image>` recognizes little-endian 32-bit or 64-bit Mach-O memory dumps and reports header metadata plus `LC_SEGMENT`/`LC_SEGMENT_64` file offsets, memory addresses, sizes, protections, and section counts. Other load commands are counted and skipped. The detector recognizes the Mach-O container without treating file offsets as physical addresses; virtual-layer construction, big-endian/fat Mach-O support, and Volatility comparison remain pending.
 
 `mae linux-strings <image>` scans captured image bytes for printable ASCII and/or UTF-16LE strings, then maps captured physical pages back to profile-described Linux process virtual addresses. Rows retain file and physical offsets, PID, process name, virtual address, and encoding. `--pid`, `--min-chars`, `--max-results`, and `--encoding` bound and filter output. This does not yet attribute kernel or loaded-module mappings; unavailable process profiles, partial page walks, and result limits keep the report incomplete.

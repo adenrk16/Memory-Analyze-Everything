@@ -435,7 +435,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/arp.mac_arp` | Missing | `—` |
 | `mac/bash.mac_bash` | Partial (timestamped history entries recovered from active Bash-family process memory; supported shell structure layouts and image comparison pending) | `macos-bash` |
 | `mac/bash_env.mac_bash_env` | Missing | `—` |
-| `mac/bash_hash.mac_bash_hash` | Missing | `—` |
+| `mac/bash_hash.mac_bash_hash` | Partial (recovers 64-bucket command-to-path tables from writable private x86_64 Bash process regions; heap-only discovery, other Bash/macOS versions, and image comparison pending) | `macos-bash-hash` |
 | `mac/calendar.mac_calendar` | Missing | `—` |
 | `mac/check_fop.mac_check_fop` | Missing | `—` |
 | `mac/check_mig_table.mac_check_mig_table` | Missing | `—` |

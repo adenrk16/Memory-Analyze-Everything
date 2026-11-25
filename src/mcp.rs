@@ -69,6 +69,7 @@ use crate::linux_vma_yara::scan_linux_vma_yara;
 use crate::linux_vmcoreinfo::scan_linux_vmcoreinfo;
 use crate::machoinfo::scan_macho_info;
 use crate::macos_bash::scan_macos_bash;
+use crate::macos_bash_hash::scan_macos_bash_hash;
 use crate::macos_boot_args::scan_macos_boot_args;
 use crate::macos_dmesg::scan_macos_dmesg;
 use crate::macos_dyld_maps::scan_macos_dyld_maps;
@@ -1145,6 +1146,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_bash",
             "Recover timestamped Bash history records from writable private regions of active macOS bash, sh, and dash processes through profile-derived x86_64 task page tables. Results include command strings, timestamps, virtual addresses, unreadable-page counts, bounds, and limitations. File-backed private mappings cannot always be distinguished, history may be stale, and the current x64 structure layout is not corpus-validated.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional active shell process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_bash_hash",
+            "Recover command-to-path hash-table entries from writable private macOS Bash process regions. Returns process IDs, command keys, cached paths, hit counts, table addresses, coverage, and diagnostics. Supports x86_64 page tables with exact-banner macOS ISFs. Tables are cache artifacts and do not prove successful execution.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a macOS memory image"},"pid":{"type":"integer","description":"Optional process ID filter"},"scan_all_processes":{"type":"boolean","default":false,"description":"Scan all processes rather than only processes named bash"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_version",
@@ -3468,6 +3474,32 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_bash(&image, pid, max_results, None)?)?
         }
+        "mae_macos_bash_hash" => {
+            let path = required_str(&args, "path")?;
+            let pid = match args.get("pid").and_then(Value::as_i64) {
+                Some(pid) => {
+                    Some(i32::try_from(pid).context("pid must fit in a signed 32-bit integer")?)
+                }
+                None => None,
+            };
+            let scan_all = args
+                .get("scan_all_processes")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_bash_hash(
+                &image,
+                pid,
+                scan_all,
+                max_results,
+                None,
+            )?)?
+        }
         "mae_macos_version" => {
             let path = required_str(&args, "path")?;
             let max_results = args
@@ -4393,7 +4425,7 @@ mod tests {
         assert!(names.contains(&"mae_windows_pe_symbols"));
         assert!(names.contains(&"mae_windows_skeleton_key_check"));
         assert!(names.contains(&"mae_windows_pool_scan"));
-        assert_eq!(names.len(), 89);
+        assert_eq!(names.len(), 90);
         assert!(names.contains(&"mae_macos_network"));
         assert!(names.contains(&"mae_macos_version"));
         assert!(names.contains(&"mae_macos_machine_info"));
@@ -4432,6 +4464,7 @@ mod tests {
         assert!(names.contains(&"mae_macos_processes"));
         assert!(names.contains(&"mae_macos_process_arguments"));
         assert!(names.contains(&"mae_macos_bash"));
+        assert!(names.contains(&"mae_macos_bash_hash"));
         assert!(names.contains(&"mae_macos_process_environment"));
         assert!(names.contains(&"mae_macos_memory_regions"));
         assert!(names.contains(&"mae_macos_dyld_maps"));

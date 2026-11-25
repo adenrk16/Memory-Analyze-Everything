@@ -264,6 +264,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses profile-described x86_64 task page tables and scans writable private regions of active bash, sh, and dash processes. The Bash history-entry layout is not corpus-validated; file-backed private mappings cannot always be distinguished. Memory scans are capped at 64 MiB per process and 20,000 entries; unreadable pages remain incomplete, and recovered commands may be stale.",
         },
         ExtractorDescriptor {
+            id: "macos_bash_hash",
+            description: "Recover Bash command-to-path hash-table records from macOS process memory.",
+            state: ExtractorState::Implemented,
+            limitations: "Scans writable private user regions for the Volatility 2 64-bucket hash-table layout and validates bucket chains, command strings, path-data pointers, and hit counts. Requires an exact-banner ISF and x86_64 process page tables. The initial profile path covers Mavericks 10.9.3; x86, additional Bash versions, heap-only discovery, and image comparison remain pending. Entries are cached command paths, not proof of successful execution.",
+        },
+        ExtractorDescriptor {
             id: "macos_process_environment",
             description: "Recover initial macOS process environment strings from profile-described user-stack memory.",
             state: ExtractorState::Implemented,
