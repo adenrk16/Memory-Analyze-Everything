@@ -53,6 +53,7 @@ use mae::linux_route_cache::scan_linux_route_cache;
 use mae::linux_tracepoints::scan_linux_tracepoints;
 use mae::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
 use mae::linux_vmcoreinfo::scan_linux_vmcoreinfo;
+use mae::macos_bash::scan_macos_bash;
 use mae::macos_dmesg::scan_macos_dmesg;
 use mae::macos_dyld_maps::scan_macos_dyld_maps;
 use mae::macos_ifconfig::scan_macos_ifconfig;
@@ -330,6 +331,16 @@ enum Command {
     },
     /// Recover process argument strings through macOS user page tables.
     MacosProcessArguments {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<i32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover timestamped Bash command history from macOS shell process memory.
+    MacosBash {
         image: PathBuf,
         #[arg(long)]
         pid: Option<i32>,
@@ -2138,6 +2149,37 @@ fn main() -> Result<()> {
                     );
                     if let Some(limitation) = process.limitation {
                         println!("  Limitation: {limitation}");
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosBash {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_bash(&image, pid, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Processes scanned: {}", report.processes_scanned);
+                println!("History entries: {}", report.total_entry_count);
+                for process in report.processes {
+                    println!(
+                        "PID {} {} [{}]",
+                        process.pid, process.process_name, process.status
+                    );
+                    for entry in process.entries {
+                        println!("  {} {}", entry.timestamp_unix_seconds, entry.command);
+                    }
+                    if let Some(diagnostic) = process.diagnostic {
+                        println!("  Diagnostic: {diagnostic}");
                     }
                 }
                 for limitation in report.limitations {

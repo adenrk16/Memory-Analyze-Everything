@@ -49,6 +49,7 @@ pub mod linux_route_cache;
 pub mod linux_tracepoints;
 pub mod linux_unix_sockets;
 pub mod linux_vmcoreinfo;
+pub mod macos_bash;
 pub mod macos_dmesg;
 pub mod macos_dyld_maps;
 pub mod macos_ifconfig;

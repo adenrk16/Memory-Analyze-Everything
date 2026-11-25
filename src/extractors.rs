@@ -120,6 +120,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Validated for Mavericks 10.9.3 x64 against Volatility 2 mac_psaux for processes in the allproc list. Only 64-bit user page tables are supported; unavailable pages, unsupported mappings, exited tasks outside allproc, malformed strings, and result bounds are reported rather than treated as empty arguments.",
         },
         ExtractorDescriptor {
+            id: "macos_bash",
+            description: "Recover timestamped shell history records from macOS Bash-family processes.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses profile-described x86_64 task page tables and scans writable private regions of active bash, sh, and dash processes. The Bash history-entry layout is not corpus-validated; file-backed private mappings cannot always be distinguished. Memory scans are capped at 64 MiB per process and 20,000 entries; unreadable pages remain incomplete, and recovered commands may be stale.",
+        },
+        ExtractorDescriptor {
             id: "macos_process_environment",
             description: "Recover initial macOS process environment strings from profile-described user-stack memory.",
             state: ExtractorState::Implemented,

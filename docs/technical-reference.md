@@ -6,6 +6,8 @@ MAE is a standalone memory analysis framework with Codex as its only supported A
 
 MAE does not require Volatility at runtime. The aim is to reproduce familiar memory-analysis tasks while removing manual profile/plugin-version selection. The extraction engine returns facts and offsets. Codex explains those facts and can request follow-up extraction without substituting guesses for evidence.
 
+The macOS Bash history extractor scans bounded writable private regions in active `bash`, `sh`, and `dash` processes for timestamped history-entry records. It uses the matched ISF to resolve each process's x86_64 page tables. This path is not yet image-validated; file-backed private mappings may be included and history entries can be stale.
+
 ## Beta installation
 
 See [INSTALL.md](../INSTALL.md) for prerequisites, build steps, Codex setup, a local MCP install smoke, and beta feedback guidance. The repository contains source and reference fixtures, not memory images. Linux x86_64 is the validated host platform for this beta.

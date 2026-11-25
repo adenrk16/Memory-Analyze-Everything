@@ -55,6 +55,7 @@ use crate::linux_route_cache::scan_linux_route_cache;
 use crate::linux_tracepoints::scan_linux_tracepoints;
 use crate::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
 use crate::linux_vmcoreinfo::scan_linux_vmcoreinfo;
+use crate::macos_bash::scan_macos_bash;
 use crate::macos_dmesg::scan_macos_dmesg;
 use crate::macos_dyld_maps::scan_macos_dyld_maps;
 use crate::macos_ifconfig::scan_macos_ifconfig;
@@ -742,6 +743,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_process_arguments",
             "Recover macOS process argument strings from user-space x86_64 pages through each active process's task.map.pmap page-table root. ISF fields and the TASK_MAP_64BIT enum are profile-derived, strings and counts are bounded, and missing or unsupported user pages are marked unavailable. Validated on the Mavericks 10.9.3 x64 corpus; process candidates outside allproc are not included.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional active process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_bash",
+            "Recover timestamped Bash history records from writable private regions of active macOS bash, sh, and dash processes through profile-derived x86_64 task page tables. Results include command strings, timestamps, virtual addresses, unreadable-page counts, bounds, and limitations. File-backed private mappings cannot always be distinguished, history may be stale, and the current x64 structure layout is not corpus-validated.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional active shell process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_process_environment",
@@ -2209,6 +2215,22 @@ fn call_tool(params: &Value) -> Result<Value> {
                 None,
             )?)?
         }
+        "mae_macos_bash" => {
+            let path = required_str(&args, "path")?;
+            let pid = match args.get("pid").and_then(Value::as_i64) {
+                Some(pid) => {
+                    Some(i32::try_from(pid).context("pid must fit in a signed 32-bit integer")?)
+                }
+                None => None,
+            };
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_bash(&image, pid, max_results, None)?)?
+        }
         "mae_macos_process_environment" => {
             let path = required_str(&args, "path")?;
             let pid = match args.get("pid").and_then(Value::as_i64) {
@@ -2951,7 +2973,7 @@ mod tests {
         assert!(names.contains(&"mae_windows_shimcache"));
         assert!(names.contains(&"mae_windows_shellbags"));
         assert!(names.contains(&"mae_windows_iehistory"));
-        assert_eq!(names.len(), 60);
+        assert_eq!(names.len(), 61);
         assert!(names.contains(&"mae_macos_network"));
         assert!(names.contains(&"mae_linux_dmesg"));
         assert!(names.contains(&"mae_list_extractors"));
@@ -2981,6 +3003,7 @@ mod tests {
         assert!(names.contains(&"mae_linux_processes"));
         assert!(names.contains(&"mae_macos_processes"));
         assert!(names.contains(&"mae_macos_process_arguments"));
+        assert!(names.contains(&"mae_macos_bash"));
         assert!(names.contains(&"mae_macos_process_environment"));
         assert!(names.contains(&"mae_macos_memory_regions"));
         assert!(names.contains(&"mae_macos_dyld_maps"));

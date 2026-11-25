@@ -199,7 +199,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 
 | Volatility 3 plugin | MAE status | MAE path |
 |---|---|---|
-| `mac.bash.Bash` | Missing | `—` |
+| `mac.bash.Bash` | Partial (profile-derived x86_64 history-entry scan; no image comparison) | `macos-bash` |
 | `mac.check_syscall.Check_syscall` | Missing | `—` |
 | `mac.check_sysctl.Check_sysctl` | Missing | `—` |
 | `mac.check_trap_table.Check_trap_table` | Missing | `—` |
