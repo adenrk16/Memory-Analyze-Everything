@@ -391,7 +391,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/linux_truecrypt.linux_truecrypt_passphrase` | Missing | `—` |
 | `linux/linux_volshell.linux_volshell` | Missing | `—` |
 | `linux/linux_yarascan.linux_yarascan` | Partial (YARA-X scan over mapped image chunks; process-VMA semantics and image comparison pending) | `yara-scan` |
-| `linux/list_raw.linux_list_raw` | Missing | `—` |
+| `linux/list_raw.linux_list_raw` | Partial (walks legacy `packet_sklist` and matches socket inode numbers to process descriptors; per-network-namespace lists and image comparison pending) | `linux-list-raw` |
 | `linux/lsmod.linux_lsmod` | Partial | `linux-modules` |
 | `linux/lsmod.linux_moddump` | Partial (reconstructs a bounded ELF64 section image from profile-described section addresses; inferred size bounds, missing symbol/relocation reconstruction, x86 layouts, and image comparison remain pending) | `linux-moddump` |
 | `linux/lsof.linux_lsof` | Partial | `linux-files` |

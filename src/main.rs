@@ -40,6 +40,7 @@ use mae::linux_keyboard_notifiers::scan_linux_keyboard_notifiers;
 use mae::linux_kthreads::scan_linux_kthreads;
 use mae::linux_ldrmodules::scan_linux_ldrmodules;
 use mae::linux_lime_info::scan_linux_lime_info;
+use mae::linux_list_raw::scan_linux_list_raw;
 use mae::linux_malfind::scan_linux_malfind;
 use mae::linux_memory_regions::{
     dump_linux_memory_map, scan_linux_library_list, scan_linux_librarydump, scan_linux_memmap,
@@ -855,6 +856,14 @@ enum Command {
         #[arg(long)]
         pid: Option<u32>,
         #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List process descriptors that own kernel packet sockets.
+    LinuxListRaw {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -4727,6 +4736,33 @@ fn main() -> Result<()> {
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxListRaw {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_list_raw(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Packet sockets: {}", report.packet_socket_count);
+                println!("Process descriptor owners: {}", report.owner_count);
+                for socket in report.sockets {
+                    println!(
+                        "Socket 0x{:x} inode {} [{}]",
+                        socket.socket_address, socket.inode_number, socket.owner_status
+                    );
+                    for owner in socket.owners {
+                        println!("  {} PID {} FD {}", owner.comm, owner.pid, owner.fd);
+                    }
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
             }
         }

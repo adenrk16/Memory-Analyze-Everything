@@ -42,6 +42,7 @@ use crate::linux_keyboard_notifiers::scan_linux_keyboard_notifiers;
 use crate::linux_kthreads::scan_linux_kthreads;
 use crate::linux_ldrmodules::scan_linux_ldrmodules;
 use crate::linux_lime_info::scan_linux_lime_info;
+use crate::linux_list_raw::scan_linux_list_raw;
 use crate::linux_malfind::scan_linux_malfind;
 use crate::linux_memory_regions::{
     dump_linux_memory_map, scan_linux_library_list, scan_linux_librarydump, scan_linux_memmap,
@@ -1276,6 +1277,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_pkt_queues",
             "Export packet bytes queued on process-visible Linux socket receive and write queues. Requires an existing output_directory; files are created without overwriting existing files. Returns per-queue packet lengths, byte counts, hashes, and diagnostics. Kernel-only sockets, nonlinear skb fragments, and 32-bit validation are unsupported.",
             json!({"type":"object","properties":{"path":{"type":"string"},"output_directory":{"type":"string","description":"Existing directory for newly created packet queue files"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path","output_directory"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_list_raw",
+            "Walk the legacy global packet_sklist and match packet-socket inode numbers to process open descriptors. Returns packet socket kernel addresses and any owning PID, process, and FD. Per-network-namespace packet lists are not yet supported.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_memory_regions",
@@ -3881,6 +3887,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 output_directory,
                 max_results,
             )?)?
+        }
+        "mae_linux_list_raw" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_list_raw(&image, max_results)?)?
         }
         "mae_linux_memory_regions" => {
             let path = required_str(&args, "path")?;

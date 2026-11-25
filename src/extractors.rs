@@ -564,6 +564,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses profile-described mm_struct.start_code to locate the executable mapping, then rebuilds its PT_LOAD ranges. Unreadable chunks are zero-filled and recorded; file offsets, section layout, and relocations are not restored. Image comparison remains pending.",
         },
         ExtractorDescriptor {
+            id: "linux_list_raw",
+            description: "Match Linux packet sockets from the legacy kernel socket list to process descriptors.",
+            state: ExtractorState::Implemented,
+            limitations: "Walks only the legacy global packet_sklist with exact-profile x86_64 layouts and matches socket inode numbers to open file descriptors. Per-network-namespace socket lists, 32-bit layouts, promiscuous-mode interface checks, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "linux_sk_buff_cache",
             description: "Recover packet bytes from allocated or SLAB-marked unallocated sk_buff objects.",
             state: ExtractorState::Implemented,

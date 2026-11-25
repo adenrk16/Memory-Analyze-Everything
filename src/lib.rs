@@ -39,6 +39,7 @@ pub mod linux_keyboard_notifiers;
 pub mod linux_kthreads;
 pub mod linux_ldrmodules;
 pub mod linux_lime_info;
+pub mod linux_list_raw;
 pub mod linux_malfind;
 pub mod linux_memory_regions;
 pub mod linux_module_extract;
@@ -256,6 +257,9 @@ pub use linux_ldrmodules::{
     LinuxLdrModulesResult, LinuxLoaderModuleProcess, LinuxLoaderModuleRow, scan_linux_ldrmodules,
 };
 pub use linux_lime_info::{LinuxLimeInfoResult, LinuxLimeSegment, scan_linux_lime_info};
+pub use linux_list_raw::{
+    LinuxListRawResult, LinuxRawSocket, LinuxRawSocketOwner, scan_linux_list_raw,
+};
 pub use linux_malfind::{LinuxMalfindFinding, LinuxMalfindResult, scan_linux_malfind};
 pub use linux_memory_regions::{
     LinuxLibraryDumpFile, LinuxLibraryDumpResult, LinuxLibraryListResult, LinuxLibraryMap,
