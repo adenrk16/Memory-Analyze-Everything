@@ -103,6 +103,7 @@ use mae::macos_processes::scan_macos_processes;
 use mae::macos_socket_filters::scan_macos_socket_filters;
 use mae::macos_strings::scan_macos_strings;
 use mae::macos_sysctl::scan_macos_sysctl;
+use mae::macos_tasks::scan_macos_tasks;
 use mae::macos_threads::scan_macos_threads;
 use mae::macos_timers::scan_macos_timers;
 use mae::macos_trustedbsd::scan_macos_trustedbsd;
@@ -521,6 +522,14 @@ enum Command {
         image: PathBuf,
         #[arg(long)]
         pid: Option<i32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List macOS processes linked through the global kernel task queue.
+    MacosTasks {
+        image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -3609,6 +3618,48 @@ fn main() -> Result<()> {
                         thread
                             .kernel_stack
                             .map_or_else(|| "-".into(), |value| format!("0x{value:016x}")),
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosTasks {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_tasks(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                if let Some(source) = report.symbol_source {
+                    println!("Symbols: {source}");
+                }
+                println!("Task entries: {}", report.task_count);
+                println!("BSD processes: {}", report.process_count);
+                println!(
+                    "PID      PPID     UID      GID      Process          Task               proc"
+                );
+                for process in report.processes {
+                    println!(
+                        "{:<8} {:<8} {:<8} {:<8} {:<16} 0x{:016x} 0x{:016x}",
+                        process.process_id,
+                        process.parent_process_id,
+                        process.user_id,
+                        process.group_id,
+                        process.name,
+                        process.task_address,
+                        process.process_address
                     );
                 }
                 for diagnostic in report.diagnostics {

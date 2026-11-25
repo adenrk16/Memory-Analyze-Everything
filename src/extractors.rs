@@ -222,6 +222,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Checks continuations against validated kernel core text, loaded-kext ranges, and the owning process vm_map. The initial profile path covers Mavericks 10.9.3 x64; process backing paths, thread names, detached threads, other releases, and image comparison remain pending. Requires the exact-profile kernel text globals for complete classification.",
         },
         ExtractorDescriptor {
+            id: "macos_tasks",
+            description: "Enumerate BSD processes linked from the global macOS task queue.",
+            state: ExtractorState::Implemented,
+            limitations: "Walks the exact-banner ISF-described tasks queue, resolves task.bsd_info to proc, and reports PID, PPID, UID, GID, and process name. The initial profile path covers Mavericks 10.9.3 x64; standalone tasks without BSD records, other releases, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_lsof",
             description: "List active macOS process file descriptors and recover vnode paths.",
             state: ExtractorState::Implemented,

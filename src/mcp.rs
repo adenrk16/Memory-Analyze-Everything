@@ -105,6 +105,7 @@ use crate::macos_processes::scan_macos_processes;
 use crate::macos_socket_filters::scan_macos_socket_filters;
 use crate::macos_strings::scan_macos_strings;
 use crate::macos_sysctl::scan_macos_sysctl;
+use crate::macos_tasks::scan_macos_tasks;
 use crate::macos_threads::scan_macos_threads;
 use crate::macos_timers::scan_macos_timers;
 use crate::macos_trustedbsd::scan_macos_trustedbsd;
@@ -1132,6 +1133,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_threads",
             "Walk each active macOS process task's ISF-described thread queue. Returns thread addresses, IDs, states, priorities, continuation addresses, and kernel stacks. Accepts an optional PID filter and result bound. Requires exact-banner x86_64 macOS symbols; start times, user stack mappings, registers, and continuation symbol attribution remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_tasks",
+            "Walk the exact-profile global macOS tasks queue and report each task's linked BSD process ID, parent ID, UID, GID, name, and kernel addresses. List links and bounds are validated. Requires exact-banner x86_64 symbols; tasks without BSD process records and other releases remain outside the current profile path.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_orphan_threads",
@@ -3568,6 +3574,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 1_000_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_threads(&image, pid, max_results, None)?)?
+        }
+        "mae_macos_tasks" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_tasks(&image, max_results, None)?)?
         }
         "mae_macos_orphan_threads" => {
             let path = required_str(&args, "path")?;

@@ -98,6 +98,7 @@ pub mod macos_processes;
 pub mod macos_socket_filters;
 pub mod macos_strings;
 pub mod macos_sysctl;
+pub mod macos_tasks;
 pub mod macos_threads;
 pub mod macos_timers;
 pub mod macos_trustedbsd;
