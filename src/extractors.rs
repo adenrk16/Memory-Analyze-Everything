@@ -582,6 +582,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Scans recovered [heap] VMAs for process leaders named truecrypt and validates the profile-independent pointer/MaxLength/Length structure used by Volatility 2. Only MaxLength 64 and heaps up to 64 MiB are covered; unsupported layouts, unreadable pages, and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "linux_process_hollow",
+            description: "Compare mapped Linux executable functions with a known-good ELF file.",
+            state: ExtractorState::Implemented,
+            limitations: "Parses executable PT_LOAD segments and defined STT_FUNC symbols from the supplied ELF, then compares selected process mappings at a caller-provided base. Relocations, legitimate runtime patches, stripped binaries, unreadable pages, and binary-version differences can affect results; mismatches do not prove hollowing. Image comparison remains pending.",
+        },
+        ExtractorDescriptor {
             id: "linux_sk_buff_cache",
             description: "Recover packet bytes from allocated or SLAB-marked unallocated sk_buff objects.",
             state: ExtractorState::Implemented,

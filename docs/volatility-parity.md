@@ -407,7 +407,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/proc_maps.linux_proc_maps` | Partial | `linux-memory-regions` |
 | `linux/proc_maps_rb.linux_proc_maps_rb` | Partial (profile-described VMA red-black tree traversal; same rows are exposed through `linux-memory-regions`, without a separate Volatility-compatible command or image comparison) | `linux-memory-regions` |
 | `linux/procdump.linux_procdump` | Partial (rebuilds the main executable from `mm_struct.start_code` and PT_LOAD mappings; zero-fills unreadable chunks and reports them; output and image comparison pending) | `linux-procdump` |
-| `linux/process_hollow.linux_process_hollow` | Missing | `—` |
+| `linux/process_hollow.linux_process_hollow` | Partial (compares defined executable function bytes with a supplied known-good ELF at a selected base; relocations, stripped binaries, and image comparison remain pending) | `linux-process-hollow` |
 | `linux/psaux.linux_psaux` | Partial | `linux-process-memory` |
 | `linux/psenv.linux_psenv` | Partial | `linux-process-memory` |
 | `linux/pslist.linux_memmap` | Partial (VMA virtual addresses resolved to physical leaf mappings with capture-byte availability; no page-content export or image comparison) | `linux-memmap` |

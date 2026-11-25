@@ -58,6 +58,7 @@ use crate::linux_page_cache::{export_linux_page_cache, scan_linux_page_cache};
 use crate::linux_perf_events::scan_linux_perf_events;
 use crate::linux_pidhashtable::scan_linux_pidhashtable;
 use crate::linux_pkt_queues::scan_linux_pkt_queues;
+use crate::linux_process_hollow::scan_linux_process_hollow;
 use crate::linux_process_memory::scan_linux_process_memory;
 use crate::linux_process_spoofing::scan_linux_process_spoofing;
 use crate::linux_processes::scan_linux_processes;
@@ -1224,6 +1225,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_process_memory",
             "Recover Linux process arguments and environment strings from mm_struct ranges through x86/x86_64 user page tables. x86_64 selects LA57 from runtime VMCOREINFO or a validated task-address-to-physical mapping; unresolved low-address modes remain incomplete. Accepts an optional process leader PID filter and returns per-process availability, user virtual ranges, and diagnostics; unavailable pages are not treated as empty strings.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process leader PID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_process_hollow",
+            "Compare defined executable function symbols in a known-good ELF file with matching process memory at a supplied VMA base. Returns byte mismatches, per-function hashes, previews, unavailable counts, and per-process diagnostics. Requires path, base, and known_good file path; differences are leads, not proof of process hollowing.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"base":{"type":"string","description":"Decimal or 0x-prefixed VMA start address"},"known_good":{"type":"string","description":"Path to the known-good ELF executable or shared library"},"pid":{"type":"integer","minimum":0,"description":"Optional PID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path","base","known_good"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_dynamic_env",
@@ -3731,6 +3737,28 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             let tasks = scan_linux_processes(&image, 100_000)?;
             serde_json::to_value(scan_linux_process_memory(&image, &tasks, pid, max_results)?)?
+        }
+        "mae_linux_process_hollow" => {
+            let path = required_str(&args, "path")?;
+            let base_address = parse_address(required_str(&args, "base")?)?;
+            let known_good = required_str(&args, "known_good")?;
+            let pid = args
+                .get("pid")
+                .and_then(Value::as_u64)
+                .and_then(|pid| u32::try_from(pid).ok());
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_process_hollow(
+                &image,
+                base_address,
+                known_good,
+                pid,
+                max_results,
+            )?)?
         }
         "mae_linux_dynamic_env" => {
             let path = required_str(&args, "path")?;

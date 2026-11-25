@@ -56,6 +56,7 @@ use mae::linux_page_cache::{export_linux_page_cache, scan_linux_page_cache};
 use mae::linux_perf_events::scan_linux_perf_events;
 use mae::linux_pidhashtable::scan_linux_pidhashtable;
 use mae::linux_pkt_queues::scan_linux_pkt_queues;
+use mae::linux_process_hollow::scan_linux_process_hollow;
 use mae::linux_process_memory::scan_linux_process_memory;
 use mae::linux_process_spoofing::scan_linux_process_spoofing;
 use mae::linux_processes::scan_linux_processes;
@@ -702,6 +703,22 @@ enum Command {
         #[arg(long)]
         pid: Option<u32>,
         #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Compare executable function bytes in Linux process memory with a known-good ELF.
+    LinuxProcessHollow {
+        image: PathBuf,
+        /// Decimal or 0x-prefixed VMA base address.
+        #[arg(long)]
+        base: String,
+        /// Known-good executable or shared-library ELF file.
+        #[arg(long)]
+        known_good: PathBuf,
+        #[arg(long)]
+        pid: Option<u32>,
+        #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -4190,6 +4207,49 @@ fn main() -> Result<()> {
                     if let Some(diagnostic) = process.diagnostic {
                         println!("  Detail: {diagnostic}");
                     }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxProcessHollow {
+            image,
+            base,
+            known_good,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let base_address = parse_file_offset(&base)?;
+            let report =
+                scan_linux_process_hollow(&image, base_address, known_good, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Known-good ELF: {}", report.known_good_path);
+                println!("Base address: 0x{:x}", report.base_address);
+                println!("Functions compared: {}", report.functions_checked);
+                println!("Mismatches: {}", report.mismatch_count);
+                println!("Unavailable: {}", report.unavailable_count);
+                for finding in report.findings {
+                    println!(
+                        "PID {} {} 0x{:x} {} bytes [{}]",
+                        finding.pid,
+                        finding.comm,
+                        finding.virtual_address,
+                        finding.length,
+                        finding.symbol
+                    );
+                    println!(
+                        "  memory={} known-good={}",
+                        finding.memory_preview_hex, finding.known_good_preview_hex
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
