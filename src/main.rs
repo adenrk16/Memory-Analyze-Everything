@@ -68,6 +68,7 @@ use mae::linux_route_cache::scan_linux_route_cache;
 use mae::linux_sk_buff_cache::scan_linux_sk_buff_cache;
 use mae::linux_slabinfo::scan_linux_slabinfo;
 use mae::linux_strings::scan_linux_strings;
+use mae::linux_tmpfs::scan_linux_tmpfs;
 use mae::linux_tracepoints::scan_linux_tracepoints;
 use mae::linux_truecrypt::scan_linux_truecrypt_passphrases;
 use mae::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
@@ -795,6 +796,19 @@ enum Command {
         /// Include objects marked free by legacy SLAB metadata.
         #[arg(long)]
         unallocated: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List recovered Linux tmpfs mounts or archive one selected mount's files.
+    LinuxTmpfs {
+        image: PathBuf,
+        #[arg(long)]
+        destination: Option<PathBuf>,
+        /// One-based tmpfs index shown by listing output.
+        #[arg(long)]
+        superblock: Option<usize>,
+        #[arg(long, default_value_t = 1000)]
+        max_files: usize,
         #[arg(long)]
         json: bool,
     },
@@ -4502,6 +4516,46 @@ fn main() -> Result<()> {
                         entry.flags,
                         entry.allocation
                     );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxTmpfs {
+            image,
+            destination,
+            superblock,
+            max_files,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_tmpfs(&image, destination.as_deref(), superblock, max_files)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                for mount in &report.mounts {
+                    println!(
+                        "{} {} mount=0x{:x} superblock={} dev={}",
+                        mount.index,
+                        mount.mount_path.as_deref().unwrap_or("<unknown path>"),
+                        mount.mount_address,
+                        mount
+                            .superblock_address
+                            .map(|address| format!("0x{address:x}"))
+                            .unwrap_or_else(|| "<unknown>".into()),
+                        mount.device_name.as_deref().unwrap_or("<unknown>")
+                    );
+                }
+                if let Some(archive) = report.archive {
+                    println!("Archive: {}", archive.output_path.display());
+                    println!("Recovered files: {}", archive.recovered_file_count);
+                    println!("Partial files: {}", archive.partial_file_count);
+                    println!("Recovered bytes: {}", archive.recovered_bytes);
                 }
                 for diagnostic in report.diagnostics {
                     println!("Diagnostic: {diagnostic}");

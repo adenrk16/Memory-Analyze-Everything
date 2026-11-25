@@ -70,6 +70,7 @@ use crate::linux_route_cache::scan_linux_route_cache;
 use crate::linux_sk_buff_cache::scan_linux_sk_buff_cache;
 use crate::linux_slabinfo::scan_linux_slabinfo;
 use crate::linux_strings::scan_linux_strings;
+use crate::linux_tmpfs::scan_linux_tmpfs;
 use crate::linux_tracepoints::scan_linux_tracepoints;
 use crate::linux_truecrypt::scan_linux_truecrypt_passphrases;
 use crate::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
@@ -1380,6 +1381,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_recover_fs",
             "Recover mounted Linux regular files into a new gzip-compressed USTAR archive. Requires an exact supported kernel profile and combines mounted dentry paths with resident page-cache contents. Missing cached bytes are zero-filled and reported as partial; symlinks and non-regular inode types are skipped. Existing destination paths are rejected.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Source memory image"},"destination":{"type":"string","description":"New local .tar.gz destination; existing paths are rejected"},"max_files":{"type":"integer","minimum":1,"maximum":10000,"default":1000}},"required":["path","destination"],"additionalProperties":false}),
+        ),
+        write_tool(
+            "mae_linux_tmpfs",
+            "List allocated tmpfs mounts recovered from Linux mount/vfsmount caches, or recover one selected mount into a new gzip USTAR archive. Provide both destination and one-based superblock_index to recover; omit both to list mounts. Files are filtered by the selected mount object and reconstructed from resident page-cache data. Existing destinations are rejected.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"destination":{"type":"string","description":"New local .tar.gz archive path; required with superblock_index"},"superblock_index":{"type":"integer","minimum":1,"description":"One-based tmpfs mount index from the listing"},"max_files":{"type":"integer","minimum":1,"maximum":10000,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         write_tool(
             "mae_export_linux_cached_file",
@@ -4208,6 +4214,29 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 10_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_linux_recover_fs(&image, destination, max_files)?)?
+        }
+        "mae_linux_tmpfs" => {
+            let path = required_str(&args, "path")?;
+            let destination = args
+                .get("destination")
+                .and_then(Value::as_str)
+                .map(std::path::Path::new);
+            let superblock_index = args
+                .get("superblock_index")
+                .and_then(Value::as_u64)
+                .and_then(|index| usize::try_from(index).ok());
+            let max_files = args
+                .get("max_files")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 10_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_tmpfs(
+                &image,
+                destination,
+                superblock_index,
+                max_files,
+            )?)?
         }
         "mae_export_linux_cached_file" => {
             let path = required_str(&args, "path")?;

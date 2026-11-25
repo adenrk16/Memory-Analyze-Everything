@@ -48,6 +48,15 @@ pub fn scan_linux_recover_fs(
     destination: impl AsRef<Path>,
     max_files: usize,
 ) -> Result<LinuxRecoverFsResult> {
+    scan_linux_recover_fs_for_mount(image, destination, max_files, None)
+}
+
+pub(crate) fn scan_linux_recover_fs_for_mount(
+    image: &MemoryImage,
+    destination: impl AsRef<Path>,
+    max_files: usize,
+    mount_filter: Option<u64>,
+) -> Result<LinuxRecoverFsResult> {
     let destination = destination.as_ref();
     let max_files = max_files.clamp(1, MAX_FILES);
     if destination.exists() {
@@ -59,7 +68,12 @@ pub fn scan_linux_recover_fs(
     let mut selected = Vec::new();
     let mut skipped_entry_count = 0usize;
     let mut truncated = discovery.truncated || tasks.truncated;
+    let mut discovered_path_count = 0usize;
     for file in &discovery.files {
+        if mount_filter.is_some_and(|mount| mount != file.mount_kernel_address) {
+            continue;
+        }
+        discovered_path_count += 1;
         if selected.len() >= max_files {
             truncated = true;
             break;
@@ -161,7 +175,7 @@ pub fn scan_linux_recover_fs(
         output_path: destination.to_path_buf(),
         output_sha256: Some(output_sha256),
         archive_bytes,
-        discovered_path_count: discovery.total_file_count,
+        discovered_path_count,
         recovered_file_count,
         directory_count: directories.len(),
         skipped_entry_count,

@@ -690,6 +690,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses exact-profile mounted dentry paths and resident XArray or radix-tree page-cache data. Missing pages are zero-filled and reported partial. Symlinks, special files, pathless inodes, hard-link identity, and original metadata are not preserved; each file is capped at 256 MiB and the archive data at 1 GiB. Image comparison with Volatility RecoverFs is pending.",
         },
         ExtractorDescriptor {
+            id: "linux_tmpfs",
+            description: "List recovered Linux tmpfs mounts or archive files from one selected mount.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses the profile-described legacy SLAB mount/vfsmount cache and matches mounted dentry paths by mount object address. SLUB, broader current mount namespace enumeration, symlinks, special files, pathless inodes, and image comparison with Volatility remain unsupported.",
+        },
+        ExtractorDescriptor {
             id: "windows_command_lines",
             description: "Read Windows process command lines through supported PEB structures and process page tables.",
             state: ExtractorState::Implemented,

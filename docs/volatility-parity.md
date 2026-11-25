@@ -421,7 +421,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/sk_buff_cache.linux_sk_buff_cache` | Partial (exports contiguous packet buffers from allocated legacy `skbuff_head_cache` and `skbuff_fclone_cache` objects; optional `--unallocated`; SLUB, nonlinear fragments, 32-bit validation, and full comparison pending) | `linux-sk-buff-cache` |
 | `linux/slab_info.linux_slabinfo` | Partial (legacy SLAB cache summaries from exact-release ISF/DWARF profiles; x86_64 page-table path and 32-bit direct-map path implemented, with x86 validation, SLUB, and image comparison pending) | `linux-slabinfo` |
 | `linux/threads.linux_threads` | Partial (profile-validated task scan including process threads; output does not match all Volatility fields or layouts) | `linux-processes` |
-| `linux/tmpfs.linux_tmpfs` | Missing | `—` |
+| `linux/tmpfs.linux_tmpfs` | Partial (lists allocated tmpfs mounts from the legacy SLAB mount cache and recovers selected mounted regular files into a gzip USTAR archive; SLUB, dentry-tree fidelity, symlinks/special files, and image comparison pending) | `linux-tmpfs` |
 | `linux/tty_check.linux_check_tty` | Partial (x86_64 ISF tty driver/line-discipline callbacks compared with exact core/module symbols and validated module ranges; exact module symbol lookup requires profile-described kallsyms and is capped at 4,096 symbols per module; image comparison pending) | `linux-check-tty` |
 | `linux/vma_cache.linux_vma_cache` | Partial (enumerates allocated vm_area_struct objects from legacy SLAB, with optional `--unallocated` support for freed objects; reports profile-available ranges, process owners, and file paths; SLUB, image validation, and complete Volatility output comparison pending) | `linux-vma-cache` |
 
