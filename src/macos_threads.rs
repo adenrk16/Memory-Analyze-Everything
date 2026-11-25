@@ -6,7 +6,7 @@ use std::path::Path;
 
 use crate::image::MemoryImage;
 use crate::macos_processes::{
-    load_isf, read_virtual_bytes, read_virtual_u64, scan_macos_processes,
+    MacosProcessResult, load_isf, read_virtual_bytes, read_virtual_u64, scan_macos_processes,
 };
 
 const MAX_THREADS: usize = 1_000_000;
@@ -49,8 +49,17 @@ pub fn scan_macos_threads(
     max_results: usize,
     symbols_path: Option<&Path>,
 ) -> Result<MacosThreadsResult> {
-    let max_results = max_results.clamp(1, MAX_THREADS);
     let process_scan = scan_macos_processes(image, 100_000, symbols_path)?;
+    scan_macos_threads_with_process_scan(image, &process_scan, pid_filter, max_results)
+}
+
+pub(crate) fn scan_macos_threads_with_process_scan(
+    image: &MemoryImage,
+    process_scan: &MacosProcessResult,
+    pid_filter: Option<i32>,
+    max_results: usize,
+) -> Result<MacosThreadsResult> {
+    let max_results = max_results.clamp(1, MAX_THREADS);
     let (Some(symbol_source), Some(kernel_root)) = (
         process_scan.symbol_source.as_deref(),
         process_scan.kernel_page_table_root,
@@ -58,15 +67,15 @@ pub fn scan_macos_threads(
         return Ok(MacosThreadsResult {
             extractor: "macos_threads",
             status: process_scan.status,
-            kernel_banner: process_scan.kernel_banner,
-            symbol_source: process_scan.symbol_source,
+            kernel_banner: process_scan.kernel_banner.clone(),
+            symbol_source: process_scan.symbol_source.clone(),
             pid_filter,
             process_count: 0,
             thread_count: 0,
             result_limit: max_results,
             truncated: process_scan.status != "complete",
             threads: Vec::new(),
-            diagnostics: process_scan.limitations,
+            diagnostics: process_scan.limitations.clone(),
             limitations: limitations(),
         });
     };
@@ -315,7 +324,7 @@ pub fn scan_macos_threads(
     Ok(MacosThreadsResult {
         extractor: "macos_threads",
         status,
-        kernel_banner: process_scan.kernel_banner,
+        kernel_banner: process_scan.kernel_banner.clone(),
         symbol_source: Some(symbol_source.to_owned()),
         pid_filter,
         process_count,

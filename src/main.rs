@@ -96,6 +96,7 @@ use mae::macos_malfind::scan_macos_malfind;
 use mae::macos_memory_regions::scan_macos_memory_regions;
 use mae::macos_mounts::scan_macos_mounts;
 use mae::macos_network::scan_macos_network;
+use mae::macos_orphan_threads::scan_macos_orphan_threads;
 use mae::macos_process_arguments::scan_macos_process_arguments;
 use mae::macos_process_environment::scan_macos_process_environment;
 use mae::macos_processes::scan_macos_processes;
@@ -520,6 +521,14 @@ enum Command {
         image: PathBuf,
         #[arg(long)]
         pid: Option<i32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Classify active macOS thread continuations against kernel, kext, and process mappings.
+    MacosOrphanThreads {
+        image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -3600,6 +3609,50 @@ fn main() -> Result<()> {
                         thread
                             .kernel_stack
                             .map_or_else(|| "-".into(), |value| format!("0x{value:016x}")),
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosOrphanThreads {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_orphan_threads(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                if let Some(source) = report.symbol_source {
+                    println!("Symbols: {source}");
+                }
+                println!("Processes scanned: {}", report.process_count);
+                println!("Threads checked: {}", report.checked_thread_count);
+                println!("Unknown mappings: {}", report.unknown_thread_count);
+                println!(
+                    "PID      Process          TID              Continuation       Mapping                    Status"
+                );
+                for thread in report.threads {
+                    println!(
+                        "{:<8} {:<16} {:<16} 0x{:016x} {:<26} {}",
+                        thread.process_id,
+                        thread.process_name,
+                        thread
+                            .thread_id
+                            .map_or_else(|| "-".into(), |value| value.to_string()),
+                        thread.continuation,
+                        thread.mapping,
+                        thread.status
                     );
                 }
                 for diagnostic in report.diagnostics {

@@ -91,6 +91,7 @@ pub mod macos_malfind;
 pub mod macos_memory_regions;
 pub mod macos_mounts;
 pub mod macos_network;
+pub mod macos_orphan_threads;
 pub mod macos_process_arguments;
 pub mod macos_process_environment;
 pub mod macos_processes;

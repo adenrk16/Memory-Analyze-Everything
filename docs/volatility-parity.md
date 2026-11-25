@@ -484,7 +484,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/netstat.mac_netstat` | Partial | `macos-network` |
 | `mac/notesapp.mac_notesapp` | Missing | `—` |
 | `mac/notifiers.mac_notifiers` | Missing | `—` |
-| `mac/orphan_threads.mac_orphan_threads` | Missing | `—` |
+| `mac/orphan_threads.mac_orphan_threads` | Partial (continuations classified against kernel core text, loaded-kext ranges, and owning process vm_map; backing paths, detached threads, and image comparison pending) | `macos-orphan-threads` |
 | `mac/pgrp_hash_table.mac_pgrp_hash_table` | Missing | `—` |
 | `mac/pid_hash_table.mac_pid_hash_table` | Missing | `—` |
 | `mac/print_boot_cmdline.mac_print_boot_cmdline` | Partial (reads `_PE_state.bootArgs.CommandLine` through an exact-banner ISF and captured x86_64 page tables; broader macOS releases and image comparison pending) | `macos-boot-args` |

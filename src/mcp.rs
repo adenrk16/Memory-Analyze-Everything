@@ -98,6 +98,7 @@ use crate::macos_malfind::scan_macos_malfind;
 use crate::macos_memory_regions::scan_macos_memory_regions;
 use crate::macos_mounts::scan_macos_mounts;
 use crate::macos_network::scan_macos_network;
+use crate::macos_orphan_threads::scan_macos_orphan_threads;
 use crate::macos_process_arguments::scan_macos_process_arguments;
 use crate::macos_process_environment::scan_macos_process_environment;
 use crate::macos_processes::scan_macos_processes;
@@ -1131,6 +1132,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_threads",
             "Walk each active macOS process task's ISF-described thread queue. Returns thread addresses, IDs, states, priorities, continuation addresses, and kernel stacks. Accepts an optional PID filter and result bound. Requires exact-banner x86_64 macOS symbols; start times, user stack mappings, registers, and continuation symbol attribution remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_orphan_threads",
+            "Classify non-null continuation addresses for active macOS process threads against validated kernel core text, recovered loaded-kext ranges, and their process vm_map ranges. Reports each address with its mapping and OK or UNKNOWN status. Requires exact-banner x86_64 symbols; backing paths, detached threads, and image comparison remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_lsof",
@@ -3562,6 +3568,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 1_000_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_threads(&image, pid, max_results, None)?)?
+        }
+        "mae_macos_orphan_threads" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 1_000_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_orphan_threads(&image, max_results, None)?)?
         }
         "mae_macos_lsof" => {
             let path = required_str(&args, "path")?;

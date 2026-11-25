@@ -216,6 +216,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Walks exact-banner ISF-described task.threads queues and thread.links using the initial Mavericks 10.9.3 x64 profile. Reports thread IDs, states, priorities, continuation addresses, and kernel stacks; start time, user stack mappings, register state, continuation symbol/module attribution, other releases, orphan threads, and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "macos_orphan_threads",
+            description: "Classify active macOS thread continuation addresses against known mappings.",
+            state: ExtractorState::Implemented,
+            limitations: "Checks continuations against validated kernel core text, loaded-kext ranges, and the owning process vm_map. The initial profile path covers Mavericks 10.9.3 x64; process backing paths, thread names, detached threads, other releases, and image comparison remain pending. Requires the exact-profile kernel text globals for complete classification.",
+        },
+        ExtractorDescriptor {
             id: "macos_lsof",
             description: "List active macOS process file descriptors and recover vnode paths.",
             state: ExtractorState::Implemented,

@@ -6,7 +6,8 @@ use std::path::Path;
 
 use crate::image::MemoryImage;
 use crate::macos_processes::{
-    MacosProcess, load_isf, read_virtual_u32, read_virtual_u64, scan_macos_processes,
+    MacosProcess, MacosProcessResult, load_isf, read_virtual_u32, read_virtual_u64,
+    scan_macos_processes,
 };
 
 const MAX_PROCESSES: usize = 100_000;
@@ -63,22 +64,31 @@ pub fn scan_macos_memory_regions(
     max_results: usize,
     symbols_path: Option<&Path>,
 ) -> Result<MacosMemoryRegionsResult> {
-    let max_results = max_results.clamp(1, MAX_PROCESSES);
     let process_scan = scan_macos_processes(image, MAX_PROCESSES, symbols_path)?;
+    scan_macos_memory_regions_with_process_scan(image, &process_scan, pid_filter, max_results)
+}
+
+pub(crate) fn scan_macos_memory_regions_with_process_scan(
+    image: &MemoryImage,
+    process_scan: &MacosProcessResult,
+    pid_filter: Option<i32>,
+    max_results: usize,
+) -> Result<MacosMemoryRegionsResult> {
+    let max_results = max_results.clamp(1, MAX_PROCESSES);
     let Some(symbol_source) = process_scan.symbol_source.clone() else {
         return Ok(empty_result(
             process_scan.status,
-            process_scan.kernel_banner,
+            process_scan.kernel_banner.clone(),
             max_results,
-            process_scan.limitations,
+            process_scan.limitations.clone(),
         ));
     };
     let Some(kernel_root) = process_scan.kernel_page_table_root else {
         return Ok(empty_result(
             process_scan.status,
-            process_scan.kernel_banner,
+            process_scan.kernel_banner.clone(),
             max_results,
-            process_scan.limitations,
+            process_scan.limitations.clone(),
         ));
     };
     let isf = load_isf(Path::new(&symbol_source))?;
@@ -148,7 +158,7 @@ pub fn scan_macos_memory_regions(
         .iter()
         .filter(|process| process.status != "complete")
         .count();
-    let mut limitations = process_scan.limitations;
+    let mut limitations = process_scan.limitations.clone();
     if partial_count > 0 {
         limitations.push(format!(
             "vm_map entries were unavailable or inconsistent for {partial_count} of {} selected processes",
@@ -171,7 +181,7 @@ pub fn scan_macos_memory_regions(
     Ok(MacosMemoryRegionsResult {
         extractor: "macos_memory_regions",
         status,
-        kernel_banner: process_scan.kernel_banner,
+        kernel_banner: process_scan.kernel_banner.clone(),
         symbol_source: Some(symbol_source),
         kernel_page_table_root: process_scan.kernel_page_table_root,
         kaslr_slide: process_scan.kaslr_slide,

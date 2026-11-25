@@ -68,6 +68,8 @@ The macOS Bash history extractor scans bounded writable private regions in activ
 
 `mae macos-threads <image> [--pid PID]` walks each active process task's ISF-described thread queue and reports thread IDs, states, priorities, continuation addresses, and kernel stacks. The initial exact-symbol layout covers Mavericks 10.9.3 x64; start times, user stack mappings, registers, continuation symbol attribution, orphan threads, other releases, and image comparison remain pending.
 
+`mae macos-orphan-threads <image>` classifies non-null thread continuation addresses against validated kernel core text, loaded-kext ranges, and the owning process's `vm_map`; unknown addresses are reported with `UNKNOWN` status. It reuses one process scan for thread, kext, and VM-map enumeration. The initial profile path covers Mavericks 10.9.3 x64; process backing paths, detached threads, and image comparison remain pending.
+
 `mae macos-lsof <image> [--pid PID]` walks active process descriptor tables and reports recognized vnode paths plus typed socket, pipe, and other file descriptors. Vnode paths follow parent and mount relationships with cycle and length bounds. The initial exact-symbol layout covers Mavericks 10.9.3 x64; other releases and image comparison remain pending.
 
 `mae macos-list-files <image>` walks vnode lists from each active mount and reports reachable vnode addresses and parent-derived paths. TAILQs, parent chains, and results are bounded; vnodes outside those lists and image comparison remain pending.
