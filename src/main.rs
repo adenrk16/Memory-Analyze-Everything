@@ -4360,10 +4360,25 @@ fn main() -> Result<()> {
                 if let Some(dtb) = report.directory_table_base {
                     println!("Directory table base: 0x{dtb:x}");
                 }
-                println!("Valid pages: {}", report.valid_pages);
+                println!("Valid mapping extents: {}", report.valid_mapping_count);
+                println!("Valid 4 KiB pages: {}", report.valid_4k_page_count);
                 println!("Large page mappings: {}", report.large_page_mappings);
-                println!("Nonpresent pages: {}", report.nonpresent_pages);
-                println!("Unreadable pages: {}", report.unreadable_pages);
+                println!(
+                    "Nonpresent mapping extents: {}",
+                    report.nonpresent_mapping_count
+                );
+                println!(
+                    "Nonpresent 4 KiB pages: {}",
+                    report.nonpresent_4k_page_count
+                );
+                println!(
+                    "Unreadable mapping extents: {}",
+                    report.unreadable_mapping_count
+                );
+                println!(
+                    "Unreadable 4 KiB pages: {}",
+                    report.unreadable_4k_page_count
+                );
                 println!("Page tables read: {}", report.page_tables_read);
                 if report.truncated {
                     println!("Scan truncated: yes");

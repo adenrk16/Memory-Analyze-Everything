@@ -291,7 +291,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_statistics",
-            "Walk AMD64 Windows System page tables and count mapped 4 KiB pages, large-page mappings, nonpresent virtual pages, unreadable ranges, and page tables read. Nonpresent entries are grouped together rather than distinguished as pagefile, transition, or other states; the traversal is capped at 500,000 page tables.",
+            "Walk AMD64 Windows System page tables and count mapping extents, covered 4 KiB pages, large-page mappings, nonpresent entries, unreadable ranges, and page tables read. Mapping-extent counts use Volatility's counting unit; 4 KiB coverage totals are also provided. Nonpresent entries are grouped rather than split into pagefile, transition, or other states; the traversal is capped at 500,000 page tables.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

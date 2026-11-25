@@ -14,10 +14,13 @@ pub struct WindowsStatisticsResult {
     pub status: &'static str,
     pub architecture: &'static str,
     pub directory_table_base: Option<u64>,
-    pub valid_pages: u64,
+    pub valid_mapping_count: u64,
+    pub valid_4k_page_count: u64,
     pub large_page_mappings: u64,
-    pub nonpresent_pages: u64,
-    pub unreadable_pages: u64,
+    pub nonpresent_mapping_count: u64,
+    pub nonpresent_4k_page_count: u64,
+    pub unreadable_mapping_count: u64,
+    pub unreadable_4k_page_count: u64,
     pub page_tables_read: usize,
     pub truncated: bool,
     pub limitations: Vec<&'static str>,
@@ -25,15 +28,18 @@ pub struct WindowsStatisticsResult {
 
 #[derive(Default)]
 struct Counts {
-    valid_pages: u64,
+    valid_mapping_count: u64,
+    valid_4k_page_count: u64,
     large_page_mappings: u64,
-    nonpresent_pages: u64,
-    unreadable_pages: u64,
+    nonpresent_mapping_count: u64,
+    nonpresent_4k_page_count: u64,
+    unreadable_mapping_count: u64,
+    unreadable_4k_page_count: u64,
     page_tables_read: usize,
     truncated: bool,
 }
 
-/// Count mapped and nonpresent pages from the AMD64 Windows system page tables.
+/// Count AMD64 Windows page-table mapping extents and their covered 4 KiB pages.
 /// Nonpresent entries are not split into pagefile, transition, and other states.
 pub fn scan_windows_statistics(image: &MemoryImage) -> Result<WindowsStatisticsResult> {
     let processes = scan_windows_processes(image, 100_000)?;
@@ -48,10 +54,13 @@ pub fn scan_windows_statistics(image: &MemoryImage) -> Result<WindowsStatisticsR
             status: "blocked",
             architecture: "unknown",
             directory_table_base: None,
-            valid_pages: 0,
+            valid_mapping_count: 0,
+            valid_4k_page_count: 0,
             large_page_mappings: 0,
-            nonpresent_pages: 0,
-            unreadable_pages: 0,
+            nonpresent_mapping_count: 0,
+            nonpresent_4k_page_count: 0,
+            unreadable_mapping_count: 0,
+            unreadable_4k_page_count: 0,
             page_tables_read: 0,
             truncated: false,
             limitations: vec!["A system-process page-table root could not be recovered."],
@@ -67,10 +76,13 @@ pub fn scan_windows_statistics(image: &MemoryImage) -> Result<WindowsStatisticsR
             status: "unsupported",
             architecture: "unsupported",
             directory_table_base: Some(system.directory_table_base),
-            valid_pages: 0,
+            valid_mapping_count: 0,
+            valid_4k_page_count: 0,
             large_page_mappings: 0,
-            nonpresent_pages: 0,
-            unreadable_pages: 0,
+            nonpresent_mapping_count: 0,
+            nonpresent_4k_page_count: 0,
+            unreadable_mapping_count: 0,
+            unreadable_4k_page_count: 0,
             page_tables_read: 0,
             truncated: false,
             limitations: vec!["Page-table traversal currently supports AMD64 Windows layouts."],
@@ -85,10 +97,13 @@ pub fn scan_windows_statistics(image: &MemoryImage) -> Result<WindowsStatisticsR
             status: "blocked",
             architecture: "AMD64",
             directory_table_base: Some(system.directory_table_base),
-            valid_pages: 0,
+            valid_mapping_count: 0,
+            valid_4k_page_count: 0,
             large_page_mappings: 0,
-            nonpresent_pages: 0,
-            unreadable_pages: 0,
+            nonpresent_mapping_count: 0,
+            nonpresent_4k_page_count: 0,
+            unreadable_mapping_count: 0,
+            unreadable_4k_page_count: 0,
             page_tables_read: 0,
             truncated: false,
             limitations: vec!["The recovered system directory-table base has no page-table frame."],
@@ -100,14 +115,17 @@ pub fn scan_windows_statistics(image: &MemoryImage) -> Result<WindowsStatisticsR
         status: "partial",
         architecture: "AMD64",
         directory_table_base: Some(system.directory_table_base),
-        valid_pages: counts.valid_pages,
+        valid_mapping_count: counts.valid_mapping_count,
+        valid_4k_page_count: counts.valid_4k_page_count,
         large_page_mappings: counts.large_page_mappings,
-        nonpresent_pages: counts.nonpresent_pages,
-        unreadable_pages: counts.unreadable_pages,
+        nonpresent_mapping_count: counts.nonpresent_mapping_count,
+        nonpresent_4k_page_count: counts.nonpresent_4k_page_count,
+        unreadable_mapping_count: counts.unreadable_mapping_count,
+        unreadable_4k_page_count: counts.unreadable_4k_page_count,
         page_tables_read: counts.page_tables_read,
         truncated: counts.truncated,
         limitations: vec![
-            "Nonpresent page-table entries are grouped together; pagefile, transition, and other invalid entries are not distinguished.",
+            "Mapping counts follow page-table extents; they are not counts of individual 4 KiB pages. Nonpresent entries are grouped together rather than split into pagefile, transition, and other invalid states.",
             "The scan covers the canonical AMD64 virtual address space and is capped at 500,000 page tables.",
         ],
     })
@@ -121,8 +139,9 @@ fn walk_table(
 ) -> Result<()> {
     if counts.page_tables_read >= MAX_TABLES {
         counts.truncated = true;
-        counts.unreadable_pages = counts
-            .unreadable_pages
+        counts.unreadable_mapping_count = counts.unreadable_mapping_count.saturating_add(1);
+        counts.unreadable_4k_page_count = counts
+            .unreadable_4k_page_count
             .saturating_add(table_coverage(level));
         return Ok(());
     }
@@ -130,8 +149,9 @@ fn walk_table(
     let bytes = match image.read_physical_range(table_address, PAGE_SIZE as usize) {
         Ok(bytes) => bytes,
         Err(_) => {
-            counts.unreadable_pages = counts
-                .unreadable_pages
+            counts.unreadable_mapping_count = counts.unreadable_mapping_count.saturating_add(1);
+            counts.unreadable_4k_page_count = counts
+                .unreadable_4k_page_count
                 .saturating_add(table_coverage(level));
             return Ok(());
         }
@@ -142,12 +162,15 @@ fn walk_table(
         let child_level = level.saturating_sub(1);
         let covered = pages_covered(level);
         if entry & 1 == 0 {
-            counts.nonpresent_pages = counts.nonpresent_pages.saturating_add(covered);
+            counts.nonpresent_mapping_count = counts.nonpresent_mapping_count.saturating_add(1);
+            counts.nonpresent_4k_page_count =
+                counts.nonpresent_4k_page_count.saturating_add(covered);
             continue;
         }
         let is_large = (level == 3 || level == 2) && entry & (1 << 7) != 0;
         if level == 1 || is_large {
-            counts.valid_pages = counts.valid_pages.saturating_add(covered);
+            counts.valid_mapping_count = counts.valid_mapping_count.saturating_add(1);
+            counts.valid_4k_page_count = counts.valid_4k_page_count.saturating_add(covered);
             if is_large {
                 counts.large_page_mappings = counts.large_page_mappings.saturating_add(1);
             }
@@ -155,7 +178,9 @@ fn walk_table(
         }
         let child = entry & X64_FRAME_MASK;
         if child == 0 {
-            counts.unreadable_pages = counts.unreadable_pages.saturating_add(covered);
+            counts.unreadable_mapping_count = counts.unreadable_mapping_count.saturating_add(1);
+            counts.unreadable_4k_page_count =
+                counts.unreadable_4k_page_count.saturating_add(covered);
             continue;
         }
         walk_table(image, child, child_level, counts)

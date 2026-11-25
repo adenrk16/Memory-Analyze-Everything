@@ -739,9 +739,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "windows_statistics",
-            description: "Count mapped, nonpresent, large, and unreadable AMD64 Windows virtual pages from the System process page tables.",
+            description: "Count AMD64 Windows virtual page-table mapping extents and covered 4 KiB pages from the System process page tables.",
             state: ExtractorState::Implemented,
-            limitations: "AMD64 four-level page-table traversal only; nonpresent PTEs are not split into pagefile, transition, and other states. Traversal is capped at 500,000 page tables, and image comparison with Volatility is pending.",
+            limitations: "AMD64 four-level page-table traversal only; nonpresent PTEs are not split into pagefile, transition, and other states. Mapping-extent counts match Volatility's unit; separate 4 KiB coverage counts are also provided. Traversal is capped at 500,000 page tables, and image comparison is pending.",
         },
         ExtractorDescriptor {
             id: "windows_memmap",
