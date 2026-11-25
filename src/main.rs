@@ -61,6 +61,7 @@ use mae::linux_psxview::scan_linux_psxview;
 use mae::linux_ptrace::scan_linux_ptrace;
 use mae::linux_recover_fs::scan_linux_recover_fs;
 use mae::linux_route_cache::scan_linux_route_cache;
+use mae::linux_sk_buff_cache::scan_linux_sk_buff_cache;
 use mae::linux_slabinfo::scan_linux_slabinfo;
 use mae::linux_strings::scan_linux_strings;
 use mae::linux_tracepoints::scan_linux_tracepoints;
@@ -779,6 +780,19 @@ enum Command {
     /// Enumerate VMA objects in the Linux vm_area_struct SLAB cache.
     LinuxVmaCache {
         image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        /// Include objects marked free by the legacy SLAB metadata.
+        #[arg(long)]
+        unallocated: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover packet buffers from the Linux sk_buff SLAB caches.
+    LinuxSkBuffCache {
+        image: PathBuf,
+        #[arg(long)]
+        output_directory: PathBuf,
         #[arg(long, default_value_t = 1000)]
         max_results: usize,
         /// Include objects marked free by the legacy SLAB metadata.
@@ -4388,6 +4402,51 @@ fn main() -> Result<()> {
                         entry.path.as_deref().unwrap_or("<anonymous>"),
                         entry.allocation
                     );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxSkBuffCache {
+            image,
+            output_directory,
+            max_results,
+            unallocated,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report =
+                scan_linux_sk_buff_cache(&image, &output_directory, max_results, unallocated)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source {
+                    println!("Profile: {source}");
+                }
+                println!(
+                    "Packets written: {} ({} bytes)",
+                    report.packet_count, report.bytes_written
+                );
+                for packet in report.packets {
+                    println!(
+                        "skb={:#x} len={} [{}] {} {:?}",
+                        packet.skb_address,
+                        packet.packet_length,
+                        packet.allocation,
+                        packet.status,
+                        packet.output_path
+                    );
+                    if let Some(diagnostic) = packet.diagnostic {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
                 }
                 for diagnostic in report.diagnostics {
                     println!("Diagnostic: {diagnostic}");

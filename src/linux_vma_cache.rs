@@ -217,7 +217,7 @@ fn parse_layout(profile: &LinuxProfile) -> Option<Layout> {
         .isf
         .as_ref()
         .and_then(isf_pointer_width)
-        .unwrap_or(8);
+        .or_else(|| dwarf_structure_size(&profile.dwarf, "list_head").map(|size| size / 2))?;
     let offset = |structure: &str, member: &str| {
         profile
             .isf

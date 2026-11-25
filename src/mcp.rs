@@ -63,6 +63,7 @@ use crate::linux_psxview::scan_linux_psxview;
 use crate::linux_ptrace::scan_linux_ptrace;
 use crate::linux_recover_fs::scan_linux_recover_fs;
 use crate::linux_route_cache::scan_linux_route_cache;
+use crate::linux_sk_buff_cache::scan_linux_sk_buff_cache;
 use crate::linux_slabinfo::scan_linux_slabinfo;
 use crate::linux_strings::scan_linux_strings;
 use crate::linux_tracepoints::scan_linux_tracepoints;
@@ -1254,6 +1255,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_vma_cache",
             "Enumerate vm_area_struct objects from the legacy Linux SLAB cache with profile-available ranges, process owners, and backing paths. Set unallocated=true to include objects marked free by SLAB metadata. SLUB is unsupported and 32-bit image validation is pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000},"unallocated":{"type":"boolean","default":false,"description":"Include objects marked free by legacy SLAB metadata"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_sk_buff_cache",
+            "Recover packet bytes from allocated sk_buff objects in legacy Linux SLAB caches. Set unallocated=true to include objects marked free by SLAB metadata. Writes one bounded packet file per object into the required existing output_directory; files are created without overwriting existing files. SLUB, nonlinear fragments, and 32-bit image validation are unsupported.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"output_directory":{"type":"string","description":"Existing directory for newly created packet files"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000},"unallocated":{"type":"boolean","default":false,"description":"Include objects marked free by legacy SLAB metadata"}},"required":["path","output_directory"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_memory_regions",
@@ -3785,6 +3791,26 @@ fn call_tool(params: &Value) -> Result<Value> {
                 include_unallocated,
             )?)?
         }
+        "mae_linux_sk_buff_cache" => {
+            let path = required_str(&args, "path")?;
+            let output_directory = std::path::Path::new(required_str(&args, "output_directory")?);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 100_000) as usize;
+            let include_unallocated = args
+                .get("unallocated")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_sk_buff_cache(
+                &image,
+                output_directory,
+                max_results,
+                include_unallocated,
+            )?)?
+        }
         "mae_linux_memory_regions" => {
             let path = required_str(&args, "path")?;
             let pid = args
@@ -4489,7 +4515,7 @@ mod tests {
         assert!(names.contains(&"mae_windows_pe_symbols"));
         assert!(names.contains(&"mae_windows_skeleton_key_check"));
         assert!(names.contains(&"mae_windows_pool_scan"));
-        assert_eq!(names.len(), 93);
+        assert_eq!(names.len(), 94);
         assert!(names.contains(&"mae_macos_network"));
         assert!(names.contains(&"mae_macos_version"));
         assert!(names.contains(&"mae_macos_machine_info"));
@@ -4498,6 +4524,7 @@ mod tests {
         assert!(names.contains(&"mae_linux_slabinfo"));
         assert!(names.contains(&"mae_linux_dentry_cache"));
         assert!(names.contains(&"mae_linux_vma_cache"));
+        assert!(names.contains(&"mae_linux_sk_buff_cache"));
         assert!(names.contains(&"mae_linux_vmayarascan"));
         assert!(names.contains(&"mae_windows_vadyarascan"));
         assert!(names.contains(&"mae_list_extractors"));

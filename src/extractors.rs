@@ -552,6 +552,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Reads the legacy vm_area_struct kmem_cache with exact-release profiles and profile-described VMA, mm, file, and dentry layouts. SLUB, x86 image validation, and image comparison with Volatility remain pending; stale objects may lack owner and path metadata.",
         },
         ExtractorDescriptor {
+            id: "linux_sk_buff_cache",
+            description: "Recover packet bytes from allocated or SLAB-marked unallocated sk_buff objects.",
+            state: ExtractorState::Implemented,
+            limitations: "Reads contiguous sk_buff.data buffers from the legacy skbuff_head_cache and skbuff_fclone_cache using exact-release layouts. Packet files are bounded and never overwrite existing files. SLUB, nonlinear fragment reconstruction, 32-bit image validation, and Volatility comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "linux_vma_yara_scan",
             description: "Scan bounded, readable Linux process VMAs using compiled YARA-X rules.",
             state: ExtractorState::Implemented,
