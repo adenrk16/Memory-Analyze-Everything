@@ -103,6 +103,7 @@ use mae::macos_process_arguments::scan_macos_process_arguments;
 use mae::macos_process_environment::scan_macos_process_environment;
 use mae::macos_processes::scan_macos_processes;
 use mae::macos_psxview::scan_macos_psxview;
+use mae::macos_sessions::scan_macos_sessions;
 use mae::macos_socket_filters::scan_macos_socket_filters;
 use mae::macos_strings::scan_macos_strings;
 use mae::macos_sysctl::scan_macos_sysctl;
@@ -556,6 +557,14 @@ enum Command {
     },
     /// Walk the macOS process-group hash table.
     MacosPgrpHash {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Walk the macOS session hash table and report session leaders.
+    MacosSessions {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -3718,13 +3727,14 @@ fn main() -> Result<()> {
                 println!("task-list records: {}", report.task_view_count);
                 println!("PID hash records: {}", report.pid_hash_count);
                 println!("Process-group hash records: {}", report.pgrp_hash_count);
+                println!("Session leaders: {}", report.session_leader_count);
                 println!("Discrepancies: {}", report.discrepancy_count);
                 println!(
-                    "Address           PID      Process          allproc tasks pid-hash pgrp-hash metadata-conflict"
+                    "Address           PID      Process          allproc tasks pid-hash pgrp-hash session metadata-conflict"
                 );
                 for process in report.processes {
                     println!(
-                        "0x{:016x} {:<8} {:<16} {:<7} {:<5} {:<8} {:<9} {}",
+                        "0x{:016x} {:<8} {:<16} {:<7} {:<5} {:<8} {:<9} {:<7} {}",
                         process.process_address,
                         process.process_id,
                         process.process_name,
@@ -3732,6 +3742,7 @@ fn main() -> Result<()> {
                         process.in_tasks,
                         process.in_pid_hash,
                         process.in_pgrp_hash,
+                        process.in_sessions,
                         process.metadata_conflict
                     );
                 }
@@ -3809,6 +3820,46 @@ fn main() -> Result<()> {
                         process.process_group_id,
                         process.process_name,
                         process.bucket_index
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosSessions {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_sessions(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                if let Some(source) = report.symbol_source {
+                    println!("Symbols: {source}");
+                }
+                println!("Buckets: {}", report.bucket_count);
+                println!("Sessions: {}", report.session_count);
+                println!("Session leaders: {}", report.leader_count);
+                println!("Session  SID      Login                          Leader PID Process");
+                for session in report.sessions {
+                    let (pid, name) = session
+                        .leader
+                        .map_or((String::from("-"), String::from("-")), |leader| {
+                            (leader.process_id.to_string(), leader.process_name)
+                        });
+                    println!(
+                        "0x{:016x} {:<8} {:<30} {:<10} {}",
+                        session.session_address, session.session_id, session.login_name, pid, name
                     );
                 }
                 for diagnostic in report.diagnostics {

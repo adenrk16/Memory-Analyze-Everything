@@ -7,6 +7,7 @@ use crate::image::MemoryImage;
 use crate::macos_pgrp_hash::scan_macos_pgrp_hash_with_process_scan;
 use crate::macos_pid_hash::scan_macos_pid_hash_with_process_scan;
 use crate::macos_processes::scan_macos_processes;
+use crate::macos_sessions::scan_macos_sessions_with_process_scan;
 use crate::macos_tasks::scan_macos_tasks_with_process_scan;
 
 const MAX_PROCESSES: usize = 100_000;
@@ -20,6 +21,7 @@ pub struct MacosProcessView {
     pub in_tasks: bool,
     pub in_pid_hash: bool,
     pub in_pgrp_hash: bool,
+    pub in_sessions: bool,
     pub metadata_conflict: bool,
 }
 
@@ -33,6 +35,7 @@ pub struct MacosPsxviewResult {
     pub task_view_count: usize,
     pub pid_hash_count: usize,
     pub pgrp_hash_count: usize,
+    pub session_leader_count: usize,
     pub discrepancy_count: usize,
     pub result_limit: usize,
     pub truncated: bool,
@@ -52,9 +55,11 @@ pub fn scan_macos_psxview(
     let task_scan = scan_macos_tasks_with_process_scan(image, &process_scan, MAX_PROCESSES)?;
     let hash_scan = scan_macos_pid_hash_with_process_scan(image, &process_scan, MAX_PROCESSES)?;
     let pgrp_scan = scan_macos_pgrp_hash_with_process_scan(image, &process_scan, MAX_PROCESSES)?;
+    let session_scan = scan_macos_sessions_with_process_scan(image, &process_scan, MAX_PROCESSES)?;
     let mut views = BTreeMap::<
         u64,
         (
+            Option<(i32, String)>,
             Option<(i32, String)>,
             Option<(i32, String)>,
             Option<(i32, String)>,
@@ -77,23 +82,34 @@ pub fn scan_macos_psxview(
         views.entry(process.process_address).or_default().3 =
             Some((process.process_id, process.process_name.clone()));
     }
+    for session in &session_scan.sessions {
+        if let Some(leader) = &session.leader {
+            views.entry(leader.process_address).or_default().4 =
+                Some((leader.process_id, leader.process_name.clone()));
+        }
+    }
     let allproc_count = process_scan.processes.len();
     let task_view_count = task_scan.processes.len();
     let pid_hash_count = hash_scan.processes.len();
     let pgrp_hash_count = pgrp_scan.processes.len();
+    let session_leader_count = session_scan.leader_count;
     let truncated = process_scan.truncated
         || task_scan.truncated
         || hash_scan.truncated
         || pgrp_scan.truncated
+        || session_scan.truncated
         || views.len() > max_results;
     let mut processes = Vec::with_capacity(views.len().min(max_results));
     let mut discrepancy_count = 0usize;
-    for (address, (allproc, tasks, pid_hash, pgrp_hash)) in views.into_iter().take(max_results) {
+    for (address, (allproc, tasks, pid_hash, pgrp_hash, sessions)) in
+        views.into_iter().take(max_results)
+    {
         let identities = [
             allproc.as_ref(),
             tasks.as_ref(),
             pid_hash.as_ref(),
             pgrp_hash.as_ref(),
+            sessions.as_ref(),
         ];
         let mut metadata_conflict = false;
         for left in 0..identities.len() {
@@ -103,7 +119,7 @@ pub fn scan_macos_psxview(
                 }
             }
         }
-        let visible_count = [
+        let primary_visible_count = [
             allproc.is_some(),
             tasks.is_some(),
             pid_hash.is_some(),
@@ -112,7 +128,7 @@ pub fn scan_macos_psxview(
         .into_iter()
         .filter(|visible| *visible)
         .count();
-        let discrepancy = visible_count != 3 || metadata_conflict;
+        let discrepancy = primary_visible_count != 3 || metadata_conflict;
         if discrepancy {
             discrepancy_count += 1;
         }
@@ -121,6 +137,7 @@ pub fn scan_macos_psxview(
             .or_else(|| tasks.clone())
             .or_else(|| pid_hash.clone())
             .or_else(|| pgrp_hash.clone())
+            .or_else(|| sessions.clone())
             .unwrap_or_default();
         processes.push(MacosProcessView {
             process_address: address,
@@ -130,6 +147,7 @@ pub fn scan_macos_psxview(
             in_tasks: tasks.is_some(),
             in_pid_hash: pid_hash.is_some(),
             in_pgrp_hash: pgrp_hash.is_some(),
+            in_sessions: sessions.is_some(),
             metadata_conflict,
         });
     }
@@ -158,6 +176,15 @@ pub fn scan_macos_psxview(
             ));
         }
     }
+    if session_scan.status != "found" && session_scan.status != "not_found_after_completed_checks" {
+        diagnostics.extend(session_scan.diagnostics.iter().take(20).cloned());
+        if diagnostics.is_empty() {
+            diagnostics.push(format!(
+                "session hash-list status is {}",
+                session_scan.status
+            ));
+        }
+    }
     let status = if truncated || !diagnostics.is_empty() {
         "incomplete"
     } else if discrepancy_count > 0 {
@@ -174,13 +201,14 @@ pub fn scan_macos_psxview(
         task_view_count,
         pid_hash_count,
         pgrp_hash_count,
+        session_leader_count,
         discrepancy_count,
         result_limit: max_results,
         truncated,
         processes,
         diagnostics,
         limitations: vec![
-            "Cross-checks allproc, the global task queue, PID hash, and process-group hash; session-leader views are not included.",
+            "Cross-checks allproc, the global task queue, PID hash, process-group hash, and session leaders.",
             "Only active task records with a non-null BSD process pointer are compared; exited, detached, and historical process objects are not recovered.",
             "A one-view process or metadata disagreement is a review lead, not proof of concealment; image comparison remains pending.",
         ],
