@@ -105,6 +105,7 @@ use crate::macos_ip_filters::scan_macos_ip_filters;
 use crate::macos_kauth::scan_macos_kauth;
 use crate::macos_kernel_tables::scan_macos_kernel_tables;
 use crate::macos_kevents::scan_macos_kevents;
+use crate::macos_keychain::scan_macos_keychain;
 use crate::macos_ldrmodules::scan_macos_ldrmodules;
 use crate::macos_librarydump::dump_macos_libraries;
 use crate::macos_list_files::scan_macos_list_files;
@@ -1440,6 +1441,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_adium",
             "Recover message, timestamp, and sender HTML spans from writable private mappings of active processes with Adium in their name. Supports narrow or interleaved-NUL wide marker searches with exact-banner x86_64 ISFs and process page tables. Writes bounded records to create-only files and returns hashes, virtual addresses, coverage, and diagnostics. Backing paths are unavailable, so private copy-on-write mappings cannot be fully excluded.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a macOS memory image"},"output_directory":{"type":"string","description":"Directory for create-only message files"},"pid":{"type":"integer","minimum":0,"description":"Optional Adium process ID filter"},"wide":{"type":"boolean","default":false,"description":"Search interleaved-NUL wide markers"},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":10000}},"required":["path","output_directory"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_keychain",
+            "Scan exact-banner x86_64 securityd process maps matching the legacy 1 MiB user-address range. Find 0x18 signature records whose pointer resolves to 24 readable bytes within the same map. Returns candidate key bytes as hex with process/map addresses and coverage; keychain-file validation is not implemented and candidates may be false positives.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a macOS memory image"},"pid":{"type":"integer","minimum":0,"description":"Optional securityd process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_process_environment",
@@ -4504,6 +4510,22 @@ fn call_tool(params: &Value) -> Result<Value> {
                 None,
             )?)?
         }
+        "mae_macos_keychain" => {
+            let path = required_str(&args, "path")?;
+            let pid = match args.get("pid").and_then(Value::as_i64) {
+                Some(pid) => {
+                    Some(i32::try_from(pid).context("pid must fit in a signed 32-bit integer")?)
+                }
+                None => None,
+            };
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_keychain(&image, pid, max_results, None)?)?
+        }
         "mae_macos_process_environment" | "mae_macos_bash_env" => {
             let path = required_str(&args, "path")?;
             let pid = match args.get("pid").and_then(Value::as_i64) {
@@ -5712,7 +5734,8 @@ mod tests {
         assert!(names.contains(&"mae_macos_contacts"));
         assert!(names.contains(&"mae_macos_notes"));
         assert!(names.contains(&"mae_macos_adium"));
-        assert_eq!(names.len(), 81);
+        assert!(names.contains(&"mae_macos_keychain"));
+        assert_eq!(names.len(), 82);
         assert!(names.contains(&"mae_windows_memory_regions"));
         assert!(names.contains(&"mae_windows_malfind"));
         assert!(names.contains(&"mae_windows_network"));

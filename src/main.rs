@@ -102,6 +102,7 @@ use mae::macos_ip_filters::scan_macos_ip_filters;
 use mae::macos_kauth::scan_macos_kauth;
 use mae::macos_kernel_tables::scan_macos_kernel_tables;
 use mae::macos_kevents::scan_macos_kevents;
+use mae::macos_keychain::scan_macos_keychain;
 use mae::macos_ldrmodules::scan_macos_ldrmodules;
 use mae::macos_librarydump::dump_macos_libraries;
 use mae::macos_list_files::scan_macos_list_files;
@@ -920,6 +921,17 @@ enum Command {
     /// Recover Contacts.app entries from writable private SQLite mappings.
     #[command(aliases = ["mac-contacts", "mac_contacts"])]
     MacosContacts {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<i32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover candidate keychain key buffers from securityd mappings.
+    #[command(aliases = ["mac-keychaindump", "mac_keychaindump"])]
+    MacosKeychain {
         image: PathBuf,
         #[arg(long)]
         pid: Option<i32>,
@@ -5508,6 +5520,41 @@ fn main() -> Result<()> {
                             process.pid, process.process_name, process.status, diagnostic
                         );
                     }
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosKeychain {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_keychain(&image, pid, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!(
+                    "Status: {}; candidate buffers: {}; securityd processes: {}",
+                    report.status,
+                    report.keys.len(),
+                    report.processes.len()
+                );
+                for key in &report.keys {
+                    println!(
+                        "PID {} {} record=0x{:x} key=0x{:x} {}",
+                        key.pid,
+                        key.process_name,
+                        key.map_virtual_address,
+                        key.key_virtual_address,
+                        key.key_hex
+                    );
                 }
                 for diagnostic in &report.diagnostics {
                     println!("Diagnostic: {diagnostic}");

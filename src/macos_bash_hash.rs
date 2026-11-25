@@ -539,7 +539,12 @@ pub(crate) fn read_region(
     (bytes, unreadable)
 }
 
-fn read_user_bytes(image: &MemoryImage, root: u64, address: u64, length: usize) -> Option<Vec<u8>> {
+pub(crate) fn read_user_bytes(
+    image: &MemoryImage,
+    root: u64,
+    address: u64,
+    length: usize,
+) -> Option<Vec<u8>> {
     if !user_pointer(address) || address.checked_add(length as u64)? > USER_ADDRESS_LIMIT {
         return None;
     }

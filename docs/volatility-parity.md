@@ -461,7 +461,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/interest_handlers.mac_interest_handlers` | Missing | `—` |
 | `mac/ip_filters.mac_ip_filters` | Partial (walks exact-profile IPv4/IPv6 filter queues and reports non-null input/output/detach callbacks with exact kernel symbol and loaded kext range attribution; broader releases and image comparison pending) | `macos-ip-filters` |
 | `mac/kevents.mac_kevents` | Partial (ISF-described per-process klist walks and recognized filter flags; image comparison pending) | `macos-kevents` |
-| `mac/keychaindump.mac_keychaindump` | Missing | `—` |
+| `mac/keychaindump.mac_keychaindump` | Partial (securityd 1 MiB map signature scan and bounded 24-byte key-buffer recovery; keychain-file validation and image comparison pending) | `macos-keychain` |
 | `mac/ldrmodules.mac_ldrmodules` | Partial (Mavericks 10.9.3 x64 Mach-O headers at vm_map range starts joined with dyld images by PID/load address; vnode-pager paths resolved where readable; other pager types, other releases, and image comparison pending) | `macos-ldrmodules` |
 | `mac/librarydump.mac_librarydump` | Partial (exports dyld-reported 64-bit Mach-O image segments for each process or a caller-supplied base; hidden/manual images, disk-layout reconstruction, other architectures, and image comparison pending) | `macos-librarydump` |
 | `mac/list_files.mac_list_files` | Partial (ISF-described mount vnode lists and parent paths; image comparison pending) | `macos-list-files` |

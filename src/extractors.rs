@@ -234,6 +234,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Scans writable private mappings of Adium-named processes for bounded timestamp, sender, and message spans using exact-banner x86_64 ISFs and validated user page tables. Supports narrow and interleaved-NUL wide searches, create-only output files, and explicit byte/result bounds. Backing paths cannot be excluded; conversation reconstruction and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "macos_keychain",
+            description: "Recover candidate 24-byte key buffers referenced by securityd memory records.",
+            state: ExtractorState::Implemented,
+            limitations: "Scans the legacy 1 MiB securityd mapping shape for 0x18 signature records and requires each pointer and 24-byte buffer to be readable in the same map. Supports exact-banner x86_64 ISFs and captured user page tables. Candidate keychain-file validation, other architectures/layouts, and image comparison remain pending; candidate bytes may be false positives.",
+        },
+        ExtractorDescriptor {
             id: "macos_lsmod",
             description: "Walk the profile-described macOS kmod_info list and report kernel modules.",
             state: ExtractorState::Implemented,
