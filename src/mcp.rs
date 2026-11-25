@@ -238,7 +238,9 @@ use crate::windows_vad_yara_scan::scan_windows_vad_yara;
 use crate::windows_verinfo::scan_windows_verinfo;
 use crate::windows_virtmap::scan_windows_virtmap;
 use crate::windows_win10cookie::scan_windows_ob_header_cookie;
-use crate::windows_windowstations::{scan_windows_desktops, scan_windows_windowstations};
+use crate::windows_windowstations::{
+    scan_windows_deskscan, scan_windows_desktops, scan_windows_windowstations,
+};
 use crate::yara_scan::scan_yara_image;
 
 const SERVER_NAME: &str = "mae-codex";
@@ -794,6 +796,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_windows_desktops",
             "Traverse Windows 7 SP1 x64 window-station desktop lists and each desktop's PtiList using identity-matched win32k layouts. Reports desktop name, session, station, and owning recovered process. Uses PID 4 page tables and preserves partial status; other sessions and pool-only desktop candidates remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_deskscan",
+            "Scan Windows 7 SP1 x64 Desk-tagged pool allocations using identity-matched win32k layouts. Returns desktop and parent station names, session IDs, the first recovered desktop-thread owner, source offsets, pool counts, and diagnostics. It inspects PID 4 mappings only; candidates can be stale or freed, and other sessions remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -2797,6 +2804,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_desktops(&image, max_results)?)?
+        }
+        "mae_windows_deskscan" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_deskscan(&image, max_results)?)?
         }
         "mae_sockscan" => {
             let path = required_str(&args, "path")?;

@@ -235,7 +235,9 @@ use mae::windows_vad_yara_scan::scan_windows_vad_yara;
 use mae::windows_verinfo::scan_windows_verinfo;
 use mae::windows_virtmap::scan_windows_virtmap;
 use mae::windows_win10cookie::scan_windows_ob_header_cookie;
-use mae::windows_windowstations::{scan_windows_desktops, scan_windows_windowstations};
+use mae::windows_windowstations::{
+    scan_windows_deskscan, scan_windows_desktops, scan_windows_windowstations,
+};
 use mae::yara_scan::scan_yara_image;
 use mae::{analyze_image, mcp};
 use serde::Serialize;
@@ -2357,6 +2359,15 @@ enum Command {
     /// Traverse Windows 7 x64 window stations, desktops, and owning processes.
     #[command(name = "windows-desktops")]
     WindowsDesktops {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan Windows 7 x64 Desk-tagged pool allocations for desktop objects.
+    #[command(name = "windows-deskscan")]
+    WindowsDeskScan {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -11759,6 +11770,41 @@ fn main() -> Result<()> {
                         row.desktop_name,
                         row.pid,
                         row.process_name
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsDeskScan {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_deskscan(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Desk pool scan: {} ({} candidates)",
+                    report.pool_scan_status, report.pool_candidates
+                );
+                for row in &report.rows {
+                    println!(
+                        "0x{:016x} session {} {}\\{} | PID {} {}",
+                        row.desktop_virtual_address,
+                        row.session_id,
+                        row.window_station,
+                        row.desktop_name,
+                        row.pid
+                            .map_or_else(|| "unknown".to_string(), |pid| pid.to_string()),
+                        row.process_name.as_deref().unwrap_or("unknown process")
                     );
                 }
                 for diagnostic in &report.diagnostics {

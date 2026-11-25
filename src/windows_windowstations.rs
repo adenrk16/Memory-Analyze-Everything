@@ -75,6 +75,35 @@ pub struct WindowsDesktopsResult {
     pub limitations: Vec<&'static str>,
 }
 
+#[derive(Clone, Debug, Serialize)]
+pub struct WindowsDeskScanRow {
+    pub desktop_virtual_address: u64,
+    pub file_offset: Option<u64>,
+    pub physical_address: u64,
+    pub window_station: String,
+    pub session_id: u32,
+    pub desktop_name: String,
+    pub process_name: Option<String>,
+    pub pid: Option<u64>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct WindowsDeskScanResult {
+    pub extractor: &'static str,
+    pub status: &'static str,
+    pub selected_layout: Option<&'static str>,
+    pub gui_symbol_source: Option<String>,
+    pub rows: Vec<WindowsDeskScanRow>,
+    pub pool_scan_status: &'static str,
+    pub pool_candidates: usize,
+    pub mapped_candidates: usize,
+    pub result_limit: usize,
+    pub truncated: bool,
+    pub diagnostics: Vec<String>,
+    pub completed_checks: Vec<String>,
+    pub limitations: Vec<&'static str>,
+}
+
 pub fn scan_windows_windowstations(
     image: &MemoryImage,
     max_results: usize,
@@ -639,6 +668,298 @@ pub fn extract_windows_desktops(
     })
 }
 
+pub fn scan_windows_deskscan(
+    image: &MemoryImage,
+    max_results: usize,
+) -> Result<WindowsDeskScanResult> {
+    let processes = scan_windows_processes(image, MAX_STATIONS)?;
+    extract_windows_deskscan(image, &processes, max_results)
+}
+
+pub fn extract_windows_deskscan(
+    image: &MemoryImage,
+    processes: &WindowsProcessResult,
+    max_results: usize,
+) -> Result<WindowsDeskScanResult> {
+    let max_results = max_results.clamp(1, MAX_STATIONS);
+    if processes.selected_layout != Some(WINDOWS_7_X64) {
+        return Ok(blocked_deskscan_result(
+            processes.selected_layout,
+            max_results,
+            "The first Desk pool layout supports Windows 7 SP1 x64 only.",
+        ));
+    }
+    let Some(system_dtb) = processes
+        .processes
+        .iter()
+        .find(|process| process.pid == 4)
+        .map(|process| process.directory_table_base)
+        .filter(|dtb| *dtb != 0)
+    else {
+        return Ok(blocked_deskscan_result(
+            processes.selected_layout,
+            max_results,
+            "The System process page-table root is unavailable.",
+        ));
+    };
+    let Some((gui_symbol_source, station_layout)) = resolve_station_layout(image)? else {
+        return Ok(blocked_deskscan_result(
+            processes.selected_layout,
+            max_results,
+            "No identity-matched win32k PDB with GUI object layouts was available.",
+        ));
+    };
+    let layouts = read_windows_pdb_type_layouts(
+        std::path::Path::new(&gui_symbol_source),
+        &["tagDESKTOP", "tagTHREADINFO", "tagPROCESSINFO"],
+    )?;
+    let Some(desktop_layout) = layouts.get("tagDESKTOP") else {
+        return Ok(blocked_deskscan_result(
+            processes.selected_layout,
+            max_results,
+            "The matching win32k PDB does not contain tagDESKTOP.",
+        ));
+    };
+    let Some(thread_layout) = layouts.get("tagTHREADINFO") else {
+        return Ok(blocked_deskscan_result(
+            processes.selected_layout,
+            max_results,
+            "The matching win32k PDB does not contain tagTHREADINFO.",
+        ));
+    };
+    let Some(process_info_layout) = layouts.get("tagPROCESSINFO") else {
+        return Ok(blocked_deskscan_result(
+            processes.selected_layout,
+            max_results,
+            "The matching win32k PDB does not contain tagPROCESSINFO.",
+        ));
+    };
+    let (Some(parent_offset), Some(thread_list_offset), Some(session_offset)) = (
+        desktop_layout.members.get("rpwinstaParent").copied(),
+        desktop_layout.members.get("PtiList").copied(),
+        station_layout.members.get("dwSessionId").copied(),
+    ) else {
+        return Ok(blocked_deskscan_result(
+            processes.selected_layout,
+            max_results,
+            "A required tagDESKTOP or tagWINDOWSTATION member is missing from the matching PDB.",
+        ));
+    };
+    let (Some(thread_link), Some(thread_ppi), Some(process_eprocess)) = (
+        thread_layout.members.get("PtiLink").copied(),
+        thread_layout.members.get("ppi").copied(),
+        process_info_layout.members.get("Process").copied(),
+    ) else {
+        return Ok(blocked_deskscan_result(
+            processes.selected_layout,
+            max_results,
+            "A required tagTHREADINFO or tagPROCESSINFO member is missing from the matching PDB.",
+        ));
+    };
+    if desktop_layout.size == 0
+        || desktop_layout.size > 0x1000
+        || station_layout.size > 0x1000
+        || [parent_offset, thread_list_offset]
+            .iter()
+            .any(|offset| offset.saturating_add(8) > desktop_layout.size)
+        || session_offset.saturating_add(4) > station_layout.size
+        || [thread_link, thread_ppi]
+            .iter()
+            .any(|offset| offset.saturating_add(8) > thread_layout.size)
+        || process_eprocess.saturating_add(8) > process_info_layout.size
+    {
+        return Ok(blocked_deskscan_result(
+            processes.selected_layout,
+            max_results,
+            "The matching GUI PDB structure bounds exceed the supported pool sizes.",
+        ));
+    }
+    let pool = scan_windows_pool(image, &["Desk".to_string()], MAX_STATIONS)?;
+    if pool.status == "blocked" || pool.selected_layout != Some(WINDOWS_7_X64) {
+        return Ok(blocked_deskscan_result(
+            processes.selected_layout,
+            max_results,
+            "The Windows 7 Desk pool scan could not be completed.",
+        ));
+    }
+    let mut physical_addresses = Vec::new();
+    let mut physical_to_file = std::collections::HashMap::new();
+    for candidate in &pool.candidates {
+        let Some(header_physical) = candidate.header_physical_address else {
+            continue;
+        };
+        let Some(object_physical) = header_physical
+            .checked_add(u64::from(candidate.allocation_size))
+            .and_then(|end| end.checked_sub(align_up(desktop_layout.size, 16)))
+        else {
+            continue;
+        };
+        if object_physical < header_physical + 0x10 {
+            continue;
+        }
+        physical_addresses.push(object_physical);
+        if let Some(file_offset) = image.physical_to_file_offset(object_physical) {
+            physical_to_file.insert(object_physical, file_offset);
+        }
+    }
+    physical_addresses.sort_unstable();
+    physical_addresses.dedup();
+    let aliases = match map_kernel_physical_addresses_x86_64(image, system_dtb, &physical_addresses)
+    {
+        Ok(aliases) => aliases,
+        Err(error) => {
+            return Ok(WindowsDeskScanResult {
+                extractor: "windows-deskscan",
+                status: "incomplete",
+                selected_layout: processes.selected_layout,
+                gui_symbol_source: Some(gui_symbol_source),
+                rows: Vec::new(),
+                pool_scan_status: "incomplete",
+                pool_candidates: pool.accepted_candidates,
+                mapped_candidates: 0,
+                result_limit: max_results,
+                truncated: pool.truncated,
+                diagnostics: vec![format!("System kernel reverse map failed: {error:#}")],
+                completed_checks: Vec::new(),
+                limitations: deskscan_limitations(),
+            });
+        }
+    };
+    let process_by_address = processes
+        .processes
+        .iter()
+        .filter_map(|process| {
+            process
+                .kernel_virtual_address
+                .map(|address| (address, process))
+        })
+        .collect::<std::collections::HashMap<_, _>>();
+    let mut rows = Vec::new();
+    let mut diagnostics = pool.diagnostics.clone();
+    let mut seen = HashSet::new();
+    let mut truncated = pool.truncated;
+    for (physical, virtual_addresses) in &aliases {
+        for desktop in virtual_addresses {
+            if rows.len() >= max_results {
+                truncated = true;
+                break;
+            }
+            if !seen.insert(*desktop) {
+                continue;
+            }
+            let Some(station_address) =
+                read_u64_at(image, system_dtb, desktop.saturating_add(parent_offset))
+                    .filter(|address| *address >= 0xffff_8000_0000_0000 && *address & 7 == 0)
+            else {
+                continue;
+            };
+            let Some(session_id) = read_u32_at(
+                image,
+                system_dtb,
+                station_address.saturating_add(session_offset),
+            )
+            .filter(|session| *session < 256) else {
+                continue;
+            };
+            let Some(window_station) = read_gui_object_name(image, system_dtb, station_address)
+            else {
+                continue;
+            };
+            let Some(desktop_name) =
+                read_gui_object_name(image, system_dtb, *desktop).filter(|name| !name.is_empty())
+            else {
+                continue;
+            };
+            let head = desktop.saturating_add(thread_list_offset);
+            let first = read_u64_at(image, system_dtb, head);
+            let mut owner = None;
+            if let Some(first) = first
+                && first != head
+                && first >= thread_link
+                && first >= 0xffff_8000_0000_0000
+                && first & 7 == 0
+            {
+                let thread = first - thread_link;
+                let ppi = read_u64_at(image, system_dtb, thread.saturating_add(thread_ppi));
+                let eprocess = ppi.and_then(|ppi| {
+                    read_u64_at(image, system_dtb, ppi.saturating_add(process_eprocess))
+                });
+                owner = eprocess.and_then(|address| process_by_address.get(&address).copied());
+                if read_u64_at(
+                    image,
+                    system_dtb,
+                    thread.saturating_add(thread_link).saturating_add(8),
+                ) != Some(head)
+                {
+                    diagnostics.push(format!(
+                        "desktop {desktop_name} first PtiList backlink does not close to its head"
+                    ));
+                }
+            }
+            rows.push(WindowsDeskScanRow {
+                desktop_virtual_address: *desktop,
+                file_offset: physical_to_file.get(physical).copied(),
+                physical_address: *physical,
+                window_station,
+                session_id,
+                desktop_name,
+                process_name: owner.map(|process| process.image_name.clone()),
+                pid: owner.map(|process| process.pid),
+            });
+        }
+        if truncated {
+            break;
+        }
+    }
+    rows.sort_unstable_by_key(|row| {
+        (
+            row.session_id,
+            row.window_station.to_ascii_lowercase(),
+            row.desktop_name.to_ascii_lowercase(),
+        )
+    });
+    Ok(WindowsDeskScanResult {
+        extractor: "windows-deskscan",
+        status: "incomplete",
+        selected_layout: processes.selected_layout,
+        gui_symbol_source: Some(gui_symbol_source),
+        rows,
+        pool_scan_status: if pool.truncated { "incomplete" } else { "complete" },
+        pool_candidates: pool.accepted_candidates,
+        mapped_candidates: aliases.len(),
+        result_limit: max_results,
+        truncated,
+        diagnostics,
+        completed_checks: vec![
+            "Desk-tagged pool allocations were placed bottom-up using the matching tagDESKTOP size".into(),
+            "mapped desktop candidates were checked for named object headers, valid parent window stations, and bounded session IDs".into(),
+        ],
+        limitations: deskscan_limitations(),
+    })
+}
+
+fn read_gui_object_name(image: &MemoryImage, dtb: u64, body: u64) -> Option<String> {
+    let header = body.checked_sub(WIN7_OBJECT_HEADER_BODY)?;
+    let info_mask = read_virtual_range_windows_x86_64(
+        image,
+        dtb,
+        header.saturating_add(WIN7_OBJECT_HEADER_INFO_MASK),
+        1,
+    )
+    .ok()?
+    .first()
+    .copied()?;
+    read_object_name(image, dtb, header, info_mask).filter(|name| name.len() <= 256)
+}
+
+fn deskscan_limitations() -> Vec<&'static str> {
+    vec![
+        "Currently supports Windows 7 SP1 x64 with an identity-matched win32k PDB containing desktop, thread-info, and process-info layouts.",
+        "Only GUI objects mapped in the System process address space are covered; other sessions and image comparison remain pending.",
+        "Pool-tag matches may be stale or freed. Process attribution checks only the first PtiList entry and leaves unknown owners unset.",
+    ]
+}
+
 fn resolve_station_layout(
     image: &MemoryImage,
 ) -> Result<Option<(String, WindowsPdbNamedTypeLayout)>> {
@@ -750,5 +1071,27 @@ fn blocked_desktops_result(
             "Only GUI objects mapped in the System process address space are covered; other sessions, pool-only desktop recovery, and image comparison remain pending.",
             "Process attribution is limited to EPROCESS objects recovered by MAE; stale GUI links may be omitted or remain ambiguous.",
         ],
+    }
+}
+
+fn blocked_deskscan_result(
+    selected_layout: Option<&'static str>,
+    max_results: usize,
+    diagnostic: &str,
+) -> WindowsDeskScanResult {
+    WindowsDeskScanResult {
+        extractor: "windows-deskscan",
+        status: "blocked",
+        selected_layout,
+        gui_symbol_source: None,
+        rows: Vec::new(),
+        pool_scan_status: "not_scanned",
+        pool_candidates: 0,
+        mapped_candidates: 0,
+        result_limit: max_results,
+        truncated: false,
+        diagnostics: vec![diagnostic.to_string()],
+        completed_checks: Vec::new(),
+        limitations: deskscan_limitations(),
     }
 }

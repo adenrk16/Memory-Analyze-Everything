@@ -31,7 +31,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.callbacks.Callbacks` | Partial (PDB-backed image/thread/process notifications, bugcheck and registry callbacks, plus bounded IoFs/IoSh/Cbrb/DbCb/Pnp pool scans; pool rows may be stale/freed, x86 and image comparison pending) | `windows-callbacks` |
 | `windows.cmdline.CmdLine` | Partial | `windows-command-lines` |
 | `windows.crashinfo.Crashinfo` | Partial (full/bitmap dump header signature, versions, bugcheck, processor count, key kernel pointers, physical runs, formatted uptime/UTC time, comment, and bitmap summary; kernel/small dumps and image comparison pending) | `inspect` |
-| `windows.deskscan.DeskScan` | Missing | `—` |
+| `windows.deskscan.DeskScan` | Partial (Windows 7 SP1 x64 `Desk` pool candidates placed using identity-matched win32k `tagDESKTOP`; PID 4 reverse mapping and object-header/parent-station validation; other sessions and full PtiList owner traversal pending) | `windows-deskscan` |
 | `windows.desktops.Desktops` | Partial (Windows 7 SP1 x64 station desktop-list traversal, reciprocal PtiList walk, and recovered EPROCESS owner attribution; other sessions, unknown owners, and image comparison pending) | `windows-desktops` |
 | `windows.devicetree.DeviceTree` | Partial (AMD64 PDB-backed Driver/DEVICE_OBJECT pool candidates and validated device/attachment chains on builds 19041/26100; broader builds and image comparison pending) | `windows-device-tree` |
 | `windows.dlllist.DllList` | Partial | `windows-modules` |
@@ -253,7 +253,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `gui/atoms.AtomScan` | Partial (bounded `AtmT` kernel-pool scan and string atom decoding for Windows 7 SP1 x64 and XP SP3 x86; broader profiles, full Volatility pool validation/sorting, and image comparison pending) | `atomscan; windows-atoms` |
 | `gui/atoms.Atoms` | Partial (uses recovered `AtmT` pool candidates and string atom decoding; window-station/session association, other atom-table discovery paths, broader profiles, and image comparison pending) | `atoms; windows-atoms` |
 | `gui/clipboard.Clipboard` | Missing | `—` |
-| `gui/desktops.DeskScan` | Missing | `—` |
+| `gui/desktops.DeskScan` | Partial (Windows 7 SP1 x64 `Desk` pool candidates with desktop/station names, session, and first recovered PtiList process owner; other sessions and image comparison pending) | `windows-deskscan` |
 | `gui/editbox.Editbox` | Missing | `—` |
 | `gui/eventhooks.EventHooks` | Missing | `—` |
 | `gui/gahti.Gahti` | Missing | `—` |
