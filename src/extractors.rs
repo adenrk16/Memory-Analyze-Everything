@@ -150,6 +150,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses exact-banner ISF-described file descriptor, fileproc, fileglob, fileops, vnode, and mount structures. The initial profile path covers Mavericks 10.9.3 x64; other releases and image comparison remain pending. Only active allproc processes are scanned; non-vnode descriptors are rendered by file type.",
         },
         ExtractorDescriptor {
+            id: "macos_list_files",
+            description: "Enumerate files reachable from active macOS mount vnode lists.",
+            state: ExtractorState::Implemented,
+            limitations: "Walks profile-described vnode TAILQs on each active mount and resolves parent paths with cycle bounds. The initial exact-symbol path supports Mavericks 10.9.3 x64; other releases and image comparison remain pending. Vnodes not reachable from active mount lists are not reported.",
+        },
+        ExtractorDescriptor {
             id: "macos_kernel_tables",
             description: "Enumerate the macOS syscall and Mach trap handler tables.",
             state: ExtractorState::Implemented,

@@ -30,6 +30,8 @@ The macOS Bash history extractor scans bounded writable private regions in activ
 
 `mae macos-lsof <image> [--pid PID]` walks active process descriptor tables and reports recognized vnode paths plus typed socket, pipe, and other file descriptors. Vnode paths follow parent and mount relationships with cycle and length bounds. The initial exact-symbol layout covers Mavericks 10.9.3 x64; other releases and image comparison remain pending.
 
+`mae macos-list-files <image>` walks vnode lists from each active mount and reports reachable vnode addresses and parent-derived paths. TAILQs, parent chains, and results are bounded; vnodes outside those lists and image comparison remain pending.
+
 ## Beta installation
 
 See [INSTALL.md](../INSTALL.md) for prerequisites, build steps, Codex setup, a local MCP install smoke, and beta feedback guidance. The repository contains source and reference fixtures, not memory images. Linux x86_64 is the validated host platform for this beta.

@@ -64,6 +64,7 @@ use mae::macos_ifconfig::scan_macos_ifconfig;
 use mae::macos_kauth::scan_macos_kauth;
 use mae::macos_kernel_tables::scan_macos_kernel_tables;
 use mae::macos_kevents::scan_macos_kevents;
+use mae::macos_list_files::scan_macos_list_files;
 use mae::macos_lsmod::scan_macos_lsmod;
 use mae::macos_lsof::scan_macos_lsof;
 use mae::macos_memory_regions::scan_macos_memory_regions;
@@ -393,6 +394,14 @@ enum Command {
         image: PathBuf,
         #[arg(long)]
         pid: Option<i32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Enumerate files reachable from active macOS mount vnode lists.
+    MacosListFiles {
+        image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -2559,6 +2568,37 @@ fn main() -> Result<()> {
                         "{:<8} {:<16} {:<4} {}",
                         entry.process_id, entry.process_name, entry.descriptor, entry.path
                     );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosListFiles {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_list_files(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                if let Some(source) = report.symbol_source {
+                    println!("Symbols: {source}");
+                }
+                println!("Mounts: {}", report.mount_count);
+                println!("Vnodes: {}", report.files.len());
+                println!("Address           Path");
+                for entry in report.files {
+                    println!("0x{:016x} {}", entry.vnode_address, entry.path);
                 }
                 for diagnostic in report.diagnostics {
                     println!("Diagnostic: {diagnostic}");

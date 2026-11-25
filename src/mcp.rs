@@ -66,6 +66,7 @@ use crate::macos_ifconfig::scan_macos_ifconfig;
 use crate::macos_kauth::scan_macos_kauth;
 use crate::macos_kernel_tables::scan_macos_kernel_tables;
 use crate::macos_kevents::scan_macos_kevents;
+use crate::macos_list_files::scan_macos_list_files;
 use crate::macos_lsmod::scan_macos_lsmod;
 use crate::macos_lsof::scan_macos_lsof;
 use crate::macos_memory_regions::scan_macos_memory_regions;
@@ -816,6 +817,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_lsof",
             "List active macOS process file descriptors and recover vnode paths, rendering other recognized descriptor types by kind. Accepts an optional process ID and result bound. Requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; other releases and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_list_files",
+            "Enumerate files reachable from active macOS mount vnode lists and resolve parent paths with cycle bounds. Requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; other releases and image comparison remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_kernel_tables",
@@ -2514,6 +2520,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_lsof(&image, pid, max_results, None)?)?
+        }
+        "mae_macos_list_files" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 1_000_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_list_files(&image, max_results, None)?)?
         }
         "mae_macos_kernel_tables" => {
             let path = required_str(&args, "path")?;

@@ -208,7 +208,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `mac.kauth_listeners.Kauth_listeners` | Partial (ISF-described scope listener arrays; callback attribution and image comparison pending) | `macos-kauth` |
 | `mac.kauth_scopes.Kauth_scopes` | Partial (ISF-described scope list; callback attribution and image comparison pending) | `macos-kauth` |
 | `mac.kevents.Kevents` | Partial (ISF-described per-process klist walks and recognized filter flags; image comparison pending) | `macos-kevents` |
-| `mac.list_files.List_Files` | Missing | `—` |
+| `mac.list_files.List_Files` | Partial (ISF-described mount vnode lists and parent paths; image comparison pending) | `macos-list-files` |
 | `mac.lsmod.Lsmod` | Partial (ISF-described kmod list; no image comparison) | `macos-lsmod` |
 | `mac.lsof.Lsof` | Partial (ISF-described descriptor table and vnode path traversal; image comparison pending) | `macos-lsof` |
 | `mac.malfind.Malfind` | Missing | `—` |
@@ -464,7 +464,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/keychaindump.mac_keychaindump` | Missing | `—` |
 | `mac/ldrmodules.mac_ldrmodules` | Missing | `—` |
 | `mac/librarydump.mac_librarydump` | Missing | `—` |
-| `mac/list_files.mac_list_files` | Missing | `—` |
+| `mac/list_files.mac_list_files` | Partial (ISF-described mount vnode lists and parent paths; image comparison pending) | `macos-list-files` |
 | `mac/list_kauth_listeners.mac_list_kauth_listeners` | Partial (ISF-described scope listener arrays; callback attribution and image comparison pending) | `macos-kauth` |
 | `mac/list_kauth_scopes.mac_list_kauth_scopes` | Partial (ISF-described scope list; callback attribution and image comparison pending) | `macos-kauth` |
 | `mac/list_raw.mac_list_raw` | Missing | `—` |
