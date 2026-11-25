@@ -65,6 +65,7 @@ use mae::linux_slabinfo::scan_linux_slabinfo;
 use mae::linux_strings::scan_linux_strings;
 use mae::linux_tracepoints::scan_linux_tracepoints;
 use mae::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
+use mae::linux_vma_cache::scan_linux_vma_cache;
 use mae::linux_vma_yara::scan_linux_vma_yara;
 use mae::linux_vmcoreinfo::scan_linux_vmcoreinfo;
 use mae::machoinfo::scan_macho_info;
@@ -766,6 +767,17 @@ enum Command {
     },
     /// Recover Linux dentry-cache objects and partial paths.
     LinuxDentryCache {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        /// Include objects marked free by the legacy SLAB metadata.
+        #[arg(long)]
+        unallocated: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Enumerate VMA objects in the Linux vm_area_struct SLAB cache.
+    LinuxVmaCache {
         image: PathBuf,
         #[arg(long, default_value_t = 1000)]
         max_results: usize,
@@ -4337,6 +4349,44 @@ fn main() -> Result<()> {
                         entry.inode_number,
                         entry.mode,
                         entry.size_bytes
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxVmaCache {
+            image,
+            max_results,
+            unallocated,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_vma_cache(&image, max_results, unallocated)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source {
+                    println!("Profile: {source}");
+                }
+                println!("VMAs: {}", report.entry_count);
+                for entry in report.entries {
+                    println!(
+                        "{} pid={:?} {:#x}-{:#x} {} [{}]",
+                        entry.process.as_deref().unwrap_or("<unknown>"),
+                        entry.pid,
+                        entry.start.unwrap_or_default(),
+                        entry.end.unwrap_or_default(),
+                        entry.path.as_deref().unwrap_or("<anonymous>"),
+                        entry.allocation
                     );
                 }
                 for diagnostic in report.diagnostics {

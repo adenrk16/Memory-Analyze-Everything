@@ -513,13 +513,13 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_slabinfo",
             description: "Summarize legacy Linux SLAB cache object and slab counts.",
             state: ExtractorState::Implemented,
-            limitations: "Supports legacy SLAB cache_chain/kmem_list3 layouts from exact-release ISF or DWARF profiles on x86_64 and a 32-bit direct-map path anchored to an active init_task. The 32-bit path is not image-validated. SLUB is detected but not decoded; this command returns cache summaries, while allocated object enumeration is exposed through linux_dentry_cache. Unallocated-object recovery and image comparison remain pending.",
+            limitations: "Supports legacy SLAB cache_chain/kmem_list3 layouts from exact-release ISF or DWARF profiles on x86_64 and a 32-bit direct-map path anchored to an active init_task. The 32-bit path is not image-validated. SLUB is detected but not decoded; cache-object views are exposed through linux_dentry_cache and linux_vma_cache. SLAB object output has not been image-compared with Volatility.",
         },
         ExtractorDescriptor {
             id: "linux_dentry_cache",
             description: "Enumerate allocated dentry objects from the legacy Linux SLAB dentry cache.",
             state: ExtractorState::Implemented,
-            limitations: "Walks allocated objects in full and partial dentry slabs using exact-release ISF or DWARF layouts, and recovers parent paths plus available inode metadata. Freed objects, SLUB, 32-bit image validation, complete bodyfile fields, and image comparison remain pending.",
+            limitations: "Walks allocated objects in full and partial dentry slabs using exact-release ISF or DWARF layouts; optional unallocated mode includes free objects from partial and free slabs. Recovers parent paths plus available inode metadata. SLUB, 32-bit image validation, complete bodyfile formatting, and image comparison remain pending.",
         },
         ExtractorDescriptor {
             id: "linux_iomem",
@@ -544,6 +544,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             description: "Enumerate Linux process virtual-memory ranges from profile-described VMA lists or x86_64 maple trees.",
             state: ExtractorState::Implemented,
             limitations: "Requires an exact-release local DWARF or exact-banner ISF profile with a supported legacy mm_struct.mmap list or x86_64 maple-tree layout. Dentry-plus-mount paths are reconstructed when profile fields and kernel objects are available; otherwise paths may be dentry-only or unavailable. 32-bit maple trees and page residency are not covered.",
+        },
+        ExtractorDescriptor {
+            id: "linux_vma_cache",
+            description: "Enumerate allocated or SLAB-marked unallocated vm_area_struct cache objects.",
+            state: ExtractorState::Implemented,
+            limitations: "Reads the legacy vm_area_struct kmem_cache with exact-release profiles and profile-described VMA, mm, file, and dentry layouts. SLUB, x86 image validation, and image comparison with Volatility remain pending; stale objects may lack owner and path metadata.",
         },
         ExtractorDescriptor {
             id: "linux_vma_yara_scan",

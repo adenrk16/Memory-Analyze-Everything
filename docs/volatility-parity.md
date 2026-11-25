@@ -423,7 +423,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/threads.linux_threads` | Partial (profile-validated task scan including process threads; output does not match all Volatility fields or layouts) | `linux-processes` |
 | `linux/tmpfs.linux_tmpfs` | Missing | `—` |
 | `linux/tty_check.linux_check_tty` | Partial (x86_64 ISF tty driver/line-discipline callbacks compared with exact core/module symbols and validated module ranges; exact module symbol lookup requires profile-described kallsyms and is capped at 4,096 symbols per module; image comparison pending) | `linux-check-tty` |
-| `linux/vma_cache.linux_vma_cache` | Missing | `—` |
+| `linux/vma_cache.linux_vma_cache` | Partial (enumerates allocated vm_area_struct objects from legacy SLAB, with optional `--unallocated` support for freed objects; reports profile-available ranges, process owners, and file paths; SLUB, image validation, and complete Volatility output comparison pending) | `linux-vma-cache` |
 
 ### Mac (77 command classes)
 

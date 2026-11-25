@@ -67,6 +67,7 @@ use crate::linux_slabinfo::scan_linux_slabinfo;
 use crate::linux_strings::scan_linux_strings;
 use crate::linux_tracepoints::scan_linux_tracepoints;
 use crate::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
+use crate::linux_vma_cache::scan_linux_vma_cache;
 use crate::linux_vma_yara::scan_linux_vma_yara;
 use crate::linux_vmcoreinfo::scan_linux_vmcoreinfo;
 use crate::machoinfo::scan_macho_info;
@@ -1247,6 +1248,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_linux_dentry_cache",
             "Enumerate Linux dentry objects from the legacy SLAB dentry cache and recover parent paths plus profile-available inode metadata. Set unallocated=true to include objects marked free by SLAB metadata. SLUB caches are unsupported and 32-bit paths are not yet image-validated.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000},"unallocated":{"type":"boolean","default":false,"description":"Include objects marked free by legacy SLAB metadata"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_vma_cache",
+            "Enumerate vm_area_struct objects from the legacy Linux SLAB cache with profile-available ranges, process owners, and backing paths. Set unallocated=true to include objects marked free by SLAB metadata. SLUB is unsupported and 32-bit image validation is pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000},"unallocated":{"type":"boolean","default":false,"description":"Include objects marked free by legacy SLAB metadata"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -3761,6 +3767,24 @@ fn call_tool(params: &Value) -> Result<Value> {
                 include_unallocated,
             )?)?
         }
+        "mae_linux_vma_cache" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 100_000) as usize;
+            let include_unallocated = args
+                .get("unallocated")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_vma_cache(
+                &image,
+                max_results,
+                include_unallocated,
+            )?)?
+        }
         "mae_linux_memory_regions" => {
             let path = required_str(&args, "path")?;
             let pid = args
@@ -4465,7 +4489,7 @@ mod tests {
         assert!(names.contains(&"mae_windows_pe_symbols"));
         assert!(names.contains(&"mae_windows_skeleton_key_check"));
         assert!(names.contains(&"mae_windows_pool_scan"));
-        assert_eq!(names.len(), 92);
+        assert_eq!(names.len(), 93);
         assert!(names.contains(&"mae_macos_network"));
         assert!(names.contains(&"mae_macos_version"));
         assert!(names.contains(&"mae_macos_machine_info"));
@@ -4473,6 +4497,7 @@ mod tests {
         assert!(names.contains(&"mae_linux_dmesg"));
         assert!(names.contains(&"mae_linux_slabinfo"));
         assert!(names.contains(&"mae_linux_dentry_cache"));
+        assert!(names.contains(&"mae_linux_vma_cache"));
         assert!(names.contains(&"mae_linux_vmayarascan"));
         assert!(names.contains(&"mae_windows_vadyarascan"));
         assert!(names.contains(&"mae_list_extractors"));

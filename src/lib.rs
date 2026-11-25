@@ -61,6 +61,7 @@ pub mod linux_slabinfo;
 pub mod linux_strings;
 pub mod linux_tracepoints;
 pub mod linux_unix_sockets;
+pub mod linux_vma_cache;
 pub mod linux_vma_yara;
 pub mod linux_vmcoreinfo;
 pub mod machoinfo;
@@ -290,6 +291,7 @@ pub use linux_unix_sockets::{
     LinuxUnixSocket, LinuxUnixSocketOwner, LinuxUnixSocketResult, scan_linux_unix_sockets,
     scan_linux_unix_sockets_with_descriptors,
 };
+pub use linux_vma_cache::{LinuxVmaCacheEntry, LinuxVmaCacheResult, scan_linux_vma_cache};
 pub use macos_kauth::{MacosKauthListener, MacosKauthResult, MacosKauthScope, scan_macos_kauth};
 pub use macos_kernel_tables::{
     MacosKernelTableEntry, MacosKernelTablesResult, scan_macos_kernel_tables,
