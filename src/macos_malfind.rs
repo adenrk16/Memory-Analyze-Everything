@@ -310,10 +310,67 @@ fn classify(
     }
 }
 
-struct BackingInfo {
-    path: Option<String>,
-    status: &'static str,
-    diagnostic: Option<String>,
+pub(crate) struct BackingInfo {
+    pub(crate) path: Option<String>,
+    pub(crate) status: &'static str,
+    pub(crate) diagnostic: Option<String>,
+}
+
+/// Resolve a vm_map entry's vnode pager when its vm_object chain is readable.
+pub(crate) fn resolve_region_backing(
+    image: &MemoryImage,
+    kernel_root: u64,
+    entry: u64,
+    is_sub_map: bool,
+    isf: &Value,
+    slide: u64,
+) -> Result<BackingInfo> {
+    let entry_fields = type_fields(isf, "vm_map_entry")?;
+    let object_union_offset = field_offset(entry_fields, "object")?;
+    let union_name = entry_fields
+        .pointer("/object/type/name")
+        .and_then(Value::as_str)
+        .context("ISF vm_map_entry.object has no union type")?;
+    let object_union = type_fields(isf, union_name)?;
+    let vm_object_pointer_offset = field_offset(object_union, "vm_object")?;
+    let vm_object = type_fields(isf, "vm_object")?;
+    let vm_object_size = type_size(isf, "vm_object")?;
+    let shadow_offset = field_offset(vm_object, "shadow")?;
+    let pager_offset = field_offset(vm_object, "pager")?;
+    let memory_object = type_fields(isf, "memory_object")?;
+    let memory_object_size = type_size(isf, "memory_object")?;
+    let pager_ops_offset = field_offset(memory_object, "mo_pager_ops")?;
+    let vnode_pager = type_fields(isf, "vnode_pager")?;
+    let vnode_pager_size = type_size(isf, "vnode_pager")?;
+    let vnode_handle_offset = field_offset(vnode_pager, "vnode_handle")?;
+    let vnode = type_fields(isf, "vnode")?;
+    let vnode_size = type_size(isf, "vnode")?;
+    let vnode_name_offset = field_offset(vnode, "v_name")?;
+    let vnode_parent_offset = field_offset(vnode, "v_parent")?;
+    let expected_pager_ops = isf
+        .pointer("/symbols/vnode_pager_ops/address")
+        .and_then(Value::as_u64)
+        .and_then(|address| address.checked_add(slide))
+        .context("ISF vnode_pager_ops symbol is missing or overflows after KASLR slide")?;
+    resolve_backing(
+        image,
+        kernel_root,
+        entry,
+        is_sub_map,
+        object_union_offset,
+        vm_object_pointer_offset,
+        vm_object_size,
+        shadow_offset,
+        pager_offset,
+        memory_object_size,
+        pager_ops_offset,
+        vnode_pager_size,
+        vnode_handle_offset,
+        expected_pager_ops,
+        vnode_size,
+        vnode_name_offset,
+        vnode_parent_offset,
+    )
 }
 
 #[allow(clippy::too_many_arguments)]

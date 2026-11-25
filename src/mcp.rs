@@ -1290,7 +1290,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_macos_ldrmodules",
-            "Compare Mach-O headers found at macOS process vm_map range starts with dyld image load addresses. Reports PID, name, address, vm_map/dyld membership, and dyld path when available. The initial path supports the exact Mavericks 10.9.3 x64 profile; vm_map-only backing paths and image comparison remain pending.",
+            "Compare Mach-O headers found at macOS process vm_map range starts with dyld image load addresses. Reports PID, name, address, vm_map/dyld membership, and readable vnode-pager paths. The initial path supports the exact Mavericks 10.9.3 x64 profile; non-vnode pager types, other releases, and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional active process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

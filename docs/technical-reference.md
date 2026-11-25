@@ -92,7 +92,7 @@ The macOS Bash history extractor scans bounded writable private regions in activ
 
 `mae macos-malfind <image> [--pid PID]` resolves vnode-pager backing paths for executable mappings, flags writable-executable and executable mappings without a vnode path, and attempts a 64-byte read through each process's x86_64 page tables. Unreadable ranges remain explicit; an executable mapping without a vnode path is a candidate for review, not confirmed injection. Disassembly and image comparison remain pending.
 
-`mae macos-ldrmodules <image> [--pid PID]` checks process vm_map range starts for Mach-O headers and compares them with dyld's loaded-image addresses by PID. It reports each mapping's vm_map and dyld membership and includes the dyld path when available. The initial path supports the exact Mavericks 10.9.3 x64 profile; vm_map-only backing paths, other releases, and image comparison remain pending.
+`mae macos-ldrmodules <image> [--pid PID]` checks process vm_map range starts for Mach-O headers and compares them with dyld's loaded-image addresses by PID. It reports each mapping's vm_map and dyld membership and resolves readable vnode-pager paths; anonymous and other pager types remain pathless. The initial path supports the exact Mavericks 10.9.3 x64 profile; other releases and image comparison remain pending.
 
 `mae yara-scan <image> <rule-file>` compiles YARA rules with YARA-X and scans mapped image-memory chunks, returning rule and pattern matches with image offsets and physical addresses when the image map provides them. `--overlap` controls cross-chunk match coverage, `--timeout-ms` applies to each chunk, and `--max-results` bounds output. OS-specific process VMA scanning and full YARA compatibility remain pending.
 

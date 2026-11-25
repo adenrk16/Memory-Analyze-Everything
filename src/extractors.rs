@@ -357,7 +357,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "macos_ldrmodules",
             description: "Compare Mach-O headers found in macOS process vm_map ranges with the dyld image list.",
             state: ExtractorState::Implemented,
-            limitations: "Exact-profile Mavericks 10.9.3 x64 path. vm_map-only rows do not yet resolve vnode backing paths, and image comparison remains pending.",
+            limitations: "Exact-profile Mavericks 10.9.3 x64 path. vm_map-only paths resolve through readable vnode pagers; anonymous and other pager paths remain unavailable, and image comparison remains pending.",
         },
         ExtractorDescriptor {
             id: "macos_network",

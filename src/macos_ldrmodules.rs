@@ -6,6 +6,7 @@ use std::path::Path;
 
 use crate::image::MemoryImage;
 use crate::macos_dyld_maps::scan_macos_dyld_maps;
+use crate::macos_malfind::resolve_region_backing;
 use crate::macos_memory_regions::scan_macos_memory_regions;
 use crate::macos_processes::{load_isf, read_virtual_u32, read_virtual_u64};
 use crate::x86_paging::read_virtual_range_x86_64;
@@ -21,6 +22,8 @@ pub struct MacosLoaderModuleRow {
     pub image_file_path: Option<String>,
     pub in_vm_map: bool,
     pub in_dyld: bool,
+    pub backing_status: &'static str,
+    pub backing_diagnostic: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -28,6 +31,7 @@ pub struct MacosLoaderModuleProcess {
     pub pid: i32,
     pub name: String,
     pub rows: Vec<MacosLoaderModuleRow>,
+    pub unreadable_mapping_count: usize,
     pub status: &'static str,
     pub diagnostic: Option<String>,
 }
@@ -61,6 +65,9 @@ pub fn scan_macos_ldrmodules(
         return Ok(empty_result(regions, max_results));
     };
     let Some(kernel_root) = regions.kernel_page_table_root else {
+        return Ok(empty_result(regions, max_results));
+    };
+    let Some(slide) = regions.kaslr_slide else {
         return Ok(empty_result(regions, max_results));
     };
     let dyld = scan_macos_dyld_maps(
@@ -132,6 +139,7 @@ pub fn scan_macos_ldrmodules(
         } else {
             "incomplete"
         };
+        let mut unreadable_mapping_count = 0usize;
         if let Some(root) = user_root {
             for region in process.regions.iter().take(MAX_REGIONS_PER_PROCESS) {
                 if region.start <= 0x1000 || region.end <= region.start {
@@ -140,8 +148,10 @@ pub fn scan_macos_ldrmodules(
                 if matches!(region.protection_text.as_str(), "rw-" | "r--") {
                     continue;
                 }
-                if let Ok(bytes) = read_virtual_range_x86_64(image, root, region.start, 4) {
-                    if bytes.as_slice() == MH_MAGIC || bytes.as_slice() == MH_MAGIC_64 {
+                match read_virtual_range_x86_64(image, root, region.start, 4) {
+                    Ok(bytes)
+                        if bytes.as_slice() == MH_MAGIC || bytes.as_slice() == MH_MAGIC_64 =>
+                    {
                         rows.insert(
                             region.start,
                             MacosLoaderModuleRow {
@@ -149,9 +159,47 @@ pub fn scan_macos_ldrmodules(
                                 image_file_path: None,
                                 in_vm_map: true,
                                 in_dyld: false,
+                                backing_status: "unresolved",
+                                backing_diagnostic: None,
                             },
                         );
                     }
+                    Ok(_) => {}
+                    Err(_) => unreadable_mapping_count += 1,
+                }
+            }
+        }
+        if unreadable_mapping_count > 0 {
+            status = "incomplete";
+            diagnostic = Some(format!(
+                "could not read the first four bytes of {unreadable_mapping_count} eligible vm_map ranges"
+            ));
+        }
+        for region in process.regions.iter().take(MAX_REGIONS_PER_PROCESS) {
+            let Some(row) = rows.get_mut(&region.start) else {
+                continue;
+            };
+            match resolve_region_backing(
+                image,
+                kernel_root,
+                region.entry_address,
+                region.sub_map,
+                &isf,
+                slide,
+            ) {
+                Ok(backing) => {
+                    row.image_file_path = backing.path;
+                    row.backing_status = backing.status;
+                    row.backing_diagnostic = backing.diagnostic;
+                    if row.backing_diagnostic.is_some() {
+                        status = "incomplete";
+                    }
+                }
+                Err(error) => {
+                    row.backing_status = "unavailable";
+                    row.backing_diagnostic =
+                        Some(format!("cannot resolve mapping backing: {error:#}"));
+                    status = "incomplete";
                 }
             }
         }
@@ -168,6 +216,8 @@ pub fn scan_macos_ldrmodules(
                     image_file_path: path.clone(),
                     in_vm_map: false,
                     in_dyld: false,
+                    backing_status: "not_in_vm_map",
+                    backing_diagnostic: None,
                 });
                 row.in_dyld = true;
                 if row.image_file_path.is_none() {
@@ -181,6 +231,7 @@ pub fn scan_macos_ldrmodules(
             pid: process.pid,
             name: process.name.clone(),
             rows: rows.into_values().collect(),
+            unreadable_mapping_count,
             status,
             diagnostic,
         });
@@ -188,7 +239,7 @@ pub fn scan_macos_ldrmodules(
     let row_count = processes.iter().map(|p| p.rows.len()).sum();
     let partial_count = processes.iter().filter(|p| p.status != "complete").count();
     let mut limitations = regions.limitations;
-    limitations.push("vm_map-only Mach-O rows do not include backing vnode paths; dyld paths are reported when available. Only Mach-O headers at the first four bytes of a mapping are detected, matching Volatility 2's basic header check.".into());
+    limitations.push("Only vnode-pager backing paths are resolved for vm_map-only Mach-O rows; anonymous and other pager mappings have no file path. Only Mach-O headers at the first four bytes of a mapping are detected, matching Volatility 2's basic header check.".into());
     limitations.push("Only the exact matched Mavericks 10.9.3 x64 profile path has been implemented and image comparison remains pending.".into());
     if truncated {
         limitations.push(format!(
