@@ -99,6 +99,7 @@ use crate::regex_scan::regex_scan_image;
 use crate::search::{SearchEncoding, search_image};
 use crate::strings::extract_image_strings;
 use crate::timeline::scan_timeline;
+use crate::vmcore_info::{scan_qemu_info, scan_vbox_info};
 use crate::vmscan::scan_vmscan;
 use crate::windows_amcache::scan_windows_amcache;
 use crate::windows_atoms::scan_windows_atoms;
@@ -429,6 +430,16 @@ fn tool_definitions() -> Vec<Value> {
             "mae_hpakextract",
             "Extract the HPAK PHYSDUMP section to a new raw image, supporting uncompressed payloads and zlib streams. Output is capped at 1 TiB and an existing destination is never overwritten.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Path to an HPAK memory container"},"destination":{"type":"string","description":"New output file path"}},"required":["path","destination"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_vboxinfo",
+            "Validate a VirtualBox VBCORE ELF note and report its format/version/CPU descriptor and fully file-backed PT_LOAD memory ranges.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Path to a VirtualBox ELF core dump"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_qemuinfo",
+            "Validate a QEMU CORE ELF note and report fully file-backed PT_LOAD physical memory ranges.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Path to a QEMU ELF core dump"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_lsadump",
@@ -1664,6 +1675,16 @@ fn call_tool(params: &Value) -> Result<Value> {
             let destination = required_str(&args, "destination")?;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(export_hpak_physdump(&image, destination)?)?
+        }
+        "mae_vboxinfo" => {
+            let path = required_str(&args, "path")?;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_vbox_info(&image)?)?
+        }
+        "mae_qemuinfo" => {
+            let path = required_str(&args, "path")?;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_qemu_info(&image)?)?
         }
         "mae_windows_lsadump" => {
             let path = required_str(&args, "path")?;

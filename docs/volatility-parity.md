@@ -341,8 +341,8 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `vadinfo.VADInfo` | Partial (Windows 7/XP fixed layouts and supported PDB-derived AMD64 VAD structures; broader legacy layouts and image comparison pending) | `windows-memory-regions` |
 | `vadinfo.VADTree` | Partial (process VAD ranges are enumerated, but the tree visualization and Volatility-specific node details are not reproduced) | `windows-memory-regions` |
 | `vadinfo.VADWalk` | Partial (supported Windows VAD layouts; no full Volatility output parity or image comparison) | `windows-memory-regions` |
-| `vboxinfo.QemuInfo` | Missing | `—` |
-| `vboxinfo.VBoxInfo` | Missing | `—` |
+| `vboxinfo.QemuInfo` | Partial (validates the QEMU CORE ELF note and lists fully file-backed PT_LOAD physical ranges; architecture-specific CPU-note details, profile discovery, and image comparison pending) | `qemuinfo` |
+| `vboxinfo.VBoxInfo` | Partial (validates supported ELF64 VBCORE descriptor and lists fully file-backed PT_LOAD physical ranges; CPU-state notes, other core versions, profile discovery, and image comparison pending) | `vboxinfo` |
 | `verinfo.VerInfo` | Partial (reads fixed file/product versions, flags, OS/type/date fields, and RT_VERSION string tables from loaded process/kernel PE images; Volatility's physical OriginalFilename scan and image comparison remain pending) | `windows-verinfo` |
 | `vmwareinfo.VMwareInfo` | Missing | `—` |
 | `volshell.volshell` | Missing | `—` |

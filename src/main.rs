@@ -98,6 +98,7 @@ use mae::regex_scan::regex_scan_image;
 use mae::search::{SearchEncoding, search_image};
 use mae::strings::{StringEncoding, extract_image_strings};
 use mae::timeline::scan_timeline;
+use mae::vmcore_info::{scan_qemu_info, scan_vbox_info};
 use mae::vmscan::scan_vmscan;
 use mae::windows_amcache::scan_windows_amcache;
 use mae::windows_atoms::scan_windows_atoms;
@@ -1221,6 +1222,18 @@ enum Command {
     Hpakextract {
         image: PathBuf,
         output: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect a VirtualBox ELF core dump and its memory ranges.
+    Vboxinfo {
+        image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect a QEMU ELF core dump and its memory ranges.
+    Qemuinfo {
+        image: PathBuf,
         #[arg(long)]
         json: bool,
     },
@@ -6318,6 +6331,16 @@ fn main() -> Result<()> {
                 println!("SHA-256: {}", report.sha256);
             }
         }
+        Command::Vboxinfo { image, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_vbox_info(&image)?;
+            print_vmcore_info(&report, json)?;
+        }
+        Command::Qemuinfo { image, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_qemu_info(&image)?;
+            print_vmcore_info(&report, json)?;
+        }
         Command::WindowsLsadump {
             image,
             max_results,
@@ -9037,6 +9060,46 @@ fn format_optional_address(value: Option<u64>) -> String {
 
 fn emit<T: Serialize>(value: &T, _json: bool) -> Result<()> {
     println!("{}", serde_json::to_string_pretty(value)?);
+    Ok(())
+}
+
+fn print_vmcore_info(report: &mae::vmcore_info::VmCoreInfoResult, json: bool) -> Result<()> {
+    if json {
+        emit(report, true)?;
+    } else {
+        println!("Status: {}", report.status);
+        println!("Core type: {}", report.core_type);
+        println!("ELF class: {}", report.elf_class.unwrap_or("unknown"));
+        if let Some(machine) = report.machine {
+            println!("Machine: 0x{machine:x}");
+        }
+        if let Some(name) = &report.note_name {
+            println!(
+                "Note: {name} (type {})",
+                report.note_type.unwrap_or_default()
+            );
+        }
+        if let Some(magic) = report.format_magic {
+            println!("Format magic: 0x{magic:08x}");
+        }
+        if let Some(version) = &report.virtualbox_version {
+            println!(
+                "VirtualBox: {version} (revision {})",
+                report.virtualbox_revision.unwrap_or_default()
+            );
+            println!("CPUs: {}", report.cpu_count.unwrap_or_default());
+        }
+        println!("Memory runs: {}", report.runs.len());
+        for run in &report.runs {
+            println!(
+                "  physical 0x{:x} <- file 0x{:x}, {} bytes",
+                run.physical_start, run.file_offset, run.size
+            );
+        }
+        for diagnostic in &report.diagnostics {
+            println!("Diagnostic: {diagnostic}");
+        }
+    }
     Ok(())
 }
 

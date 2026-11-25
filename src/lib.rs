@@ -93,6 +93,7 @@ pub mod regex_scan;
 pub mod search;
 pub mod strings;
 pub mod timeline;
+pub mod vmcore_info;
 pub mod vmscan;
 pub mod windows_amcache;
 pub mod windows_atoms;
@@ -305,6 +306,7 @@ pub use process_memory_read::{
 };
 pub use search::{SearchEncoding, SearchHit, SearchResults, search_image, search_memory};
 pub use strings::{MemoryString, StringEncoding, extract_image_strings, extract_strings};
+pub use vmcore_info::{VmCoreInfoResult, VmCoreRun, scan_qemu_info, scan_vbox_info};
 pub use windows_amcache::{
     WindowsAmcacheEntry, WindowsAmcacheResult, WindowsAmcacheValue, scan_windows_amcache,
 };

@@ -1020,6 +1020,18 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Supports raw and zlib-compressed PHYSDUMP sections up to 1 TiB. Other HPAK sections and image comparison are pending.",
         },
         ExtractorDescriptor {
+            id: "vboxinfo",
+            description: "Inspect VirtualBox ELF core descriptor metadata and physical memory runs.",
+            state: ExtractorState::Implemented,
+            limitations: "Validates supported little-endian ELF64 VBCORE descriptors and lists file-backed PT_LOAD ranges. CPU-state notes, guest profile discovery, other core versions, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
+            id: "qemuinfo",
+            description: "Inspect QEMU ELF core notes and physical memory runs.",
+            state: ExtractorState::Implemented,
+            limitations: "Validates the QEMU CORE note in little-endian ELF32/ELF64 cores and lists file-backed PT_LOAD ranges. Architecture-specific CPU-note details, guest profile discovery, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_lsadump",
             description: "Decrypt named LSA secrets from the Windows SECURITY hive.",
             state: ExtractorState::Implemented,
