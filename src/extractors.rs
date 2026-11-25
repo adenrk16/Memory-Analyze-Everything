@@ -324,6 +324,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Traverses profile-described _first_zone or falls back to a fixed zone_array, reporting zone names, active/free counts, and element sizes. Requires exact-banner macOS symbols and captured x86_64 kernel page tables; initial profile support is Mavericks 10.9.3 x64 and image comparison remains pending.",
         },
         ExtractorDescriptor {
+            id: "macos_dead_procs",
+            description: "Recover candidate terminated process records from the macOS proc zone free list.",
+            state: ExtractorState::Implemented,
+            limitations: "Reads proc-sized free elements from the allocator free_elements chain and reports stale-prone PID, PPID, PGID, UID/GID, command, and state fields. Entries may be overwritten/reused and are candidates rather than proof of complete terminated processes. Requires exact-banner symbols and x86_64 kernel page tables; initial profile coverage is Mavericks 10.9.3 x64 and image comparison remains pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_kernel_tables",
             description: "Enumerate the macOS syscall and Mach trap handler tables.",
             state: ExtractorState::Implemented,

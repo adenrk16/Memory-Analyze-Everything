@@ -112,6 +112,8 @@ The macOS Bash history extractor scans bounded writable private regions in activ
 
 `mae macos-list-zones <image>` reads the matched ISF's `_first_zone` list, or the legacy fixed `zone_array` when present. It reports each zone name, active count, free count when `sum_count` is available, and element size. Requires exact-banner symbols and captured x86_64 kernel page tables; current profile coverage starts with Mavericks 10.9.3 x64.
 
+`mae macos-dead-procs <image>` follows the free-elements chain for the `proc` allocator zone and reads residual PID, PPID, PGID, UID/GID, short name, and state fields from proc-sized free entries. It compares object addresses with active `allproc` records and marks overlaps. Free elements can be stale or reused memory, so recovered rows are candidates rather than complete historical process records.
+
 `mae macos-malfind <image> [--pid PID]` resolves vnode-pager backing paths for executable mappings, flags writable-executable and executable mappings without a vnode path, and attempts a 64-byte read through each process's x86_64 page tables. Unreadable ranges remain explicit; an executable mapping without a vnode path is a candidate for review, not confirmed injection. Disassembly and image comparison remain pending.
 
 `mae macos-ldrmodules <image> [--pid PID]` checks process vm_map range starts for Mach-O headers and compares them with dyld's loaded-image addresses by PID. It reports each mapping's vm_map and dyld membership and resolves readable vnode-pager paths; anonymous and other pager types remain pathless. The initial path supports the exact Mavericks 10.9.3 x64 profile; other releases and image comparison remain pending.

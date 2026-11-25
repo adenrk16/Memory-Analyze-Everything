@@ -86,6 +86,7 @@ use mae::macos_boot_args::scan_macos_boot_args;
 use mae::macos_check_fop::scan_macos_check_fop;
 use mae::macos_check_mig_table::scan_macos_check_mig_table;
 use mae::macos_check_syscall_shadow::scan_macos_check_syscall_shadow;
+use mae::macos_dead_procs::scan_macos_dead_processes;
 use mae::macos_devfs::scan_macos_devfs;
 use mae::macos_dmesg::scan_macos_dmesg;
 use mae::macos_dump_map::dump_macos_memory_map;
@@ -700,6 +701,15 @@ enum Command {
     MacosListZones {
         image: PathBuf,
         #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover candidate terminated macOS process records from the freed proc zone.
+    #[command(aliases = ["mac-dead-procs", "mac_dead_procs"])]
+    MacosDeadProcs {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -4450,6 +4460,60 @@ fn main() -> Result<()> {
                             .map_or_else(|| "N/A".to_string(), |n| n.to_string()),
                         zone.element_size
                     );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosDeadProcs {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_dead_processes(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Candidate freed proc records: {}", report.process_count);
+                println!(
+                    "Address            PID      PPID     PGID     UID      GID      State Name"
+                );
+                for process in report.processes {
+                    println!(
+                        "0x{:016x} {:>8} {:>8} {:>8} {:>8} {:>8} {:>5} {}{}",
+                        process.object_address,
+                        process.pid.map_or_else(|| "?".into(), |n| n.to_string()),
+                        process
+                            .parent_pid
+                            .map_or_else(|| "?".into(), |n| n.to_string()),
+                        process
+                            .process_group_id
+                            .map_or_else(|| "?".into(), |n| n.to_string()),
+                        process
+                            .user_id
+                            .map_or_else(|| "?".into(), |n| n.to_string()),
+                        process
+                            .group_id
+                            .map_or_else(|| "?".into(), |n| n.to_string()),
+                        process
+                            .state_code
+                            .map_or_else(|| "?".into(), |n| n.to_string()),
+                        process.process_name.as_deref().unwrap_or("?"),
+                        if process.active_process_address {
+                            " [also-active]"
+                        } else {
+                            ""
+                        }
+                    );
+                    for diagnostic in process.diagnostics {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
                 }
                 for diagnostic in report.diagnostics {
                     println!("Diagnostic: {diagnostic}");

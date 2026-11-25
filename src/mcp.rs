@@ -89,6 +89,7 @@ use crate::macos_boot_args::scan_macos_boot_args;
 use crate::macos_check_fop::scan_macos_check_fop;
 use crate::macos_check_mig_table::scan_macos_check_mig_table;
 use crate::macos_check_syscall_shadow::scan_macos_check_syscall_shadow;
+use crate::macos_dead_procs::scan_macos_dead_processes;
 use crate::macos_devfs::scan_macos_devfs;
 use crate::macos_dmesg::scan_macos_dmesg;
 use crate::macos_dump_map::dump_macos_memory_map;
@@ -1228,6 +1229,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_list_zones",
             "Enumerate profile-described macOS allocator zones, including names, active counts, free counts when sum_count is available, element sizes, and zone-list addresses. Supports the linked _first_zone list and legacy fixed zone_array fallback. Requires exact-banner symbols and captured x86_64 kernel page tables.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":4096,"default":1000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_dead_procs",
+            "Recover candidate terminated process records from the `proc` zone free-elements list. Reports object addresses, PID/PPID/PGID, UID/GID, short name, state byte, active-list overlap, per-record read status, and traversal diagnostics. Free-list contents can be stale or reused and do not prove a complete historical process; exact-banner symbols and x86_64 kernel page tables are required.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_kernel_tables",
@@ -3949,6 +3955,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 4096) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_list_zones(&image, max_results, None)?)?
+        }
+        "mae_macos_dead_procs" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 1_000_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_dead_processes(&image, max_results, None)?)?
         }
         "mae_macos_check_mig_table" => {
             let path = required_str(&args, "path")?;

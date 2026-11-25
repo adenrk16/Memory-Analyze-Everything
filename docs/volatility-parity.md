@@ -446,7 +446,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/classes.mac_kernel_classes` | Missing | `—` |
 | `mac/compressed_swap.mac_compressed_swap` | Missing | `—` |
 | `mac/contacts.mac_contacts` | Missing | `—` |
-| `mac/dead_procs.mac_dead_procs` | Missing | `—` |
+| `mac/dead_procs.mac_dead_procs` | Partial (walks free elements in the `proc` zone and reports residual PID/parent/name/state plus UID/GID/PGID and active-list overlap; stale/reused records, broader profiles, and image comparison pending) | `macos-dead-procs` |
 | `mac/dead_sockets.mac_dead_sockets` | Missing | `—` |
 | `mac/dead_vnodes.mac_dead_vnodes` | Missing | `—` |
 | `mac/devfs.mac_devfs` | Partial (examines active-mount character/block device vnodes, major-indexed cdevsw callbacks, and exact kernel-symbol/kmod attribution; freed devfs nodes, broader profiles, and image comparison pending) | `macos-devfs` |
