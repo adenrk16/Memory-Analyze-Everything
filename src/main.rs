@@ -93,6 +93,7 @@ use mae::windows_malfind::scan_windows_malfind;
 use mae::windows_mbrscan::scan_windows_mbrs;
 use mae::windows_memmap::scan_windows_memmap;
 use mae::windows_memory_regions::scan_windows_memory_regions;
+use mae::windows_mftscan::scan_windows_mft;
 use mae::windows_modules::scan_windows_modules;
 use mae::windows_mutants::scan_windows_mutants;
 use mae::windows_network::scan_windows_network;
@@ -982,6 +983,14 @@ enum Command {
     },
     /// Scan protected Windows kernel pools for FILE_OBJECT candidates.
     WindowsFiles {
+        image: PathBuf,
+        #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Carve NTFS MFT records and resident filename/timestamp metadata.
+    WindowsMftscan {
         image: PathBuf,
         #[arg(long, default_value_t = 5000)]
         max_results: usize,
@@ -5214,6 +5223,36 @@ fn main() -> Result<()> {
                 );
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsMftscan {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_mft(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Records scanned: {}; valid: {}; rejected: {}",
+                    report.records_scanned, report.valid_records, report.rejected_records
+                );
+                for row in &report.rows {
+                    println!(
+                        "{:#x} rec={} {} {} {:?} created={:?} modified={:?} fixup={}",
+                        row.record_file_offset,
+                        row.record_number,
+                        row.record_type,
+                        row.attribute_type,
+                        row.filename,
+                        row.created_filetime,
+                        row.modified_filetime,
+                        row.fixup_status
+                    );
                 }
             }
         }

@@ -88,6 +88,7 @@ pub mod windows_malfind;
 pub mod windows_mbrscan;
 pub mod windows_memmap;
 pub mod windows_memory_regions;
+pub mod windows_mftscan;
 pub mod windows_modules;
 pub mod windows_mutants;
 pub mod windows_network;

@@ -94,6 +94,7 @@ use crate::windows_malfind::scan_windows_malfind;
 use crate::windows_mbrscan::scan_windows_mbrs;
 use crate::windows_memmap::scan_windows_memmap;
 use crate::windows_memory_regions::scan_windows_memory_regions;
+use crate::windows_mftscan::scan_windows_mft;
 use crate::windows_modules::scan_windows_modules;
 use crate::windows_mutants::scan_windows_mutants;
 use crate::windows_network::scan_windows_network;
@@ -372,6 +373,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_windows_files",
             "Scan Windows 7 SP1 x64, XP SP3 x86, or PDB-derived AMD64 paths validated on Windows 10 builds 17134 and 19041 and Windows 11 build 26100 for protected File-tag allocations containing FILE_OBJECT candidates. Returns source offsets, pointer/handle counts, access flags, file names when readable, pool metadata, page-frame source, and explicit limits; pool candidates may be stale or freed.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_mftscan",
+            "Scan memory-image bytes for NTFS FILE/BAAD MFT records and parse bounded resident STANDARD_INFORMATION and FILE_NAME attributes. Returns record/attribute offsets, names, parent record references, file-attribute flags, raw FILETIME values, fixup status, and scan diagnostics. Carved records can be stale or smeared and are not proven to belong to a mounted volume.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -1336,6 +1342,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_files(&image, max_results)?)?
+        }
+        "mae_windows_mftscan" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(5000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_mft(&image, max_results)?)?
         }
         "mae_windows_threads" => {
             let path = required_str(&args, "path")?;

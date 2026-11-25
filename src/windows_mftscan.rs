@@ -1,0 +1,370 @@
+use anyhow::Result;
+use memchr::memmem;
+use serde::Serialize;
+use std::collections::HashSet;
+
+use crate::image::MemoryImage;
+
+const MAX_RECORDS: usize = 100_000;
+const MAX_RECORD_SIZE: usize = 64 * 1024;
+const MFT_SIGNATURES: [&[u8; 4]; 2] = [b"FILE", b"BAAD"];
+
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
+pub struct WindowsMftAttributeRow {
+    pub record_file_offset: u64,
+    pub attribute_file_offset: u64,
+    pub physical_address: Option<u64>,
+    pub signature: String,
+    pub record_number: u32,
+    pub sequence_number: u16,
+    pub link_count: u16,
+    pub record_flags: u16,
+    pub record_type: &'static str,
+    pub attribute_type: &'static str,
+    pub filename: Option<String>,
+    pub filename_namespace: Option<u8>,
+    pub parent_record_number: Option<u64>,
+    pub permissions: Option<u32>,
+    pub created_filetime: Option<u64>,
+    pub modified_filetime: Option<u64>,
+    pub updated_filetime: Option<u64>,
+    pub accessed_filetime: Option<u64>,
+    pub fixup_status: &'static str,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct WindowsMftScanResult {
+    pub extractor: &'static str,
+    pub status: &'static str,
+    pub records_scanned: usize,
+    pub valid_records: usize,
+    pub rejected_records: usize,
+    pub rows: Vec<WindowsMftAttributeRow>,
+    pub result_limit: usize,
+    pub truncated: bool,
+    pub page_frame_source: &'static str,
+    pub completed_checks: Vec<String>,
+    pub limitations: Vec<&'static str>,
+}
+
+/// Carve and parse resident NTFS MFT metadata from memory-image bytes.
+pub fn scan_windows_mft(image: &MemoryImage, max_results: usize) -> Result<WindowsMftScanResult> {
+    let max_results = max_results.clamp(1, MAX_RECORDS);
+    let mut rows = Vec::new();
+    let mut seen = HashSet::new();
+    let mut records_scanned = 0usize;
+    let mut valid_records = 0usize;
+    let mut rejected_records = 0usize;
+    let mut truncated = false;
+    image.scan_image_chunks_while(
+        MAX_RECORD_SIZE,
+        |physical_start, file_start, owned_len, bytes| {
+            for signature in MFT_SIGNATURES {
+                for start in memmem::find_iter(bytes, signature) {
+                    if start >= owned_len {
+                        continue;
+                    }
+                    let Some(file_offset) = file_start.checked_add(start as u64) else {
+                        rejected_records = rejected_records.saturating_add(1);
+                        continue;
+                    };
+                    if !seen.insert(file_offset) {
+                        continue;
+                    }
+                    records_scanned = records_scanned.saturating_add(1);
+                    let Some(record_size) = record_size_at(bytes, start) else {
+                        rejected_records = rejected_records.saturating_add(1);
+                        continue;
+                    };
+                    let Some(record_end) = start.checked_add(record_size) else {
+                        rejected_records = rejected_records.saturating_add(1);
+                        continue;
+                    };
+                    let Some(raw_record) = bytes.get(start..record_end) else {
+                        rejected_records = rejected_records.saturating_add(1);
+                        continue;
+                    };
+                    let Some(mut record) = raw_record.get(..record_size).map(<[u8]>::to_vec) else {
+                        continue;
+                    };
+                    let Some(fixup_status) = apply_update_sequence_fixups(&mut record) else {
+                        rejected_records = rejected_records.saturating_add(1);
+                        continue;
+                    };
+                    let Some(record_info) = parse_record_header(&record) else {
+                        rejected_records = rejected_records.saturating_add(1);
+                        continue;
+                    };
+                    let parsed = parse_attributes(
+                        &record,
+                        &record_info,
+                        file_offset,
+                        physical_start.and_then(|base| base.checked_add(start as u64)),
+                        fixup_status,
+                    );
+                    if parsed.is_empty() {
+                        rejected_records = rejected_records.saturating_add(1);
+                        continue;
+                    }
+                    valid_records = valid_records.saturating_add(1);
+                    for row in parsed {
+                        if rows.len() == max_results {
+                            truncated = true;
+                            return Ok(false);
+                        }
+                        rows.push(row);
+                    }
+                }
+            }
+            Ok(true)
+        },
+    )?;
+    rows.sort_unstable_by_key(|row| (row.record_file_offset, row.attribute_file_offset));
+    let status = if truncated {
+        "incomplete"
+    } else if valid_records == 0 {
+        "not_found_after_completed_checks"
+    } else {
+        "found"
+    };
+    Ok(WindowsMftScanResult {
+        extractor: "windows-mftscan", status, records_scanned, valid_records, rejected_records,
+        rows, result_limit: max_results, truncated, page_frame_source: image.page_frame_source(),
+        completed_checks: vec!["bounded memory-image scan for FILE and BAAD MFT signatures completed".into(), "record lengths, update-sequence arrays, attribute bounds, and resident metadata lengths were checked".into()],
+        limitations: vec!["Parses resident STANDARD_INFORMATION and FILE_NAME attributes only; nonresident attributes, ADS content, and full NTFS timelines are not recovered.", "MFT carving scans mapped image bytes and may find stale, duplicate, smeared, or embedded records; records are not proven to belong to a mounted volume.", "Update-sequence fixups are applied when valid; invalid fixups are reported and parsed in their raw form if the remaining record structure validates.", "Image-backed field-by-field comparison with Volatility 3 MFTScan is pending."],
+    })
+}
+
+#[derive(Clone, Copy)]
+struct RecordHeader {
+    sequence: u16,
+    links: u16,
+    first_attribute: usize,
+    flags: u16,
+    used_size: usize,
+    record_number: u32,
+}
+
+fn record_size_at(bytes: &[u8], start: usize) -> Option<usize> {
+    let record = bytes.get(start..)?;
+    let allocated = read_u32(record, 28)? as usize;
+    let used = read_u32(record, 24)? as usize;
+    let size = if (512..=MAX_RECORD_SIZE).contains(&allocated) {
+        allocated
+    } else {
+        used
+    };
+    (512..=MAX_RECORD_SIZE).contains(&size).then_some(size)
+}
+
+fn apply_update_sequence_fixups(record: &mut [u8]) -> Option<&'static str> {
+    let usa_offset = read_u16(record, 4)? as usize;
+    let usa_count = read_u16(record, 6)? as usize;
+    if usa_count < 2
+        || usa_count > record.len() / 2
+        || usa_offset.checked_add(usa_count * 2)? > record.len()
+    {
+        return None;
+    }
+    let usa = record.get(usa_offset..usa_offset + usa_count * 2)?.to_vec();
+    let update_sequence = read_u16(&usa, 0)?;
+    let sectors = usa_count - 1;
+    let expected_sectors = record.len().div_ceil(512);
+    if sectors != expected_sectors {
+        return Some("invalid");
+    }
+    for sector in 0..sectors {
+        let trailer = (sector + 1).checked_mul(512)?.checked_sub(2)?;
+        if trailer + 2 > record.len() || read_u16(record, trailer) != Some(update_sequence) {
+            return Some("invalid");
+        }
+    }
+    for sector in 0..sectors {
+        let trailer = (sector + 1) * 512 - 2;
+        let replacement = read_u16(&usa, (sector + 1) * 2)?;
+        record[trailer..trailer + 2].copy_from_slice(&replacement.to_le_bytes());
+    }
+    Some("valid")
+}
+
+fn parse_record_header(record: &[u8]) -> Option<RecordHeader> {
+    let first_attribute = read_u16(record, 20)? as usize;
+    let used_size = read_u32(record, 24)? as usize;
+    let record_size = read_u32(record, 28)? as usize;
+    if first_attribute < 0x30
+        || first_attribute >= used_size
+        || used_size > record.len()
+        || record_size != record.len()
+    {
+        return None;
+    }
+    Some(RecordHeader {
+        sequence: read_u16(record, 16)?,
+        links: read_u16(record, 18)?,
+        first_attribute,
+        flags: read_u16(record, 22)?,
+        used_size,
+        record_number: read_u32(record, 44)?,
+    })
+}
+
+fn parse_attributes(
+    record: &[u8],
+    header: &RecordHeader,
+    file_offset: u64,
+    physical: Option<u64>,
+    fixup_status: &'static str,
+) -> Vec<WindowsMftAttributeRow> {
+    let mut rows = Vec::new();
+    let mut cursor = header.first_attribute;
+    for _ in 0..1024 {
+        let Some(attr_type) = read_u32(record, cursor) else {
+            break;
+        };
+        if attr_type == 0xffff_ffff {
+            break;
+        }
+        let Some(length) = read_u32(record, cursor + 4).map(|value| value as usize) else {
+            break;
+        };
+        if length < 0x10
+            || cursor
+                .checked_add(length)
+                .is_none_or(|end| end > header.used_size)
+        {
+            break;
+        }
+        let Some(nonresident) = record.get(cursor + 8).copied() else {
+            break;
+        };
+        let Some(name_length) = record.get(cursor + 9).copied() else {
+            break;
+        };
+        let name_length = name_length as usize;
+        if nonresident != 0 {
+            cursor += length;
+            continue;
+        }
+        let value_length = read_u32(record, cursor + 16).map(|value| value as usize);
+        let value_offset = read_u16(record, cursor + 20).map(|value| value as usize);
+        let Some((value_length, value_offset)) = value_length.zip(value_offset) else {
+            break;
+        };
+        if value_offset
+            .checked_add(value_length)
+            .is_none_or(|end| end > length)
+        {
+            break;
+        }
+        if name_length > 0 {
+            let name_offset = read_u16(record, cursor + 10).map(|value| value as usize);
+            if name_offset.is_none_or(|offset| {
+                offset
+                    .checked_add(name_length * 2)
+                    .is_none_or(|end| end > length)
+            }) {
+                break;
+            }
+        }
+        let value_start = cursor + value_offset;
+        let Some(value) = record.get(value_start..value_start + value_length) else {
+            break;
+        };
+        let (attribute_type, filename, namespace, parent_record_number, permissions, times) =
+            match attr_type {
+                0x10 if value.len() >= 36 => (
+                    "STANDARD_INFORMATION",
+                    None,
+                    None,
+                    None,
+                    read_u32(value, 32),
+                    Some((
+                        read_u64(value, 0),
+                        read_u64(value, 8),
+                        read_u64(value, 16),
+                        read_u64(value, 24),
+                    )),
+                ),
+                0x30 if value.len() >= 66 => {
+                    let name_length = value[64] as usize;
+                    let Some(name_end) = 66usize
+                        .checked_add(name_length * 2)
+                        .filter(|end| *end <= value.len())
+                    else {
+                        cursor += length;
+                        continue;
+                    };
+                    let utf16 = value[66..name_end]
+                        .chunks_exact(2)
+                        .map(|bytes| u16::from_le_bytes([bytes[0], bytes[1]]))
+                        .collect::<Vec<_>>();
+                    let filename = Some(String::from_utf16_lossy(&utf16));
+                    let parent =
+                        read_u64(value, 0).map(|reference| reference & 0x0000_ffff_ffff_ffff);
+                    (
+                        "FILE_NAME",
+                        filename,
+                        Some(value[65]),
+                        parent,
+                        read_u32(value, 56),
+                        Some((
+                            read_u64(value, 8),
+                            read_u64(value, 16),
+                            read_u64(value, 24),
+                            read_u64(value, 32),
+                        )),
+                    )
+                }
+                _ => {
+                    cursor += length;
+                    continue;
+                }
+            };
+        let physical_attribute = physical.and_then(|address| address.checked_add(cursor as u64));
+        rows.push(WindowsMftAttributeRow {
+            record_file_offset: file_offset,
+            attribute_file_offset: file_offset.saturating_add(cursor as u64),
+            physical_address: physical_attribute,
+            signature: String::from_utf8_lossy(&record[..4]).into_owned(),
+            record_number: header.record_number,
+            sequence_number: header.sequence,
+            link_count: header.links,
+            record_flags: header.flags,
+            record_type: if header.flags & 2 != 0 {
+                "directory"
+            } else if header.flags & 1 != 0 {
+                "file"
+            } else {
+                "deleted_or_unknown"
+            },
+            attribute_type,
+            filename,
+            filename_namespace: namespace,
+            parent_record_number,
+            permissions,
+            created_filetime: times.and_then(|times| times.0),
+            modified_filetime: times.and_then(|times| times.1),
+            updated_filetime: times.and_then(|times| times.2),
+            accessed_filetime: times.and_then(|times| times.3),
+            fixup_status,
+        });
+        cursor += length;
+    }
+    rows
+}
+
+fn read_u16(bytes: &[u8], offset: usize) -> Option<u16> {
+    Some(u16::from_le_bytes(
+        bytes.get(offset..offset.checked_add(2)?)?.try_into().ok()?,
+    ))
+}
+fn read_u32(bytes: &[u8], offset: usize) -> Option<u32> {
+    Some(u32::from_le_bytes(
+        bytes.get(offset..offset.checked_add(4)?)?.try_into().ok()?,
+    ))
+}
+fn read_u64(bytes: &[u8], offset: usize) -> Option<u64> {
+    Some(u64::from_le_bytes(
+        bytes.get(offset..offset.checked_add(8)?)?.try_into().ok()?,
+    ))
+}

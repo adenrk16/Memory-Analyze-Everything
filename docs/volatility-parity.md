@@ -112,7 +112,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.malware.skeleton_key_check` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.malware.suspicious_threads` | Partial (active AMD64 PDB thread-start/VAD checks for file backing and PAGE_EXECUTE_WRITECOPY; executable-path mismatch and image comparison pending) | `windows-suspicious-threads` |
 | `windows.malware.unhooked_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
-| `windows.mftscan` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.mftscan` | Partial (bounded FILE/BAAD carving and resident STANDARD_INFORMATION/FILE_NAME parsing; timeline, nonresident data, and image comparison pending) | `windows-mftscan` |
 | `windows.netscan.NetScan` | Partial (pool-tagged TCP/UDP endpoints on Windows 7 SP1 x64, XP SP3 x86, and Windows 11 24H2; Windows 7 x64 matches the supplied Volatility 2 capture, broader Volatility 3 structure/layout parity pending) | `windows-netscan; windows-network` |
 | `windows.netstat.NetStat` | Partial (XP SP3 x86 TCP/address-table cross-checks; other supported layouts currently use pool scanning; active tcpip.sys port-table traversal and Volatility 3 image comparison pending) | `windows-netstat; windows-network` |
 | `windows.orphan_kernel_threads` | Missing (Volatility dependency unavailable in inventory host) | `—` |

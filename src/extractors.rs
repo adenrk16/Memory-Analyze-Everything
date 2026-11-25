@@ -522,6 +522,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Windows 7 SP1 x64 and XP SP3 x86 fixed layouts plus PDB-derived AMD64 paths validated on Windows 10 builds 17134 and 19041 and Windows 11 24H2 build 26100. XP selects PAE or non-PAE only after validating the KPCR self pointer. Pool objects can be stale or freed and do not prove a file is currently open; device and file names may be unavailable when their kernel pages are absent. XP flat VMware page-frame reads without snapshot metadata are disclosed as a hypothesis.",
         },
         ExtractorDescriptor {
+            id: "windows_mftscan",
+            description: "Carve NTFS MFT records and parse resident filename and timestamp attributes.",
+            state: ExtractorState::Implemented,
+            limitations: "Resident STANDARD_INFORMATION and FILE_NAME attributes only; nonresident attributes, ADS content, and full timeline output are not recovered. Carved records may be stale or smeared. Volatility image comparison is pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_threads",
             description: "Scan ETHREAD candidates and enumerate active process thread lists where supported.",
             state: ExtractorState::Implemented,
