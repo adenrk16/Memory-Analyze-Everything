@@ -69,6 +69,7 @@ use crate::linux_vma_yara::scan_linux_vma_yara;
 use crate::linux_vmcoreinfo::scan_linux_vmcoreinfo;
 use crate::machoinfo::scan_macho_info;
 use crate::macos_bash::scan_macos_bash;
+use crate::macos_boot_args::scan_macos_boot_args;
 use crate::macos_dmesg::scan_macos_dmesg;
 use crate::macos_dyld_maps::scan_macos_dyld_maps;
 use crate::macos_ifconfig::scan_macos_ifconfig;
@@ -1154,6 +1155,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_machine_info",
             "Read macOS kernel major/minor version, RAM size, and maximum/physical/logical CPU counts from the exact-banner ISF-described machine_info structure through captured x86_64 kernel page tables.",
             json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_boot_args",
+            "Read the profile-described macOS `_PE_state.bootArgs` pointer and `boot_args.CommandLine` array through captured x86_64 kernel page tables. Requires an exact-banner ISF and KASLR slide. This recovers the kernel boot command line only; image comparison is pending.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a macOS memory image"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_process_environment",
@@ -3477,6 +3483,11 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_machine_info(&image, None)?)?
         }
+        "mae_macos_boot_args" => {
+            let path = required_str(&args, "path")?;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_boot_args(&image, None)?)?
+        }
         "mae_macos_process_environment" => {
             let path = required_str(&args, "path")?;
             let pid = match args.get("pid").and_then(Value::as_i64) {
@@ -4382,10 +4393,11 @@ mod tests {
         assert!(names.contains(&"mae_windows_pe_symbols"));
         assert!(names.contains(&"mae_windows_skeleton_key_check"));
         assert!(names.contains(&"mae_windows_pool_scan"));
-        assert_eq!(names.len(), 88);
+        assert_eq!(names.len(), 89);
         assert!(names.contains(&"mae_macos_network"));
         assert!(names.contains(&"mae_macos_version"));
         assert!(names.contains(&"mae_macos_machine_info"));
+        assert!(names.contains(&"mae_macos_boot_args"));
         assert!(names.contains(&"mae_linux_dmesg"));
         assert!(names.contains(&"mae_linux_vmayarascan"));
         assert!(names.contains(&"mae_windows_vadyarascan"));

@@ -67,6 +67,7 @@ use mae::linux_vma_yara::scan_linux_vma_yara;
 use mae::linux_vmcoreinfo::scan_linux_vmcoreinfo;
 use mae::machoinfo::scan_macho_info;
 use mae::macos_bash::scan_macos_bash;
+use mae::macos_boot_args::scan_macos_boot_args;
 use mae::macos_dmesg::scan_macos_dmesg;
 use mae::macos_dyld_maps::scan_macos_dyld_maps;
 use mae::macos_ifconfig::scan_macos_ifconfig;
@@ -598,6 +599,13 @@ enum Command {
     },
     /// Read macOS kernel version, RAM, and CPU counts from the matched ISF.
     MacosMachineInfo {
+        image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Read the macOS kernel boot command line from the matched ISF.
+    #[command(aliases = ["mac-print-boot-cmdline", "mac_print_boot_cmdline"])]
+    MacosBootArgs {
         image: PathBuf,
         #[arg(long)]
         json: bool,
@@ -3707,6 +3715,24 @@ fn main() -> Result<()> {
                     println!("Maximum CPUs: {}", machine.max_cpus);
                     println!("Physical CPUs: {}", machine.physical_cpus);
                     println!("Logical CPUs: {}", machine.logical_cpus);
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosBootArgs { image, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_boot_args(&image, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(command_line) = report.command_line {
+                    println!("Command line: {command_line}");
                 }
                 for diagnostic in report.diagnostics {
                     println!("Diagnostic: {diagnostic}");

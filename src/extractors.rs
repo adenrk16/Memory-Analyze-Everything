@@ -174,6 +174,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Requires an exact-banner macOS ISF and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; broader releases and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "macos_boot_args",
+            description: "Read the XNU boot command line through the profile-described PE_state and boot_args structures.",
+            state: ExtractorState::Implemented,
+            limitations: "Requires an exact-banner macOS ISF and captured x86_64 kernel page tables. Reads only the profile-described _PE_state.bootArgs pointer and boot_args.CommandLine array. The initial validated profile path covers Mavericks 10.9.3 x64; broader releases and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_lsmod",
             description: "Walk the profile-described macOS kmod_info list and report kernel modules.",
             state: ExtractorState::Implemented,
