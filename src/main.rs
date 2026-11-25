@@ -61,6 +61,7 @@ use mae::macos_bash::scan_macos_bash;
 use mae::macos_dmesg::scan_macos_dmesg;
 use mae::macos_dyld_maps::scan_macos_dyld_maps;
 use mae::macos_ifconfig::scan_macos_ifconfig;
+use mae::macos_lsmod::scan_macos_lsmod;
 use mae::macos_memory_regions::scan_macos_memory_regions;
 use mae::macos_network::scan_macos_network;
 use mae::macos_process_arguments::scan_macos_process_arguments;
@@ -327,6 +328,14 @@ enum Command {
     },
     /// Recover macOS process records from the symbol-validated kernel allproc list.
     MacosProcesses {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List macOS kernel modules through the profile-described kmod_info list.
+    MacosLsmod {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -2225,6 +2234,39 @@ fn main() -> Result<()> {
                         process.kernel_virtual_address,
                         process.name
                     );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosLsmod {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_lsmod(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                if let Some(source) = report.symbol_source {
+                    println!("Symbols: {source}");
+                }
+                println!("Modules: {}", report.modules.len());
+                println!("Kernel VA         Size       Name");
+                for module in report.modules {
+                    println!(
+                        "0x{:016x} {:<10} {}",
+                        module.kernel_virtual_address, module.size, module.name
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

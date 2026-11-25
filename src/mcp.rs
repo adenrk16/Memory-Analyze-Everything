@@ -63,6 +63,7 @@ use crate::macos_bash::scan_macos_bash;
 use crate::macos_dmesg::scan_macos_dmesg;
 use crate::macos_dyld_maps::scan_macos_dyld_maps;
 use crate::macos_ifconfig::scan_macos_ifconfig;
+use crate::macos_lsmod::scan_macos_lsmod;
 use crate::macos_memory_regions::scan_macos_memory_regions;
 use crate::macos_network::scan_macos_network;
 use crate::macos_process_arguments::scan_macos_process_arguments;
@@ -775,6 +776,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_processes",
             "Recover macOS process records by matching an installed or automatically downloaded, hash-verified kernel ISF to the exact in-image Darwin banner, validating the kernel version and captured BootPML4/IdlePML4 roots, then walking the profile-described allproc list. The validated initial path covers Mavericks 10.9.3 x64; unavailable symbols, incomplete list reads, and result bounds are disclosed. Other macOS releases and additional kernel artifacts are not yet corpus-validated.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_lsmod",
+            "Walk the ISF-described macOS kmod_info list and report module record addresses, names, sizes, and load addresses when present. Requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; additional releases and image comparison remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":16384,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_pstree",
@@ -2350,6 +2356,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_processes(&image, max_results, None)?)?
+        }
+        "mae_macos_lsmod" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 16_384) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_lsmod(&image, max_results, None)?)?
         }
         "mae_macos_process_arguments" => {
             let path = required_str(&args, "path")?;

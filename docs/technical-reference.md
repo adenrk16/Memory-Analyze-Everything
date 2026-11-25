@@ -8,6 +8,8 @@ MAE does not require Volatility at runtime. The aim is to reproduce familiar mem
 
 The macOS Bash history extractor scans bounded writable private regions in active `bash`, `sh`, and `dash` processes for timestamped history-entry records. It uses the matched ISF to resolve each process's x86_64 page tables. This path is not yet image-validated; file-backed private mappings may be included and history entries can be stale.
 
+`mae macos-lsmod <image>` follows the matched ISF's `kmod` pointer and `kmod_info.next` list to report kernel module names, sizes, record addresses, and load addresses when present. It requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; image comparison and other releases remain pending. Unlinked or partially unloaded extensions are not included.
+
 ## Beta installation
 
 See [INSTALL.md](../INSTALL.md) for prerequisites, build steps, Codex setup, a local MCP install smoke, and beta feedback guidance. The repository contains source and reference fixtures, not memory images. Linux x86_64 is the validated host platform for this beta.

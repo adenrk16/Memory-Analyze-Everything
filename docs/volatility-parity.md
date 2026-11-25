@@ -209,7 +209,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `mac.kauth_scopes.Kauth_scopes` | Missing | `—` |
 | `mac.kevents.Kevents` | Missing | `—` |
 | `mac.list_files.List_Files` | Missing | `—` |
-| `mac.lsmod.Lsmod` | Missing | `—` |
+| `mac.lsmod.Lsmod` | Partial (ISF-described kmod list; no image comparison) | `macos-lsmod` |
 | `mac.lsof.Lsof` | Missing | `—` |
 | `mac.malfind.Malfind` | Missing | `—` |
 | `mac.mount.Mount` | Missing | `—` |
@@ -469,7 +469,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/list_kauth_scopes.mac_list_kauth_scopes` | Missing | `—` |
 | `mac/list_raw.mac_list_raw` | Missing | `—` |
 | `mac/list_zones.mac_list_zones` | Missing | `—` |
-| `mac/lsmod.mac_lsmod` | Missing | `—` |
+| `mac/lsmod.mac_lsmod` | Partial (ISF-described kmod list; no image comparison) | `macos-lsmod` |
 | `mac/lsmod_iokit.mac_lsmod_iokit` | Missing | `—` |
 | `mac/lsof.mac_lsof` | Missing | `—` |
 | `mac/mac_strings.mac_strings` | Missing | `—` |

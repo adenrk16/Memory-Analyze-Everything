@@ -57,6 +57,7 @@ pub mod macos_bash;
 pub mod macos_dmesg;
 pub mod macos_dyld_maps;
 pub mod macos_ifconfig;
+pub mod macos_lsmod;
 pub mod macos_memory_regions;
 pub mod macos_network;
 pub mod macos_process_arguments;
@@ -222,6 +223,7 @@ pub use linux_unix_sockets::{
     LinuxUnixSocket, LinuxUnixSocketOwner, LinuxUnixSocketResult, scan_linux_unix_sockets,
     scan_linux_unix_sockets_with_descriptors,
 };
+pub use macos_lsmod::{MacosKernelModule, MacosLsmodResult, scan_macos_lsmod};
 pub use macos_process_arguments::{
     MacosProcessArguments, MacosProcessArgumentsResult, scan_macos_process_arguments,
 };
