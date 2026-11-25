@@ -104,10 +104,10 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.etwpatch` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.hashdump` | Partial (local SAM LM/NT hashes from SYSTEM boot key; revisions 2/3 and user hash revisions 1/2 supported; hive coverage and image comparison pending) | `windows-hashdump` |
 | `windows.iat` | Partial (main-executable imports from process PEB, including IAT slot and current target; separate DLL imports, forwarded-export resolution, broader layouts, and image comparison pending) | `windows-iat` |
-| `windows.indirect_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.indirect_system_calls` | Partial (bounded AMD64 VAD scan for RAX/R10 setup and RIP-relative indirect jumps targeting SYSCALL in ntdll/win32u; WOW64, x86, broader VAD coverage, and image comparison pending) | `indirect-system-calls; windows-indirect-system-calls` |
 | `windows.lsadump` | Partial (named CurrVal secrets from SECURITY with legacy XP DES/RC4 or Vista+ AES; secret schemas, old values, hive coverage, and image comparison pending) | `windows-lsadump` |
 | `windows.malware.direct_system_calls` | Partial (bounded AMD64 VAD scan for direct syscall invocation blocks; WOW64, x86, broader VAD coverage, and image comparison pending) | `direct-system-calls; mae_windows_malware_direct_system_calls` |
-| `windows.malware.indirect_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.malware.indirect_system_calls` | Partial (bounded AMD64 VAD scan for indirect syscall invocation blocks targeting ntdll/win32u; WOW64, x86, broader VAD coverage, and image comparison pending) | `indirect-system-calls; mae_windows_malware_indirect_system_calls` |
 | `windows.malware.psxview` | Partial (physical EPROCESS candidate scan versus validated active list; not pool-tag PsScan and no PspCidTable/CSRSS/session/desktop/thread views; image comparison pending) | `windows-psxview` |
 | `windows.malware.skeleton_key_check` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.malware.suspicious_threads` | Partial (active AMD64 PDB thread-start/VAD checks for file backing and PAGE_EXECUTE_WRITECOPY; executable-path mismatch and image comparison pending) | `windows-suspicious-threads` |

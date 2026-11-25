@@ -57,16 +57,51 @@ pub struct WindowsDirectSyscallsResult {
     pub limitations: Vec<&'static str>,
 }
 
+pub type WindowsIndirectSyscallsResult = WindowsDirectSyscallsResult;
+
+#[derive(Clone, Copy)]
+enum SyscallTechnique {
+    Direct,
+    Indirect,
+}
+
+impl SyscallTechnique {
+    fn extractor(self) -> &'static str {
+        match self {
+            Self::Direct => "windows_direct_syscalls",
+            Self::Indirect => "windows_indirect_syscalls",
+        }
+    }
+}
+
 /// Locate validated x64 direct-syscall blocks in supported process VADs.
 pub fn scan_windows_direct_syscalls(
     image: &MemoryImage,
     pid_filter: Option<u64>,
     max_results: usize,
 ) -> Result<WindowsDirectSyscallsResult> {
+    scan_windows_syscalls(image, pid_filter, max_results, SyscallTechnique::Direct)
+}
+
+pub fn scan_windows_indirect_syscalls(
+    image: &MemoryImage,
+    pid_filter: Option<u64>,
+    max_results: usize,
+) -> Result<WindowsIndirectSyscallsResult> {
+    scan_windows_syscalls(image, pid_filter, max_results, SyscallTechnique::Indirect)
+}
+
+fn scan_windows_syscalls(
+    image: &MemoryImage,
+    pid_filter: Option<u64>,
+    max_results: usize,
+    technique: SyscallTechnique,
+) -> Result<WindowsDirectSyscallsResult> {
     let max_results = max_results.clamp(1, MAX_FINDINGS);
     let process_result = scan_windows_processes(image, 100_000)?;
     let Some(layout) = process_result.selected_layout else {
         return Ok(empty_result(
+            technique,
             None,
             pid_filter,
             "Windows build context is unsupported.",
@@ -78,15 +113,16 @@ pub fn scan_windows_direct_syscalls(
     );
     if !supported {
         return Ok(empty_result(
+            technique,
             Some(layout),
             pid_filter,
-            "Direct syscall detection currently supports AMD64 Windows layouts only.",
+            "System-call technique detection currently supports AMD64 Windows layouts only.",
         ));
     }
     let regions = extract_windows_memory_regions(image, &process_result, pid_filter, 100_000)?;
     if regions.status == "blocked" {
         return Ok(WindowsDirectSyscallsResult {
-            extractor: "windows_direct_syscalls",
+            extractor: technique.extractor(),
             status: "blocked",
             selected_layout: Some(layout),
             selected_pid: pid_filter,
@@ -101,7 +137,7 @@ pub fn scan_windows_direct_syscalls(
                 .iter()
                 .map(|item| (*item).to_string())
                 .collect(),
-            limitations: limitations(),
+            limitations: limitations(technique),
         });
     }
     let process_candidates: Vec<_> = process_result
@@ -228,12 +264,30 @@ pub fn scan_windows_direct_syscalls(
             process_bytes += bytes.len();
             total_bytes += bytes.len();
             let mut emitted = HashSet::new();
-            for hit in memmem::find_iter(&bytes, SYSCALL_OPCODE) {
-                let syscall_address = region.start_address + hit as u64;
-                let Some((block_offset, disassembly)) = validate_direct_syscall_block(&bytes, hit)
-                else {
-                    continue;
-                };
+            let candidates = match technique {
+                SyscallTechnique::Direct => memmem::find_iter(&bytes, SYSCALL_OPCODE)
+                    .filter_map(|hit| {
+                        validate_direct_syscall_block(&bytes, hit).map(|(block, disasm)| {
+                            (block, region.start_address + hit as u64, disasm)
+                        })
+                    })
+                    .collect::<Vec<_>>(),
+                SyscallTechnique::Indirect => memmem::find_iter(&bytes, b"\xff\x25")
+                    .filter_map(|hit| {
+                        validate_indirect_syscall_block(
+                            image,
+                            process,
+                            region,
+                            process_regions,
+                            &bytes,
+                            hit,
+                        )
+                        .map(|(block, target, disasm)| (block, target, disasm))
+                    })
+                    .collect::<Vec<_>>(),
+            };
+            for (block_offset, syscall_offset, disassembly) in candidates {
+                let syscall_address = syscall_offset;
                 let address = region.start_address + block_offset as u64;
                 if !emitted.insert(address) {
                     continue;
@@ -286,7 +340,7 @@ pub fn scan_windows_direct_syscalls(
         || process_rows.iter().any(|row| row.status == "incomplete");
     process_rows.sort_unstable_by_key(|row| row.pid);
     Ok(WindowsDirectSyscallsResult {
-        extractor: "windows_direct_syscalls",
+        extractor: technique.extractor(),
         status: if incomplete {
             "incomplete"
         } else if findings.is_empty() {
@@ -303,7 +357,7 @@ pub fn scan_windows_direct_syscalls(
         processes: process_rows,
         truncated,
         diagnostics,
-        limitations: limitations(),
+        limitations: limitations(technique),
     })
 }
 
@@ -438,6 +492,123 @@ fn validate_direct_syscall_block(bytes: &[u8], syscall_offset: usize) -> Option<
     None
 }
 
+fn validate_indirect_syscall_block(
+    image: &MemoryImage,
+    process: &WindowsProcess,
+    region: &WindowsMemoryRegion,
+    process_regions: &[&WindowsMemoryRegion],
+    bytes: &[u8],
+    jmp_offset: usize,
+) -> Option<(usize, u64, String)> {
+    let jmp_instruction_address = 0x1000_0000 + jmp_offset as u64;
+    let first_offset = jmp_offset.saturating_sub(32);
+    for start in first_offset..=jmp_offset {
+        let mut decoder = Decoder::with_ip(
+            64,
+            bytes.get(start..)?,
+            0x1000_0000 + start as u64,
+            DecoderOptions::NONE,
+        );
+        let mut factory = InstructionInfoFactory::new();
+        let mut wrote_rax = false;
+        let mut wrote_r10 = false;
+        let mut disassembly = Vec::new();
+        while decoder.can_decode() {
+            let instruction = decoder.decode();
+            if instruction.is_invalid() || instruction.len() == 0 {
+                break;
+            }
+            let instruction_offset =
+                usize::try_from(instruction.ip() - (0x1000_0000 + start as u64)).ok()?;
+            if instruction_offset > jmp_offset.saturating_sub(start) + 24 {
+                break;
+            }
+            let instruction_end = start.checked_add(decoder.position())?;
+            if bytes
+                .get(start..instruction_end)?
+                .iter()
+                .all(|byte| *byte == 0)
+            {
+                break;
+            }
+            if instruction.ip() == jmp_instruction_address {
+                if instruction.mnemonic() != Mnemonic::Jmp || !wrote_rax || !wrote_r10 {
+                    break;
+                }
+                let jump_bytes = bytes.get(jmp_offset..jmp_offset.checked_add(6)?)?;
+                if jump_bytes.get(..2) != Some(b"\xff\x25") || instruction.len() != 6 {
+                    break;
+                }
+                let after_jump = bytes.get(jmp_offset.checked_add(6)?..)?;
+                if after_jump
+                    .iter()
+                    .take(25)
+                    .position(|byte| *byte == 0xc3)
+                    .is_none()
+                {
+                    break;
+                }
+                let displacement = i32::from_le_bytes(jump_bytes[2..6].try_into().ok()?);
+                let slot_address = region
+                    .start_address
+                    .checked_add(jmp_offset as u64)?
+                    .checked_add(6)?
+                    .checked_add_signed(i64::from(displacement))?;
+                let pointer =
+                    read_virtual(image, process.directory_table_base, None, slot_address, 8)
+                        .ok()?;
+                let target = u64::from_le_bytes(pointer.get(..8)?.try_into().ok()?);
+                let target_is_system_dll = process_regions.iter().any(|candidate| {
+                    candidate.start_address <= target
+                        && target < candidate.end_address
+                        && is_system_call_dll(candidate.mapped_file_name.as_deref())
+                });
+                if !target_is_system_dll {
+                    break;
+                }
+                let target_opcode =
+                    read_virtual(image, process.directory_table_base, None, target, 2).ok()?;
+                if target_opcode.as_slice() != SYSCALL_OPCODE {
+                    break;
+                }
+                disassembly.push(format_instruction(&instruction));
+                return Some((start, target, disassembly.join("; ")));
+            }
+            match instruction.mnemonic() {
+                Mnemonic::Call | Mnemonic::Leave | Mnemonic::Int3 | Mnemonic::Ret => break,
+                Mnemonic::Jmp => break,
+                _ => {
+                    let info = factory.info(&instruction);
+                    for used in info.used_registers() {
+                        if !matches!(
+                            used.access(),
+                            OpAccess::Write
+                                | OpAccess::CondWrite
+                                | OpAccess::ReadWrite
+                                | OpAccess::ReadCondWrite
+                        ) {
+                            continue;
+                        }
+                        match used.register() {
+                            Register::RAX
+                            | Register::EAX
+                            | Register::AX
+                            | Register::AL
+                            | Register::AH => wrote_rax = true,
+                            Register::R10 | Register::R10D | Register::R10W | Register::R10L => {
+                                wrote_r10 = true
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+            }
+            disassembly.push(format_instruction(&instruction));
+        }
+    }
+    None
+}
+
 fn format_instruction(instruction: &iced_x86::Instruction) -> String {
     let mut formatter = IntelFormatter::new();
     let mut output = String::new();
@@ -472,12 +643,13 @@ fn process_row(
 }
 
 fn empty_result(
+    technique: SyscallTechnique,
     layout: Option<&'static str>,
     pid_filter: Option<u64>,
     diagnostic: &str,
 ) -> WindowsDirectSyscallsResult {
     WindowsDirectSyscallsResult {
-        extractor: "windows_direct_syscalls",
+        extractor: technique.extractor(),
         status: if layout.is_some() {
             "blocked"
         } else {
@@ -492,14 +664,22 @@ fn empty_result(
         processes: Vec::new(),
         truncated: false,
         diagnostics: vec![diagnostic.to_string()],
-        limitations: limitations(),
+        limitations: limitations(technique),
     }
 }
 
-fn limitations() -> Vec<&'static str> {
+fn limitations(technique: SyscallTechnique) -> Vec<&'static str> {
+    let detection = match technique {
+        SyscallTechnique::Direct => {
+            "Recognizes direct x64 blocks that write RAX and R10, execute SYSCALL, and return without an intervening call, jump, leave, or int3."
+        }
+        SyscallTechnique::Indirect => {
+            "Recognizes x64 blocks that write RAX and R10, then use a RIP-relative indirect jump whose target begins with SYSCALL in ntdll.dll or win32u.dll."
+        }
+    };
     vec![
         "Scans supported AMD64 Windows process VADs smaller than 10,000,000 bytes, excluding ntdll.dll and win32u.dll; total scan size is bounded to 64 MiB per process and 512 MiB per image.",
-        "Recognizes direct x64 blocks that write RAX and R10, execute SYSCALL, and return without an intervening call, jump, leave, or int3. A match is a technique indicator, not proof of malicious intent.",
-        "WOW64, XP x86, non-VAD executable mappings, image comparison, and Volatility's YARA rule customization are not implemented.",
+        detection,
+        "WOW64, XP x86, non-VAD executable mappings, image comparison, and Volatility's YARA rule customization are not implemented. A match is a technique indicator, not proof of malicious intent.",
     ]
 }

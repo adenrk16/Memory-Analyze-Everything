@@ -352,7 +352,7 @@ pub use windows_device_tree::{
 };
 pub use windows_direct_syscalls::{
     WindowsDirectSyscallFinding, WindowsDirectSyscallProcess, WindowsDirectSyscallsResult,
-    scan_windows_direct_syscalls,
+    WindowsIndirectSyscallsResult, scan_windows_direct_syscalls, scan_windows_indirect_syscalls,
 };
 pub use windows_dlldump::{
     WindowsDllDumpEntry, WindowsDllDumpResult, extract_windows_dlldump, scan_windows_dlldump,

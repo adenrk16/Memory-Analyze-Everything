@@ -1014,6 +1014,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Scans AMD64 Windows 7/PDB-derived process VADs smaller than 10,000,000 bytes with bounded per-process and total scan sizes, excluding ntdll.dll and win32u.dll. Requires writes to RAX and R10, a SYSCALL instruction, and return; supports neither WOW64 nor x86 and has not been image-compared. Findings are technique indicators, not proof of malicious intent.",
         },
         ExtractorDescriptor {
+            id: "windows_indirect_syscalls",
+            description: "Detect indirect system-call blocks that jump into a SYSCALL instruction in ntdll.dll or win32u.dll.",
+            state: ExtractorState::Implemented,
+            limitations: "Scans AMD64 Windows 7/PDB-derived process VADs smaller than 10,000,000 bytes with bounded per-process and total scan sizes. Requires writes to RAX and R10, a RIP-relative FF 25 jump, and a target resolving to SYSCALL in a mapped ntdll.dll or win32u.dll VAD. WOW64, x86, broader layouts, and image comparison are pending. Findings are technique indicators, not proof of malicious intent.",
+        },
+        ExtractorDescriptor {
             id: "windows_impscan",
             description: "Disassemble executable main-image sections and locate indirect calls or jumps referencing parsed IAT slots.",
             state: ExtractorState::Implemented,
