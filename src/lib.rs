@@ -1,6 +1,7 @@
 pub mod analysis;
 pub mod extractors;
 pub mod file_artifacts;
+pub mod framework_info;
 pub mod image;
 pub mod isf_info;
 pub mod linux_arp;

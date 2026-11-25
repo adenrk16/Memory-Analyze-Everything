@@ -18,6 +18,12 @@ pub enum ExtractorState {
 pub fn registry() -> Vec<ExtractorDescriptor> {
     vec![
         ExtractorDescriptor {
+            id: "framework_info",
+            description: "Report MAE's package version, build target, and registered extractor inventory.",
+            state: ExtractorState::Implemented,
+            limitations: "Lists MAE components rather than Volatility framework interfaces; this is diagnostic metadata and does not analyze a memory image.",
+        },
+        ExtractorDescriptor {
             id: "isf_info",
             description: "Inspect a Volatility 3 ISF profile's metadata and inventory its symbols and type definitions.",
             state: ExtractorState::Implemented,

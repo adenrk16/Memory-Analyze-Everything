@@ -1,5 +1,7 @@
 # MAE detailed implementation and validation reference
 
+`mae framework-info` reports the MAE package version, build target, and registered extractor inventory with each extractor's state and limitations. The MCP equivalent is `mae_framework_info`. This describes MAE components; it does not analyze an image or enumerate Volatility framework interface subclasses.
+
 `mae vmscan <image>` scans the start of every mapped physical page for five known Intel VMCS revision signatures, then validates the abort field, VMCS link pointer, host CR4 virtualization bit, guest/host CR3 values, and reserved guest CR4 bits. Results include architecture, physical offset, EPT, and guest CR3. It scans only mapped physical ranges; unsupported mappings and result limits are reported. The MCP equivalent is `mae_vmscan`. Image comparison with Volatility remains pending.
 
 `mae isf-info <profile.json.xz>` reports ISF metadata and counts of symbols, user types, base types, and enums. It accepts plain JSON and XZ-compressed JSON profiles up to 512 MiB uncompressed. The MCP equivalent is `mae_isf_info` with a `path` argument. This inventories a profile; it does not verify compatibility with a memory image.

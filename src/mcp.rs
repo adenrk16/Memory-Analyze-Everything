@@ -5,6 +5,7 @@ use std::io::{self, BufRead, Write};
 use crate::analysis::analyze_image;
 use crate::extractors::registry;
 use crate::file_artifacts::{export_file_artifact, scan_file_artifacts};
+use crate::framework_info::framework_info;
 use crate::image::{MemoryImage, inspect_image};
 use crate::isf_info::inspect_isf;
 use crate::linux_arp::scan_linux_arp;
@@ -252,6 +253,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_inspect_image",
             "Identify a memory image's size and recognized container signature. This is a fast, read-only first step.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_framework_info",
+            "List MAE's package version, build target, registered extractors, and each extractor's current state and limitations.",
+            json!({"type":"object","properties":{},"additionalProperties":false}),
         ),
         tool(
             "mae_vmscan",
@@ -1143,6 +1149,7 @@ fn call_tool(params: &Value) -> Result<Value> {
             let path = required_str(&args, "path")?;
             serde_json::to_value(inspect_image(path)?)?
         }
+        "mae_framework_info" => serde_json::to_value(framework_info())?,
         "mae_vmscan" => {
             let path = required_str(&args, "path")?;
             let max_results = args

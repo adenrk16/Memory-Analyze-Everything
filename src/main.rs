@@ -3,6 +3,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 use mae::analysis::save_analysis_report;
 use mae::extractors::registry;
 use mae::file_artifacts::{export_file_artifact, scan_file_artifacts};
+use mae::framework_info::framework_info;
 use mae::image::{MemoryImage, inspect_image};
 use mae::isf_info::inspect_isf;
 use mae::linux_arp::scan_linux_arp;
@@ -188,6 +189,11 @@ enum Command {
     /// Identify an image format and report its size.
     Inspect {
         image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List MAE build information and registered extractors.
+    FrameworkInfo {
         #[arg(long)]
         json: bool,
     },
@@ -1813,6 +1819,21 @@ fn main() -> Result<()> {
                 println!("Read only:   {}", info.read_only);
                 for evidence in info.format_evidence {
                     println!("Evidence:    {evidence}");
+                }
+            }
+        }
+        Command::FrameworkInfo { json } => {
+            let report = framework_info();
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Framework: {} {}", report.framework, report.version);
+                println!("Build target: {}/{}", report.target_os, report.target_arch);
+                println!("Registered extractors: {}", report.extractor_count);
+                for extractor in report.extractors {
+                    println!("{}: {}", extractor.id, extractor.description);
+                    println!("  State: {:?}", extractor.state);
+                    println!("  Limits: {}", extractor.limitations);
                 }
             }
         }
