@@ -125,6 +125,7 @@ pub mod windows_hollow_processes;
 pub mod windows_iat;
 pub mod windows_idt_gdt;
 pub mod windows_iehistory;
+pub mod windows_impscan;
 pub mod windows_joblinks;
 pub mod windows_kdbgscan;
 pub mod windows_kernel_modules;

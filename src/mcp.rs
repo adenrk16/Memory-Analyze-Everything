@@ -131,6 +131,7 @@ use crate::windows_hollow_processes::scan_windows_hollow_processes;
 use crate::windows_iat::scan_windows_iat;
 use crate::windows_idt_gdt::scan_windows_idt_gdt;
 use crate::windows_iehistory::scan_windows_iehistory_with_options;
+use crate::windows_impscan::scan_windows_impscan;
 use crate::windows_joblinks::scan_windows_joblinks;
 use crate::windows_kdbgscan::scan_windows_kdbgscan;
 use crate::windows_kernel_modules::{dump_windows_kernel_module, scan_windows_kernel_modules};
@@ -409,6 +410,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_iat",
             "Enumerate import functions from each supported Windows process's main executable. Returns the expected library, bound flag, function or ordinal, IAT slot address, and current resolved target; the target is useful for hook triage but is not independently classified.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_impscan",
+            "Disassemble executable sections of each supported process's main PE image and locate indirect CALL/JMP instructions that reference parsed IAT slots. Returns callsite addresses, branch kind, import, target, per-process scan status, and limitations. Supports Windows 7/PDB AMD64 and XP SP2/SP3 x86; it does not scan loaded DLL code or kernel ranges, and captured code pages are required.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":500000,"default":10000}} ,"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_hashdump",
@@ -1663,6 +1669,17 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_iat(&image, pid, max_results)?)?
+        }
+        "mae_windows_impscan" => {
+            let path = required_str(&args, "path")?;
+            let pid = args.get("pid").and_then(Value::as_u64);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 500_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_impscan(&image, pid, max_results)?)?
         }
         "mae_windows_hashdump" => {
             let path = required_str(&args, "path")?;
@@ -4157,7 +4174,8 @@ mod tests {
         assert!(names.contains(&"mae_windows_shimcache"));
         assert!(names.contains(&"mae_windows_shellbags"));
         assert!(names.contains(&"mae_windows_iehistory"));
-        assert_eq!(names.len(), 74);
+        assert!(names.contains(&"mae_windows_impscan"));
+        assert_eq!(names.len(), 75);
         assert!(names.contains(&"mae_macos_network"));
         assert!(names.contains(&"mae_macos_version"));
         assert!(names.contains(&"mae_macos_machine_info"));

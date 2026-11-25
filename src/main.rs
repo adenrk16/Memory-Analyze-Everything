@@ -130,6 +130,7 @@ use mae::windows_hollow_processes::scan_windows_hollow_processes;
 use mae::windows_iat::scan_windows_iat;
 use mae::windows_idt_gdt::scan_windows_idt_gdt;
 use mae::windows_iehistory::scan_windows_iehistory_with_options;
+use mae::windows_impscan::scan_windows_impscan;
 use mae::windows_joblinks::scan_windows_joblinks;
 use mae::windows_kdbgscan::scan_windows_kdbgscan;
 use mae::windows_kernel_modules::{dump_windows_kernel_module, scan_windows_kernel_modules};
@@ -1185,6 +1186,17 @@ enum Command {
     },
     /// Enumerate main-executable import address tables in Windows processes.
     WindowsIat {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Disassemble executable main-image sections and locate indirect calls to imported APIs.
+    #[command(alias = "impscan")]
+    WindowsImpScan {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u64>,
@@ -6206,6 +6218,48 @@ fn main() -> Result<()> {
                             .resolved_address
                             .map_or_else(|| "-".to_string(), |address| format!("0x{address:016x}"))
                     );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsImpScan {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_impscan(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Import scan: {}", report.import_scan_status);
+                println!("Call sites: {}", report.call_site_count);
+                println!(
+                    "PID      Process          Branch Instruction       IAT slot           Import"
+                );
+                for call in &report.calls {
+                    println!(
+                        "{:<8} {:<16} {:<6} 0x{:016x} 0x{:016x} {}!{}",
+                        call.pid,
+                        call.process_name,
+                        call.branch,
+                        call.instruction_address,
+                        call.import_slot_address,
+                        call.library,
+                        call.function
+                    );
+                }
+                for process in &report.processes {
+                    if let Some(diagnostic) = &process.diagnostic {
+                        println!("PID {}: {diagnostic}", process.pid);
+                    }
                 }
                 for diagnostic in report.diagnostics {
                     println!("Diagnostic: {diagnostic}");

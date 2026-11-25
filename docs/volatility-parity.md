@@ -284,7 +284,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `malware/devicetree.DriverIrp` | Partial (decodes 28 major-function dispatch addresses from supported Driver-object pool candidates with optional module/PDB attribution; image comparison pending) | `windows-driver-irp` |
 | `malware/idt.GDT` | Partial (decodes CPU 0's 128 XP SP3 x86 GDT entries from the validated KPCR pointer; other x86 builds, additional processors, and image comparison pending) | `windows-idt-gdt` |
 | `malware/idt.IDT` | Partial (decodes CPU 0's 256 XP SP3 x86 IDT gates and attributes handlers to linked modules when possible; other x86 builds, additional processors, PE section attribution, and image comparison pending) | `windows-idt-gdt` |
-| `malware/impscan.ImpScan` | Missing | `—` |
+| `malware/impscan.ImpScan` | Partial (iced-x86 disassembly of main-image executable sections, matching indirect CALL/JMP sites to parsed IAT entries; loaded DLL/kernel ranges, caller-selected base/size, forwarded-export resolution, physical-offset mode, and image comparison pending) | `impscan; windows-imp-scan` |
 | `malware/malfind.LdrModules` | Partial (file-backed VADs with validated PE headers compared against the three PEB loader lists; supported Windows 7/XP and PDB-derived AMD64 layouts only, private VADs and image comparison pending) | `windows-modules` |
 | `malware/malfind.Malfind` | Partial | `windows-malfind` |
 | `malware/malfind.YaraScan` | Partial (YARA-X scan over mapped image chunks; exact pool/process layer semantics and image comparison pending) | `yara-scan` |

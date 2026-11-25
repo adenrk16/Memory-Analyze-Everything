@@ -302,12 +302,15 @@ target/release/mae plugins
 target/release/mae processes /path/to/windows-memory.raw --max-results 1000
 target/release/mae windows-command-lines /path/to/windows-memory.raw --pid 1944
 target/release/mae windows-iat /path/to/windows-memory.raw --pid 1944
+target/release/mae impscan /path/to/windows-memory.raw --pid 1944
 target/release/mae windows-hashdump /path/to/windows-memory.raw
 target/release/mae windows-lsadump /path/to/windows-memory.raw
 target/release/mae windows-cachedump /path/to/windows-memory.raw
 ```
 
 `windows-iat` reads import descriptors from each selected process's main executable, identified through its PEB. It reports the importing library, function name or ordinal, bound status, IAT slot address, and current pointer stored in that slot. The resolved pointer supports hook triage but MAE does not yet verify that it falls inside the expected library's export range. Windows 7/PDB AMD64 and XP SP2/SP3 x86 are supported; imports from separately loaded DLL images and image comparison remain pending. Use `--pid` to focus on one process and `--max-results` to cap output.
+
+`impscan` disassembles executable sections of each selected process's main PE image and reports indirect `CALL`/`JMP` instructions whose memory operand references a parsed IAT slot. It uses iced-x86 for x86/x64 instruction decoding. Loaded DLL code, kernel ranges, caller-selected scan bases/sizes, forwarded exports, and image comparison remain pending; unreadable executable pages produce incomplete process results. A callsite indicates a reference, not that the instruction executed.
 
 `windows-hashdump` derives the boot key from the current SYSTEM control set's `Control\\Lsa` key classes, then decrypts the SAM hashed boot key and available per-user LM/NT hashes. It supports SAM key revisions 2/3 and user-hash revisions 1/2. The command returns hashes, not plaintext passwords; incomplete hive reads or unsupported revisions remain visible in the result status and diagnostics.
 

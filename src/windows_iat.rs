@@ -61,7 +61,7 @@ pub fn scan_windows_iat(
     extract_windows_iat(image, &processes, pid_filter, max_results)
 }
 
-fn extract_windows_iat(
+pub(crate) fn extract_windows_iat(
     image: &MemoryImage,
     processes: &WindowsProcessResult,
     pid_filter: Option<u64>,
@@ -426,7 +426,7 @@ where
     Ok(String::from_utf8_lossy(&bytes[..end]).into_owned())
 }
 
-fn read_virtual(
+pub(crate) fn read_virtual(
     image: &MemoryImage,
     dtb: u64,
     x86_mode: Option<WindowsX86PagingMode>,

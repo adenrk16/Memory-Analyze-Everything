@@ -1002,6 +1002,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Parses process main-image import descriptors and reports IAT slot and current target. It does not parse imports from separately loaded DLLs or resolve expected targets against export tables; supports Windows 7/PDB AMD64 and XP SP2/SP3 x86, with image comparison pending.",
         },
         ExtractorDescriptor {
+            id: "windows_impscan",
+            description: "Disassemble executable main-image sections and locate indirect calls or jumps referencing parsed IAT slots.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses iced-x86 to disassemble executable sections of each active process's main PE image and matches indirect CALL/JMP operands to named IAT entries. It does not scan loaded DLL code or kernel-mode ranges, support caller-selected base/size or physical EPROCESS offsets, resolve forwarded exports, or cover x86 layouts beyond XP SP2/SP3; unreadable code pages and image comparison remain limitations. A callsite is not proof of execution.",
+        },
+        ExtractorDescriptor {
             id: "windows_hashdump",
             description: "Decrypt local Windows SAM LM/NT password hashes using the SYSTEM boot key.",
             state: ExtractorState::Implemented,
