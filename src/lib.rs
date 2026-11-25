@@ -88,6 +88,7 @@ pub mod process_tree;
 pub mod regex_scan;
 pub mod search;
 pub mod strings;
+pub mod timeline;
 pub mod vmscan;
 pub mod windows_amcache;
 pub mod windows_atoms;

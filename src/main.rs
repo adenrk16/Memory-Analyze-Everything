@@ -93,6 +93,7 @@ use mae::process_tree::{
 use mae::regex_scan::regex_scan_image;
 use mae::search::{SearchEncoding, search_image};
 use mae::strings::{StringEncoding, extract_image_strings};
+use mae::timeline::scan_windows_timeline;
 use mae::vmscan::scan_vmscan;
 use mae::windows_amcache::scan_windows_amcache;
 use mae::windows_atoms::scan_windows_atoms;
@@ -1370,6 +1371,14 @@ enum Command {
             help = "Include full resident $DATA values as Base64, capped at 16 MiB total"
         )]
         include_resident_data: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Build a time-ordered timeline from recovered Windows MFT timestamps.
+    Timeliner {
+        image: PathBuf,
+        #[arg(long, default_value_t = 20_000)]
+        max_events: usize,
         #[arg(long)]
         json: bool,
     },
@@ -7037,6 +7046,29 @@ fn main() -> Result<()> {
                         row.modified_filetime,
                         row.fixup_status
                     );
+                }
+            }
+        }
+        Command::Timeliner {
+            image,
+            max_events,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_timeline(&image, max_events)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Events: {}", report.event_count);
+                for event in &report.events {
+                    println!(
+                        "{}  {:?}  {}  {}",
+                        event.timestamp_utc, event.event_type, event.source, event.description
+                    );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
                 }
             }
         }

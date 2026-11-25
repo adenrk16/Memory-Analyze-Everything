@@ -696,6 +696,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Parses resident STANDARD_INFORMATION and FILE_NAME metadata, bounded resident $DATA previews and hashes, and nonresident $DATA sizes. Full resident values can be requested as Base64 up to a 16 MiB scan-wide cap; nonresident data runs and full timeline output are not recovered. Carved records may be stale or smeared. Volatility image comparison is pending.",
         },
         ExtractorDescriptor {
+            id: "timeliner",
+            description: "Order recovered Windows MFT timestamps into a forensic timeline.",
+            state: ExtractorState::Implemented,
+            limitations: "Currently emits resident NTFS STANDARD_INFORMATION and FILE_NAME timestamps from carved MFT records only. Process, registry, network, Linux, and macOS sources are not yet included. MFT candidates may be stale, duplicated, or smeared; image comparison with Volatility Timeliner is pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_threads",
             description: "Scan ETHREAD candidates and enumerate active process thread lists where supported.",
             state: ExtractorState::Implemented,
