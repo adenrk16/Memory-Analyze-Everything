@@ -152,6 +152,7 @@ use mae::windows_orphan_kernel_threads::scan_windows_orphan_kernel_threads;
 use mae::windows_pe_symbols::scan_windows_pe_symbols;
 use mae::windows_peb_masquerade::scan_windows_peb_masquerade;
 use mae::windows_pedump::scan_windows_pe_dump;
+use mae::windows_pool_scan::scan_windows_pool;
 use mae::windows_privileges::scan_windows_privileges;
 use mae::windows_procdump::scan_windows_procdump;
 use mae::windows_processes::{scan_windows_processes, scan_windows_processes_with_pdb};
@@ -1287,6 +1288,16 @@ enum Command {
         #[arg(long)]
         pid: Option<u64>,
         #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan Windows memory for pool allocations with selected four-byte tags.
+    WindowsPoolScan {
+        image: PathBuf,
+        #[arg(long = "tag")]
+        tags: Vec<String>,
+        #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -6632,6 +6643,50 @@ fn main() -> Result<()> {
                         finding.initialize,
                         finding.decrypt,
                         finding.hook_suspected
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsPoolScan {
+            image,
+            tags,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_pool(&image, &tags, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Tags: {}; candidates: {}; accepted: {}; rejected: {}",
+                    report.tag_filter.join(", "),
+                    report.candidates.len(),
+                    report.accepted_candidates,
+                    report.rejected_candidates
+                );
+                println!(
+                    "Tag  Known type                Header file offset   Object physical address    Size Type"
+                );
+                for candidate in &report.candidates {
+                    println!(
+                        "{:<4} {:<25} 0x{:016x} {:>24} {:>8} 0x{:02x}",
+                        candidate.tag,
+                        candidate.known_object_type.unwrap_or("unknown"),
+                        candidate.header_file_offset,
+                        candidate
+                            .object_physical_address
+                            .map(|value| format!("0x{value:016x}"))
+                            .unwrap_or_else(|| "unmapped".into()),
+                        candidate.allocation_size,
+                        candidate.pool_type
                     );
                 }
                 for diagnostic in report.diagnostics {

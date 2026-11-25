@@ -1044,6 +1044,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Implements bounded scanning of loader-listed cryptdll.dll VADs for RC4-HMAC KERB_ECRYPT candidates and flags Initialize/Decrypt pointers outside the mapping. Supports Windows 7/PDB-derived AMD64 VAD layouts. PDB expected-function validation, CDLocateCSystem disassembly fallback, XP/x86, broader builds, and image comparison are pending; findings are indicators, not confirmation of Skeleton Key malware.",
         },
         ExtractorDescriptor {
+            id: "windows_pool_scan",
+            description: "Find Windows pool-tag headers with plausible fixed-layout allocation sizes.",
+            state: ExtractorState::Implemented,
+            limitations: "Scans mapped physical ranges for selected or Volatility-builtin pool tags and validates Windows 7 SP1 x64 or XP SP2/SP3 x86 fixed pool headers. PDB-selected headers, virtual kernel-layer scanning, object-header type checks, free/paged/nonpaged classification, broader layouts, and image comparison are pending. Results are candidates, not validated objects.",
+        },
+        ExtractorDescriptor {
             id: "windows_impscan",
             description: "Disassemble executable main-image sections and locate indirect calls or jumps referencing parsed IAT slots.",
             state: ExtractorState::Implemented,

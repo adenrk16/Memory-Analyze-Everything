@@ -63,7 +63,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.modules.Modules` | Partial | `windows-kernel-modules` |
 | `windows.mutantscan.MutantScan` | Partial | `windows-mutants` |
 | `windows.pedump.PEDump` | Partial (caller-supplied user base reconstructed in selected AMD64 process address spaces, with section-header adjustment, fixed ImageBase, and missing-page manifests; module discovery, x86/kernel mode, and image comparison pending) | `windows-pedump` |
-| `windows.poolscanner.PoolScanner` | Missing | `—` |
+| `windows.poolscanner.PoolScanner` | Partial (scans Volatility builtin or caller-selected tags and validates fixed Windows 7/XP pool headers; PDB-derived header layouts, object-type validation, pool-state classification, modern builds, and image comparison pending) | `windows-pool-scan` |
 | `windows.privileges.Privs` | Partial | `windows-privileges` |
 | `windows.processghosting.ProcessGhosting` | Partial (deprecated alias; same direct EPROCESS and VAD control-area checks, with unreadable mappings, other layouts, and image comparison pending) | `windows-processghosting` |
 | `windows.pslist.PsList` | Partial | `processes` |

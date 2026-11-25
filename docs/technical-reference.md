@@ -22,6 +22,8 @@
 
 `mae windows-skeleton-key-check <image> [--pid PID]` scans active LSASS `cryptdll.dll` mappings for RC4-HMAC structures and flags Initialize/Decrypt pointers outside the mapping. This is a bounded AMD64 heuristic; candidates are indicators for review, not confirmation of Skeleton Key malware. The MCP equivalent is `mae_windows_skeleton_key_check`.
 
+`mae windows-pool-scan <image> [--tag File] [--tag Proc]` scans Windows memory for pool allocation headers matching selected four-byte tags. With no `--tag`, it uses the built-in Volatility tag set. The output includes header/object offsets and bounded allocation metadata; a matching tag is a candidate and does not validate the associated object. The MCP equivalent is `mae_windows_pool_scan`.
+
 `mae macos-version <image>` scans mapped image bytes for printable Darwin kernel version banners and reports file offsets and physical addresses when available. It does not require symbols or page tables. Repeated banners can be copied or stale data; the extractor does not establish which banner belongs to the active kernel.
 
 `mae macos-machine-info <image>` reads XNU's profile-described `machine_info` record and reports kernel major/minor version, RAM bytes, and maximum, physical, and logical CPU counts. It requires an exact-banner macOS ISF and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; broader releases and image comparison remain pending.
