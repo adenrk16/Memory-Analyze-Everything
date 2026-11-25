@@ -204,6 +204,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "This matches Volatility's memory-mapped ELF scan at the VMA start but only validates the 16-byte ELF identification header; program headers and loader link maps are not parsed, mapped files are not dumped, and image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
+            id: "linux_fbdev",
+            description: "Enumerate registered Linux fbdev devices and optionally dump raw pixel buffers.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses exact-profile x86_64 registered_fb, fb_info, fb_fix_screeninfo, and fb_var_screeninfo layouts with validated kernel mappings. Raw buffers are capped at 128 MiB per device; PNG conversion and device/driver names are not included. Module-backed fbdev drivers, unusual pixel-format conversion, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "regex_scan",
             description: "Search mapped memory regions with a byte regular expression.",
             state: ExtractorState::Implemented,

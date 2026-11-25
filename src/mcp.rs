@@ -22,6 +22,7 @@ use crate::linux_cpuinfo::scan_linux_cpuinfo;
 use crate::linux_dmesg::scan_linux_dmesg;
 use crate::linux_ebpf::scan_linux_ebpf;
 use crate::linux_elfs::scan_linux_elfs;
+use crate::linux_fbdev::scan_linux_fbdev;
 use crate::linux_file_descriptors::scan_linux_file_descriptors;
 use crate::linux_find_file::scan_linux_find_files;
 use crate::linux_ftrace::scan_linux_ftrace;
@@ -841,6 +842,16 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_info_regs",
             "Read saved x86_64 context-switch register slots below each recovered task's thread_struct.sp0 using exact profile offsets and validated kernel page tables. These are saved task registers, not live CPU state. Returns per-task registers, active-list membership, and read diagnostics.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_fbdev",
+            "Enumerate registered Linux fbdev framebuffers using exact-profile fb_info layouts and validated x86_64 kernel mappings. Returns screen-base addresses, device IDs, virtual dimensions, line length, pixel depth, pixel bitfields, and state. Supports up to 32 devices; raw data is not written by this read-only scan.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":32,"default":32}},"required":["path"],"additionalProperties":false}),
+        ),
+        write_tool(
+            "mae_export_linux_framebuffers",
+            "Dump registered Linux fbdev raw buffers into a new destination directory. Each buffer is separately bounded to 128 MiB, named with framebuffer ID and virtual dimensions, and returned with SHA-256. This writes raw bytes and does not convert pixel formats to PNG.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"destination":{"type":"string","description":"Destination directory for new raw framebuffer files"},"max_results":{"type":"integer","minimum":1,"maximum":32,"default":32}},"required":["path","destination"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_pscallstack",
@@ -2492,6 +2503,31 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_linux_info_regs(&image, max_results)?)?
         }
+        "mae_linux_fbdev" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(32)
+                .clamp(1, 32) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_fbdev(&image, None, max_results)?)?
+        }
+        "mae_export_linux_framebuffers" => {
+            let path = required_str(&args, "path")?;
+            let destination = required_str(&args, "destination")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(32)
+                .clamp(1, 32) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_fbdev(
+                &image,
+                Some(std::path::Path::new(destination)),
+                max_results,
+            )?)?
+        }
         "mae_linux_pscallstack" => {
             let path = required_str(&args, "path")?;
             let pid = args
@@ -3033,7 +3069,7 @@ mod tests {
         assert!(names.contains(&"mae_windows_shimcache"));
         assert!(names.contains(&"mae_windows_shellbags"));
         assert!(names.contains(&"mae_windows_iehistory"));
-        assert_eq!(names.len(), 64);
+        assert_eq!(names.len(), 66);
         assert!(names.contains(&"mae_macos_network"));
         assert!(names.contains(&"mae_linux_dmesg"));
         assert!(names.contains(&"mae_list_extractors"));
@@ -3081,6 +3117,8 @@ mod tests {
         assert!(names.contains(&"mae_linux_dmesg"));
         assert!(names.contains(&"mae_read_process_memory"));
         assert!(names.contains(&"mae_linux_memory_regions"));
+        assert!(names.contains(&"mae_linux_fbdev"));
+        assert!(names.contains(&"mae_export_linux_framebuffers"));
         assert!(names.contains(&"mae_linux_pscallstack"));
         assert!(names.contains(&"mae_linux_file_descriptors"));
         assert!(names.contains(&"mae_linux_find_file"));

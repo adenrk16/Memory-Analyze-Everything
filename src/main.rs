@@ -20,6 +20,7 @@ use mae::linux_cpuinfo::scan_linux_cpuinfo;
 use mae::linux_dmesg::scan_linux_dmesg;
 use mae::linux_ebpf::scan_linux_ebpf;
 use mae::linux_elfs::scan_linux_elfs;
+use mae::linux_fbdev::scan_linux_fbdev;
 use mae::linux_file_descriptors::scan_linux_file_descriptors;
 use mae::linux_find_file::scan_linux_find_files;
 use mae::linux_ftrace::scan_linux_ftrace;
@@ -681,6 +682,16 @@ enum Command {
     LinuxInfoRegs {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover Linux framebuffer metadata and optionally dump raw buffers.
+    LinuxFbdev {
+        image: PathBuf,
+        #[arg(long)]
+        dump_directory: Option<PathBuf>,
+        #[arg(long, default_value_t = 32)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -3640,6 +3651,46 @@ fn main() -> Result<()> {
                     }
                 }
                 if let Some(diagnostic) = report.diagnostic {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxFbdev {
+            image,
+            dump_directory,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_fbdev(&image, dump_directory.as_deref(), max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Registered: {:?}", report.registered_count);
+                for framebuffer in report.framebuffers {
+                    println!(
+                        "FB{} {} {}x{} {}bpp size={} state={} address=0x{:x}",
+                        framebuffer.index,
+                        framebuffer.id,
+                        framebuffer.virtual_width,
+                        framebuffer.virtual_height,
+                        framebuffer.bits_per_pixel,
+                        framebuffer.size_bytes,
+                        framebuffer.state,
+                        framebuffer.screen_base
+                    );
+                    if let Some(path) = framebuffer.raw_dump_path {
+                        println!("  Raw dump: {}", path.display());
+                    }
+                    if let Some(diagnostic) = framebuffer.diagnostic {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
+                }
+                for diagnostic in report.diagnostics {
                     println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {

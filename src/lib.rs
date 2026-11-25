@@ -19,6 +19,7 @@ pub mod linux_credentials;
 pub mod linux_dmesg;
 pub mod linux_ebpf;
 pub mod linux_elfs;
+pub mod linux_fbdev;
 pub mod linux_file_descriptors;
 pub mod linux_find_file;
 pub mod linux_ftrace;
