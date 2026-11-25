@@ -105,6 +105,7 @@ use crate::macos_ifconfig::scan_macos_ifconfig;
 use crate::macos_interest_handlers::scan_macos_interest_handlers;
 use crate::macos_ip_filters::scan_macos_ip_filters;
 use crate::macos_kauth::scan_macos_kauth;
+use crate::macos_kernel_classes::scan_macos_kernel_classes;
 use crate::macos_kernel_tables::scan_macos_kernel_tables;
 use crate::macos_kevents::scan_macos_kevents;
 use crate::macos_keychain::scan_macos_keychain;
@@ -1230,6 +1231,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_interest_handlers",
             "Walk the Mavericks 10.9.3 x64 gRegistryRoot IOKit tree and return service names, interest keys, notifier callbacks, and exact kernel symbol or loaded-kext attribution. Unknown callbacks are not proof of hooking; other releases and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":16384,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_kernel_classes",
+            "Walk the Mavericks 10.9.3 x64 sAllClassesDict and bounded OSMetaClass vtables, returning class names, vtable entry addresses, and exact kernel symbol or loaded-kext attribution. Other releases and image comparison remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_moddump",
@@ -4118,6 +4124,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 16_384) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_interest_handlers(&image, max_results, None)?)?
+        }
+        "mae_macos_kernel_classes" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_kernel_classes(&image, max_results, None)?)?
         }
         "mae_macos_mounts" => {
             let path = required_str(&args, "path")?;

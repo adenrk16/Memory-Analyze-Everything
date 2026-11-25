@@ -102,6 +102,7 @@ use mae::macos_ifconfig::scan_macos_ifconfig;
 use mae::macos_interest_handlers::scan_macos_interest_handlers;
 use mae::macos_ip_filters::scan_macos_ip_filters;
 use mae::macos_kauth::scan_macos_kauth;
+use mae::macos_kernel_classes::scan_macos_kernel_classes;
 use mae::macos_kernel_tables::scan_macos_kernel_tables;
 use mae::macos_kevents::scan_macos_kevents;
 use mae::macos_keychain::scan_macos_keychain;
@@ -578,6 +579,14 @@ enum Command {
     },
     /// Enumerate registered IOKit interest handlers.
     MacosInterestHandlers {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Enumerate loaded kernel C++ classes and their metaclass vtables.
+    MacosKernelClasses {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -4399,6 +4408,44 @@ fn main() -> Result<()> {
                             .handler_symbol
                             .as_deref()
                             .or(handler.module.as_deref())
+                            .unwrap_or("unknown")
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosKernelClasses {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_kernel_classes(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Classes: {}  Vtable entries: {}",
+                    report.class_count,
+                    report.classes.len()
+                );
+                for entry in report.classes {
+                    println!(
+                        "{}[{}] 0x{:016x} {} {}",
+                        entry.class_name,
+                        entry.vtable_index,
+                        entry.handler_address,
+                        entry.status,
+                        entry
+                            .handler_symbol
+                            .as_deref()
+                            .or(entry.module.as_deref())
                             .unwrap_or("unknown")
                     );
                 }

@@ -276,6 +276,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Walks gRegistryRoot, registry/property dictionaries, IOServiceChildLinks, and bounded interest notifier queues using the Volatility 2 Mavericks 10.9.3 x64 class layouts. Exact kernel symbol and linked-kext attribution is included; other releases and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "macos_kernel_classes",
+            description: "Enumerate loaded macOS C++ classes and attribute metaclass vtable entries.",
+            state: ExtractorState::Implemented,
+            limitations: "Walks sAllClassesDict and OSMetaClass vtables using Volatility 2 Mavericks 10.9.3 x64 class offsets. Tables are bounded to 1,024 entries; other macOS releases, exact function-level attribution, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_moddump",
             description: "Export loaded macOS kext address ranges selected from the kmod_info list.",
             state: ExtractorState::Implemented,

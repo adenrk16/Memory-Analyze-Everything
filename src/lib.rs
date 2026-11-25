@@ -98,6 +98,7 @@ pub mod macos_ifconfig;
 pub mod macos_interest_handlers;
 pub mod macos_ip_filters;
 pub mod macos_kauth;
+pub mod macos_kernel_classes;
 pub mod macos_kernel_tables;
 pub mod macos_kevents;
 pub mod macos_keychain;
@@ -374,6 +375,9 @@ pub use macos_interest_handlers::{
     MacosInterestHandler, MacosInterestHandlersResult, scan_macos_interest_handlers,
 };
 pub use macos_kauth::{MacosKauthListener, MacosKauthResult, MacosKauthScope, scan_macos_kauth};
+pub use macos_kernel_classes::{
+    MacosKernelClassEntry, MacosKernelClassesResult, scan_macos_kernel_classes,
+};
 pub use macos_kernel_tables::{
     MacosKernelTableEntry, MacosKernelTablesResult, scan_macos_kernel_tables,
 };
