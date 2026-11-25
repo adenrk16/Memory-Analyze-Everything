@@ -345,7 +345,8 @@ pub use windows_hashdump::{WindowsHashdumpEntry, WindowsHashdumpResult, scan_win
 pub use windows_iat::{WindowsIatEntry, WindowsIatProcess, WindowsIatResult, scan_windows_iat};
 pub use windows_iehistory::{
     WindowsIeHistoryRecord, WindowsIeHistoryResult, extract_windows_iehistory,
-    scan_windows_iehistory,
+    extract_windows_iehistory_with_options, scan_windows_iehistory,
+    scan_windows_iehistory_with_options,
 };
 pub use windows_kernel_modules::{
     WindowsKernelModule, WindowsKernelModuleDumpResult, WindowsKernelModuleResult,

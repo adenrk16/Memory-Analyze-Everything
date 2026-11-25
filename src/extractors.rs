@@ -637,9 +637,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "windows_iehistory",
-            description: "Recover resident Internet Explorer URL and DEST cache records from process memory.",
+            description: "Recover resident Internet Explorer URL and DEST cache records, with opt-in LEAK and REDR scans.",
             state: ExtractorState::Implemented,
-            limitations: "Windows 7 SP1 x64 and XP SP3 x86 only. XP PAE or non-PAE mode is selected by validating the KPCR self pointer. Resident URL records and DEST URL/title records are included; deleted LEAK and redirected REDR records and full cached response bodies are not. Cache records can be stale and do not prove a user viewed or downloaded content; strings cut off by unmapped pages remain partial, and process walks that fail keep the scan incomplete.",
+            limitations: "Windows 7 SP1 x64 and XP SP3 x86 only. XP PAE or non-PAE mode is selected by validating the KPCR self pointer. Resident URL and DEST URL/title records are included; deleted LEAK and redirected REDR scans are opt-in. Full cached response bodies are not exported. Cache records can be stale and do not prove a user viewed or downloaded content; strings cut off by unmapped pages remain partial, and process walks that fail keep the scan incomplete.",
         },
         ExtractorDescriptor {
             id: "windows_command_history",

@@ -122,7 +122,7 @@ use crate::windows_handles::scan_windows_handles;
 use crate::windows_hashdump::scan_windows_hashdump;
 use crate::windows_hollow_processes::scan_windows_hollow_processes;
 use crate::windows_iat::scan_windows_iat;
-use crate::windows_iehistory::scan_windows_iehistory;
+use crate::windows_iehistory::scan_windows_iehistory_with_options;
 use crate::windows_joblinks::scan_windows_joblinks;
 use crate::windows_kernel_modules::{dump_windows_kernel_module, scan_windows_kernel_modules};
 use crate::windows_kpcrs::scan_windows_kpcrs;
@@ -428,8 +428,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_iehistory",
-            "Recover resident Internet Explorer URL and DEST cache records from Windows 7 SP1 x64 or XP SP3 x86 process memory. Returns process IDs, cache types, URLs and DEST titles, cache filenames, FILETIME values, record addresses, source offsets, bounded response previews, and limitations. Deleted LEAK and redirected REDR records are not included; cache records may be stale and do not prove a user viewed the content.",
-            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
+            "Recover resident Internet Explorer URL and DEST cache records from Windows 7 SP1 x64 or XP SP3 x86 process memory. Returns process IDs, cache types, URLs and DEST titles, cache filenames, FILETIME values, record addresses, source offsets, bounded response previews, and limitations. Set include_deleted/include_redirected to scan LEAK/REDR records; cache records may be stale and do not prove a user viewed the content.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000},"include_deleted":{"type":"boolean","default":false},"include_redirected":{"type":"boolean","default":false}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_cmdscan",
@@ -1625,8 +1625,21 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .and_then(Value::as_u64)
                 .unwrap_or(1000)
                 .clamp(1, 100_000) as usize;
+            let include_deleted = args
+                .get("include_deleted")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let include_redirected = args
+                .get("include_redirected")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_windows_iehistory(&image, max_results)?)?
+            serde_json::to_value(scan_windows_iehistory_with_options(
+                &image,
+                max_results,
+                include_deleted,
+                include_redirected,
+            )?)?
         }
         "mae_windows_cmdscan" => {
             let path = required_str(&args, "path")?;

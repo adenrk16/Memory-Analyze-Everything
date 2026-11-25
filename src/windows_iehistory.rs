@@ -67,14 +67,39 @@ pub fn scan_windows_iehistory(
     image: &MemoryImage,
     max_results: usize,
 ) -> Result<WindowsIeHistoryResult> {
+    scan_windows_iehistory_with_options(image, max_results, false, false)
+}
+
+pub fn scan_windows_iehistory_with_options(
+    image: &MemoryImage,
+    max_results: usize,
+    include_deleted: bool,
+    include_redirected: bool,
+) -> Result<WindowsIeHistoryResult> {
     let processes = scan_windows_processes(image, 100_000)?;
-    extract_windows_iehistory(image, &processes, max_results)
+    extract_windows_iehistory_with_options(
+        image,
+        &processes,
+        max_results,
+        include_deleted,
+        include_redirected,
+    )
 }
 
 pub fn extract_windows_iehistory(
     image: &MemoryImage,
     processes: &WindowsProcessResult,
     max_results: usize,
+) -> Result<WindowsIeHistoryResult> {
+    extract_windows_iehistory_with_options(image, processes, max_results, false, false)
+}
+
+pub fn extract_windows_iehistory_with_options(
+    image: &MemoryImage,
+    processes: &WindowsProcessResult,
+    max_results: usize,
+    include_deleted: bool,
+    include_redirected: bool,
 ) -> Result<WindowsIeHistoryResult> {
     let max_results = max_results.clamp(1, MAX_RECORDS);
     let (layout, map_x64) = match processes.selected_layout {
@@ -124,7 +149,14 @@ pub fn extract_windows_iehistory(
     let mut candidates = Vec::new();
     let mut candidate_offsets = HashSet::new();
     image.scan_image_chunks_while(0x2000, |physical, file, owned_len, bytes| {
-        for (tag, cache_type) in [(URL_TAG, "URL "), (b"DEST", "DEST")] {
+        let mut tags = vec![(URL_TAG, "URL "), (b"DEST", "DEST")];
+        if include_deleted {
+            tags.push((b"LEAK", "LEAK"));
+        }
+        if include_redirected {
+            tags.push((b"REDR", "REDR"));
+        }
+        for (tag, cache_type) in tags {
             for offset in memmem::find_iter(bytes, tag) {
                 if offset >= owned_len {
                     continue;
@@ -269,7 +301,7 @@ pub fn extract_windows_iehistory(
         completed_checks: {
             let mut checks = vec![
                 "Windows process candidates were scanned".to_string(),
-                "URL and DEST cache record markers were reverse-mapped through process page tables"
+                "requested URL, DEST, LEAK, and REDR cache markers were reverse-mapped through process page tables"
                     .to_string(),
                 "record lengths, timestamps, URL offsets, and bounded strings were validated"
                     .to_string(),
@@ -286,7 +318,7 @@ pub fn extract_windows_iehistory(
             checks
         },
         limitations: vec![
-            "Resident URL and DEST records are decoded; deleted LEAK and redirected REDR records are not included.",
+            "Deleted LEAK and redirected REDR scans are opt-in, matching Volatility 2; they are absent unless requested.",
             "IE cache layouts support Windows 7 SP1 x64 and XP SP3 x86 only.",
             "Cache records can be stale and do not prove a user viewed or downloaded the URL content.",
             "URL and cache-name strings cut off by unmapped pages are returned with partial status.",
@@ -306,8 +338,20 @@ fn plausible_record_at_file(image: &MemoryImage, file_offset: u64, cache_type: &
         return (modified != 0 && accessed != 0 && url.len() >= 4 && url.contains(':'))
             .then_some(());
     }
+    if cache_type == "REDR" {
+        let head = image.read_file_range(file_offset, 0x14).ok()?;
+        let length = (u32_at(&head, 4)? as usize).checked_mul(0x80)?;
+        if head.get(..4)? != b"REDR" || !(0x80..=MAX_RECORD_LENGTH).contains(&length) {
+            return None;
+        }
+        let url = image
+            .read_file_range(file_offset + 0x10, (length - 0x10).min(MAX_URL_BYTES))
+            .ok()?;
+        let url = c_string_prefix(&url);
+        return (url.len() >= 4 && url.contains(':')).then_some(());
+    }
     let head = image.read_file_range(file_offset, 0x50).ok()?;
-    validate_record_header(head).map(|_| ())
+    validate_record_header(head, cache_type).map(|_| ())
 }
 
 fn read_ie_range(
@@ -323,8 +367,16 @@ fn read_ie_range(
     }
 }
 
-fn validate_record_header(bytes: &[u8]) -> Option<(usize, u64, u64, usize, usize, u32)> {
-    if bytes.get(..4)? != URL_TAG {
+fn validate_record_header(
+    bytes: &[u8],
+    cache_type: &str,
+) -> Option<(usize, u64, u64, usize, usize, u32)> {
+    let expected_tag = match cache_type {
+        "URL " => URL_TAG,
+        "LEAK" => b"LEAK",
+        _ => return None,
+    };
+    if bytes.get(..4)? != expected_tag {
         return None;
     }
     let length = (u32_at(bytes, 4)? as usize).checked_mul(0x80)?;
@@ -385,6 +437,9 @@ fn parse_record(
     if cache_type == "DEST" {
         return parse_dest_record(image, process, layout, paging_mode, address, file_offset);
     }
+    if cache_type == "REDR" {
+        return parse_redr_record(image, process, layout, paging_mode, address, file_offset);
+    }
     let Ok(header) = read_ie_range(
         image,
         process.directory_table_base,
@@ -395,7 +450,7 @@ fn parse_record(
         return Ok(None);
     };
     let Some((length, modified, accessed, url_offset, cache_file_offset, data_size)) =
-        validate_record_header(&header)
+        validate_record_header(&header, cache_type)
     else {
         return Ok(None);
     };
@@ -481,7 +536,7 @@ fn parse_record(
     Ok(Some(WindowsIeHistoryRecord {
         process_name: process.image_name.clone(),
         pid: process.pid,
-        cache_type: "URL ".into(),
+        cache_type: cache_type.into(),
         virtual_address: address,
         source_file_offset: source_file_offset.or(Some(file_offset)),
         record_length: length,
@@ -494,6 +549,83 @@ fn parse_record(
         file_name_status,
         data_size,
         data_preview,
+    }))
+}
+
+fn parse_redr_record(
+    image: &MemoryImage,
+    process: &crate::windows_processes::WindowsProcess,
+    layout: &str,
+    paging_mode: Option<WindowsX86PagingMode>,
+    address: u64,
+    file_offset: u64,
+) -> Result<Option<WindowsIeHistoryRecord>> {
+    let Ok(header) = read_ie_range(
+        image,
+        process.directory_table_base,
+        address,
+        0x14,
+        paging_mode,
+    ) else {
+        return Ok(None);
+    };
+    if header.get(..4) != Some(b"REDR") {
+        return Ok(None);
+    }
+    let Some(length) = u32_at(&header, 4)
+        .and_then(|size| (size as usize).checked_mul(0x80))
+        .filter(|length| (0x80..=MAX_RECORD_LENGTH).contains(length))
+    else {
+        return Ok(None);
+    };
+    let Ok(url_bytes) = read_ie_range(
+        image,
+        process.directory_table_base,
+        address + 0x10,
+        (length - 0x10).min(MAX_URL_BYTES),
+        paging_mode,
+    ) else {
+        return Ok(None);
+    };
+    let url_status = if url_bytes.contains(&0) {
+        "terminated"
+    } else {
+        "bounded"
+    };
+    let url = c_string_prefix(&url_bytes);
+    if url.len() < 4 || !url.contains(':') {
+        return Ok(None);
+    }
+    let translated = if layout == WIN7 {
+        crate::x86_paging::translate_windows_x86_64(image, process.directory_table_base, address)
+    } else {
+        translate_xp_address(
+            image,
+            process.directory_table_base,
+            paging_mode.unwrap_or(WindowsX86PagingMode::Pae),
+            address,
+        )
+    }
+    .ok()
+    .flatten();
+    let source_file_offset =
+        translated.and_then(|physical| image.physical_to_file_offset(physical));
+    Ok(Some(WindowsIeHistoryRecord {
+        process_name: process.image_name.clone(),
+        pid: process.pid,
+        cache_type: "REDR".into(),
+        virtual_address: address,
+        source_file_offset: source_file_offset.or(Some(file_offset)),
+        record_length: length,
+        url,
+        title: None,
+        url_status,
+        last_modified_filetime: 0,
+        last_accessed_filetime: 0,
+        file_name: None,
+        file_name_status: "not_present",
+        data_size: 0,
+        data_preview: String::new(),
     }))
 }
 
@@ -606,6 +738,14 @@ fn decode_utf16le(bytes: &[u8]) -> String {
     )
     .trim()
     .to_string()
+}
+
+fn c_string_prefix(bytes: &[u8]) -> String {
+    let end = bytes
+        .iter()
+        .position(|byte| *byte == 0)
+        .unwrap_or(bytes.len());
+    String::from_utf8_lossy(&bytes[..end]).trim().to_string()
 }
 
 fn read_virtual_c_string(

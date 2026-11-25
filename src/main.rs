@@ -121,7 +121,7 @@ use mae::windows_handles::scan_windows_handles;
 use mae::windows_hashdump::scan_windows_hashdump;
 use mae::windows_hollow_processes::scan_windows_hollow_processes;
 use mae::windows_iat::scan_windows_iat;
-use mae::windows_iehistory::scan_windows_iehistory;
+use mae::windows_iehistory::scan_windows_iehistory_with_options;
 use mae::windows_joblinks::scan_windows_joblinks;
 use mae::windows_kernel_modules::{dump_windows_kernel_module, scan_windows_kernel_modules};
 use mae::windows_kpcrs::scan_windows_kpcrs;
@@ -1277,11 +1277,17 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Recover resident Internet Explorer URL cache records.
+    /// Recover Internet Explorer URL records, with optional LEAK and REDR records.
     WindowsIehistory {
         image: PathBuf,
         #[arg(long, default_value_t = 1000)]
         max_results: usize,
+        /// Include deleted URL cache records (Volatility 2 LEAK records).
+        #[arg(long)]
+        include_deleted: bool,
+        /// Include redirected URL cache records (Volatility 2 REDR records).
+        #[arg(long)]
+        include_redirected: bool,
         #[arg(long)]
         json: bool,
     },
@@ -6372,10 +6378,17 @@ fn main() -> Result<()> {
         Command::WindowsIehistory {
             image,
             max_results,
+            include_deleted,
+            include_redirected,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_windows_iehistory(&image, max_results)?;
+            let report = scan_windows_iehistory_with_options(
+                &image,
+                max_results,
+                include_deleted,
+                include_redirected,
+            )?;
             if json {
                 emit(&report, true)?;
             } else {
