@@ -210,6 +210,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses exact-banner ISF-described fd_knlist, fd_knhash, and p_klist structures. Decodes the pinned plugin's recognized event types and selected vnode/proc/timer flags. The initial profile path covers Mavericks 10.9.3 x64; other releases and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "macos_threads",
+            description: "Enumerate threads linked from active macOS process tasks.",
+            state: ExtractorState::Implemented,
+            limitations: "Walks exact-banner ISF-described task.threads queues and thread.links using the initial Mavericks 10.9.3 x64 profile. Reports thread IDs, states, priorities, continuation addresses, and kernel stacks; start time, user stack mappings, register state, continuation symbol/module attribution, other releases, orphan threads, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_lsof",
             description: "List active macOS process file descriptors and recover vnode paths.",
             state: ExtractorState::Implemented,

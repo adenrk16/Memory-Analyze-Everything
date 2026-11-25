@@ -104,6 +104,7 @@ use crate::macos_processes::scan_macos_processes;
 use crate::macos_socket_filters::scan_macos_socket_filters;
 use crate::macos_strings::scan_macos_strings;
 use crate::macos_sysctl::scan_macos_sysctl;
+use crate::macos_threads::scan_macos_threads;
 use crate::macos_timers::scan_macos_timers;
 use crate::macos_trustedbsd::scan_macos_trustedbsd;
 use crate::macos_version::scan_macos_version;
@@ -1125,6 +1126,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_kevents",
             "Walk profile-described macOS per-process fd_knlist, fd_knhash, and p_klist collections, reporting recognized kqueue filters and vnode/proc/timer context flags. Accepts an optional process ID. Requires exact-banner macOS symbols and captured x86_64 kernel page tables. Additional releases and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_threads",
+            "Walk each active macOS process task's ISF-described thread queue. Returns thread addresses, IDs, states, priorities, continuation addresses, and kernel stacks. Accepts an optional PID filter and result bound. Requires exact-banner x86_64 macOS symbols; start times, user stack mappings, registers, and continuation symbol attribution remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_lsof",
@@ -3540,6 +3546,22 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_kevents(&image, pid, max_results, None)?)?
+        }
+        "mae_macos_threads" => {
+            let path = required_str(&args, "path")?;
+            let pid = match args.get("pid").and_then(Value::as_i64) {
+                Some(pid) => {
+                    Some(i32::try_from(pid).context("pid must fit in a signed 32-bit integer")?)
+                }
+                None => None,
+            };
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 1_000_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_threads(&image, pid, max_results, None)?)?
         }
         "mae_macos_lsof" => {
             let path = required_str(&args, "path")?;

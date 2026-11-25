@@ -500,8 +500,8 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/route.mac_route` | Missing | `—` |
 | `mac/session_hash_table.mac_list_sessions` | Missing | `—` |
 | `mac/socket_filters.mac_socket_filters` | Partial (ISF-described filter callbacks; kext attribution and image comparison pending) | `macos-socket-filters` |
-| `mac/threads.mac_threads` | Missing | `—` |
-| `mac/threads_simple.mac_threads_simple` | Missing | `—` |
+| `mac/threads.mac_threads` | Partial (active-process task thread queues with IDs, states, priorities, continuation addresses, and kernel stacks; user stack mappings, registers, continuation symbol attribution, orphan threads, and image comparison pending) | `macos-threads` |
+| `mac/threads_simple.mac_threads_simple` | Partial (active-process task thread queues with IDs, priorities, and continuation addresses; start times, handler mapping, other releases, and image comparison pending) | `macos-threads` |
 | `mac/timers.mac_timers` | Partial (ISF-described per-CPU clock queues; kext attribution and image comparison pending) | `macos-timers` |
 | `mac/trustedbsd.mac_trustedbsd` | Partial (ISF-described policy callback tables; kext attribution and image comparison pending) | `macos-trustedbsd` |
 | `mac/version.mac_version` | Partial (embedded Darwin version banners with offsets; active-kernel validation and image comparison pending) | `macos-version` |

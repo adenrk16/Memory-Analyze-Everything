@@ -66,6 +66,8 @@ The macOS Bash history extractor scans bounded writable private regions in activ
 
 `mae macos-kevents <image> [--pid PID]` walks each active process's ISF-described file-descriptor klist arrays and `p_klist`, reporting recognized kqueue filters and selected vnode, process, and timer flags. Bounds and unreadable-list diagnostics are reported; processes outside `allproc`, other releases, and image comparison remain pending.
 
+`mae macos-threads <image> [--pid PID]` walks each active process task's ISF-described thread queue and reports thread IDs, states, priorities, continuation addresses, and kernel stacks. The initial exact-symbol layout covers Mavericks 10.9.3 x64; start times, user stack mappings, registers, continuation symbol attribution, orphan threads, other releases, and image comparison remain pending.
+
 `mae macos-lsof <image> [--pid PID]` walks active process descriptor tables and reports recognized vnode paths plus typed socket, pipe, and other file descriptors. Vnode paths follow parent and mount relationships with cycle and length bounds. The initial exact-symbol layout covers Mavericks 10.9.3 x64; other releases and image comparison remain pending.
 
 `mae macos-list-files <image>` walks vnode lists from each active mount and reports reachable vnode addresses and parent-derived paths. TAILQs, parent chains, and results are bounded; vnodes outside those lists and image comparison remain pending.

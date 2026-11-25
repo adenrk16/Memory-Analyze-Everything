@@ -102,6 +102,7 @@ use mae::macos_processes::scan_macos_processes;
 use mae::macos_socket_filters::scan_macos_socket_filters;
 use mae::macos_strings::scan_macos_strings;
 use mae::macos_sysctl::scan_macos_sysctl;
+use mae::macos_threads::scan_macos_threads;
 use mae::macos_timers::scan_macos_timers;
 use mae::macos_trustedbsd::scan_macos_trustedbsd;
 use mae::macos_version::scan_macos_version;
@@ -506,6 +507,16 @@ enum Command {
     },
     /// List event filters registered by macOS processes.
     MacosKevents {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<i32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List threads linked from active macOS process tasks.
+    MacosThreads {
         image: PathBuf,
         #[arg(long)]
         pid: Option<i32>,
@@ -3536,6 +3547,59 @@ fn main() -> Result<()> {
                         event.identifier,
                         event.filter,
                         event.context
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosThreads {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_threads(&image, pid, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                if let Some(source) = report.symbol_source {
+                    println!("Symbols: {source}");
+                }
+                println!("Processes scanned: {}", report.process_count);
+                println!("Threads: {}", report.thread_count);
+                println!(
+                    "PID      Process          TID              State   Priority  Continuation       Kernel stack"
+                );
+                for thread in report.threads {
+                    println!(
+                        "{:<8} {:<16} {:<16} {:<7} {:<9} {} {}",
+                        thread.process_id,
+                        thread.process_name,
+                        thread
+                            .thread_id
+                            .map_or_else(|| "-".into(), |value| value.to_string()),
+                        thread
+                            .state
+                            .map_or_else(|| "-".into(), |value| value.to_string()),
+                        thread
+                            .priority
+                            .map_or_else(|| "-".into(), |value| value.to_string()),
+                        thread
+                            .continuation
+                            .map_or_else(|| "-".into(), |value| format!("0x{value:016x}")),
+                        thread
+                            .kernel_stack
+                            .map_or_else(|| "-".into(), |value| format!("0x{value:016x}")),
                     );
                 }
                 for diagnostic in report.diagnostics {
