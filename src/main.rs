@@ -235,6 +235,7 @@ use mae::windows_vad_yara_scan::scan_windows_vad_yara;
 use mae::windows_verinfo::scan_windows_verinfo;
 use mae::windows_virtmap::scan_windows_virtmap;
 use mae::windows_win10cookie::scan_windows_ob_header_cookie;
+use mae::windows_windowstations::scan_windows_windowstations;
 use mae::yara_scan::scan_yara_image;
 use mae::{analyze_image, mcp};
 use serde::Serialize;
@@ -2339,6 +2340,15 @@ enum Command {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u64>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan Windows 7 x64 GUI pool allocations for named window stations.
+    #[command(name = "windows-windowstations")]
+    WindowsWindowStations {
+        image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -11675,6 +11685,40 @@ fn main() -> Result<()> {
                     for diagnostic in &row.diagnostics {
                         println!("  Diagnostic: {diagnostic}");
                     }
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsWindowStations {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_windowstations(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Layout: {}", report.selected_layout.unwrap_or("unknown"));
+                println!(
+                    "GUI PDB: {}",
+                    report.gui_symbol_source.as_deref().unwrap_or("unavailable")
+                );
+                println!(
+                    "Wind pool scan: {} ({} candidates)",
+                    report.pool_scan_status, report.pool_candidates
+                );
+                for station in &report.stations {
+                    println!(
+                        "0x{:016x} session {} {}",
+                        station.virtual_address, station.session_id, station.name
+                    );
                 }
                 for diagnostic in &report.diagnostics {
                     println!("Diagnostic: {diagnostic}");

@@ -1650,7 +1650,7 @@ fn is_kernel_pointer_for_layout(address: u64, x64: bool) -> bool {
     }
 }
 
-fn read_object_name(
+pub(crate) fn read_object_name(
     image: &MemoryImage,
     dtb: u64,
     object_header: u64,

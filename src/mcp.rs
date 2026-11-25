@@ -238,6 +238,7 @@ use crate::windows_vad_yara_scan::scan_windows_vad_yara;
 use crate::windows_verinfo::scan_windows_verinfo;
 use crate::windows_virtmap::scan_windows_virtmap;
 use crate::windows_win10cookie::scan_windows_ob_header_cookie;
+use crate::windows_windowstations::scan_windows_windowstations;
 use crate::yara_scan::scan_yara_image;
 
 const SERVER_NAME: &str = "mae-codex";
@@ -784,6 +785,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_sessions",
             "List Windows processes with recovered session IDs, SESSIONNAME, USERNAME/USERDOMAIN, and process creation times. Uses the validated active EPROCESS list and resolves session IDs through _EPROCESS.Session into _MM_SESSION_SPACE.SessionId, including the documented Windows 11 24H2 offset-8 fallback. Returns field-level diagnostics and limitations; GUI session enumeration is not included.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_windowstations",
+            "Scan Windows 7 SP1 x64 Wind-tagged GUI pool allocations using identity-matched win32k tagWINDOWSTATION layout data. Returns mapped station addresses, object-header names, session IDs, pool candidate counts, and scan diagnostics. Uses PID 4 page tables, so stations in other sessions remain outside this partial view; pool candidates may be stale or freed.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_sockscan",
@@ -2766,6 +2772,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_sessions(&image, pid, max_results)?)?
+        }
+        "mae_windows_windowstations" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_windowstations(&image, max_results)?)?
         }
         "mae_sockscan" => {
             let path = required_str(&args, "path")?;

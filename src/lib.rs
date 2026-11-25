@@ -232,6 +232,7 @@ pub mod windows_vad_yara_scan;
 pub mod windows_verinfo;
 pub mod windows_virtmap;
 pub mod windows_win10cookie;
+pub mod windows_windowstations;
 pub mod windows_x86_paging;
 pub mod x86_paging;
 pub mod yara_scan;

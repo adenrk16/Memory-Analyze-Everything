@@ -1176,6 +1176,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses validated active EPROCESS membership when available and reads USERNAME, USERDOMAIN, SESSIONNAME, and creation time from supported process layouts. Session IDs require an identity-matched PDB _EPROCESS.Session and _MM_SESSION_SPACE.SessionId, with the upstream offset-8 fallback on Windows 11 24H2; GUI session-space enumeration and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "windows_windowstations",
+            description: "Find named Windows window-station objects from tagged GUI pool allocations.",
+            state: ExtractorState::Implemented,
+            limitations: "Windows 7 SP1 x64 only, with an identity-matched win32k PDB containing tagWINDOWSTATION. Reverse-maps Wind pool candidates through PID 4 page tables and validates session IDs and object-header names. Only the System address space is covered, so stations in other sessions and image comparison remain pending; pool candidates can be stale or freed.",
+        },
+        ExtractorDescriptor {
             id: "windows_callbacks",
             description: "Enumerate Windows kernel notification and bugcheck callback registrations.",
             state: ExtractorState::Implemented,

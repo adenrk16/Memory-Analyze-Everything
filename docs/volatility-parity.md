@@ -95,7 +95,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.vadwalk.VadWalk` | Partial | `windows-memory-regions` |
 | `windows.virtmap.VirtMap` | Partial (AMD64 matching-PDB `_MI_VISIBLE_STATE.SystemVaRegions`, embedded `SystemVaType`, or standalone `MiSystemVaType` with `_MI_SYSTEM_VA_TYPE` labels; x86 layouts and image comparison pending) | `windows-virtmap` |
 | `windows.windows.Windows` | Missing | `—` |
-| `windows.windowstations.WindowStations` | Missing | `—` |
+| `windows.windowstations.WindowStations` | Partial (Windows 7 SP1 x64 `Wind` pool candidates placed using identity-matched win32k `tagWINDOWSTATION`; PID 4 reverse mapping and object-header names/session IDs; other sessions and image comparison pending) | `windows-windowstations` |
 | `windows.cachedump` | Partial (current NL$ cache records decrypted with NL$KM using XP RC4/HMAC-MD5 or Vista+ AES; cache coverage and image comparison pending) | `windows-cachedump` |
 | `windows.cmdscan` | Partial (Windows 7/XP resident console command-history structures; broader builds, history-size registry search, and image comparison pending) | `windows-cmdscan` |
 | `windows.consoles` | Partial (Windows 7/XP console history, attached process, title, and resident screen-buffer recovery; broader builds, executable alias lists, and image comparison pending) | `windows-consoles` |
@@ -264,7 +264,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `gui/userhandles.UserHandles` | Missing | `—` |
 | `gui/windows.WinTree` | Missing | `—` |
 | `gui/windows.Windows` | Missing | `—` |
-| `gui/windowstations.WndScan` | Missing | `—` |
+| `gui/windowstations.WndScan` | Partial (named `Wind` window-station pool candidates on Windows 7 SP1 x64; desktop objects and other sessions pending) | `windows-windowstations` |
 | `handles.Handles` | Partial | `windows-handles` |
 | `hibinfo.HibInfo` | Partial (recognizes hibr/wake and parses PO_MEMORY_IMAGE header metadata, checks the first Xpress marker; hibernation decompression, CR registers, PEB/Windows version, and image comparison pending) | `hibinfo` |
 | `hpakinfo.HPAKExtract` | Partial (extracts the PHYSDUMP section as a raw image from uncompressed or zlib-compressed HPAK containers; other sections, optional range selection, and image comparison pending) | `hpakextract` |
