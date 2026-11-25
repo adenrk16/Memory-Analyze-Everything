@@ -210,7 +210,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `mac.kevents.Kevents` | Partial (ISF-described per-process klist walks and recognized filter flags; image comparison pending) | `macos-kevents` |
 | `mac.list_files.List_Files` | Missing | `—` |
 | `mac.lsmod.Lsmod` | Partial (ISF-described kmod list; no image comparison) | `macos-lsmod` |
-| `mac.lsof.Lsof` | Missing | `—` |
+| `mac.lsof.Lsof` | Partial (ISF-described descriptor table and vnode path traversal; image comparison pending) | `macos-lsof` |
 | `mac.malfind.Malfind` | Missing | `—` |
 | `mac.mount.Mount` | Partial (ISF-described mountlist TAILQ; no image comparison) | `macos-mounts` |
 | `mac.netstat.Netstat` | Partial | `macos-network` |
@@ -471,7 +471,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/list_zones.mac_list_zones` | Missing | `—` |
 | `mac/lsmod.mac_lsmod` | Partial (ISF-described kmod list; no image comparison) | `macos-lsmod` |
 | `mac/lsmod_iokit.mac_lsmod_iokit` | Missing | `—` |
-| `mac/lsof.mac_lsof` | Missing | `—` |
+| `mac/lsof.mac_lsof` | Partial (ISF-described descriptor table and vnode path traversal; image comparison pending) | `macos-lsof` |
 | `mac/mac_strings.mac_strings` | Missing | `—` |
 | `mac/mac_volshell.mac_volshell` | Missing | `—` |
 | `mac/mac_yarascan.mac_yarascan` | Missing | `—` |

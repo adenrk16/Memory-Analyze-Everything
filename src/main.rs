@@ -65,6 +65,7 @@ use mae::macos_kauth::scan_macos_kauth;
 use mae::macos_kernel_tables::scan_macos_kernel_tables;
 use mae::macos_kevents::scan_macos_kevents;
 use mae::macos_lsmod::scan_macos_lsmod;
+use mae::macos_lsof::scan_macos_lsof;
 use mae::macos_memory_regions::scan_macos_memory_regions;
 use mae::macos_mounts::scan_macos_mounts;
 use mae::macos_network::scan_macos_network;
@@ -379,6 +380,16 @@ enum Command {
     },
     /// List event filters registered by macOS processes.
     MacosKevents {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<i32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List active macOS process file descriptors and recover vnode paths.
+    MacosLsof {
         image: PathBuf,
         #[arg(long)]
         pid: Option<i32>,
@@ -2512,6 +2523,41 @@ fn main() -> Result<()> {
                         event.identifier,
                         event.filter,
                         event.context
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosLsof {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_lsof(&image, pid, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                if let Some(source) = report.symbol_source {
+                    println!("Symbols: {source}");
+                }
+                println!("Processes scanned: {}", report.process_count);
+                println!("Open descriptors: {}", report.open_files.len());
+                println!("PID      Process          FD   Path");
+                for entry in report.open_files {
+                    println!(
+                        "{:<8} {:<16} {:<4} {}",
+                        entry.process_id, entry.process_name, entry.descriptor, entry.path
                     );
                 }
                 for diagnostic in report.diagnostics {
