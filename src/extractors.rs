@@ -486,6 +486,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Windows 7 SP1 x64 and XP SP3 x86 fixed layouts plus the validated Windows 11 24H2 build 26100 PDB path. XP selects PAE or non-PAE only after validating the KPCR self pointer. Pool candidates can be stale or freed and do not prove current loaded-driver membership; compare their DriverStart fields with the linked kernel-module list. XP flat VMware page-frame reads without snapshot metadata are disclosed as a hypothesis.",
         },
         ExtractorDescriptor {
+            id: "windows_device_tree",
+            description: "Walk recovered Windows Driver objects and their device/attachment chains.",
+            state: ExtractorState::Implemented,
+            limitations: "Currently supports AMD64 PDB-derived layouts for Windows 10 build 19041 and Windows 11 build 26100. Reuses protected Driver pool candidates, validates DEVICE_OBJECT type/size and driver ownership, and bounds NextDevice/AttachedDevice traversal. Pool objects can be stale or freed; object names are optional and image comparison is pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_driver_irp",
             description: "Inspect Windows Driver objects' 28 IRP major dispatch routines.",
             state: ExtractorState::Implemented,
@@ -526,6 +532,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             description: "Walk Windows registry hive cells to recover a requested key, subkeys, and values.",
             state: ExtractorState::Implemented,
             limitations: "Windows 7 SP1 x64 and XP SP3 x86 fixed layouts plus supported AMD64 registry layouts derived from a matching kernel PDB (validated on Windows 10 builds 17134 and 19041 and Windows 11 build 26100); XP selects PAE or non-PAE only after validating the KPCR self pointer. Requires readable HHIVE maps and registry cells. Recursive traversal is capped at 32 levels and reports when deeper child keys remain; result count is separately bounded. Windows version 5 big-data chains up to 64 KiB are reconstructed with count and length checks. Larger values, malformed chains, and absent cell pages remain incomplete; recovered/deleted cells do not prove current registry state. XP flat VMware offsets without snapshot metadata are a disclosed hypothesis.",
+        },
+        ExtractorDescriptor {
+            id: "windows_amcache",
+            description: "Recover program, file, and driver evidence from known Amcache registry branches.",
+            state: ExtractorState::Implemented,
+            limitations: "Reuses the supported Windows 7/XP registry layouts and PDB-derived AMD64 hive traversal, validated on Windows 10 builds 17134/19041 and Windows 11 build 26100. Checks Windows 8 File/Programs and Windows 10 InventoryApplication, InventoryApplicationFile, and InventoryDriverBinary schemas, but does not yet decode every field or Amcache schema. Missing hives and incomplete cell/depth walks are disclosed; image comparison is pending, and Amcache records do not prove execution.",
         },
         ExtractorDescriptor {
             id: "windows_auditpol",
@@ -574,6 +586,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             description: "Recover Windows service records from the Service Control Manager process.",
             state: ExtractorState::Implemented,
             limitations: "Windows 7 SP1 x64 and XP SP3 x86 plus PDB-derived paths validated on Windows 10 build 19041 and Windows 11 24H2 build 26100. XP selects PAE or non-PAE only after validating the KPCR self pointer. Scanning depends on services.exe and resident service-record pages. Registry service configuration is reported separately after resolving SYSTEM\\Select\\Current; unreadable hives or missing cells leave its separate status incomplete, and ServiceDll is optional under Parameters. XP flat VMware page-frame reads without snapshot metadata are disclosed as a hypothesis.",
+        },
+        ExtractorDescriptor {
+            id: "windows_service_sids",
+            description: "Derive NT SERVICE SIDs from service names under the active SYSTEM control set.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses the validated service registry traversal supported on Windows 7 SP1 x64, XP SP3 x86, Windows 10 build 19041, and Windows 11 build 26100. It reports every recovered service name and does not apply Volatility's bundled known-service SID exclusion list; image comparison remains pending.",
         },
         ExtractorDescriptor {
             id: "windows_svc_diff",

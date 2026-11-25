@@ -68,12 +68,14 @@ use mae::process_tree::{
 use mae::regex_scan::regex_scan_image;
 use mae::search::{SearchEncoding, search_image};
 use mae::strings::{StringEncoding, extract_image_strings};
+use mae::windows_amcache::scan_windows_amcache;
 use mae::windows_atoms::scan_windows_atoms;
 use mae::windows_auditpol::scan_windows_auditpol;
 use mae::windows_bigpools::scan_windows_bigpools;
 use mae::windows_command_history::scan_windows_command_history;
 use mae::windows_command_lines::scan_windows_command_lines;
 use mae::windows_consoles::scan_windows_consoles;
+use mae::windows_device_tree::scan_windows_device_tree;
 use mae::windows_driver_irp::scan_windows_driver_irp;
 use mae::windows_driver_objects::scan_windows_driver_objects;
 use mae::windows_envars::scan_windows_envars;
@@ -93,6 +95,7 @@ use mae::windows_privileges::scan_windows_privileges;
 use mae::windows_processes::{scan_windows_processes, scan_windows_processes_with_pdb};
 use mae::windows_registry::scan_windows_registry;
 use mae::windows_registry_hives::scan_windows_registry_hives;
+use mae::windows_service_sids::scan_windows_service_sids;
 use mae::windows_services::scan_windows_services;
 use mae::windows_shellbags::scan_windows_shellbags;
 use mae::windows_shimcache::scan_windows_shimcache;
@@ -895,6 +898,14 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Build a bounded tree of recovered Windows drivers and device stacks.
+    WindowsDeviceTree {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
     /// Inspect Windows driver IRP major-function dispatch routines.
     WindowsDriverIrp {
         image: PathBuf,
@@ -959,10 +970,26 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Recover execution and installation evidence from the Amcache registry hive.
+    WindowsAmcache {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
     /// Scan Service Control Manager memory for service records.
     WindowsServices {
         image: PathBuf,
         #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Derive NT SERVICE SIDs from service names in the active SYSTEM control set.
+    WindowsServiceSids {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -4703,6 +4730,46 @@ fn main() -> Result<()> {
                 }
             }
         }
+        Command::WindowsDeviceTree {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_device_tree(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Drivers: {} Devices: {} Attached devices: {}",
+                    report.drivers_scanned, report.devices_scanned, report.attached_devices_scanned
+                );
+                for row in &report.rows {
+                    println!(
+                        "{}{} {:?} driver={} device={} name={} attached-driver={} type={}",
+                        "  ".repeat(row.depth),
+                        row.row_type,
+                        row.driver_object_address
+                            .map(|address| format!("0x{address:x}"))
+                            .unwrap_or_else(|| "-".into()),
+                        row.driver_name.as_deref().unwrap_or("-"),
+                        row.device_object_address
+                            .map(|address| format!("0x{address:x}"))
+                            .unwrap_or_else(|| "-".into()),
+                        row.device_name.as_deref().unwrap_or("-"),
+                        row.attached_device_driver_name.as_deref().unwrap_or("-"),
+                        row.device_type_name.unwrap_or("UNKNOWN")
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
         Command::WindowsDriverIrp {
             image,
             max_results,
@@ -4977,6 +5044,37 @@ fn main() -> Result<()> {
                     }
                 }
                 for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsAmcache {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_amcache(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Amcache hives: {}", report.amcache_hives_found);
+                println!("Registry status: {}", report.registry_status);
+                for entry in &report.entries {
+                    println!(
+                        "{} {:<36} {} | {} | {}",
+                        entry.entry_type,
+                        entry.sha1_hash.as_deref().unwrap_or("-"),
+                        entry.path.as_deref().unwrap_or("-"),
+                        entry.product_name.as_deref().unwrap_or("-"),
+                        entry.product_version.as_deref().unwrap_or("-")
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in &report.limitations {
                     println!("Limitation: {limitation}");
                 }
             }
@@ -5274,6 +5372,34 @@ fn main() -> Result<()> {
                     report.scanned_tags, report.candidate_records, report.rejected_candidates
                 );
                 for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsServiceSids {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_service_sids(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Active control set: {}",
+                    report.active_control_set.as_deref().unwrap_or("unknown")
+                );
+                println!("Registry coverage: {}", report.registry_service_status);
+                println!("SID               Service");
+                for service in &report.service_sids {
+                    println!("{:<19} {}", service.sid, service.service_name);
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in &report.limitations {
                     println!("Limitation: {limitation}");
                 }
             }

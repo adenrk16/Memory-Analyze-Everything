@@ -26,14 +26,14 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 
 | Volatility 3 plugin | MAE status | MAE path |
 |---|---|---|
-| `windows.amcache.Amcache` | Missing | `—` |
+| `windows.amcache.Amcache` | Partial (bounded Amcache hive traversal for File/Programs and InventoryApplication/InventoryApplicationFile/InventoryDriverBinary branches; not all fields/schemas or image comparison) | `windows-amcache` |
 | `windows.bigpools.BigPools` | Partial (AMD64 PDB-backed `PoolBigPageTable`; one-million-entry/64 MiB bounds, x86 layouts and image comparison pending) | `windows-big-pools` |
 | `windows.callbacks.Callbacks` | Missing | `—` |
 | `windows.cmdline.CmdLine` | Partial | `windows-command-lines` |
 | `windows.crashinfo.Crashinfo` | Partial | `inspect` (dump metadata only) |
 | `windows.deskscan.DeskScan` | Missing | `—` |
 | `windows.desktops.Desktops` | Missing | `—` |
-| `windows.devicetree.DeviceTree` | Missing | `—` |
+| `windows.devicetree.DeviceTree` | Partial (AMD64 PDB-backed Driver/DEVICE_OBJECT pool candidates and validated device/attachment chains on builds 19041/26100; broader builds and image comparison pending) | `windows-device-tree` |
 | `windows.dlllist.DllList` | Partial | `windows-modules` |
 | `windows.driverirp.DriverIrp` | Partial (28 dispatch slots from validated Driver object pool candidates; module attribution and kernel PDB names when available; stale candidates and image comparison remain) | `windows-driver-irp` |
 | `windows.drivermodule.DriverModule` | Partial | `windows-kernel-modules` |
@@ -41,7 +41,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.dumpfiles.DumpFiles` | Partial | `windows-files; files; extract-file` |
 | `windows.envars.Envars` | Partial | `windows-envars` |
 | `windows.filescan.FileScan` | Partial | `windows-files` |
-| `windows.getservicesids.GetServiceSIDs` | Missing | `—` |
+| `windows.getservicesids.GetServiceSIDs` | Partial (derives S-1-5-80 service SIDs from recovered active SYSTEM service keys; does not filter Volatility's bundled known-service names, image comparison pending) | `windows-service-sids` |
 | `windows.getsids.GetSIDs` | Partial | `windows-sids` |
 | `windows.handles.Handles` | Partial | `windows-handles` |
 | `windows.hollowprocesses.HollowProcesses` | Missing | `—` |
@@ -69,7 +69,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.pslist.PsList` | Partial | `processes` |
 | `windows.psscan.PsScan` | Partial | `processes` |
 | `windows.pstree.PsTree` | Partial | `windows-pstree` (tree view; Volatility's extra process fields are not all present) |
-| `windows.registry.amcache.Amcache` | Missing | `—` |
+| `windows.registry.amcache.Amcache` | Partial (same bounded Amcache hive extraction; field/schema parity and image comparison pending) | `windows-amcache` |
 | `windows.registry.certificates.Certificates` | Missing | `—` |
 | `windows.registry.getcellroutine.GetCellRoutine` | Missing | `—` |
 | `windows.registry.hivelist.HiveList` | Partial | `windows-registry-hives` |
@@ -248,7 +248,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `filescan.MutantScan` | Partial | `windows-mutants` |
 | `filescan.PSScan` | Missing | `—` |
 | `filescan.SymLinkScan` | Missing | `—` |
-| `getservicesids.GetServiceSids` | Missing | `—` |
+| `getservicesids.GetServiceSids` | Partial (derives S-1-5-80 service SIDs from recovered active SYSTEM service keys; does not filter Volatility's bundled known-service names, image comparison pending) | `windows-service-sids` |
 | `getsids.GetSIDs` | Missing | `—` |
 | `gui/atoms.AtomScan` | Missing | `—` |
 | `gui/atoms.Atoms` | Missing | `—` |
@@ -280,7 +280,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `malware/callbacks.Callbacks` | Missing | `—` |
 | `malware/cmdhistory.CmdScan` | Partial | `windows-cmdscan` |
 | `malware/cmdhistory.Consoles` | Partial | `windows-consoles` |
-| `malware/devicetree.DeviceTree` | Missing | `—` |
+| `malware/devicetree.DeviceTree` | Partial (AMD64 PDB-backed Driver/DEVICE_OBJECT pool candidates and validated device/attachment chains on builds 19041/26100; broader builds and image comparison pending) | `windows-device-tree` |
 | `malware/devicetree.DriverIrp` | Missing | `—` |
 | `malware/idt.GDT` | Missing | `—` |
 | `malware/idt.IDT` | Missing | `—` |
@@ -311,7 +311,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `procdump.ProcDump` | Missing | `—` |
 | `pstree.PSTree` | Partial | `windows-pstree` (tree view; Volatility's extra process fields are not all present) |
 | `raw2dmp.Raw2dmp` | Missing | `—` |
-| `registry/amcache.AmCache` | Missing | `—` |
+| `registry/amcache.AmCache` | Partial (bounded Amcache hive extraction from known registry branches; schema coverage and image comparison pending) | `windows-amcache` |
 | `registry/auditpol.Auditpol` | Partial | `windows-auditpol` |
 | `registry/dumpregistry.DumpRegistry` | Missing | `—` |
 | `registry/hivelist.HiveList` | Partial | `windows-registry-hives` |

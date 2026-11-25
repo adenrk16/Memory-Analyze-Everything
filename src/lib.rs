@@ -63,12 +63,14 @@ pub mod process_tree;
 pub mod regex_scan;
 pub mod search;
 pub mod strings;
+pub mod windows_amcache;
 pub mod windows_atoms;
 pub mod windows_auditpol;
 pub mod windows_bigpools;
 pub mod windows_command_history;
 pub mod windows_command_lines;
 pub mod windows_consoles;
+pub mod windows_device_tree;
 pub mod windows_driver_irp;
 pub mod windows_driver_objects;
 pub mod windows_envars;
@@ -88,6 +90,7 @@ pub mod windows_privileges;
 pub mod windows_processes;
 pub mod windows_registry;
 pub mod windows_registry_hives;
+pub mod windows_service_sids;
 pub mod windows_services;
 pub mod windows_shellbags;
 pub mod windows_shimcache;
@@ -202,6 +205,9 @@ pub use process_memory_read::{
 };
 pub use search::{SearchEncoding, SearchHit, SearchResults, search_image, search_memory};
 pub use strings::{MemoryString, StringEncoding, extract_image_strings, extract_strings};
+pub use windows_amcache::{
+    WindowsAmcacheEntry, WindowsAmcacheResult, WindowsAmcacheValue, scan_windows_amcache,
+};
 pub use windows_atoms::{
     WindowsAtom, WindowsAtomsResult, extract_windows_atoms, scan_windows_atoms,
 };
@@ -224,6 +230,9 @@ pub use windows_consoles::{
     WindowsConsole, WindowsConsoleAttachedProcess, WindowsConsoleCommand, WindowsConsoleHistory,
     WindowsConsoleResult, WindowsConsoleScreen, extract_windows_consoles,
     extract_windows_consoles_with_handles, scan_windows_consoles,
+};
+pub use windows_device_tree::{
+    WindowsDeviceTreeResult, WindowsDeviceTreeRow, scan_windows_device_tree,
 };
 pub use windows_driver_irp::{
     WindowsDriverIrp, WindowsDriverIrpResult, extract_windows_driver_irp_from_scans,
@@ -285,6 +294,9 @@ pub use windows_registry::{
 pub use windows_registry_hives::{
     WindowsRegistryHive, WindowsRegistryHiveResult, extract_windows_registry_hives,
     scan_windows_registry_hives,
+};
+pub use windows_service_sids::{
+    WindowsServiceSid, WindowsServiceSidsResult, scan_windows_service_sids,
 };
 pub use windows_services::{
     WindowsService, WindowsServiceResult, extract_windows_services, scan_windows_services,
