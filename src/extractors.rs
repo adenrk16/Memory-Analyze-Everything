@@ -30,10 +30,16 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Reads JSON and XZ-compressed JSON ISFs up to 512 MiB uncompressed. Validates required top-level sections and reports counts, but does not verify profile compatibility with a memory image or validate nested layouts and addresses.",
         },
         ExtractorDescriptor {
+            id: "machoinfo",
+            description: "Read Mach-O memory-dump headers and report memory segment mappings.",
+            state: ExtractorState::Implemented,
+            limitations: "Parses little-endian 32-bit and 64-bit Mach-O headers and LC_SEGMENT/LC_SEGMENT_64 commands. Big-endian/fat binaries, virtual-layer construction, and Volatility 2 image comparison are not included.",
+        },
+        ExtractorDescriptor {
             id: "image_inspect",
             description: "Identify memory-image containers and map their available physical-memory ranges.",
             state: ExtractorState::Implemented,
-            limitations: "Maps little-endian LiME, ELF core, Windows full dumps, x86/x64 Windows bitmap dumps, and VMware .vmem images with sibling .vmsn/.vmss metadata. A .vmem without metadata remains byte-scannable without physical addresses; unknown formats are treated as raw bytes. Other container types are unsupported.",
+            limitations: "Maps little-endian LiME, ELF core, Windows full dumps, x86/x64 Windows bitmap dumps, and VMware .vmem images with sibling .vmsn/.vmss metadata. Recognizes supported little-endian Mach-O dumps but does not map their virtual segments as physical addresses. A .vmem without metadata remains byte-scannable without physical addresses; unknown formats are treated as raw bytes. Other container types are unsupported.",
         },
         ExtractorDescriptor {
             id: "layerwriter",

@@ -65,6 +65,7 @@ use crate::linux_tracepoints::scan_linux_tracepoints;
 use crate::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
 use crate::linux_vma_yara::scan_linux_vma_yara;
 use crate::linux_vmcoreinfo::scan_linux_vmcoreinfo;
+use crate::machoinfo::scan_macho_info;
 use crate::macos_bash::scan_macos_bash;
 use crate::macos_dmesg::scan_macos_dmesg;
 use crate::macos_dyld_maps::scan_macos_dyld_maps;
@@ -255,6 +256,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_inspect_image",
             "Identify a memory image's size and recognized container signature. This is a fast, read-only first step.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_machoinfo",
+            "Read a supported little-endian 32-bit or 64-bit Mach-O memory-dump header and list its LC_SEGMENT/LC_SEGMENT_64 file offsets, memory addresses, and sizes. Reports malformed command tables and segment file ranges extending past the image.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Mach-O memory image"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_layerwriter_list",
@@ -1165,6 +1171,10 @@ fn call_tool(params: &Value) -> Result<Value> {
         "mae_inspect_image" => {
             let path = required_str(&args, "path")?;
             serde_json::to_value(inspect_image(path)?)?
+        }
+        "mae_machoinfo" => {
+            let image = MemoryImage::open(required_str(&args, "path")?)?;
+            serde_json::to_value(scan_macho_info(&image)?)?
         }
         "mae_layerwriter_list" => {
             let image = MemoryImage::open(required_str(&args, "path")?)?;

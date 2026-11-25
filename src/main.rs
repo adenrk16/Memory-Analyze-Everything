@@ -63,6 +63,7 @@ use mae::linux_tracepoints::scan_linux_tracepoints;
 use mae::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
 use mae::linux_vma_yara::scan_linux_vma_yara;
 use mae::linux_vmcoreinfo::scan_linux_vmcoreinfo;
+use mae::machoinfo::scan_macho_info;
 use mae::macos_bash::scan_macos_bash;
 use mae::macos_dmesg::scan_macos_dmesg;
 use mae::macos_dyld_maps::scan_macos_dyld_maps;
@@ -185,6 +186,13 @@ enum Command {
     /// Inspect a Volatility 3 ISF profile and count its symbols and type definitions.
     IsfInfo {
         profile: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Report the header and memory segments from a supported Mach-O dump.
+    #[command(name = "machoinfo")]
+    MachOInfo {
+        image: PathBuf,
         #[arg(long)]
         json: bool,
     },
@@ -1845,6 +1853,47 @@ fn main() -> Result<()> {
                 println!("Read only:   {}", info.read_only);
                 for evidence in info.format_evidence {
                     println!("Evidence:    {evidence}");
+                }
+            }
+        }
+        Command::MachOInfo { image, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macho_info(&image)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status:        {}", report.status);
+                println!("Magic:         0x{:08x}", report.magic);
+                println!("Architecture:  {}-bit", report.architecture_bits);
+                println!("CPU type:      {}", report.cpu_type);
+                println!("CPU subtype:   {}", report.cpu_subtype);
+                println!("File type:     {}", report.file_type);
+                println!("Flags:         0x{:08x}", report.flags);
+                println!("Load commands: {}", report.load_command_count);
+                println!("Segments:      {}", report.segment_count);
+                println!(
+                    "File Offset          Memory Offset        File Size            Memory Size          Name"
+                );
+                for segment in &report.segments {
+                    println!(
+                        "0x{:016x} 0x{:016x} 0x{:016x} 0x{:016x} {}{}",
+                        segment.file_offset,
+                        segment.memory_address,
+                        segment.file_size,
+                        segment.memory_size,
+                        segment.name,
+                        if segment.file_range_in_bounds {
+                            ""
+                        } else {
+                            " [file range unavailable]"
+                        },
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic:     {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation:     {limitation}");
                 }
             }
         }

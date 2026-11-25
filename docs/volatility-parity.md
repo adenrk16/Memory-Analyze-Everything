@@ -275,7 +275,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `joblinks.JobLinks` | Missing | `—` |
 | `kdbgscan.KDBGScan` | Missing | `—` |
 | `kpcrscan.KPCRScan` | Missing | `—` |
-| `machoinfo.MachOInfo` | Missing | `—` |
+| `machoinfo.MachOInfo` | Partial (detects little-endian 32-bit/64-bit Mach-O headers and reports segment file/memory ranges; image comparison pending) | `machoinfo` |
 | `malware/apihooks.ApiHooks` | Missing | `—` |
 | `malware/callbacks.Callbacks` | Missing | `—` |
 | `malware/cmdhistory.CmdScan` | Partial | `windows-cmdscan` |

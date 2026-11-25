@@ -11,6 +11,7 @@ use std::sync::OnceLock;
 pub enum ImageFormat {
     WindowsCrashDump,
     ElfCore,
+    MachO,
     Lime,
     VmwareVmem,
     RawOrUnknown,
@@ -99,6 +100,7 @@ impl MemoryImage {
             ImageFormat::Lime => parse_lime_regions(&map)?,
             ImageFormat::WindowsCrashDump => parse_windows_crash_dump_regions(&map)?,
             ImageFormat::ElfCore => parse_elf_core_regions(&map)?,
+            ImageFormat::MachO => Vec::new(),
             ImageFormat::VmwareVmem => {
                 if let Some(metadata_path) = vmware_metadata {
                     let metadata_size = fs::metadata(&metadata_path)?.len();
@@ -587,6 +589,10 @@ pub fn detect_format(bytes: &[u8]) -> (ImageFormat, Vec<String>) {
     if bytes.starts_with(b"\x7fELF") {
         evidence.push("ELF magic at file offset 0".to_string());
         return (ImageFormat::ElfCore, evidence);
+    }
+    if bytes.starts_with(b"\xce\xfa\xed\xfe") || bytes.starts_with(b"\xcf\xfa\xed\xfe") {
+        evidence.push("little-endian Mach-O memory dump signature at file offset 0".to_string());
+        return (ImageFormat::MachO, evidence);
     }
     if bytes.starts_with(b"EMiL") || bytes.starts_with(b"LiME") {
         if bytes.starts_with(b"EMiL") {
