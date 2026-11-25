@@ -82,6 +82,7 @@ use crate::linux_vma_cache::scan_linux_vma_cache;
 use crate::linux_vma_yara::scan_linux_vma_yara;
 use crate::linux_vmcoreinfo::scan_linux_vmcoreinfo;
 use crate::machoinfo::scan_macho_info;
+use crate::macos_adium::dump_macos_adium_messages;
 use crate::macos_arp::scan_macos_arp;
 use crate::macos_bash::scan_macos_bash;
 use crate::macos_bash_hash::scan_macos_bash_hash;
@@ -1434,6 +1435,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_notes",
             "Find bounded <html>...</html> records in writable private mappings of active macOS processes whose names contain Notes. Uses exact-banner x86_64 ISFs, profile-derived task page tables, and explicit process/image byte bounds. Writes each note to a new file under output_directory and refuses to overwrite existing files. Returns output paths, SHA-256 hashes, virtual addresses, coverage, unreadable-page counts, and diagnostics; backing file paths are not available and private copy-on-write mappings cannot be fully excluded.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a macOS memory image"},"output_directory":{"type":"string","description":"Directory for create-only HTML note files"},"pid":{"type":"integer","minimum":0,"description":"Optional Notes process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":10000}},"required":["path","output_directory"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_adium",
+            "Recover message, timestamp, and sender HTML spans from writable private mappings of active processes with Adium in their name. Supports narrow or interleaved-NUL wide marker searches with exact-banner x86_64 ISFs and process page tables. Writes bounded records to create-only files and returns hashes, virtual addresses, coverage, and diagnostics. Backing paths are unavailable, so private copy-on-write mappings cannot be fully excluded.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a macOS memory image"},"output_directory":{"type":"string","description":"Directory for create-only message files"},"pid":{"type":"integer","minimum":0,"description":"Optional Adium process ID filter"},"wide":{"type":"boolean","default":false,"description":"Search interleaved-NUL wide markers"},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":10000}},"required":["path","output_directory"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_process_environment",
@@ -4473,6 +4479,31 @@ fn call_tool(params: &Value) -> Result<Value> {
                 None,
             )?)?
         }
+        "mae_macos_adium" => {
+            let path = required_str(&args, "path")?;
+            let output_directory = Path::new(required_str(&args, "output_directory")?);
+            let pid = match args.get("pid").and_then(Value::as_i64) {
+                Some(pid) => {
+                    Some(i32::try_from(pid).context("pid must fit in a signed 32-bit integer")?)
+                }
+                None => None,
+            };
+            let wide = args.get("wide").and_then(Value::as_bool).unwrap_or(false);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 10_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(dump_macos_adium_messages(
+                &image,
+                pid,
+                output_directory,
+                wide,
+                max_results,
+                None,
+            )?)?
+        }
         "mae_macos_process_environment" | "mae_macos_bash_env" => {
             let path = required_str(&args, "path")?;
             let pid = match args.get("pid").and_then(Value::as_i64) {
@@ -5680,7 +5711,8 @@ mod tests {
         assert!(names.contains(&"mae_atoms"));
         assert!(names.contains(&"mae_macos_contacts"));
         assert!(names.contains(&"mae_macos_notes"));
-        assert_eq!(names.len(), 80);
+        assert!(names.contains(&"mae_macos_adium"));
+        assert_eq!(names.len(), 81);
         assert!(names.contains(&"mae_windows_memory_regions"));
         assert!(names.contains(&"mae_windows_malfind"));
         assert!(names.contains(&"mae_windows_network"));

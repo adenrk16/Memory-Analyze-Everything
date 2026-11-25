@@ -79,6 +79,7 @@ use mae::linux_vma_cache::scan_linux_vma_cache;
 use mae::linux_vma_yara::scan_linux_vma_yara;
 use mae::linux_vmcoreinfo::scan_linux_vmcoreinfo;
 use mae::machoinfo::scan_macho_info;
+use mae::macos_adium::dump_macos_adium_messages;
 use mae::macos_arp::scan_macos_arp;
 use mae::macos_bash::scan_macos_bash;
 use mae::macos_bash_hash::scan_macos_bash_hash;
@@ -935,6 +936,21 @@ enum Command {
         pid: Option<i32>,
         #[arg(long = "output-dir")]
         output_directory: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Export bounded Adium message fragments from process memory.
+    #[command(aliases = ["mac-adium", "mac_adium"])]
+    MacosAdium {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<i32>,
+        #[arg(long = "output-dir")]
+        output_directory: PathBuf,
+        #[arg(long)]
+        wide: bool,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -5517,6 +5533,48 @@ fn main() -> Result<()> {
                     "Status: {}; Notes processes: {}; extracted files: {}",
                     report.status,
                     report.notes_processes,
+                    report.dumps.len()
+                );
+                for dump in &report.dumps {
+                    println!(
+                        "PID {} {} 0x{:x} {} bytes {} {}",
+                        dump.pid,
+                        dump.process_name,
+                        dump.virtual_address,
+                        dump.bytes_written,
+                        dump.status,
+                        dump.output_path.display()
+                    );
+                    if let Some(diagnostic) = &dump.diagnostic {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosAdium {
+            image,
+            pid,
+            output_directory,
+            wide,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report =
+                dump_macos_adium_messages(&image, pid, &output_directory, wide, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!(
+                    "Status: {}; Adium processes: {}; message files: {}",
+                    report.status,
+                    report.adium_processes,
                     report.dumps.len()
                 );
                 for dump in &report.dumps {

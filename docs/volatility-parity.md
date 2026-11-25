@@ -429,7 +429,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 
 | Volatility 2 command class | MAE status | MAE path |
 |---|---|---|
-| `mac/adiummsgs.mac_adium` | Missing | `—` |
+| `mac/adiummsgs.mac_adium` | Partial (bounded sender/time/message span extraction from writable private Adium process mappings; narrow/wide markers and create-only exports; backing paths and image comparison pending) | `macos-adium` |
 | `mac/apihooks.mac_apihooks` | Missing | `—` |
 | `mac/apihooks_kernel.mac_apihooks_kernel` | Missing | `—` |
 | `mac/arp.mac_arp` | Partial (ISF-described llinfo_arp list and linked IPv4 route records with link-layer gateways and interfaces; normalized time/expiry/delta, broader releases, and image comparison pending) | `macos-arp` |

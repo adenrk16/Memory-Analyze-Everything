@@ -228,6 +228,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Scans writable private mappings of Notes-named processes for bounded <html>...</html> records using exact-banner x86_64 ISFs and validated user page tables. Requires an output directory and creates files without overwriting. Backing paths are not exposed, so private copy-on-write mappings cannot be excluded; other layouts and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "macos_adium",
+            description: "Recover Adium message fragments from process memory.",
+            state: ExtractorState::Implemented,
+            limitations: "Scans writable private mappings of Adium-named processes for bounded timestamp, sender, and message spans using exact-banner x86_64 ISFs and validated user page tables. Supports narrow and interleaved-NUL wide searches, create-only output files, and explicit byte/result bounds. Backing paths cannot be excluded; conversation reconstruction and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_lsmod",
             description: "Walk the profile-described macOS kmod_info list and report kernel modules.",
             state: ExtractorState::Implemented,
