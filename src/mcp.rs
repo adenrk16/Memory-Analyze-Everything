@@ -97,6 +97,7 @@ use crate::macos_dead_sockets::scan_macos_dead_sockets;
 use crate::macos_dead_vnodes::scan_macos_dead_vnodes;
 use crate::macos_devfs::scan_macos_devfs;
 use crate::macos_dmesg::scan_macos_dmesg;
+use crate::macos_dump_file::dump_macos_file;
 use crate::macos_dump_map::dump_macos_memory_map;
 use crate::macos_dyld_maps::scan_macos_dyld_maps;
 use crate::macos_gkextmap::scan_macos_gkextmap;
@@ -1313,6 +1314,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_list_files",
             "Enumerate files reachable from active macOS mount vnode lists and resolve parent paths with cycle bounds. Requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; other releases and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_dump_file",
+            "Export resident cached pages for a vnode address returned by mae_macos_list_files. File offsets are preserved; missing cache pages are zero-filled and listed. Output is created without overwriting. The initial profile path covers Mavericks 10.9.3 x64; additional releases and image comparison remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"vnode_address":{"type":"string","description":"Decimal or 0x-prefixed vnode address from mae_macos_list_files"},"output":{"type":"string"},"max_bytes":{"type":"integer","minimum":4096,"maximum":1073741824,"default":1073741824}},"required":["path","vnode_address","output"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_list_zones",
@@ -4270,6 +4276,23 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 1_000_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_list_files(&image, max_results, None)?)?
+        }
+        "mae_macos_dump_file" => {
+            let path = required_str(&args, "path")?;
+            let vnode_address = parse_address(required_str(&args, "vnode_address")?)?;
+            let output = Path::new(required_str(&args, "output")?);
+            let max_bytes = args
+                .get("max_bytes")
+                .and_then(Value::as_u64)
+                .unwrap_or(1_073_741_824);
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(dump_macos_file(
+                &image,
+                vnode_address,
+                output,
+                max_bytes,
+                None,
+            )?)?
         }
         "mae_macos_list_zones" => {
             let path = required_str(&args, "path")?;

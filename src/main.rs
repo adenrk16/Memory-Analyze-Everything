@@ -94,6 +94,7 @@ use mae::macos_dead_sockets::scan_macos_dead_sockets;
 use mae::macos_dead_vnodes::scan_macos_dead_vnodes;
 use mae::macos_devfs::scan_macos_devfs;
 use mae::macos_dmesg::scan_macos_dmesg;
+use mae::macos_dump_file::dump_macos_file;
 use mae::macos_dump_map::dump_macos_memory_map;
 use mae::macos_dyld_maps::scan_macos_dyld_maps;
 use mae::macos_gkextmap::scan_macos_gkextmap;
@@ -1016,6 +1017,19 @@ enum Command {
         map_start: String,
         #[arg(long, required = true)]
         output: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Export resident cached pages for a vnode returned by macos-list-files.
+    #[command(aliases = ["mac-dump-file", "mac_dump_file"])]
+    MacosDumpFile {
+        image: PathBuf,
+        #[arg(long, required = true)]
+        vnode_address: String,
+        #[arg(long, required = true)]
+        output: PathBuf,
+        #[arg(long, default_value_t = 1073741824)]
+        max_bytes: u64,
         #[arg(long)]
         json: bool,
     },
@@ -5881,6 +5895,42 @@ fn main() -> Result<()> {
                 println!("Output: {}", report.destination.display());
                 for (start, end) in report.missing_ranges {
                     println!("Missing: 0x{start:x}-0x{end:x} (zero-filled)");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosDumpFile {
+            image,
+            vnode_address,
+            output,
+            max_bytes,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let vnode_address = parse_file_offset(&vnode_address)?;
+            let report = dump_macos_file(&image, vnode_address, &output, max_bytes, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Vnode: 0x{:016x} {}",
+                    report.vnode_address,
+                    report.file_path.as_deref().unwrap_or("<path unavailable>")
+                );
+                println!(
+                    "File size: {}  recovered: {}  cached pages: {}",
+                    report.file_size, report.bytes_recovered, report.cached_pages
+                );
+                println!("SHA-256: {}", report.sha256);
+                println!("Output: {}", report.output_path.display());
+                for (start, end) in report.missing_ranges {
+                    println!("Missing: 0x{start:x}-0x{end:x}");
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

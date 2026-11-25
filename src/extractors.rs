@@ -378,6 +378,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Walks profile-described vnode TAILQs on each active mount and resolves parent paths with cycle bounds. The initial exact-symbol path supports Mavericks 10.9.3 x64; other releases and image comparison remain pending. Vnodes not reachable from active mount lists are not reported.",
         },
         ExtractorDescriptor {
+            id: "macos_dump_file",
+            description: "Export resident cached file pages from a selected active macOS vnode.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses profile-described vnode UBC, memory-object, and vm_page layouts to export cached pages at file offsets. Missing pages are zero-filled and reported; the output is create-only. Initial profile coverage is Mavericks 10.9.3 x64, and broader macOS releases and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_list_zones",
             description: "Enumerate macOS allocator zones and count metadata.",
             state: ExtractorState::Implemented,

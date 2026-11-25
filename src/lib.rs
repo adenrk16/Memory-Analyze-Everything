@@ -90,6 +90,7 @@ pub mod macos_dead_sockets;
 pub mod macos_dead_vnodes;
 pub mod macos_devfs;
 pub mod macos_dmesg;
+pub mod macos_dump_file;
 pub mod macos_dump_map;
 pub mod macos_dyld_maps;
 pub mod macos_gkextmap;
@@ -366,6 +367,7 @@ pub use linux_unix_sockets::{
     scan_linux_unix_sockets_with_descriptors,
 };
 pub use linux_vma_cache::{LinuxVmaCacheEntry, LinuxVmaCacheResult, scan_linux_vma_cache};
+pub use macos_dump_file::{MacosDumpFileResult, dump_macos_file};
 pub use macos_dump_map::{MacosMemoryMapDumpResult, dump_macos_memory_map};
 pub use macos_kauth::{MacosKauthListener, MacosKauthResult, MacosKauthScope, scan_macos_kauth};
 pub use macos_kernel_tables::{
