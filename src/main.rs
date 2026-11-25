@@ -5243,8 +5243,9 @@ fn main() -> Result<()> {
                 );
                 for row in &report.rows {
                     println!(
-                        "{:#x} rec={} {} {} {:?} created={:?} modified={:?} fixup={}",
+                        "{:#x} attr={:#x} rec={} {} {} {:?} created={:?} modified={:?} fixup={}",
                         row.record_file_offset,
+                        row.attribute_file_offset,
                         row.record_number,
                         row.record_type,
                         row.attribute_type,

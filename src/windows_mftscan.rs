@@ -12,7 +12,10 @@ const MFT_SIGNATURES: [&[u8; 4]; 2] = [b"FILE", b"BAAD"];
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
 pub struct WindowsMftAttributeRow {
     pub record_file_offset: u64,
+    /// Offset of the attribute value, matching Volatility MFTScan's row offset.
     pub attribute_file_offset: u64,
+    /// Offset of the NTFS attribute header containing the value.
+    pub attribute_header_file_offset: u64,
     pub physical_address: Option<u64>,
     pub signature: String,
     pub record_number: u32,
@@ -253,6 +256,7 @@ fn parse_attributes(
         if value_offset
             .checked_add(value_length)
             .is_none_or(|end| end > length)
+            || value_offset < 0x18
         {
             break;
         }
@@ -320,10 +324,12 @@ fn parse_attributes(
                     continue;
                 }
             };
-        let physical_attribute = physical.and_then(|address| address.checked_add(cursor as u64));
+        let physical_attribute =
+            physical.and_then(|address| address.checked_add(value_start as u64));
         rows.push(WindowsMftAttributeRow {
             record_file_offset: file_offset,
-            attribute_file_offset: file_offset.saturating_add(cursor as u64),
+            attribute_file_offset: file_offset.saturating_add(value_start as u64),
+            attribute_header_file_offset: file_offset.saturating_add(cursor as u64),
             physical_address: physical_attribute,
             signature: String::from_utf8_lossy(&record[..4]).into_owned(),
             record_number: header.record_number,
