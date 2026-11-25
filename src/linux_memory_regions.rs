@@ -282,6 +282,7 @@ struct RegionLayout {
     maple_tree_size: Option<usize>,
     maple_root: Option<usize>,
     mm_map_count: Option<usize>,
+    mm_start_code: Option<usize>,
     mm_start_brk: Option<usize>,
     mm_brk: Option<usize>,
     mm_start_stack: Option<usize>,
@@ -1075,6 +1076,28 @@ struct ElfReconstructionReport {
     diagnostic: Option<String>,
 }
 
+fn read_process_mm_start_code(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    task: &LinuxTask,
+    layout: &RegionLayout,
+) -> Option<u64> {
+    let direct_map = infer_direct_map_base(&tasks.tasks)?;
+    let task_physical = task
+        .physical_address
+        .or_else(|| task.kernel_virtual_address?.checked_sub(direct_map))?;
+    let mm_end = layout.task_mm.checked_add(layout.pointer_width)?;
+    let task_bytes = image.read_page_frame_range(task_physical, mm_end).ok()?;
+    let mm = read_pointer(&task_bytes, layout.task_mm, layout.pointer_width)
+        .filter(|pointer| *pointer != 0)?;
+    let mm_physical = mm.checked_sub(direct_map)?;
+    let mm_bytes = image
+        .read_page_frame_range(mm_physical, layout.mm_size)
+        .ok()?;
+    let offset = layout.mm_start_code?;
+    read_integer(&mm_bytes, offset, layout.pointer_width)
+}
+
 fn reconstruct_elf_with_profile(
     image: &MemoryImage,
     tasks: &LinuxProcessResult,
@@ -1351,6 +1374,26 @@ pub fn scan_linux_librarydump(
     pid_filter: Option<u32>,
     max_results: usize,
 ) -> Result<LinuxLibraryDumpResult> {
+    scan_linux_elfdump(image, output_directory, pid_filter, max_results, false)
+}
+
+/// Rebuild each active process executable using `mm_struct.start_code`.
+pub fn scan_linux_procdump(
+    image: &MemoryImage,
+    output_directory: impl AsRef<Path>,
+    pid_filter: Option<u32>,
+    max_results: usize,
+) -> Result<LinuxLibraryDumpResult> {
+    scan_linux_elfdump(image, output_directory, pid_filter, max_results, true)
+}
+
+fn scan_linux_elfdump(
+    image: &MemoryImage,
+    output_directory: impl AsRef<Path>,
+    pid_filter: Option<u32>,
+    max_results: usize,
+    main_executable_only: bool,
+) -> Result<LinuxLibraryDumpResult> {
     let output_directory = output_directory.as_ref();
     let max_results = max_results.clamp(1, 100_000);
     if !output_directory.is_dir() {
@@ -1364,25 +1407,33 @@ pub fn scan_linux_librarydump(
         image, &tasks, pid_filter, 100_000, true, false, None, false, None,
     )?;
     let Some(release) = tasks.kernel_release.as_deref() else {
-        return Ok(librarydump_empty(
+        let mut empty = librarydump_empty(
             &tasks,
             &maps,
             pid_filter,
             max_results,
             "blocked",
             "Linux kernel release is unavailable",
-        ));
+        );
+        if main_executable_only {
+            empty.extractor = "linux_procdump";
+        }
+        return Ok(empty);
     };
     let banners = extract_linux_banners(image, 100)?;
     let Some(banner) = banners.banners.first() else {
-        return Ok(librarydump_empty(
+        let mut empty = librarydump_empty(
             &tasks,
             &maps,
             pid_filter,
             max_results,
             "blocked",
             "Linux kernel banner is unavailable",
-        ));
+        );
+        if main_executable_only {
+            empty.extractor = "linux_procdump";
+        }
+        return Ok(empty);
     };
     let mut files = Vec::new();
     let mut diagnostics = maps
@@ -1422,11 +1473,51 @@ pub fn scan_linux_librarydump(
                     ));
                     continue;
                 };
-                for region in process
+                let main_start = if main_executable_only {
+                    let value = read_process_mm_start_code(image, &tasks, task, &layout);
+                    if value.is_none() {
+                        diagnostics.push(format!(
+                            "PID {} mm_struct.start_code could not be recovered",
+                            task.pid
+                        ));
+                        continue;
+                    }
+                    value
+                } else {
+                    None
+                };
+                let main_path = main_start.and_then(|start| {
+                    process
+                        .regions
+                        .iter()
+                        .find(|region| region.start <= start && start < region.end)
+                        .and_then(|region| region.file_path.as_deref())
+                });
+                let selected_regions = process
                     .regions
                     .iter()
-                    .filter(|region| region.elf_header_valid == Some(true))
-                {
+                    .filter(|region| {
+                        region.elf_header_valid == Some(true)
+                            && (!main_executable_only
+                                || main_path.map_or_else(
+                                    || main_start == Some(region.start),
+                                    |path| region.file_path.as_deref() == Some(path),
+                                ))
+                    })
+                    .collect::<Vec<_>>();
+                let selected_regions = if main_executable_only {
+                    selected_regions.into_iter().take(1).collect::<Vec<_>>()
+                } else {
+                    selected_regions
+                };
+                if main_executable_only && selected_regions.is_empty() {
+                    diagnostics.push(format!(
+                        "PID {} start_code VMA is absent or does not contain a valid ELF header",
+                        task.pid
+                    ));
+                    continue;
+                }
+                for region in selected_regions {
                     if files.len() >= max_results {
                         truncated = true;
                         break 'processes;
@@ -1435,8 +1526,16 @@ pub fn scan_linux_librarydump(
                         truncated = true;
                         break 'processes;
                     }
-                    let destination = output_directory
-                        .join(format!("library_{}_0x{:x}.elf.bin", task.pid, region.start));
+                    let destination = output_directory.join(format!(
+                        "{}_{}_0x{:x}.elf.bin",
+                        if main_executable_only {
+                            "process"
+                        } else {
+                            "library"
+                        },
+                        task.pid,
+                        region.start
+                    ));
                     let report = reconstruct_elf_with_profile(
                         image,
                         &tasks,
@@ -1492,7 +1591,11 @@ pub fn scan_linux_librarydump(
         "found"
     };
     Ok(LinuxLibraryDumpResult {
-        extractor: "linux_librarydump",
+        extractor: if main_executable_only {
+            "linux_procdump"
+        } else {
+            "linux_librarydump"
+        },
         status,
         kernel_release: maps.kernel_release,
         profile_source: maps.profile_source,
@@ -1504,12 +1607,16 @@ pub fn scan_linux_librarydump(
         truncated,
         diagnostics,
         completed_checks: vec![
-            "scanned profile-described process VMAs and validated ELF headers at VMA starts".into(),
+            if main_executable_only {
+                "selected the main executable VMA using mm_struct.start_code and validated its ELF header".into()
+            } else {
+                "scanned profile-described process VMAs and validated ELF headers at VMA starts".into()
+            },
             "rebuilt PT_LOAD segments from process memory, zero-filled unreadable chunks, and calculated SHA-256".into(),
         ],
         limitations: vec![
-            "Only the VMA containing the ELF header is exported; other PT_LOAD mappings are not combined into a disk-layout library image.".into(),
-            "ELF VMA exports larger than 256 MiB or containing unreadable pages are skipped as incomplete.".into(),
+            "PT_LOAD segment memory is concatenated in virtual-address order; file offsets, ELF section layout, and relocation reconstruction are not restored.".into(),
+            "ELF output segments are capped at 100 MB each; unreadable 4 KiB chunks are zero-filled and listed in missing_ranges.".into(),
             "The total export size is capped at 1 GiB per invocation.".into(),
             "Freed processes, unsupported page-table layouts, and Volatility image comparison remain pending.".into(),
         ],
@@ -3122,6 +3229,7 @@ fn parse_region_layout(profile: &LinuxProfile) -> Option<RegionLayout> {
         maple_tree_size: size("maple_tree"),
         maple_root: get("maple_tree", "ma_root"),
         mm_map_count: get("mm_struct", "map_count"),
+        mm_start_code: get("mm_struct", "start_code"),
         mm_start_brk: get("mm_struct", "start_brk"),
         mm_brk: get("mm_struct", "brk"),
         mm_start_stack: get("mm_struct", "start_stack"),
@@ -3579,6 +3687,7 @@ mod tests {
             maple_tree_size: None,
             maple_root: None,
             mm_map_count: None,
+            mm_start_code: None,
             mm_start_brk: None,
             mm_brk: None,
             mm_start_stack: None,

@@ -553,9 +553,15 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "linux_librarydump",
-            description: "Export VMAs beginning with an ELF header from selected Linux processes.",
+            description: "Rebuild loaded Linux ELF images from process PT_LOAD mappings.",
             state: ExtractorState::Implemented,
-            limitations: "Exports the header-containing VMA as raw mapped bytes after exact-profile user-page translation. It does not rebuild all PT_LOAD segments into an on-disk shared library image; unreadable pages, freed tasks, and image comparison remain pending.",
+            limitations: "Concatenates PT_LOAD memory ranges in virtual-address order using a load bias inferred from the ELF header mapping; unreadable chunks are zero-filled and recorded. This does not restore file offsets, ELF section layout, or relocations. Image comparison remains pending.",
+        },
+        ExtractorDescriptor {
+            id: "linux_procdump",
+            description: "Rebuild the main executable ELF image for selected Linux processes.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses profile-described mm_struct.start_code to locate the executable mapping, then rebuilds its PT_LOAD ranges. Unreadable chunks are zero-filled and recorded; file offsets, section layout, and relocations are not restored. Image comparison remains pending.",
         },
         ExtractorDescriptor {
             id: "linux_sk_buff_cache",

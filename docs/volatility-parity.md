@@ -406,7 +406,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/plthook.linux_plthook` | Missing | `—` |
 | `linux/proc_maps.linux_proc_maps` | Partial | `linux-memory-regions` |
 | `linux/proc_maps_rb.linux_proc_maps_rb` | Partial (profile-described VMA red-black tree traversal; same rows are exposed through `linux-memory-regions`, without a separate Volatility-compatible command or image comparison) | `linux-memory-regions` |
-| `linux/procdump.linux_procdump` | Missing | `—` |
+| `linux/procdump.linux_procdump` | Partial (rebuilds the main executable from `mm_struct.start_code` and PT_LOAD mappings; zero-fills unreadable chunks and reports them; output and image comparison pending) | `linux-procdump` |
 | `linux/process_hollow.linux_process_hollow` | Missing | `—` |
 | `linux/psaux.linux_psaux` | Partial | `linux-process-memory` |
 | `linux/psenv.linux_psenv` | Partial | `linux-process-memory` |

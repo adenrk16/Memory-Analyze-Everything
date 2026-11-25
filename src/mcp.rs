@@ -45,7 +45,7 @@ use crate::linux_lime_info::scan_linux_lime_info;
 use crate::linux_malfind::scan_linux_malfind;
 use crate::linux_memory_regions::{
     dump_linux_memory_map, scan_linux_library_list, scan_linux_librarydump, scan_linux_memmap,
-    scan_linux_memory_regions, scan_linux_vma_regex,
+    scan_linux_memory_regions, scan_linux_procdump, scan_linux_vma_regex,
 };
 use crate::linux_module_extract::{dump_linux_module_elf, export_linux_module_core};
 use crate::linux_modules::scan_linux_modules;
@@ -979,8 +979,13 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_librarydump",
-            "Export each process VMA beginning with a valid ELF header into a new file in an existing output_directory. Supports an optional PID filter and result limit. Output is the header-containing mapped VMA, not a reconstructed disk-layout shared library; existing files are never overwritten.",
-            json!({"type":"object","properties":{"path":{"type":"string"},"output_directory":{"type":"string","description":"Existing directory for exported VMA files"},"pid":{"type":"integer","minimum":1,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path","output_directory"],"additionalProperties":false}),
+            "Rebuild loaded ELF images from process PT_LOAD mappings into new files in an existing output_directory. Unreadable 4 KiB chunks are zero-filled and reported in missing_ranges; outputs are partial when any range is unreadable. Supports an optional PID filter and result limit.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"output_directory":{"type":"string","description":"Existing directory for reconstructed ELF images"},"pid":{"type":"integer","minimum":1,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path","output_directory"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_procdump",
+            "Rebuild each selected process's main executable from its mm_struct.start_code mapping and ELF PT_LOAD segments. Unreadable 4 KiB chunks are zero-filled and reported in missing_ranges. Writes new files into an existing output_directory.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"output_directory":{"type":"string"},"pid":{"type":"integer","minimum":1,"description":"Optional PID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path","output_directory"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_ldrmodules",
@@ -3109,6 +3114,26 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_linux_librarydump(
+                &image,
+                output_directory,
+                pid,
+                max_results,
+            )?)?
+        }
+        "mae_linux_procdump" => {
+            let path = required_str(&args, "path")?;
+            let output_directory = std::path::Path::new(required_str(&args, "output_directory")?);
+            let pid = args
+                .get("pid")
+                .and_then(Value::as_u64)
+                .and_then(|pid| u32::try_from(pid).ok());
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_procdump(
                 &image,
                 output_directory,
                 pid,

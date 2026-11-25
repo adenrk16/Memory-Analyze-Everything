@@ -263,7 +263,7 @@ pub use linux_memory_regions::{
     LinuxMemoryRegion, LinuxMemoryRegionResult, LinuxPageMapping, LinuxProcessRegexScan,
     LinuxProcessRegionScan, LinuxVmaRegexHit, LinuxVmaRegexScanResult, dump_linux_memory_map,
     scan_linux_library_list, scan_linux_librarydump, scan_linux_memmap, scan_linux_memory_regions,
-    scan_linux_vma_regex,
+    scan_linux_procdump, scan_linux_vma_regex,
 };
 pub use linux_module_extract::{
     LinuxModuleElfResult, LinuxModuleElfSection, LinuxModuleExtractResult, dump_linux_module_elf,

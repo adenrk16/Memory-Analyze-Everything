@@ -43,7 +43,7 @@ use mae::linux_lime_info::scan_linux_lime_info;
 use mae::linux_malfind::scan_linux_malfind;
 use mae::linux_memory_regions::{
     dump_linux_memory_map, scan_linux_library_list, scan_linux_librarydump, scan_linux_memmap,
-    scan_linux_memory_regions, scan_linux_vma_regex,
+    scan_linux_memory_regions, scan_linux_procdump, scan_linux_vma_regex,
 };
 use mae::linux_module_extract::{dump_linux_module_elf, export_linux_module_core};
 use mae::linux_modules::scan_linux_modules;
@@ -835,8 +835,20 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Export ELF-header VMAs found in process address spaces.
+    /// Rebuild loaded ELF images from process address spaces.
     LinuxLibraryDump {
+        image: PathBuf,
+        #[arg(long)]
+        output_directory: PathBuf,
+        #[arg(long)]
+        pid: Option<u32>,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Dump each selected Linux process's main executable ELF image.
+    LinuxProcDump {
         image: PathBuf,
         #[arg(long)]
         output_directory: PathBuf,
@@ -4657,7 +4669,7 @@ fn main() -> Result<()> {
                     println!("Profile: {source}");
                 }
                 println!(
-                    "ELF header VMAs exported: {} ({} bytes)",
+                    "ELF images exported: {} ({} bytes)",
                     report.file_count, report.bytes_written
                 );
                 for file in report.files {
@@ -4673,6 +4685,41 @@ fn main() -> Result<()> {
                     );
                     if let Some(diagnostic) = file.diagnostic {
                         println!("  Diagnostic: {diagnostic}");
+                    }
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxProcDump {
+            image,
+            output_directory,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_procdump(&image, output_directory, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Process executable images recovered: {}", report.file_count);
+                println!("Bytes written: {}", report.bytes_written);
+                for file in report.files {
+                    println!(
+                        "PID {} {} -> {} [{}]",
+                        file.pid,
+                        file.comm,
+                        file.destination.display(),
+                        file.status
+                    );
+                    if let Some(diagnostic) = file.diagnostic {
+                        println!("  Detail: {diagnostic}");
                     }
                 }
                 for diagnostic in report.diagnostics {
