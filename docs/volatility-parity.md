@@ -218,7 +218,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `mac.psaux.Psaux` | Partial | `macos-process-arguments; macos-process-environment` |
 | `mac.pslist.PsList` | Partial | `macos-processes` |
 | `mac.pstree.PsTree` | Partial | `macos-pstree` (tree view; Volatility's extra UID/GID fields are not all present) |
-| `mac.socket_filters.Socket_filters` | Missing | `—` |
+| `mac.socket_filters.Socket_filters` | Partial (ISF-described filter callbacks; kext attribution and image comparison pending) | `macos-socket-filters` |
 | `mac.timers.Timers` | Missing | `—` |
 | `mac.trustedbsd.Trustedbsd` | Missing | `—` |
 | `mac.vfsevents.VFSevents` | Missing | `—` |
@@ -499,7 +499,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/recover_filesystem.mac_recover_filesystem` | Missing | `—` |
 | `mac/route.mac_route` | Missing | `—` |
 | `mac/session_hash_table.mac_list_sessions` | Missing | `—` |
-| `mac/socket_filters.mac_socket_filters` | Missing | `—` |
+| `mac/socket_filters.mac_socket_filters` | Partial (ISF-described filter callbacks; kext attribution and image comparison pending) | `macos-socket-filters` |
 | `mac/threads.mac_threads` | Missing | `—` |
 | `mac/threads_simple.mac_threads_simple` | Missing | `—` |
 | `mac/timers.mac_timers` | Missing | `—` |

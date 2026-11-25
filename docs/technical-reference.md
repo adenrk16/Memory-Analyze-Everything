@@ -18,6 +18,8 @@ The macOS Bash history extractor scans bounded writable private regions in activ
 
 `mae macos-kernel-tables <image>` enumerates non-null handlers from the ISF-described syscall and Mach trap tables and names exact kernel symbol matches. Kext attribution, additional macOS releases, and image comparison remain pending; a non-null handler is not by itself evidence of a hook.
 
+`mae macos-socket-filters <image>` walks the ISF-described socket-filter list and reports non-null callbacks for the 15 standard filter operations, along with the filter name and first associated socket. Kext attribution, later socket entries, additional macOS releases, and image comparison remain pending.
+
 ## Beta installation
 
 See [INSTALL.md](../INSTALL.md) for prerequisites, build steps, Codex setup, a local MCP install smoke, and beta feedback guidance. The repository contains source and reference fixtures, not memory images. Linux x86_64 is the validated host platform for this beta.

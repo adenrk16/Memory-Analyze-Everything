@@ -144,6 +144,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses exact-banner ISF-described arrays and exact kernel symbol matches. The initial profile path covers Mavericks 10.9.3 x64; kext attribution, other releases, and image comparison remain pending. Non-null handlers alone are not evidence of hooks.",
         },
         ExtractorDescriptor {
+            id: "macos_socket_filters",
+            description: "Enumerate macOS socket filter registrations and callbacks.",
+            state: ExtractorState::Implemented,
+            limitations: "Walks the exact-banner ISF-described sock_filter_head list and checks Volatility's 15 callback members. The initial profile path covers Mavericks 10.9.3 x64; kext attribution, additional socket entries, other releases, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_process_arguments",
             description: "Recover process argument strings through profile-described macOS x86_64 task page tables.",
             state: ExtractorState::Implemented,

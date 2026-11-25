@@ -66,6 +66,7 @@ pub mod macos_network;
 pub mod macos_process_arguments;
 pub mod macos_process_environment;
 pub mod macos_processes;
+pub mod macos_socket_filters;
 pub mod macos_sysctl;
 pub mod mcp;
 pub mod process_memory_read;
@@ -241,6 +242,9 @@ pub use macos_process_environment::{
     scan_macos_process_environment,
 };
 pub use macos_processes::{MacosProcess, MacosProcessResult, scan_macos_processes};
+pub use macos_socket_filters::{
+    MacosSocketFilterHandler, MacosSocketFiltersResult, scan_macos_socket_filters,
+};
 pub use macos_sysctl::{MacosSysctl, MacosSysctlResult, scan_macos_sysctl};
 pub use process_memory_read::{
     MAX_PROCESS_MEMORY_READ, ProcessMemoryReadResult, read_process_memory,
