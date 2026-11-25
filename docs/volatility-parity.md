@@ -432,7 +432,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/adiummsgs.mac_adium` | Missing | `—` |
 | `mac/apihooks.mac_apihooks` | Missing | `—` |
 | `mac/apihooks_kernel.mac_apihooks_kernel` | Missing | `—` |
-| `mac/arp.mac_arp` | Missing | `—` |
+| `mac/arp.mac_arp` | Partial (ISF-described llinfo_arp list and linked IPv4 route records with link-layer gateways and interfaces; normalized time/expiry/delta, broader releases, and image comparison pending) | `macos-arp` |
 | `mac/bash.mac_bash` | Partial (timestamped history entries recovered from active Bash-family process memory; supported shell structure layouts and image comparison pending) | `macos-bash` |
 | `mac/bash_env.mac_bash_env` | Missing | `—` |
 | `mac/bash_hash.mac_bash_hash` | Partial (recovers 64-bucket command-to-path tables from writable private x86_64 Bash process regions; heap-only discovery, other Bash/macOS versions, and image comparison pending) | `macos-bash-hash` |

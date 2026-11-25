@@ -79,6 +79,7 @@ use mae::linux_vma_cache::scan_linux_vma_cache;
 use mae::linux_vma_yara::scan_linux_vma_yara;
 use mae::linux_vmcoreinfo::scan_linux_vmcoreinfo;
 use mae::machoinfo::scan_macho_info;
+use mae::macos_arp::scan_macos_arp;
 use mae::macos_bash::scan_macos_bash;
 use mae::macos_bash_hash::scan_macos_bash_hash;
 use mae::macos_boot_args::scan_macos_boot_args;
@@ -783,6 +784,14 @@ enum Command {
     },
     /// Recover global TCP, UDP, and raw PCB records from a macOS memory image.
     MacosNetwork {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Walk macOS ARP neighbor records.
+    MacosArp {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -4724,6 +4733,52 @@ fn main() -> Result<()> {
                         connection.remote_port,
                         connection.state
                     );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosArp {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_arp(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                if let Some(source) = report.symbol_source {
+                    println!("Symbols: {source}");
+                }
+                println!("ARP entries: {}", report.entry_count);
+                println!(
+                    "Source IP          Dest. IP           Name           Sent      Recv      Time (raw) Exp. (raw)"
+                );
+                for entry in report.entries {
+                    let route = entry.route;
+                    println!(
+                        "{:<18} {:<18} {:<14} {:<9} {:<9} {} {}",
+                        route.destination.as_deref().unwrap_or("?"),
+                        route.gateway.as_deref().unwrap_or("?"),
+                        route.interface.as_deref().unwrap_or("?"),
+                        route
+                            .sent_packets
+                            .map_or_else(|| "?".to_string(), |value| value.to_string()),
+                        route
+                            .received_packets
+                            .map_or_else(|| "?".to_string(), |value| value.to_string()),
+                        route.calendar_time,
+                        route.expires_at
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

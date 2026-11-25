@@ -48,8 +48,8 @@ pub struct MacosRoutesResult {
 }
 
 #[derive(Clone, Copy)]
-struct Layout {
-    pointer_width: usize,
+pub(crate) struct Layout {
+    pub(crate) pointer_width: usize,
     root_pointer: u64,
     root_count: u64,
     node_size: usize,
@@ -75,6 +75,10 @@ struct Layout {
     sockaddr_size: usize,
     sockaddr_family: u64,
     sockaddr_data: u64,
+    sockaddr_dl_size: usize,
+    sockaddr_dl_nlen: u64,
+    sockaddr_dl_alen: u64,
+    sockaddr_dl_data: u64,
     ifnet_name: u64,
     ifnet_unit: u64,
 }
@@ -296,7 +300,7 @@ pub fn scan_macos_routes(
     })
 }
 
-fn derive_layout(isf: &Value) -> Result<Layout> {
+pub(crate) fn derive_layout(isf: &Value) -> Result<Layout> {
     let pointer_width = isf
         .pointer("/base_types/pointer/size")
         .and_then(Value::as_u64)
@@ -309,6 +313,7 @@ fn derive_layout(isf: &Value) -> Result<Layout> {
     let node = type_info(isf, "radix_node")?;
     let route = type_info(isf, "rtentry")?;
     let sockaddr = type_info(isf, "sockaddr")?;
+    let sockaddr_dl = type_info(isf, "sockaddr_dl")?;
     let ifnet = type_info(isf, "ifnet")?;
     let node_union_name = field_type(node, "rn_u")?
         .get("name")
@@ -374,6 +379,10 @@ fn derive_layout(isf: &Value) -> Result<Layout> {
         sockaddr_size: structure_size(sockaddr, "sockaddr")?,
         sockaddr_family: field_offset(sockaddr, "sa_family")?,
         sockaddr_data: field_offset(sockaddr, "sa_data")?,
+        sockaddr_dl_size: structure_size(sockaddr_dl, "sockaddr_dl")?,
+        sockaddr_dl_nlen: field_offset(sockaddr_dl, "sdl_nlen")?,
+        sockaddr_dl_alen: field_offset(sockaddr_dl, "sdl_alen")?,
+        sockaddr_dl_data: field_offset(sockaddr_dl, "sdl_data")?,
         ifnet_name: field_offset(ifnet, "if_name")?,
         ifnet_unit: field_offset(ifnet, "if_unit")?,
     };
@@ -487,6 +496,24 @@ fn derive_layout(isf: &Value) -> Result<Layout> {
             "sockaddr.sa_data",
         ),
         (
+            layout.sockaddr_dl_nlen,
+            1,
+            layout.sockaddr_dl_size as u64,
+            "sockaddr_dl.sdl_nlen",
+        ),
+        (
+            layout.sockaddr_dl_alen,
+            1,
+            layout.sockaddr_dl_size as u64,
+            "sockaddr_dl.sdl_alen",
+        ),
+        (
+            layout.sockaddr_dl_data,
+            12,
+            layout.sockaddr_dl_size as u64,
+            "sockaddr_dl.sdl_data",
+        ),
+        (
             layout.ifnet_name,
             8,
             structure_size(ifnet, "ifnet")? as u64,
@@ -506,7 +533,7 @@ fn derive_layout(isf: &Value) -> Result<Layout> {
     Ok(layout)
 }
 
-fn read_route(
+pub(crate) fn read_route(
     image: &MemoryImage,
     root: u64,
     route_address: u64,
@@ -582,6 +609,30 @@ fn read_sockaddr(
                 .context("IPv6 sockaddr address is truncated")?
                 .try_into()?;
             Ok(Some(Ipv6Addr::from(octets).to_string()))
+        }
+        18 => {
+            let link = read_virtual_bytes(image, root, address, layout.sockaddr_dl_size)?;
+            let name_len = usize::from(read_u8(&link, layout.sockaddr_dl_nlen)?);
+            let address_len = usize::from(read_u8(&link, layout.sockaddr_dl_alen)?);
+            if address_len == 0 || address_len > 32 {
+                return Ok(None);
+            }
+            let start = usize::try_from(layout.sockaddr_dl_data)?
+                .checked_add(name_len)
+                .context("link-layer address offset overflows")?;
+            let end = start
+                .checked_add(address_len)
+                .context("link-layer address extent overflows")?;
+            let bytes = link
+                .get(start..end)
+                .context("link-layer address exceeds sockaddr_dl")?;
+            Ok(Some(
+                bytes
+                    .iter()
+                    .map(|byte| format!("{byte:02x}"))
+                    .collect::<Vec<_>>()
+                    .join(":"),
+            ))
         }
         _ => Ok(None),
     }

@@ -81,6 +81,7 @@ use crate::linux_vma_cache::scan_linux_vma_cache;
 use crate::linux_vma_yara::scan_linux_vma_yara;
 use crate::linux_vmcoreinfo::scan_linux_vmcoreinfo;
 use crate::machoinfo::scan_macho_info;
+use crate::macos_arp::scan_macos_arp;
 use crate::macos_bash::scan_macos_bash;
 use crate::macos_bash_hash::scan_macos_bash_hash;
 use crate::macos_boot_args::scan_macos_boot_args;
@@ -1288,6 +1289,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_macos_network",
             "Recover global TCP, UDP, and raw IPv4/IPv6 PCB records from the exact-banner macOS kernel ISF. Returns endpoints, ports, TCP states, and bounded diagnostics. Kernel PCB records do not identify owning processes and may be stale; validated on Mavericks 10.9.3 x64.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_arp",
+            "Walk the exact-profile global llinfo_arp list and resolve each route's IPv4 destination, link-layer gateway address, interface, counters, and raw route time fields. Uses bounded pointer/cycle checks. The initial profile path covers Mavericks 10.9.3 x64; normalized time/expiration/delta fields, other releases, and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -3988,6 +3994,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_network(&image, max_results, None)?)?
+        }
+        "mae_macos_arp" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_arp(&image, max_results, None)?)?
         }
         "mae_macos_routes" => {
             let path = required_str(&args, "path")?;

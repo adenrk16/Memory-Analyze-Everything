@@ -366,6 +366,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Walks rt_tables[2] and bounded radix_node branches on the initial Mavericks 10.9.3 x64 profile. Reports route keys, gateways, interfaces, flags, packet counts, and raw XNU time fields; IPv6 routes, formatted expiration/delta parity, other releases, and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "macos_arp",
+            description: "Walk macOS ARP neighbor entries and decode IPv4-to-link-layer mappings.",
+            state: ExtractorState::Implemented,
+            limitations: "Walks the ISF-described llinfo_arp list and linked route records on the initial Mavericks 10.9.3 x64 profile. Reports IPv4 keys, link-layer gateways, interfaces, and available counters; formatted time/expiry/delta, other releases, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_dmesg",
             description: "Recover the XNU circular kernel message buffer through the exact-banner macOS ISF.",
             state: ExtractorState::Implemented,
