@@ -115,6 +115,7 @@ use mae::windows_dlldump::scan_windows_dlldump;
 use mae::windows_driver_irp::scan_windows_driver_irp;
 use mae::windows_driver_module::scan_windows_driver_modules;
 use mae::windows_driver_objects::scan_windows_driver_objects;
+use mae::windows_dumpcerts::scan_windows_dumpcerts;
 use mae::windows_envars::scan_windows_envars;
 use mae::windows_files::scan_windows_files;
 use mae::windows_getcellroutine::scan_windows_getcellroutine;
@@ -1335,6 +1336,17 @@ enum Command {
         ignore_case: bool,
         #[arg(long)]
         output_directory: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan memory for DER-encoded X.509 certificates and PKCS private keys.
+    #[command(name = "dumpcerts")]
+    WindowsDumpCerts {
+        image: PathBuf,
+        #[arg(long)]
+        output_directory: Option<PathBuf>,
         #[arg(long, default_value_t = 1000)]
         max_results: usize,
         #[arg(long)]
@@ -6573,6 +6585,44 @@ fn main() -> Result<()> {
                     if let Some(diagnostic) = &entry.diagnostic {
                         println!("  Diagnostic: {diagnostic}");
                     }
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsDumpCerts {
+            image,
+            output_directory,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_dumpcerts(&image, max_results, output_directory.as_deref())?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Candidates: {}", report.entries.len());
+                println!("Scanned bytes: {}", report.scanned_bytes);
+                for entry in &report.entries {
+                    println!(
+                        "{} address={} file=0x{:x} length={} sha256={}{}",
+                        entry.certificate_type,
+                        entry
+                            .physical_address
+                            .map_or_else(|| "unavailable".into(), |v| format!("0x{v:x}")),
+                        entry.file_offset,
+                        entry.length,
+                        entry.sha256,
+                        entry
+                            .dump_path
+                            .as_ref()
+                            .map_or_else(String::new, |path| format!(" dump={}", path.display()))
+                    );
                 }
                 for diagnostic in &report.diagnostics {
                     println!("Diagnostic: {diagnostic}");

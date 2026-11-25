@@ -116,6 +116,7 @@ use crate::windows_dlldump::scan_windows_dlldump;
 use crate::windows_driver_irp::scan_windows_driver_irp;
 use crate::windows_driver_module::scan_windows_driver_modules;
 use crate::windows_driver_objects::scan_windows_driver_objects;
+use crate::windows_dumpcerts::scan_windows_dumpcerts;
 use crate::windows_envars::scan_windows_envars;
 use crate::windows_files::scan_windows_files;
 use crate::windows_getcellroutine::scan_windows_getcellroutine;
@@ -453,6 +454,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_dlldump",
             "Discover loader-listed Windows DLLs and reconstruct selected modules from AMD64 process memory. Optional PID, exact module base, and regex filters are supported. Output is memory-layout PE reconstruction with zero-filled missing pages and manifests; the new output directory must not exist. x86, manually mapped modules, and disk-identical reconstruction are not supported.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0},"base":{"type":"string","description":"Optional decimal or 0x-prefixed module base"},"regex":{"type":"string","description":"Optional regex applied to module name and path"},"ignore_case":{"type":"boolean","default":false},"output_directory":{"type":"string","description":"New output directory; it must not already exist"},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":1000}},"required":["path","output_directory"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_dumpcerts",
+            "Scan mapped image bytes for DER-prefixed X.509 certificates and PKCS private-key candidates, returning file/physical offsets, lengths, and SHA-256. An optional new output directory exports candidate bytes. Scans physical/image bytes only; process VAD scanning, PID attribution, full DER validation, and OpenSSL subject parsing are pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"output_directory":{"type":"string","description":"Optional new directory for candidate DER exports"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_kernel_modules",
@@ -1723,6 +1729,21 @@ fn call_tool(params: &Value) -> Result<Value> {
                 ignore_case,
                 output_directory,
                 max_results,
+            )?)?
+        }
+        "mae_dumpcerts" => {
+            let path = required_str(&args, "path")?;
+            let output_directory = args.get("output_directory").and_then(Value::as_str);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_dumpcerts(
+                &image,
+                max_results,
+                output_directory.map(std::path::Path::new),
             )?)?
         }
         "mae_windows_kernel_modules" => {

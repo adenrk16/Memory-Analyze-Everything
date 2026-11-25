@@ -110,6 +110,7 @@ pub mod windows_dlldump;
 pub mod windows_driver_irp;
 pub mod windows_driver_module;
 pub mod windows_driver_objects;
+pub mod windows_dumpcerts;
 pub mod windows_envars;
 pub mod windows_files;
 pub mod windows_getcellroutine;
@@ -339,6 +340,9 @@ pub use windows_driver_irp::{
 pub use windows_driver_objects::{
     WindowsDriverObjectCandidate, WindowsDriverObjectResult, extract_windows_driver_objects,
     scan_windows_driver_objects,
+};
+pub use windows_dumpcerts::{
+    WindowsDumpCertsEntry, WindowsDumpCertsResult, scan_windows_dumpcerts,
 };
 pub use windows_files::{
     WindowsFileCandidate, WindowsFileResult, extract_windows_files, scan_windows_files,
