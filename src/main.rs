@@ -118,6 +118,7 @@ use mae::windows_driver_module::scan_windows_driver_modules;
 use mae::windows_driver_objects::scan_windows_driver_objects;
 use mae::windows_dumpcerts::scan_windows_dumpcerts;
 use mae::windows_envars::scan_windows_envars;
+use mae::windows_evtlogs::scan_windows_evtlogs;
 use mae::windows_files::scan_windows_files;
 use mae::windows_getcellroutine::scan_windows_getcellroutine;
 use mae::windows_handles::scan_windows_handles;
@@ -1199,6 +1200,14 @@ enum Command {
     #[command(name = "hibinfo")]
     WindowsHibInfo {
         image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover legacy Windows XP event records mapped by services.exe.
+    Evtlogs {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_records: usize,
         #[arg(long)]
         json: bool,
     },
@@ -6221,6 +6230,47 @@ fn main() -> Result<()> {
                 }
                 for limitation in &report.limitations {
                     println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::Evtlogs {
+            image,
+            max_records,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_evtlogs(&image, max_records)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Logs: {}, records: {}",
+                    report.logs.len(),
+                    report.records.len()
+                );
+                for record in &report.records {
+                    println!(
+                        "{} | {} | {} | {} | {} | {} | {}",
+                        record.time_written_unix,
+                        record.log_file,
+                        record.computer,
+                        record.source,
+                        record.event_id,
+                        record.event_type,
+                        record.strings.join("; ")
+                    );
+                    if let Some(sid) = &record.user_sid {
+                        println!("  SID: {sid}");
+                    }
+                }
+                for log in &report.logs {
+                    if let Some(diagnostic) = &log.diagnostic {
+                        println!("{}: {diagnostic}", log.path);
+                    }
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
             }
         }

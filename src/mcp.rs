@@ -119,6 +119,7 @@ use crate::windows_driver_module::scan_windows_driver_modules;
 use crate::windows_driver_objects::scan_windows_driver_objects;
 use crate::windows_dumpcerts::scan_windows_dumpcerts;
 use crate::windows_envars::scan_windows_envars;
+use crate::windows_evtlogs::scan_windows_evtlogs;
 use crate::windows_files::scan_windows_files;
 use crate::windows_getcellroutine::scan_windows_getcellroutine;
 use crate::windows_handles::scan_windows_handles;
@@ -413,6 +414,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_hibinfo",
             "Read Windows PO_MEMORY_IMAGE hibr/wake header fields and check the Xpress marker. Returns header time/page metadata and diagnostics. Hibernation decompression, processor registers, PEB, and Windows version recovery are pending.",
             json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_evtlogs",
+            "Recover validated legacy Windows XP EVT records from .evt files mapped in services.exe. Supports XP SP2/SP3 x86 only; modern EVTX logs are not handled.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Path to a Windows XP memory image"},"max_records":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_hpakinfo",
@@ -1637,6 +1643,16 @@ fn call_tool(params: &Value) -> Result<Value> {
             let path = required_str(&args, "path")?;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_hibinfo(&image))?
+        }
+        "mae_evtlogs" => {
+            let path = required_str(&args, "path")?;
+            let max_records = args
+                .get("max_records")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_evtlogs(&image, max_records)?)?
         }
         "mae_hpakinfo" => {
             let path = required_str(&args, "path")?;

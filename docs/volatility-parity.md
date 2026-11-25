@@ -242,7 +242,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `dumpcerts.DumpCerts` | Partial (default mode scans readable VADs in supported Windows 7/XP and PDB-derived AMD64 processes with optional PID filter; `--physical` scans mapped image bytes; bounded X.509/PKCS candidates can be exported; full structure validation, OpenSSL subject parsing, and image comparison pending) | `dumpcerts` |
 | `dumpfiles.DumpFiles` | Missing | `—` |
 | `envars.Envars` | Partial | `windows-envars` |
-| `evtlogs.EvtLogs` | Missing | `—` |
+| `evtlogs.EvtLogs` | Partial (parses validated legacy EVT records from `.evt` files mapped in `services.exe` on XP SP2/SP3 x86; Windows 2003, EVTX, message-resource rendering, SID-name enrichment, and image comparison pending) | `evtlogs` |
 | `filescan.DriverScan` | Partial | `windows-driver-objects` |
 | `filescan.FileScan` | Partial | `windows-files` |
 | `filescan.MutantScan` | Partial | `windows-mutants` |

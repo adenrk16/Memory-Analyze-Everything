@@ -1002,6 +1002,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Parses header fields and checks the Xpress marker position; hibernation page decompression, physical memory mapping, processor-state registers, PEB/Windows version discovery, zeroed-header brute force, Windows 8+ formats, and image comparison are pending.",
         },
         ExtractorDescriptor {
+            id: "windows_evtlogs",
+            description: "Recover legacy Windows XP EVT records from mapped event log files in services.exe.",
+            state: ExtractorState::Implemented,
+            limitations: "Supports XP SP2/SP3 x86 VADs and legacy EVT records only; Windows 2003, EVTX, logs not mapped in services.exe, message-resource rendering, SID-name enrichment, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "hpakinfo",
             description: "Inspect HPAK container section metadata and locate the PHYSDUMP section.",
             state: ExtractorState::Implemented,

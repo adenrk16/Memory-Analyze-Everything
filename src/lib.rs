@@ -113,6 +113,7 @@ pub mod windows_driver_module;
 pub mod windows_driver_objects;
 pub mod windows_dumpcerts;
 pub mod windows_envars;
+pub mod windows_evtlogs;
 pub mod windows_files;
 pub mod windows_getcellroutine;
 pub mod windows_handles;
@@ -350,6 +351,10 @@ pub use windows_driver_objects::{
 };
 pub use windows_dumpcerts::{
     WindowsDumpCertsEntry, WindowsDumpCertsResult, scan_windows_dumpcerts,
+};
+pub use windows_evtlogs::{
+    WindowsEventLogFile, WindowsEventLogRecord, WindowsEventLogsResult, extract_windows_evtlogs,
+    scan_windows_evtlogs,
 };
 pub use windows_files::{
     WindowsFileCandidate, WindowsFileResult, extract_windows_files, scan_windows_files,
