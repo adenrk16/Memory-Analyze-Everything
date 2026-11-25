@@ -56,6 +56,7 @@ pub mod linux_psxview;
 pub mod linux_ptrace;
 pub mod linux_recover_fs;
 pub mod linux_route_cache;
+pub mod linux_slabinfo;
 pub mod linux_strings;
 pub mod linux_tracepoints;
 pub mod linux_unix_sockets;

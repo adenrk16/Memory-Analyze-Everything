@@ -638,7 +638,7 @@ fn line_depth(line: &str) -> Option<usize> {
     depth.parse().ok()
 }
 
-fn dwarf_member_type(dwarf: &str, structure: &str, member: &str) -> Option<usize> {
+pub(crate) fn dwarf_member_type(dwarf: &str, structure: &str, member: &str) -> Option<usize> {
     let mut inside = false;
     for line in dwarf.lines() {
         if line.starts_with("<1>") && line.contains("DW_TAG_structure_type") {

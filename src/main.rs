@@ -60,6 +60,7 @@ use mae::linux_psxview::scan_linux_psxview;
 use mae::linux_ptrace::scan_linux_ptrace;
 use mae::linux_recover_fs::scan_linux_recover_fs;
 use mae::linux_route_cache::scan_linux_route_cache;
+use mae::linux_slabinfo::scan_linux_slabinfo;
 use mae::linux_strings::scan_linux_strings;
 use mae::linux_tracepoints::scan_linux_tracepoints;
 use mae::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
@@ -751,6 +752,14 @@ enum Command {
     /// Recover the Linux kernel printk buffer using exact-release symbols.
     LinuxDmesg {
         image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Summarize legacy Linux SLAB caches from profile-described kernel lists.
+    LinuxSlabInfo {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
         #[arg(long)]
         json: bool,
     },
@@ -4245,6 +4254,44 @@ fn main() -> Result<()> {
                 }
                 if let Some(text) = report.text {
                     print!("{text}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxSlabInfo {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_slabinfo(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source {
+                    println!("Profile: {source}");
+                }
+                println!("SLAB caches: {}", report.cache_count);
+                for cache in report.caches {
+                    println!(
+                        "{}: active={}/{} objects size={} objects/slab={} slabs={}/{}",
+                        cache.name,
+                        cache.active_objects,
+                        cache.total_objects,
+                        cache.object_size,
+                        cache.objects_per_slab,
+                        cache.active_slabs,
+                        cache.total_slabs
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

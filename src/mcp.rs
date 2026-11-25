@@ -62,6 +62,7 @@ use crate::linux_psxview::scan_linux_psxview;
 use crate::linux_ptrace::scan_linux_ptrace;
 use crate::linux_recover_fs::scan_linux_recover_fs;
 use crate::linux_route_cache::scan_linux_route_cache;
+use crate::linux_slabinfo::scan_linux_slabinfo;
 use crate::linux_strings::scan_linux_strings;
 use crate::linux_tracepoints::scan_linux_tracepoints;
 use crate::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
@@ -1236,6 +1237,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_dmesg",
             "Recover Linux kernel printk messages with an exact-release profile and validated symbol-to-physical mappings. Returns buffer addresses, format, byte and message counts, text, checks, and limitations. Modern printk rings are decoded when profile metadata and runtime mappings validate; this path is validated on Ubuntu 6.5 x86_64. Only finalized records can be recovered, so unavailable or overwritten records remain missing.",
             json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_slabinfo",
+            "Summarize legacy Linux SLAB allocator caches using exact-release ISF or DWARF layouts and validated kernel page tables. Returns cache names, object/slab counts, sizes, traversal checks, and limitations. SLUB layouts are detected but not decoded.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_memory_regions",
@@ -3721,6 +3727,16 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_linux_dmesg(&image)?)?
         }
+        "mae_linux_slabinfo" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_slabinfo(&image, max_results)?)?
+        }
         "mae_linux_memory_regions" => {
             let path = required_str(&args, "path")?;
             let pid = args
@@ -4425,12 +4441,13 @@ mod tests {
         assert!(names.contains(&"mae_windows_pe_symbols"));
         assert!(names.contains(&"mae_windows_skeleton_key_check"));
         assert!(names.contains(&"mae_windows_pool_scan"));
-        assert_eq!(names.len(), 90);
+        assert_eq!(names.len(), 91);
         assert!(names.contains(&"mae_macos_network"));
         assert!(names.contains(&"mae_macos_version"));
         assert!(names.contains(&"mae_macos_machine_info"));
         assert!(names.contains(&"mae_macos_boot_args"));
         assert!(names.contains(&"mae_linux_dmesg"));
+        assert!(names.contains(&"mae_linux_slabinfo"));
         assert!(names.contains(&"mae_linux_vmayarascan"));
         assert!(names.contains(&"mae_windows_vadyarascan"));
         assert!(names.contains(&"mae_list_extractors"));

@@ -1,0 +1,600 @@
+use anyhow::Result;
+use serde::Serialize;
+use serde_json::Value;
+
+use crate::image::MemoryImage;
+use crate::linux_banner::extract_linux_banners;
+use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_process_memory::{
+    dwarf_member_offset, dwarf_member_type, dwarf_structure_size, infer_direct_map_base,
+    isf_member_offset, isf_structure_size,
+};
+use crate::linux_processes::{
+    LinuxProfile, LinuxTask, die_identifier, isf_pointer_width, linux_symbol_address,
+    scan_linux_processes, type_reference, visit_linux_profiles_with,
+};
+
+const MAX_CACHES: usize = 100_000;
+const MAX_SLABS_PER_CACHE: usize = 1_000_000;
+const MAX_NAME_BYTES: usize = 255;
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxSlabCache {
+    pub name: String,
+    pub active_objects: u64,
+    pub total_objects: u64,
+    pub object_size: u64,
+    pub objects_per_slab: u64,
+    pub pages_per_slab: Option<u64>,
+    pub active_slabs: u64,
+    pub total_slabs: u64,
+    pub address: u64,
+    pub validation: &'static str,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxSlabInfoResult {
+    pub extractor: &'static str,
+    pub status: &'static str,
+    pub kernel_release: Option<String>,
+    pub profile_source: Option<String>,
+    pub slab_implementation: Option<&'static str>,
+    pub caches: Vec<LinuxSlabCache>,
+    pub cache_count: usize,
+    pub result_limit: usize,
+    pub truncated: bool,
+    pub diagnostics: Vec<String>,
+    pub completed_checks: Vec<String>,
+    pub limitations: Vec<String>,
+}
+
+#[derive(Clone, PartialEq)]
+struct Layout {
+    pointer_width: usize,
+    cache_size: usize,
+    cache_next: usize,
+    cache_prev: usize,
+    cache_name: usize,
+    cache_buffer_size: usize,
+    cache_num: usize,
+    cache_gfporder: usize,
+    cache_nodelists: usize,
+    nodelists_pointer: bool,
+    list_size: usize,
+    list_next: usize,
+    list_prev: usize,
+    kmem_list3_size: usize,
+    full: usize,
+    partial: usize,
+    free: usize,
+    slab_size: usize,
+    slab_list: usize,
+    slab_inuse: usize,
+}
+
+#[derive(Default)]
+struct ListCount {
+    count: u64,
+    inuse: u64,
+    complete: bool,
+}
+
+/// Read the legacy SLAB allocator cache inventory (the SLUB allocator is not
+/// implemented by Volatility 2's linux_slabinfo plugin either).
+pub fn scan_linux_slabinfo(image: &MemoryImage, max_results: usize) -> Result<LinuxSlabInfoResult> {
+    let max_results = max_results.clamp(1, MAX_CACHES);
+    let banner_scan = extract_linux_banners(image, 100)?;
+    let Some(banner) = banner_scan.banners.first() else {
+        return Ok(blocked(
+            None,
+            None,
+            max_results,
+            "Linux kernel banner was not recovered.",
+        ));
+    };
+    let release = banner
+        .banner
+        .split_whitespace()
+        .nth(2)
+        .unwrap_or_default()
+        .to_string();
+    if release.is_empty() {
+        return Ok(blocked(
+            None,
+            None,
+            max_results,
+            "Linux banner does not contain a kernel release.",
+        ));
+    }
+    let mut last = None;
+    let mut attempts = 0usize;
+    visit_linux_profiles_with(
+        &release,
+        &banner.banner,
+        |profile| {
+            parse_layout(profile)
+                .map(|layout| (layout, linux_symbol_address(profile, "cache_chain")))
+        },
+        |profile, (layout, cache_chain_symbol)| {
+            attempts += 1;
+            let tasks = scan_linux_processes(image, 100_000)?;
+            if tasks.profile_source.as_deref() != Some(profile.source.as_str()) {
+                return Ok(false);
+            }
+            let result = if cache_chain_symbol.is_some() {
+                scan_legacy_slab(
+                    image,
+                    &release,
+                    &profile,
+                    &tasks.tasks,
+                    &layout,
+                    max_results,
+                )
+            } else if linux_symbol_address(&profile, "slab_caches").is_some() {
+                unsupported_result(
+                    Some(release.clone()),
+                    Some(profile.source.clone()),
+                    max_results,
+                    "Matched kernel profile uses the SLUB slab_caches global; Volatility 2 linux_slabinfo supports the older SLAB cache_chain path only.",
+                )
+            } else {
+                unsupported_result(
+                    Some(release.clone()),
+                    Some(profile.source.clone()),
+                    max_results,
+                    "Matched profile has neither the legacy cache_chain nor a recognized slab_caches global.",
+                )
+            };
+            last = Some(result);
+            Ok(true)
+        },
+    )?;
+    let Some(mut result) = last else {
+        return Ok(blocked(
+            Some(release),
+            None,
+            max_results,
+            "No exact-release profile described the legacy kmem_cache/slab/list layouts and cache_chain symbol.",
+        ));
+    };
+    if attempts > 1 {
+        result
+            .completed_checks
+            .push(format!("checked {attempts} exact-release profiles"));
+    }
+    Ok(result)
+}
+
+fn parse_layout(profile: &LinuxProfile) -> Option<Layout> {
+    let pointer_width = profile
+        .isf
+        .as_ref()
+        .and_then(isf_pointer_width)
+        .or_else(|| dwarf_structure_size(&profile.dwarf, "list_head").map(|size| size / 2))?;
+    if pointer_width != 8 {
+        return None;
+    }
+    let member = |structure: &str, field: &str| -> Option<usize> {
+        profile
+            .isf
+            .as_ref()
+            .and_then(|isf| isf_member_offset(isf, structure, field))
+            .or_else(|| dwarf_member_offset(&profile.dwarf, structure, field))
+    };
+    let size = |structure: &str| -> Option<usize> {
+        profile
+            .isf
+            .as_ref()
+            .and_then(|isf| isf_structure_size(isf, structure))
+            .or_else(|| dwarf_structure_size(&profile.dwarf, structure))
+    };
+    let nodelists_pointer = profile
+        .isf
+        .as_ref()
+        .and_then(|isf| isf.pointer("/user_types/kmem_cache/fields/nodelists/type/kind"))
+        .and_then(Value::as_str)
+        .map(|kind| kind == "pointer")
+        .or_else(|| {
+            dwarf_member_type(&profile.dwarf, "kmem_cache", "nodelists")
+                .and_then(|type_id| dwarf_type_is_pointer(&profile.dwarf, type_id, 0))
+        })?;
+    let layout = Layout {
+        pointer_width,
+        cache_size: size("kmem_cache")?,
+        cache_next: member("kmem_cache", "next")?,
+        cache_prev: member("kmem_cache", "prev")?,
+        cache_name: member("kmem_cache", "name")?,
+        cache_buffer_size: member("kmem_cache", "buffer_size")?,
+        cache_num: member("kmem_cache", "num")?,
+        cache_gfporder: member("kmem_cache", "gfporder")?,
+        cache_nodelists: member("kmem_cache", "nodelists")?,
+        nodelists_pointer,
+        list_size: size("list_head")?,
+        list_next: member("list_head", "next")?,
+        list_prev: member("list_head", "prev")?,
+        kmem_list3_size: size("kmem_list3")?,
+        full: member("kmem_list3", "slabs_full")?,
+        partial: member("kmem_list3", "slabs_partial")?,
+        free: member("kmem_list3", "slabs_free")?,
+        slab_size: size("slab")?,
+        slab_list: member("slab", "list")?,
+        slab_inuse: member("slab", "inuse")?,
+    };
+    if layout.cache_next.checked_add(pointer_width)? > layout.cache_size
+        || layout.cache_prev.checked_add(pointer_width)? > layout.cache_size
+        || layout.cache_nodelists.checked_add(if nodelists_pointer {
+            pointer_width
+        } else {
+            layout.kmem_list3_size
+        })? > layout.cache_size
+        || layout.list_size < pointer_width * 2
+        || layout.kmem_list3_size < layout.free + layout.list_size
+        || layout.slab_size < layout.slab_inuse + 4
+        || layout.slab_size < layout.slab_list + layout.list_size
+    {
+        return None;
+    }
+    Some(layout)
+}
+
+fn dwarf_type_is_pointer(dwarf: &str, type_id: usize, depth: usize) -> Option<bool> {
+    if depth > 8 {
+        return None;
+    }
+    let wanted = format!("0x{type_id:x}");
+    let line = dwarf
+        .lines()
+        .find(|line| die_identifier(line) == Some(wanted.as_str()))?;
+    if line.contains("DW_TAG_pointer_type") {
+        return Some(true);
+    }
+    if line.contains("DW_TAG_array_type")
+        || line.contains("DW_TAG_structure_type")
+        || line.contains("DW_TAG_union_type")
+        || line.contains("DW_TAG_base_type")
+        || line.contains("DW_TAG_enumeration_type")
+    {
+        return Some(false);
+    }
+    type_reference(line, "DW_AT_type")
+        .and_then(|next| dwarf_type_is_pointer(dwarf, next, depth + 1))
+}
+
+fn scan_legacy_slab(
+    image: &MemoryImage,
+    release: &str,
+    profile: &LinuxProfile,
+    tasks: &[LinuxTask],
+    layout: &Layout,
+    max_results: usize,
+) -> LinuxSlabInfoResult {
+    let direct_map = infer_direct_map_base(tasks);
+    let Some((root, cache_chain)) =
+        resolve_kernel_symbol_runtime(image, profile, tasks, direct_map, "cache_chain")
+    else {
+        return blocked(
+            Some(release.to_string()),
+            Some(profile.source.clone()),
+            max_results,
+            "cache_chain could not be relocated through validated kernel page tables.",
+        );
+    };
+    let Some(cache_head) =
+        read_kernel_virtual_range(image, root, direct_map, cache_chain, layout.list_size)
+    else {
+        return blocked(
+            Some(release.to_string()),
+            Some(profile.source.clone()),
+            max_results,
+            "cache_chain list head is not readable.",
+        );
+    };
+    let Some(mut cache_node) = read_u64(&cache_head, layout.list_next) else {
+        return blocked(
+            Some(release.to_string()),
+            Some(profile.source.clone()),
+            max_results,
+            "cache_chain next pointer is truncated.",
+        );
+    };
+    let Some(cache_tail) = read_u64(&cache_head, layout.list_prev) else {
+        return blocked(
+            Some(release.to_string()),
+            Some(profile.source.clone()),
+            max_results,
+            "cache_chain previous pointer is truncated.",
+        );
+    };
+    let mut previous_node = cache_chain;
+    let sentinel = cache_chain;
+    let mut seen = std::collections::HashSet::new();
+    let mut caches = Vec::new();
+    let mut diagnostics = Vec::new();
+    let mut truncated = false;
+    while cache_node != sentinel {
+        if caches.len() >= max_results {
+            truncated = true;
+            diagnostics.push(format!("cache result limit {max_results} reached"));
+            break;
+        }
+        if !kernel_pointer(cache_node) || !seen.insert(cache_node) {
+            diagnostics.push(format!(
+                "cache_chain contains invalid or repeated node 0x{cache_node:x}"
+            ));
+            break;
+        }
+        let Some(cache_address) = cache_node.checked_sub(layout.cache_next as u64) else {
+            diagnostics.push("cache list node underflows its kmem_cache structure".into());
+            break;
+        };
+        let Some(cache_bytes) =
+            read_kernel_virtual_range(image, root, direct_map, cache_address, layout.cache_size)
+        else {
+            diagnostics.push(format!("kmem_cache at 0x{cache_address:x} is unreadable"));
+            break;
+        };
+        let Some(next_node) = read_u64(&cache_bytes, layout.cache_next) else {
+            break;
+        };
+        let Some(prev_node) = read_u64(&cache_bytes, layout.cache_prev) else {
+            break;
+        };
+        if prev_node != previous_node {
+            diagnostics.push(format!(
+                "kmem_cache at 0x{cache_address:x} has an inconsistent previous link"
+            ));
+            break;
+        }
+        let name_pointer = read_u64(&cache_bytes, layout.cache_name).unwrap_or_default();
+        let name = read_kernel_c_string(image, root, direct_map, name_pointer, MAX_NAME_BYTES)
+            .unwrap_or_else(|| format!("<unreadable@0x{name_pointer:x}>"));
+        let buffer_size =
+            u64::from(read_u32(&cache_bytes, layout.cache_buffer_size).unwrap_or_default());
+        let objects_per_slab =
+            u64::from(read_u32(&cache_bytes, layout.cache_num).unwrap_or_default());
+        let gfporder = u64::from(read_u32(&cache_bytes, layout.cache_gfporder).unwrap_or_default());
+        let nodelists_base = if layout.nodelists_pointer {
+            read_u64(&cache_bytes, layout.cache_nodelists).unwrap_or_default()
+        } else {
+            cache_address + layout.cache_nodelists as u64
+        };
+        if !kernel_pointer(nodelists_base) {
+            diagnostics.push(format!(
+                "cache {name} has invalid nodelists pointer 0x{nodelists_base:x}"
+            ));
+            previous_node = cache_node;
+            cache_node = next_node;
+            continue;
+        }
+        let nodelist = if layout.nodelists_pointer {
+            nodelists_base
+        } else {
+            nodelists_base
+        };
+        let full = count_slab_list(
+            image,
+            root,
+            direct_map,
+            nodelist + layout.full as u64,
+            layout,
+            false,
+        );
+        let partial = count_slab_list(
+            image,
+            root,
+            direct_map,
+            nodelist + layout.partial as u64,
+            layout,
+            true,
+        );
+        let free = count_slab_list(
+            image,
+            root,
+            direct_map,
+            nodelist + layout.free as u64,
+            layout,
+            false,
+        );
+        if !full.complete || !partial.complete || !free.complete {
+            diagnostics.push(format!("cache {name} slab lists were incomplete"));
+        }
+        let total_slabs = full
+            .count
+            .saturating_add(partial.count)
+            .saturating_add(free.count);
+        let active_slabs = full.count.saturating_add(partial.count);
+        let active_objects = full
+            .count
+            .saturating_mul(objects_per_slab)
+            .saturating_add(partial.inuse);
+        let total_objects = total_slabs.saturating_mul(objects_per_slab);
+        caches.push(LinuxSlabCache {
+            name,
+            active_objects,
+            total_objects,
+            object_size: buffer_size,
+            objects_per_slab,
+            pages_per_slab: (gfporder < 64).then(|| 1u64 << gfporder),
+            active_slabs,
+            total_slabs,
+            address: cache_address,
+            validation: "linked kmem_cache with bounded SLAB lists",
+        });
+        previous_node = cache_node;
+        cache_node = next_node;
+        if caches.len() > MAX_CACHES {
+            truncated = true;
+            break;
+        }
+    }
+    if previous_node != cache_tail && cache_node == sentinel {
+        diagnostics.push("cache_chain tail pointer does not match the final visited cache".into());
+    }
+    let status = if !diagnostics.is_empty() || truncated {
+        "incomplete"
+    } else if caches.is_empty() {
+        "not_found_after_completed_checks"
+    } else {
+        "found"
+    };
+    LinuxSlabInfoResult {
+        extractor: "linux_slabinfo",
+        status,
+        kernel_release: Some(release.to_string()),
+        profile_source: Some(profile.source.clone()),
+        slab_implementation: Some("SLAB"),
+        cache_count: caches.len(),
+        caches,
+        result_limit: max_results,
+        truncated,
+        diagnostics,
+        completed_checks: vec![
+            "relocated cache_chain through the matched Linux profile and captured kernel page tables".into(),
+            "walked linked kmem_cache records and counted full, partial, and free slab lists".into(),
+            "computed active and total object counts using the Volatility 2 SLAB formulas".into(),
+        ],
+        limitations: vec![
+            "Only the legacy SLAB cache_chain/kmem_list3 allocator is supported. SLUB's slab_caches path is detected but not decoded.",
+            "The implementation reports cache summary fields only; object enumeration, unallocated-object recovery, x86 layouts, and image comparison remain pending.",
+        ]
+        .into_iter()
+        .map(str::to_string)
+        .collect(),
+    }
+}
+
+fn count_slab_list(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: Option<u64>,
+    head: u64,
+    layout: &Layout,
+    count_inuse: bool,
+) -> ListCount {
+    let mut result = ListCount::default();
+    let Some(head_bytes) =
+        read_kernel_virtual_range(image, root, direct_map, head, layout.list_size)
+    else {
+        return result;
+    };
+    let Some(mut node) = read_u64(&head_bytes, layout.list_next) else {
+        return result;
+    };
+    let Some(tail) = read_u64(&head_bytes, layout.list_prev) else {
+        return result;
+    };
+    let sentinel = head;
+    let mut previous = head;
+    let mut seen = std::collections::HashSet::new();
+    while node != sentinel {
+        if !kernel_pointer(node) || !seen.insert(node) || result.count >= MAX_SLABS_PER_CACHE as u64
+        {
+            return result;
+        }
+        let Some(slab_address) = node.checked_sub(layout.slab_list as u64) else {
+            return result;
+        };
+        let Some(slab_bytes) =
+            read_kernel_virtual_range(image, root, direct_map, slab_address, layout.slab_size)
+        else {
+            return result;
+        };
+        let Some(next) = read_u64(&slab_bytes, layout.slab_list + layout.list_next) else {
+            return result;
+        };
+        let Some(prev) = read_u64(&slab_bytes, layout.slab_list + layout.list_prev) else {
+            return result;
+        };
+        if prev != previous {
+            return result;
+        }
+        result.count += 1;
+        if count_inuse {
+            result.inuse = result.inuse.saturating_add(u64::from(
+                read_u32(&slab_bytes, layout.slab_inuse).unwrap_or_default(),
+            ));
+        }
+        previous = node;
+        node = next;
+    }
+    result.complete = previous == tail;
+    result
+}
+
+fn read_kernel_c_string(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: Option<u64>,
+    address: u64,
+    max_len: usize,
+) -> Option<String> {
+    if !kernel_pointer(address) {
+        return None;
+    }
+    let mut bytes = Vec::new();
+    while bytes.len() < max_len {
+        let current = address.checked_add(bytes.len() as u64)?;
+        let page_remaining = 4096 - (current as usize & 4095);
+        let count = page_remaining.min(max_len - bytes.len());
+        let chunk = read_kernel_virtual_range(image, root, direct_map, current, count)?;
+        let end = chunk
+            .iter()
+            .position(|byte| *byte == 0)
+            .unwrap_or(chunk.len());
+        for value in &chunk[..end] {
+            if !(value.is_ascii_graphic() || *value == b' ' || *value == b'_' || *value == b'-') {
+                return None;
+            }
+        }
+        bytes.extend_from_slice(&chunk[..end]);
+        if end < chunk.len() {
+            break;
+        }
+    }
+    (!bytes.is_empty()).then(|| String::from_utf8_lossy(&bytes).into_owned())
+}
+
+fn unsupported_result(
+    release: Option<String>,
+    source: Option<String>,
+    max_results: usize,
+    diagnostic: &str,
+) -> LinuxSlabInfoResult {
+    LinuxSlabInfoResult {
+        extractor: "linux_slabinfo", status: "unsupported", kernel_release: release,
+        profile_source: source, slab_implementation: Some("SLUB or unknown"), caches: Vec::new(),
+        cache_count: 0, result_limit: max_results, truncated: false,
+        diagnostics: vec![diagnostic.into()], completed_checks: vec!["matched an exact-release Linux profile".into()],
+        limitations: vec!["Only the legacy SLAB cache_chain/kmem_list3 allocator is currently decoded; SLUB support is pending.".into()],
+    }
+}
+
+fn blocked(
+    release: Option<String>,
+    source: Option<String>,
+    max_results: usize,
+    diagnostic: &str,
+) -> LinuxSlabInfoResult {
+    LinuxSlabInfoResult {
+        extractor: "linux_slabinfo", status: "blocked", kernel_release: release, profile_source: source,
+        slab_implementation: None, caches: Vec::new(), cache_count: 0, result_limit: max_results,
+        truncated: false, diagnostics: vec![diagnostic.into()], completed_checks: Vec::new(),
+        limitations: vec!["Requires an exact-release Linux profile with the SLAB cache_chain and kernel page-table evidence.".into()],
+    }
+}
+
+fn kernel_pointer(address: u64) -> bool {
+    address >= 0xffff_8000_0000_0000 && address < 0xffff_ffff_ffff_f000
+}
+
+fn read_u32(bytes: &[u8], offset: usize) -> Option<u32> {
+    Some(u32::from_le_bytes(
+        bytes.get(offset..offset.checked_add(4)?)?.try_into().ok()?,
+    ))
+}
+
+fn read_u64(bytes: &[u8], offset: usize) -> Option<u64> {
+    Some(u64::from_le_bytes(
+        bytes.get(offset..offset.checked_add(8)?)?.try_into().ok()?,
+    ))
+}
