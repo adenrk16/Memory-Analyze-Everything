@@ -109,6 +109,7 @@ use mae::macos_list_files::scan_macos_list_files;
 use mae::macos_list_raw::scan_macos_list_raw;
 use mae::macos_list_zones::scan_macos_list_zones;
 use mae::macos_lsmod::scan_macos_lsmod;
+use mae::macos_lsmod_iokit::scan_macos_lsmod_iokit;
 use mae::macos_lsof::scan_macos_lsof;
 use mae::macos_machine_info::scan_macos_machine_info;
 use mae::macos_malfind::scan_macos_malfind;
@@ -534,6 +535,14 @@ enum Command {
     },
     /// List macOS kernel modules through the profile-described kmod_info list.
     MacosLsmod {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List kernel extensions through XNU's loaded-kext OSArray.
+    MacosLsmodIokit {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -4187,6 +4196,38 @@ fn main() -> Result<()> {
                     println!(
                         "0x{:016x} {:<10} {}",
                         module.kernel_virtual_address, module.size, module.name
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosLsmodIokit {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_lsmod_iokit(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("IOKit modules: {}", report.modules.len());
+                for module in report.modules {
+                    println!(
+                        "0x{:016x} kmod={} version=0x{:016x} {}",
+                        module.oskext_address,
+                        module
+                            .kmod_info_address
+                            .map(|v| format!("0x{v:016x}"))
+                            .unwrap_or_else(|| "unavailable".into()),
+                        module.version_raw,
+                        module.path.as_deref().unwrap_or("<path unavailable>")
                     );
                 }
                 for diagnostic in report.diagnostics {

@@ -470,7 +470,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/list_raw.mac_list_raw` | Partial (rawcb_list_head sockets joined to DTYPE_SOCKET descriptors from active global-task processes; other releases and image comparison pending) | `macos-list-raw` |
 | `mac/list_zones.mac_list_zones` | Partial (traverses `_first_zone` or fixed `zone_array`, reporting name, active/free counts, and element size; other profiles and image comparison pending) | `macos-list-zones` |
 | `mac/lsmod.mac_lsmod` | Partial (ISF-described kmod list; no image comparison) | `macos-lsmod` |
-| `mac/lsmod_iokit.mac_lsmod_iokit` | Missing | `—` |
+| `mac/lsmod_iokit.mac_lsmod_iokit` | Partial (walks the Mavericks 10.9.3 x64 loaded-kext OSArray and returns OSKext paths, raw version values, and kmod links; other releases, version decoding, and image comparison pending) | `macos-lsmod-iokit` |
 | `mac/lsof.mac_lsof` | Partial (ISF-described descriptor table and vnode path traversal; image comparison pending) | `macos-lsof` |
 | `mac/mac_strings.mac_strings` | Partial (physical strings attributed to captured x86_64 process user VMAs, recovered loaded-kext ranges, and validated kernel core text; kernel data, other architectures, and image comparison pending) | `macos-strings` |
 | `mac/mac_volshell.mac_volshell` | Missing | `—` |

@@ -112,6 +112,7 @@ use crate::macos_list_files::scan_macos_list_files;
 use crate::macos_list_raw::scan_macos_list_raw;
 use crate::macos_list_zones::scan_macos_list_zones;
 use crate::macos_lsmod::scan_macos_lsmod;
+use crate::macos_lsmod_iokit::scan_macos_lsmod_iokit;
 use crate::macos_lsof::scan_macos_lsof;
 use crate::macos_machine_info::scan_macos_machine_info;
 use crate::macos_malfind::scan_macos_malfind;
@@ -1200,6 +1201,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_macos_lsmod",
             "Walk the ISF-described macOS kmod_info list and report module record addresses, names, sizes, and load addresses when present. Requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; additional releases and image comparison remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":16384,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_lsmod_iokit",
+            "Walk XNU's loaded-kext OSArray and report OSKext addresses, kmod_info links, packed versions, and paths. The current class offsets are for Mavericks 10.9.3 x64; the version is returned raw, and other releases and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":16384,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -4044,6 +4050,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 16_384) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_lsmod(&image, max_results, None)?)?
+        }
+        "mae_macos_lsmod_iokit" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 16_384) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_lsmod_iokit(&image, max_results, None)?)?
         }
         "mae_macos_gkextmap" => {
             let path = required_str(&args, "path")?;

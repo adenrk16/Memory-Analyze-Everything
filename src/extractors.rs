@@ -246,6 +246,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; additional releases and image comparison remain pending. Linked records only are reported; unlinked or partially unloaded kernel extensions are not detected.",
         },
         ExtractorDescriptor {
+            id: "macos_lsmod_iokit",
+            description: "Walk XNU's loaded-kext OSArray and report OSKext paths and kmod links.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses Mavericks 10.9.3 x64 class offsets from the Volatility profile because these class definitions are absent from the local ISF. OSKext versions are raw packed values; other releases and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_gkextmap",
             description: "Walk XNU's dedicated kext VM map and correlate mapped ranges with linked kernel modules.",
             state: ExtractorState::Implemented,
