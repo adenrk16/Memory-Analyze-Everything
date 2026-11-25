@@ -1020,6 +1020,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Scans AMD64 Windows 7/PDB-derived process VADs smaller than 10,000,000 bytes with bounded per-process and total scan sizes. Requires writes to RAX and R10, a RIP-relative FF 25 jump, and a target resolving to SYSCALL in a mapped ntdll.dll or win32u.dll VAD. WOW64, x86, broader layouts, and image comparison are pending. Findings are technique indicators, not proof of malicious intent.",
         },
         ExtractorDescriptor {
+            id: "windows_etwpatch",
+            description: "Check selected process ETW export entry points for RET or near-JMP patches.",
+            state: ExtractorState::Implemented,
+            limitations: "Reads the first byte of selected ETW exports from loader-listed ntdll.dll and advapi32.dll modules on Windows 7/PDB-derived AMD64 and XP SP2/SP3 x86. Only RET and near JMP are reported; short jumps, other patch forms, manually mapped modules, and image comparison are pending. These signatures are suspicious indicators, not proof of malicious patching.",
+        },
+        ExtractorDescriptor {
             id: "windows_impscan",
             description: "Disassemble executable main-image sections and locate indirect calls or jumps referencing parsed IAT slots.",
             state: ExtractorState::Implemented,

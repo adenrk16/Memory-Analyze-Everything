@@ -125,6 +125,7 @@ use crate::windows_driver_module::scan_windows_driver_modules;
 use crate::windows_driver_objects::scan_windows_driver_objects;
 use crate::windows_dumpcerts::scan_windows_dumpcerts;
 use crate::windows_envars::scan_windows_envars;
+use crate::windows_etwpatch::scan_windows_etwpatch;
 use crate::windows_evtlogs::scan_windows_evtlogs;
 use crate::windows_files::scan_windows_files;
 use crate::windows_getcellroutine::scan_windows_getcellroutine;
@@ -438,6 +439,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_windows_malware_indirect_system_calls",
             "Volatility malware/indirect_system_calls-compatible entry point. Detect x64 blocks that set RAX/R10 and use a RIP-relative indirect jump to a SYSCALL instruction in ntdll.dll or win32u.dll. Returns disassembly and memory-range evidence; findings are not proof of malicious intent.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_etwpatch",
+            "Inspect selected ETW exports in loaded ntdll.dll and advapi32.dll images. Returns function addresses whose first byte is RET (0xC3) or near JMP (0xE9), per-process/module scan status, and limitations. These opcode patterns are suspicious indicators, not proof of malicious patching.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -1741,6 +1747,17 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_indirect_syscalls(&image, pid, max_results)?)?
+        }
+        "mae_windows_etwpatch" => {
+            let path = required_str(&args, "path")?;
+            let pid = args.get("pid").and_then(Value::as_u64);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_etwpatch(&image, pid, max_results)?)?
         }
         "mae_windows_impscan" => {
             let path = required_str(&args, "path")?;
@@ -4252,7 +4269,8 @@ mod tests {
         assert!(names.contains(&"mae_windows_malware_direct_system_calls"));
         assert!(names.contains(&"mae_windows_indirect_system_calls"));
         assert!(names.contains(&"mae_windows_malware_indirect_system_calls"));
-        assert_eq!(names.len(), 82);
+        assert!(names.contains(&"mae_windows_etwpatch"));
+        assert_eq!(names.len(), 83);
         assert!(names.contains(&"mae_macos_network"));
         assert!(names.contains(&"mae_macos_version"));
         assert!(names.contains(&"mae_macos_machine_info"));

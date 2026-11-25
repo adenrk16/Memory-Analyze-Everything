@@ -122,6 +122,7 @@ use mae::windows_driver_module::scan_windows_driver_modules;
 use mae::windows_driver_objects::scan_windows_driver_objects;
 use mae::windows_dumpcerts::scan_windows_dumpcerts;
 use mae::windows_envars::scan_windows_envars;
+use mae::windows_etwpatch::scan_windows_etwpatch;
 use mae::windows_evtlogs::scan_windows_evtlogs;
 use mae::windows_files::scan_windows_files;
 use mae::windows_getcellroutine::scan_windows_getcellroutine;
@@ -1232,6 +1233,17 @@ enum Command {
     /// Find indirect system-call stubs that jump into ntdll.dll or win32u.dll.
     #[command(aliases = ["indirect-system-calls", "indirect_syscalls"])]
     WindowsIndirectSystemCalls {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Check ETW export entry points for RET or near-JMP patches.
+    #[command(alias = "etwpatch")]
+    WindowsEtwPatch {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u64>,
@@ -6414,6 +6426,42 @@ fn main() -> Result<()> {
                         finding.range_path.as_deref().unwrap_or("<private>")
                     );
                     println!("         {}", finding.disassembly);
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsEtwPatch {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_etwpatch(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Functions scanned: {}", report.functions_scanned);
+                println!(
+                    "PID      Process          DLL          Function                    Address            Opcode"
+                );
+                for finding in &report.findings {
+                    println!(
+                        "{:<8} {:<16} {:<12} {:<27} 0x{:016x} {:02x} ({})",
+                        finding.pid,
+                        finding.process_name,
+                        finding.dll,
+                        finding.function,
+                        finding.address,
+                        finding.first_byte,
+                        finding.opcode
+                    );
                 }
                 for diagnostic in report.diagnostics {
                     println!("Diagnostic: {diagnostic}");
