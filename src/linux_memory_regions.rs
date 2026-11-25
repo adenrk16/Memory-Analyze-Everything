@@ -188,8 +188,17 @@ pub struct LinuxLibraryDumpFile {
     pub destination: PathBuf,
     pub bytes_written: u64,
     pub sha256: Option<String>,
+    pub segments: Vec<LinuxLibraryDumpSegment>,
+    pub missing_ranges: Vec<(u64, u64)>,
     pub status: &'static str,
     pub diagnostic: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxLibraryDumpSegment {
+    pub start: u64,
+    pub end: u64,
+    pub bytes_written: u64,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -1056,9 +1065,286 @@ pub fn scan_linux_library_list(
     })
 }
 
-/// Dump each VMA beginning with a valid ELF header from active Linux processes.
-/// This exposes the header-containing mapped range; it does not reconstruct all
-/// PT_LOAD segments into a disk-layout shared library.
+struct ElfReconstructionReport {
+    destination: PathBuf,
+    bytes_written: u64,
+    sha256: Option<String>,
+    segments: Vec<LinuxLibraryDumpSegment>,
+    missing_ranges: Vec<(u64, u64)>,
+    status: &'static str,
+    diagnostic: Option<String>,
+}
+
+fn reconstruct_elf_with_profile(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    task: &LinuxTask,
+    layout: &RegionLayout,
+    profile_source: &str,
+    elf_address: u64,
+    max_bytes: u64,
+    destination: PathBuf,
+) -> ElfReconstructionReport {
+    let fail = |diagnostic: String| ElfReconstructionReport {
+        destination: destination.clone(),
+        bytes_written: 0,
+        sha256: None,
+        segments: Vec::new(),
+        missing_ranges: Vec::new(),
+        status: "incomplete",
+        diagnostic: Some(diagnostic),
+    };
+    let Some(direct_map) = infer_direct_map_base(&tasks.tasks) else {
+        return fail("kernel direct-map base could not be inferred".into());
+    };
+    let Some(task_physical) = task
+        .physical_address
+        .or_else(|| task.kernel_virtual_address?.checked_sub(direct_map))
+    else {
+        return fail("process task_struct physical address is unavailable".into());
+    };
+    let Some(mm_field_end) = layout.task_mm.checked_add(layout.pointer_width) else {
+        return fail("task_struct.mm field offset overflows".into());
+    };
+    let Ok(task_bytes) = image.read_page_frame_range(task_physical, mm_field_end) else {
+        return fail("process task_struct.mm bytes are unavailable".into());
+    };
+    let Some(mm) = read_pointer(&task_bytes, layout.task_mm, layout.pointer_width)
+        .filter(|pointer| *pointer != 0)
+    else {
+        return fail("process mm_struct pointer is unavailable".into());
+    };
+    let Some(mm_physical) = mm.checked_sub(direct_map) else {
+        return fail("mm_struct pointer is outside the inferred direct map".into());
+    };
+    let Ok(mm_bytes) = image.read_page_frame_range(mm_physical, layout.mm_size) else {
+        return fail("mm_struct bytes are unavailable".into());
+    };
+    let Some(pgd_offset) = layout.mm_pgd else {
+        return fail("profile does not describe mm_struct.pgd".into());
+    };
+    let Some(pgd) =
+        read_pointer(&mm_bytes, pgd_offset, layout.pointer_width).filter(|pointer| *pointer != 0)
+    else {
+        return fail("process page-table root is unavailable".into());
+    };
+    let Some(root) = pgd.checked_sub(direct_map) else {
+        return fail("process page-table root is outside the inferred direct map".into());
+    };
+    let known_kernel_mapping = task.kernel_virtual_address.zip(Some(task_physical));
+    let Some(ident_end) = elf_address.checked_add(16) else {
+        return fail("ELF identification range overflows".into());
+    };
+    let Some(ident) = read_user_range(
+        image,
+        root,
+        layout.pointer_width,
+        elf_address,
+        ident_end,
+        16,
+        known_kernel_mapping,
+    ) else {
+        return fail("ELF identification bytes are unavailable".into());
+    };
+    if ident.get(..4) != Some(b"\x7fELF") || ident.get(5) != Some(&1) {
+        return fail("only little-endian ELF images can be reconstructed".into());
+    }
+    let is_64 = match ident.get(4) {
+        Some(1) => false,
+        Some(2) => true,
+        _ => return fail("ELF class is unsupported".into()),
+    };
+    let header_size = if is_64 { 64usize } else { 52usize };
+    let Some(header_end) = elf_address.checked_add(header_size as u64) else {
+        return fail("ELF header range overflows".into());
+    };
+    let Some(header) = read_user_range(
+        image,
+        root,
+        layout.pointer_width,
+        elf_address,
+        header_end,
+        header_size,
+        known_kernel_mapping,
+    ) else {
+        return fail("ELF header bytes are unavailable".into());
+    };
+    let Some(elf_type) = read_u16(&header, 16) else {
+        return fail("ELF type is unavailable".into());
+    };
+    if !matches!(elf_type, 2 | 3) {
+        return fail(format!(
+            "ELF type {elf_type} is not a loaded executable or shared object"
+        ));
+    }
+    let (phoff, phentsize, phnum) = if is_64 {
+        (
+            read_u64(&header, 32),
+            read_u16(&header, 54).map(usize::from),
+            read_u16(&header, 56).map(usize::from),
+        )
+    } else {
+        (
+            read_u32(&header, 28).map(u64::from),
+            read_u16(&header, 42).map(usize::from),
+            read_u16(&header, 44).map(usize::from),
+        )
+    };
+    let (Some(phoff), Some(phentsize), Some(phnum)) = (phoff, phentsize, phnum) else {
+        return fail("ELF program-header metadata is unavailable".into());
+    };
+    let minimum_phentsize = if is_64 { 56 } else { 32 };
+    if phnum == 0 || phnum > 4096 || phentsize < minimum_phentsize {
+        return fail("ELF program-header count or size is outside supported bounds".into());
+    }
+    let Some(ph_address) = elf_address.checked_add(phoff) else {
+        return fail("ELF program-header address overflows".into());
+    };
+    let Some(ph_length) = phentsize.checked_mul(phnum) else {
+        return fail("ELF program-header table size overflows".into());
+    };
+    let Some(ph_end) = ph_address.checked_add(ph_length as u64) else {
+        return fail("ELF program-header table end overflows".into());
+    };
+    let Some(phdrs) = read_user_range(
+        image,
+        root,
+        layout.pointer_width,
+        ph_address,
+        ph_end,
+        ph_length,
+        known_kernel_mapping,
+    ) else {
+        return fail("ELF program-header table is unavailable".into());
+    };
+    let mut raw_segments = Vec::new();
+    for index in 0..phnum {
+        let offset = index * phentsize;
+        if read_u32(&phdrs, offset) != Some(1) {
+            continue;
+        }
+        let (vaddr, memsz) = if is_64 {
+            (read_u64(&phdrs, offset + 16), read_u64(&phdrs, offset + 40))
+        } else {
+            (
+                read_u32(&phdrs, offset + 8).map(u64::from),
+                read_u32(&phdrs, offset + 20).map(u64::from),
+            )
+        };
+        let (Some(vaddr), Some(memsz)) = (vaddr, memsz) else {
+            continue;
+        };
+        if memsz == 0 {
+            continue;
+        }
+        let Some(segment_end) = vaddr.checked_add(memsz) else {
+            return fail("ELF PT_LOAD address range overflows".into());
+        };
+        let start = vaddr & !0xfff;
+        let Some(end_unaligned) = segment_end.checked_add(0xfff) else {
+            return fail("ELF PT_LOAD page range overflows".into());
+        };
+        let end = end_unaligned & !0xfff;
+        raw_segments.push((start, end));
+    }
+    if raw_segments.is_empty() {
+        return fail("ELF has no non-empty PT_LOAD segments".into());
+    }
+    raw_segments.sort_unstable();
+    let min_vaddr = raw_segments[0].0;
+    let Some(load_bias) = elf_address.checked_sub(min_vaddr) else {
+        return fail("ELF runtime load bias could not be derived from its header mapping".into());
+    };
+    let mut segments = Vec::new();
+    let mut total = 0u64;
+    for (start, end) in raw_segments {
+        let Some(runtime_start) = start.checked_add(load_bias) else {
+            return fail("PT_LOAD runtime address overflows".into());
+        };
+        let Some(runtime_end) = end.checked_add(load_bias) else {
+            return fail("PT_LOAD runtime end overflows".into());
+        };
+        let length = runtime_end - runtime_start;
+        if length > 100_000_000 || total.saturating_add(length) > max_bytes {
+            return fail("PT_LOAD image exceeds the bounded reconstruction size".into());
+        }
+        total += length;
+        segments.push(LinuxLibraryDumpSegment {
+            start: runtime_start,
+            end: runtime_end,
+            bytes_written: length,
+        });
+    }
+    let mut output = match OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&destination)
+    {
+        Ok(file) => file,
+        Err(error) => return fail(format!("could not create destination file: {error}")),
+    };
+    let mut hasher = Sha256::new();
+    let mut missing_ranges: Vec<(u64, u64)> = Vec::new();
+    for segment in &segments {
+        let mut address = segment.start;
+        while address < segment.end {
+            let chunk_end = address.saturating_add(4096).min(segment.end);
+            let length = (chunk_end - address) as usize;
+            let data = read_user_range(
+                image,
+                root,
+                layout.pointer_width,
+                address,
+                chunk_end,
+                length,
+                known_kernel_mapping,
+            );
+            if let Some(bytes) = data {
+                if let Err(error) = output.write_all(&bytes) {
+                    let _ = std::fs::remove_file(&destination);
+                    return fail(format!("could not write reconstructed ELF: {error}"));
+                }
+                hasher.update(&bytes);
+            } else {
+                let zeros = vec![0u8; length];
+                if let Err(error) = output.write_all(&zeros) {
+                    let _ = std::fs::remove_file(&destination);
+                    return fail(format!(
+                        "could not write zero-filled PT_LOAD bytes: {error}"
+                    ));
+                }
+                hasher.update(&zeros);
+                if let Some(last) = missing_ranges.last_mut().filter(|(_, end)| *end == address) {
+                    last.1 = chunk_end;
+                } else {
+                    missing_ranges.push((address, chunk_end));
+                }
+            }
+            address = chunk_end;
+        }
+    }
+    if let Err(error) = output.flush() {
+        let _ = std::fs::remove_file(&destination);
+        return fail(format!("could not flush reconstructed ELF: {error}"));
+    }
+    let status = if missing_ranges.is_empty() {
+        "complete"
+    } else {
+        "incomplete"
+    };
+    let diagnostic = (!missing_ranges.is_empty()).then(|| format!("{} PT_LOAD memory range(s) were unreadable and zero-filled (profile: {profile_source})", missing_ranges.len()));
+    ElfReconstructionReport {
+        destination,
+        bytes_written: total,
+        sha256: Some(format!("{:x}", hasher.finalize())),
+        segments,
+        missing_ranges,
+        status,
+        diagnostic,
+    }
+}
+
+/// Rebuild each loaded ELF image from its process PT_LOAD mappings.
 pub fn scan_linux_librarydump(
     image: &MemoryImage,
     output_directory: impl AsRef<Path>,
@@ -1145,20 +1431,20 @@ pub fn scan_linux_librarydump(
                         truncated = true;
                         break 'processes;
                     }
-                    if bytes_written.saturating_add(region.size) > MAX_LIBRARY_DUMP_TOTAL_BYTES {
+                    if bytes_written >= MAX_LIBRARY_DUMP_TOTAL_BYTES {
                         truncated = true;
                         break 'processes;
                     }
                     let destination = output_directory
-                        .join(format!("library_{}_0x{:x}.vma.bin", task.pid, region.start));
-                    let report = dump_map_with_profile(
+                        .join(format!("library_{}_0x{:x}.elf.bin", task.pid, region.start));
+                    let report = reconstruct_elf_with_profile(
                         image,
                         &tasks,
                         task,
                         &layout,
                         &profile.source,
                         region.start,
-                        region.end,
+                        MAX_LIBRARY_DUMP_TOTAL_BYTES.saturating_sub(bytes_written),
                         destination,
                     );
                     bytes_written = bytes_written.saturating_add(report.bytes_written);
@@ -1177,6 +1463,8 @@ pub fn scan_linux_librarydump(
                         destination: report.destination,
                         bytes_written: report.bytes_written,
                         sha256: report.sha256,
+                        segments: report.segments,
+                        missing_ranges: report.missing_ranges,
                         status: report.status,
                         diagnostic: report.diagnostic,
                     });
@@ -1217,7 +1505,7 @@ pub fn scan_linux_librarydump(
         diagnostics,
         completed_checks: vec![
             "scanned profile-described process VMAs and validated ELF headers at VMA starts".into(),
-            "exported each fully readable header-containing VMA to a new file with SHA-256".into(),
+            "rebuilt PT_LOAD segments from process memory, zero-filled unreadable chunks, and calculated SHA-256".into(),
         ],
         limitations: vec![
             "Only the VMA containing the ELF header is exported; other PT_LOAD mappings are not combined into a disk-layout library image.".into(),
