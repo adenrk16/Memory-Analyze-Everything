@@ -2,6 +2,7 @@ use anyhow::Result;
 use regex::bytes::Regex;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
+use std::cell::RefCell;
 use std::collections::HashSet;
 use std::fmt::Write as _;
 use std::fs::OpenOptions;
@@ -291,6 +292,7 @@ pub fn scan_linux_memory_regions(
         false,
         None,
         false,
+        None,
     )
 }
 
@@ -865,6 +867,7 @@ pub(crate) fn scan_linux_memory_regions_for_malfind(
         false,
         None,
         true,
+        None,
     )
 }
 
@@ -883,6 +886,27 @@ pub(crate) fn scan_linux_memory_regions_for_elfs(
         false,
         None,
         false,
+        None,
+    )
+}
+
+pub(crate) fn scan_linux_memory_regions_for_yara(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    pid_filter: Option<u32>,
+    scan_vma: &mut dyn FnMut(u32, u32, &str, u64, &[u8]) -> bool,
+) -> Result<LinuxMemoryRegionResult> {
+    let scan_vma = RefCell::new(scan_vma);
+    scan_linux_memory_regions_inner(
+        image,
+        tasks,
+        pid_filter,
+        100_000,
+        false,
+        false,
+        None,
+        false,
+        Some(&scan_vma),
     )
 }
 
@@ -892,7 +916,17 @@ pub(crate) fn scan_linux_loader_views(
     tasks: &LinuxProcessResult,
     max_results: usize,
 ) -> Result<LinuxMemoryRegionResult> {
-    scan_linux_memory_regions_inner(image, tasks, None, max_results, true, true, None, false)
+    scan_linux_memory_regions_inner(
+        image,
+        tasks,
+        None,
+        max_results,
+        true,
+        true,
+        None,
+        false,
+        None,
+    )
 }
 
 /// Recover dynamic-loader link maps from ELF program headers at Linux VMA
@@ -905,7 +939,7 @@ pub fn scan_linux_library_list(
 ) -> Result<LinuxLibraryListResult> {
     let max_results = max_results.clamp(1, 100_000);
     let mut regions = scan_linux_memory_regions_inner(
-        image, tasks, pid_filter, 100_000, false, true, None, false,
+        image, tasks, pid_filter, 100_000, false, true, None, false, None,
     )?;
     let mut remaining = max_results;
     let mut truncated = false;
@@ -1024,6 +1058,7 @@ pub fn scan_linux_vma_regex(
         false,
         Some((&regex, context_limit, max_results)),
         false,
+        None,
     )?;
     let mut remaining = max_results;
     let mut truncated = false;
@@ -1092,6 +1127,7 @@ fn scan_linux_memory_regions_inner(
     inspect_library_maps: bool,
     regex_scan: Option<(&Regex, usize, usize)>,
     inspect_malfind: bool,
+    scan_vma: Option<&RefCell<&mut dyn FnMut(u32, u32, &str, u64, &[u8]) -> bool>>,
 ) -> Result<LinuxMemoryRegionResult> {
     let max_results = max_results.clamp(1, 100_000);
     let Some(release) = tasks.kernel_release.as_deref() else {
@@ -1163,6 +1199,7 @@ fn scan_linux_memory_regions_inner(
                     regex_scan.map(|(regex, context, _)| (regex, context)),
                     &mut remaining_regex_hits,
                     inspect_malfind,
+                    scan_vma,
                 );
                 total_regions = total_regions.saturating_add(scan.regions.len());
                 if total_regions >= max_results {
@@ -1499,6 +1536,7 @@ fn scan_process_regions(
     regex_scan: Option<(&Regex, usize)>,
     remaining_regex_hits: &mut Option<usize>,
     inspect_malfind: bool,
+    scan_vma: Option<&RefCell<&mut dyn FnMut(u32, u32, &str, u64, &[u8]) -> bool>>,
 ) -> LinuxProcessRegionScan {
     let empty = |status, expected_region_count, diagnostic| LinuxProcessRegionScan {
         pid: task.pid,
@@ -1556,19 +1594,20 @@ fn scan_process_regions(
         .and_then(|offset| read_i32(&mm_bytes, offset))
         .and_then(|value| usize::try_from(value).ok())
         .filter(|value| *value <= MAX_VMAS_PER_PROCESS);
-    let user_root = if inspect_elf_headers || inspect_library_maps || inspect_malfind {
-        layout
-            .mm_pgd
-            .and_then(|offset| read_pointer(&mm_bytes, offset, layout.pointer_width))
-            .and_then(|root| root.checked_sub(direct_map_base))
-    } else {
-        regex_scan.and_then(|_| {
+    let user_root =
+        if inspect_elf_headers || inspect_library_maps || inspect_malfind || scan_vma.is_some() {
             layout
                 .mm_pgd
                 .and_then(|offset| read_pointer(&mm_bytes, offset, layout.pointer_width))
                 .and_then(|root| root.checked_sub(direct_map_base))
-        })
-    };
+        } else {
+            regex_scan.and_then(|_| {
+                layout
+                    .mm_pgd
+                    .and_then(|offset| read_pointer(&mm_bytes, offset, layout.pointer_width))
+                    .and_then(|root| root.checked_sub(direct_map_base))
+            })
+        };
     let vdso = layout
         .mm_context_vdso
         .and_then(|offset| read_pointer(&mm_bytes, offset, layout.pointer_width));
@@ -1879,6 +1918,42 @@ fn scan_process_regions(
                         format!("VMA 0x{start:x}-0x{end:x} is unreadable or exceeds the 64 MiB regex scan bound")
                     });
                 }
+            }
+        }
+        if scan_vma.is_some() {
+            let Some(root) = user_root else {
+                diagnostic.get_or_insert_with(|| {
+                    format!("process page-table root is unavailable for VMA 0x{start:x}-0x{end:x}")
+                });
+                continue;
+            };
+            let size = usize::try_from(end - start).ok();
+            let bytes = size
+                .filter(|size| *size <= MAX_REGEX_VMA_BYTES)
+                .and_then(|size| {
+                    read_user_range(
+                        image,
+                        root,
+                        layout.pointer_width,
+                        start,
+                        end,
+                        size,
+                        task.kernel_virtual_address.zip(task.physical_address),
+                    )
+                });
+            let Some(bytes) = bytes else {
+                diagnostic.get_or_insert_with(|| {
+                    format!("VMA 0x{start:x}-0x{end:x} is unreadable or exceeds the 64 MiB YARA scan bound")
+                });
+                continue;
+            };
+            if !scan_vma.is_some_and(|callback| {
+                (callback.borrow_mut())(task.pid, task.tgid, &task.comm, start, &bytes)
+            }) {
+                diagnostic.get_or_insert_with(|| {
+                    "YARA scan stopped at its result or timeout bound".into()
+                });
+                break;
             }
         }
         regions.push(LinuxMemoryRegion {

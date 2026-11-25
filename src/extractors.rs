@@ -480,6 +480,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Requires an exact-release local DWARF or exact-banner ISF profile with a supported legacy mm_struct.mmap list or x86_64 maple-tree layout. Dentry-plus-mount paths are reconstructed when profile fields and kernel objects are available; otherwise paths may be dentry-only or unavailable. 32-bit maple trees and page residency are not covered.",
         },
         ExtractorDescriptor {
+            id: "linux_vma_yara_scan",
+            description: "Scan bounded, readable Linux process VMAs using compiled YARA-X rules.",
+            state: ExtractorState::Implemented,
+            limitations: "Requires a supported exact-release x86/x86_64 process and VMA layout. VMAs larger than 64 MiB or with unreadable pages are skipped and marked incomplete; matches do not cross VMAs and chunk-boundary matches depend on overlap. Image comparison with Volatility is pending.",
+        },
+        ExtractorDescriptor {
             id: "linux_dump_map",
             description: "Export one fully readable Linux process VMA to a new file.",
             state: ExtractorState::Implemented,

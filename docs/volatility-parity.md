@@ -193,7 +193,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.tty_check.tty_check` | Partial (deprecated alias of the malware plugin; MAE reports configured TTY callbacks and exact core/module symbol matches, with x86 layouts and image comparison pending) | `linux-check-tty` |
 | `linux.vmaregexscan.VmaRegExScan` | Partial (Rust regex syntax; 64 MiB per-VMA scan cap; no image comparison) | `linux-vma-regex-scan` |
 | `linux.vmcoreinfo.VMCoreInfo` | Partial (validated ELF-note scan; file offsets, no image comparison) | `linux-vmcoreinfo` |
-| `linux.vmayarascan` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `linux.vmayarascan` | Partial (YARA-X scans readable process VMAs through supported x86/x86_64 page tables; oversize/unreadable VMAs, broader layouts, and image comparison pending) | `linux-vma-yara-scan` |
 
 ## Mac plugins (23)
 

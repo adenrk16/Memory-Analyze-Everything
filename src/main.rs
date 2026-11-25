@@ -57,6 +57,7 @@ use mae::linux_recover_fs::scan_linux_recover_fs;
 use mae::linux_route_cache::scan_linux_route_cache;
 use mae::linux_tracepoints::scan_linux_tracepoints;
 use mae::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
+use mae::linux_vma_yara::scan_linux_vma_yara;
 use mae::linux_vmcoreinfo::scan_linux_vmcoreinfo;
 use mae::macos_bash::scan_macos_bash;
 use mae::macos_dmesg::scan_macos_dmesg;
@@ -683,6 +684,21 @@ enum Command {
         max_size: usize,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan Linux process VMAs with YARA-X rules.
+    LinuxVmaYaraScan {
+        image: PathBuf,
+        rule_file: PathBuf,
+        #[arg(long)]
+        pid: Option<u32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long, default_value_t = 1024 * 1024)]
+        overlap: usize,
+        #[arg(long, default_value_t = 30000)]
+        timeout_ms: u64,
         #[arg(long)]
         json: bool,
     },
@@ -3699,6 +3715,58 @@ fn main() -> Result<()> {
                     if let Some(diagnostic) = process.diagnostic {
                         println!("PID {}: {diagnostic}", process.pid);
                     }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxVmaYaraScan {
+            image,
+            rule_file,
+            pid,
+            max_results,
+            overlap,
+            timeout_ms,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            let source = std::fs::read_to_string(&rule_file)?;
+            let report = scan_linux_vma_yara(
+                &image,
+                &tasks,
+                pid,
+                &source,
+                max_results,
+                overlap,
+                timeout_ms,
+            )?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Rules: {}", report.rule_count);
+                println!("Matches: {}", report.hit_count);
+                for process in report.processes {
+                    for hit in process.hits {
+                        println!(
+                            "PID {} ({}) rule={} namespace={} pattern={} VA=0x{:x} length={}",
+                            process.pid,
+                            process.comm,
+                            hit.rule,
+                            hit.namespace,
+                            hit.pattern,
+                            hit.virtual_address,
+                            hit.match_length
+                        );
+                    }
+                    if let Some(diagnostic) = process.diagnostic {
+                        println!("PID {}: {diagnostic}", process.pid);
+                    }
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

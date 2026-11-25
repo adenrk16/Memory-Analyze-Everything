@@ -59,6 +59,7 @@ use crate::linux_recover_fs::scan_linux_recover_fs;
 use crate::linux_route_cache::scan_linux_route_cache;
 use crate::linux_tracepoints::scan_linux_tracepoints;
 use crate::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
+use crate::linux_vma_yara::scan_linux_vma_yara;
 use crate::linux_vmcoreinfo::scan_linux_vmcoreinfo;
 use crate::macos_bash::scan_macos_bash;
 use crate::macos_dmesg::scan_macos_dmesg;
@@ -707,6 +708,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_vmaregexscan",
             "Scan Linux process VMAs through recovered x86/x86_64 user page tables using Rust byte-regex syntax. Returns process IDs, virtual match addresses, bounded context, and per-process scan diagnostics. Look-around and backreferences are unsupported; VMAs larger than 64 MiB are marked incomplete.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pattern":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_size":{"type":"integer","minimum":1,"maximum":1048576,"default":128},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path","pattern"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_vmayarascan",
+            "Compile YARA rules with YARA-X and scan readable Linux process VMAs through exact-profile x86/x86_64 page tables. Returns PID, rule/pattern, virtual address, per-process scan coverage and diagnostics. VMAs larger than 64 MiB are skipped as incomplete; chunk-boundary matches require sufficient overlap, and timeout applies per chunk.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"rules":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000},"overlap":{"type":"integer","minimum":1,"maximum":16777216,"default":1048576},"timeout_ms":{"type":"integer","minimum":1,"maximum":600000,"default":30000}},"required":["path","rules"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_library_list",
@@ -2249,6 +2255,40 @@ fn call_tool(params: &Value) -> Result<Value> {
                 max_results,
             )?)?
         }
+        "mae_linux_vmayarascan" => {
+            let path = required_str(&args, "path")?;
+            let source = required_str(&args, "rules")?;
+            let pid = args
+                .get("pid")
+                .and_then(Value::as_u64)
+                .and_then(|pid| u32::try_from(pid).ok());
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 1_000_000) as usize;
+            let overlap = args
+                .get("overlap")
+                .and_then(Value::as_u64)
+                .unwrap_or(1_048_576)
+                .clamp(1, 16_777_216) as usize;
+            let timeout_ms = args
+                .get("timeout_ms")
+                .and_then(Value::as_u64)
+                .unwrap_or(30_000)
+                .clamp(1, 600_000);
+            let image = MemoryImage::open(path)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            serde_json::to_value(scan_linux_vma_yara(
+                &image,
+                &tasks,
+                pid,
+                source,
+                max_results,
+                overlap,
+                timeout_ms,
+            )?)?
+        }
         "mae_linux_library_list" => {
             let path = required_str(&args, "path")?;
             let pid = args
@@ -3519,11 +3559,12 @@ mod tests {
         assert!(names.contains(&"mae_windows_shimcache"));
         assert!(names.contains(&"mae_windows_shellbags"));
         assert!(names.contains(&"mae_windows_iehistory"));
-        assert_eq!(names.len(), 69);
+        assert_eq!(names.len(), 70);
         assert!(names.contains(&"mae_macos_network"));
         assert!(names.contains(&"mae_macos_version"));
         assert!(names.contains(&"mae_macos_machine_info"));
         assert!(names.contains(&"mae_linux_dmesg"));
+        assert!(names.contains(&"mae_linux_vmayarascan"));
         assert!(names.contains(&"mae_list_extractors"));
         assert!(names.contains(&"mae_windows_processes"));
         assert!(names.contains(&"mae_windows_command_lines"));

@@ -6,6 +6,8 @@
 
 `mae macos-machine-info <image>` reads XNU's profile-described `machine_info` record and reports kernel major/minor version, RAM bytes, and maximum, physical, and logical CPU counts. It requires an exact-banner macOS ISF and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; broader releases and image comparison remain pending.
 
+`mae linux-vma-yara-scan <image> <rules.yar>` compiles YARA rules with YARA-X and scans readable Linux process VMAs through profile-described x86/x86_64 page tables. It returns rule and pattern names, process IDs, virtual addresses, and per-process scan coverage. VMAs larger than 64 MiB or with unreadable pages are marked incomplete; chunk-boundary matches require sufficient overlap. The MCP equivalent is `mae_linux_vmayarascan`.
+
 This document keeps the project's exhaustive feature notes and corpus comparisons out of the main README. For a quick overview and install path, start with [README.md](../README.md) and [INSTALL.md](../INSTALL.md). The notes below include development and validation details; they are not a promise that every image layout is supported.
 
 MAE is a standalone memory analysis framework with Codex as its only supported AI agent. Its Rust engine reads memory-image files without modifying them; explicit artifact export writes selected results to a new destination. A Codex-local MCP server exposes focused tools, and a Codex skill guides evidence-first analysis.
