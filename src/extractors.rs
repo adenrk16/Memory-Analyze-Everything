@@ -66,6 +66,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Currently supports x86_64 exact profiles with linked neigh_table lists or the legacy four-pointer array and supported neighbor hash layouts. Traversal is bounded; only readable AF_INET/AF_INET6 neighbors with a readable device are returned. Image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
+            id: "windows_psxview",
+            description: "Compare physical Windows EPROCESS candidates with ActiveProcessLinks membership.",
+            state: ExtractorState::Implemented,
+            limitations: "Exposes two views: the raw physical EPROCESS candidate scan and the validated active process list. The candidate scan is not Volatility's pool-tag PsScan; PspCidTable, CSRSS, session, desktop, and thread-owner views are not included. Divergence can reflect smear or termination as well as hiding; image comparison is pending.",
+        },
+        ExtractorDescriptor {
             id: "processes",
             description: "Find Windows EPROCESS and Linux task_struct candidates, recover profile-described Linux user/group IDs and capability sets, and cross-check active-list membership when supported structures resolve.",
             state: ExtractorState::Implemented,

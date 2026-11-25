@@ -100,6 +100,7 @@ use mae::windows_peb_masquerade::scan_windows_peb_masquerade;
 use mae::windows_pedump::scan_windows_pe_dump;
 use mae::windows_privileges::scan_windows_privileges;
 use mae::windows_processes::{scan_windows_processes, scan_windows_processes_with_pdb};
+use mae::windows_psxview::scan_windows_psxview;
 use mae::windows_registry::scan_windows_registry;
 use mae::windows_registry_hives::scan_windows_registry_hives;
 use mae::windows_scheduled_tasks::scan_windows_scheduled_tasks;
@@ -768,6 +769,14 @@ enum Command {
         #[arg(long, value_name = "PDB")]
         pdb: Option<PathBuf>,
         #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Compare the physical Windows process candidate scan with ActiveProcessLinks.
+    WindowsPsxview {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -3999,6 +4008,39 @@ fn main() -> Result<()> {
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsPsxview {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_psxview(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Physical candidate scan: {}; active process list: {}",
+                    report.physical_candidate_scan_status, report.active_process_list_status
+                );
+                println!("PID      Candidate  Active  Assessment           Image name");
+                for row in &report.rows {
+                    println!(
+                        "{:<8} {:<10} {:<7} {:<21} {}",
+                        row.pid,
+                        row.physical_candidate_scan
+                            .map_or_else(|| "unknown".to_string(), |value| value.to_string()),
+                        row.active_process_list
+                            .map_or_else(|| "unknown".to_string(), |value| value.to_string()),
+                        row.assessment,
+                        row.image_name
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
             }
         }

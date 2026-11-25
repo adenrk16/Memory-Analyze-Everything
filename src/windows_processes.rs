@@ -94,6 +94,8 @@ pub struct WindowsProcess {
     pub directory_table_base: u64,
     pub peb_address: Option<u64>,
     pub kernel_virtual_address: Option<u64>,
+    /// Whether the EPROCESS came from a physical candidate scan rather than only a list walk.
+    pub physical_candidate_scan_member: Option<bool>,
     pub active_list_member: Option<bool>,
 }
 
@@ -865,6 +867,7 @@ fn validate_pdb_active_process_list(
         }
         process.kernel_virtual_address = Some(eprocess_address);
         process.active_list_member = Some(true);
+        process.physical_candidate_scan_member = Some(false);
         if active
             .iter()
             .any(|row: &WindowsProcess| row.pid == process.pid)
@@ -882,6 +885,7 @@ fn validate_pdb_active_process_list(
             candidate.physical_address == process.physical_address && candidate.pid == process.pid
         }) {
             candidate.kernel_virtual_address = Some(eprocess_address);
+            candidate.physical_candidate_scan_member = Some(true);
             candidate.active_list_member = Some(true);
         } else {
             candidates.push(process.clone());
@@ -1025,7 +1029,7 @@ fn parse_eprocess_active_list_candidate(
     // Reachability from PsActiveProcessHead establishes list membership. Keep
     // rows with an empty image name or a corrupt link so their other validated
     // fields remain available while the overall walk is marked incomplete.
-    parse_eprocess_candidate_with_policy(
+    let mut process = parse_eprocess_candidate_with_policy(
         bytes,
         base,
         physical_address,
@@ -1033,7 +1037,9 @@ fn parse_eprocess_active_list_candidate(
         layout,
         true,
         true,
-    )
+    )?;
+    process.physical_candidate_scan_member = Some(false);
+    Some(process)
 }
 
 fn parse_eprocess_candidate_with_policy(
@@ -1110,6 +1116,7 @@ fn parse_eprocess_candidate_with_policy(
         directory_table_base,
         peb_address: (peb_address != 0).then_some(peb_address),
         kernel_virtual_address: None,
+        physical_candidate_scan_member: Some(!allow_invalid_links),
         active_list_member: None,
     })
 }
@@ -1571,6 +1578,7 @@ fn validate_windows_xp_active_process_list(
             );
         }
         process.active_list_member = Some(true);
+        process.physical_candidate_scan_member = Some(false);
         active_links.insert(current);
         if let Some(existing) = processes.iter_mut().find(|candidate| {
             candidate.pid == process.pid
@@ -1578,6 +1586,7 @@ fn validate_windows_xp_active_process_list(
                 && candidate.active_links == process.active_links
         }) {
             existing.kernel_virtual_address = process.kernel_virtual_address;
+            existing.physical_candidate_scan_member = Some(true);
             existing.active_list_member = Some(true);
         } else {
             if processes.len() == result_limit {

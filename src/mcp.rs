@@ -101,6 +101,7 @@ use crate::windows_peb_masquerade::scan_windows_peb_masquerade;
 use crate::windows_pedump::scan_windows_pe_dump;
 use crate::windows_privileges::scan_windows_privileges;
 use crate::windows_processes::{scan_windows_processes, scan_windows_processes_with_pdb};
+use crate::windows_psxview::scan_windows_psxview;
 use crate::windows_registry::scan_windows_registry;
 use crate::windows_registry_hives::scan_windows_registry_hives;
 use crate::windows_scheduled_tasks::scan_windows_scheduled_tasks;
@@ -269,6 +270,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_processes",
             "Scan supported Windows 7/XP layouts, or automatically retrieve and verify the kernel PDB for an unsupported Windows image. PDB-derived AMD64 offsets support EPROCESS candidate scanning and a reciprocal active-list walk when PsActiveProcessHead, the kernel base, and System page tables validate; a crash-dump KDBG is used when present, while raw images can resolve the base from the matching in-memory PE CodeView identity. Remaining candidates are marked nonmembers only after complete closure. An optional PID returns only that candidate after the full scan; candidate_count preserves the unfiltered total.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pdb_path":{"type":"string","description":"Optional local PDB; it is used only after CodeView identity verification"},"pid":{"type":"integer","minimum":0,"description":"Optional PID filter applied after scanning all candidates"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_psxview",
+            "Compare each validated Windows EPROCESS physical candidate with its membership in the reciprocal ActiveProcessLinks list. Returns both view bits and flags candidate-only/active-only rows. Only these two views are implemented; the physical scan is not Volatility's pool-tag PsScan, and PspCidTable/CSRSS/session/desktop/thread views remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_command_lines",
@@ -1099,6 +1105,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 output["process_filter"] = json!(pid);
             }
             output
+        }
+        "mae_windows_psxview" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_psxview(&image, max_results)?)?
         }
         "mae_windows_command_lines" => {
             let path = required_str(&args, "path")?;

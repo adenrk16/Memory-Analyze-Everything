@@ -108,7 +108,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.lsadump` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.malware.direct_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.malware.indirect_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
-| `windows.malware.psxview` | Partial (Volatility dependency unavailable in inventory host) | `processes` (candidate and active-list evidence; no cross-view table) |
+| `windows.malware.psxview` | Partial (physical EPROCESS candidate scan versus validated active list; not pool-tag PsScan and no PspCidTable/CSRSS/session/desktop/thread views; image comparison pending) | `windows-psxview` |
 | `windows.malware.skeleton_key_check` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.malware.suspicious_threads` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.malware.unhooked_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
@@ -117,7 +117,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.netstat.NetStat` | Partial (XP SP3 x86 TCP/address-table cross-checks; other supported layouts currently use pool scanning; active tcpip.sys port-table traversal and Volatility 3 image comparison pending) | `windows-netstat; windows-network` |
 | `windows.orphan_kernel_threads` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.pe_symbols` | Missing (Volatility dependency unavailable in inventory host) | `—` |
-| `windows.psxview` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.psxview.PsXView` | Partial (two views: physical EPROCESS candidate scan and active process list; remaining Volatility views and image comparison pending) | `windows-psxview` |
 | `windows.registry.cachedump` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.registry.hashdump` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.registry.lsadump` | Missing (Volatility dependency unavailable in inventory host) | `—` |
@@ -288,7 +288,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `malware/malfind.LdrModules` | Missing | `—` |
 | `malware/malfind.Malfind` | Partial | `windows-malfind` |
 | `malware/malfind.YaraScan` | Missing | `—` |
-| `malware/psxview.PsXview` | Partial | `processes (not cross-view comparison)` |
+| `malware/psxview.PsXview` | Partial (physical EPROCESS candidate scan versus active process list only; missing the additional Volatility views and image comparison) | `windows-psxview` |
 | `malware/servicediff.ServiceDiff` | Missing | `—` |
 | `malware/svcscan.SvcScan` | Partial | `windows-services` |
 | `malware/threads.Threads` | Partial (Windows 7 SP1 x64 and XP SP3 x86 pool-tag scans plus PDB-derived AMD64 ETHREAD lists; broader builds and image comparison are pending) | `windows-threads` |

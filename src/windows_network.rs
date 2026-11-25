@@ -1766,6 +1766,7 @@ mod tests {
                 directory_table_base: 0x1000,
                 peb_address: None,
                 kernel_virtual_address: None,
+                physical_candidate_scan_member: None,
                 active_list_member: None,
             }],
             result_limit: 1,
@@ -1847,6 +1848,7 @@ mod tests {
                     directory_table_base: 0x1000,
                     peb_address: None,
                     kernel_virtual_address: None,
+                    physical_candidate_scan_member: None,
                     active_list_member: None,
                 },
                 WindowsProcess {
@@ -1859,6 +1861,7 @@ mod tests {
                     directory_table_base: 0x1000,
                     peb_address: None,
                     kernel_virtual_address: None,
+                    physical_candidate_scan_member: None,
                     active_list_member: None,
                 },
             ],
