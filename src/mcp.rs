@@ -262,8 +262,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_timeliner",
-            "Build a time-ordered Windows timeline from carved resident NTFS STANDARD_INFORMATION and FILE_NAME timestamps. Returns raw FILETIME, Unix microseconds, UTC display, event type, MFT record and attribute offsets. This initial source covers MFT metadata only; process, registry, network, Linux, and macOS timeline sources are not included, and carved entries may be stale or smeared.",
-            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"max_events":{"type":"integer","minimum":1,"maximum":100000,"default":20000}},"required":["path"],"additionalProperties":false}),
+            "Build a time-ordered Windows timeline from MFT, Shimcache, UserAssist, Scheduled Tasks, Amcache, thread, unloaded-module, network, and session timestamps. Returns raw FILETIME, Unix microseconds, UTC display, event type, source, and evidence offsets. Linux and macOS sources are not included; incomplete sources are reported, and artifacts may be stale or smeared.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"max_events":{"type":"integer","minimum":1,"maximum":100000,"default":100000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_vmscan",
@@ -1161,7 +1161,7 @@ fn call_tool(params: &Value) -> Result<Value> {
             let max_events = args
                 .get("max_events")
                 .and_then(Value::as_u64)
-                .unwrap_or(20_000)
+                .unwrap_or(100_000)
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_timeline(&image, max_events)?)?

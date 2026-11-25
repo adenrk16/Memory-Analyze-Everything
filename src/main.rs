@@ -1374,10 +1374,10 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Build a time-ordered timeline from recovered Windows MFT timestamps.
+    /// Build a time-ordered timeline from supported Windows timestamp sources.
     Timeliner {
         image: PathBuf,
-        #[arg(long, default_value_t = 20_000)]
+        #[arg(long, default_value_t = 100_000)]
         max_events: usize,
         #[arg(long)]
         json: bool,

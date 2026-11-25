@@ -18,7 +18,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `isfinfo.IsfInfo` | Partial (ISF metadata and top-level symbol/type counts; image compatibility and nested layout validation pending) | `isf-info` |
 | `layerwriter.LayerWriter` | Missing | — |
 | `regexscan.RegExScan` | Partial (Rust regex syntax; no look-around/backreferences; no image comparison) | `regex-scan` |
-| `timeliner.Timeliner` | Partial (ordered Windows MFT STANDARD_INFORMATION and FILE_NAME timestamps only; process, registry, network, Linux/macOS sources and image comparison pending) | `timeliner` |
+| `timeliner.Timeliner` | Partial (chronologically combines Windows MFT, Shimcache, UserAssist, Scheduled Tasks, Amcache, thread, unloaded-module, network, and session timestamps; Linux/macOS sources and image comparison pending) | `timeliner` |
 | `vmscan.Vmscan` | Partial (validates page-start VMCS candidates for the five bundled Intel revisions with abort, link-pointer, CR4, and CR3 checks; image comparison pending) | `vmscan` |
 | `yarascan` | Partial (YARA-X scan over mapped image chunks; process VMA layers and image comparison pending) | `yara-scan` |
 
@@ -336,7 +336,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `tcaudit.TrueCryptMaster` | Missing | `—` |
 | `tcaudit.TrueCryptPassphrase` | Missing | `—` |
 | `tcaudit.TrueCryptSummary` | Missing | `—` |
-| `timeliner.TimeLiner` | Partial (ordered Windows MFT STANDARD_INFORMATION and FILE_NAME timestamps only; remaining Volatility timeline sources and image comparison pending) | `timeliner` |
+| `timeliner.TimeLiner` | Partial (chronologically combines Windows MFT, Shimcache, UserAssist, Scheduled Tasks, Amcache, thread, unloaded-module, network, and session timestamps; remaining Volatility timeline sources and image comparison pending) | `timeliner` |
 | `vadinfo.VADDump` | Partial (single selected VAD export with zero-filled missing pages and hash; output comparison pending) | `windows-vad-dump` |
 | `vadinfo.VADInfo` | Partial (Windows 7/XP fixed layouts and supported PDB-derived AMD64 VAD structures; broader legacy layouts and image comparison pending) | `windows-memory-regions` |
 | `vadinfo.VADTree` | Partial (process VAD ranges are enumerated, but the tree visualization and Volatility-specific node details are not reproduced) | `windows-memory-regions` |

@@ -699,7 +699,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "timeliner",
             description: "Order recovered Windows MFT timestamps into a forensic timeline.",
             state: ExtractorState::Implemented,
-            limitations: "Currently emits resident NTFS STANDARD_INFORMATION and FILE_NAME timestamps from carved MFT records only. Process, registry, network, Linux, and macOS sources are not yet included. MFT candidates may be stale, duplicated, or smeared; image comparison with Volatility Timeliner is pending.",
+            limitations: "Aggregates Windows resident NTFS MFT, Shimcache, UserAssist, Scheduled Tasks, Amcache, thread, unloaded-module, network, and session timestamps. Linux/macOS sources and process creation without session user attribution are not included. MFT and pool candidates may be stale, duplicated, or smeared; incomplete source plugins keep the timeline incomplete, and image comparison with Volatility Timeliner is pending.",
         },
         ExtractorDescriptor {
             id: "windows_threads",
