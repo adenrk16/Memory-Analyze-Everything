@@ -122,7 +122,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.registry.hashdump` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.registry.lsadump` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.skeleton_key_check` | Missing (Volatility dependency unavailable in inventory host) | `—` |
-| `windows.suspended_threads` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.suspended_threads` | Partial (matching AMD64 PDB `_ETHREAD.Tcb.SuspendCount`/`_KTHREAD.State` filtering; module and symbol attribution, false-positive filtering, other layouts, and image comparison pending) | `windows-suspended-threads` |
 | `windows.suspicious_threads` | Missing (Volatility dependency unavailable in inventory host) | `—` |
 | `windows.thrdscan` | Partial (Windows 7 SP1 x64 and XP SP3 x86 pool-tag scans plus PDB-derived AMD64 ETHREAD lists; broader builds and image comparison are pending) | `windows-threads` |
 | `windows.threads` | Partial (PDB-derived AMD64 process thread-list traversal plus Windows 7 SP1 x64 and XP SP3 x86 pool scans; broader builds and image comparison are pending) | `windows-threads` |

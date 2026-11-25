@@ -528,6 +528,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Windows 7 SP1 x64 and XP SP3 x86 fixed layouts plus PDB-derived active-thread lists on supported AMD64 builds (validated on Windows 10 builds 17134, 19041, and Windows 11 build 26100). PDB results preserve StartAddress and Win32StartAddress separately and retain forward-reachable entries with malformed reciprocal links or CIDs that disagree with the containing process list; these anomalies mark the list incomplete and expose the list PID and raw CID agreement flag. Pool candidates can be stale or freed and are not always validated against owning process thread lists; thread start and exit times can be zero or unavailable. XP flat VMware page-frame reads without snapshot metadata are disclosed as a hypothesis.",
         },
         ExtractorDescriptor {
+            id: "windows_suspended_threads",
+            description: "Identify non-terminated Windows threads with a nonzero suspend count.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses nested ETHREAD/KTHREAD offsets from a matching AMD64 PDB; fixed layouts and module/symbol attribution are not included. Suspended threads are triage leads, not proof of malicious activity. Image comparison with Volatility is pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_mutants",
             description: "Scan protected Windows kernel pools for named KMUTANT objects.",
             state: ExtractorState::Implemented,

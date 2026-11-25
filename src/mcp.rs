@@ -113,6 +113,7 @@ use crate::windows_shimcache::scan_windows_shimcache;
 use crate::windows_shutdown_time::scan_windows_shutdown_time;
 use crate::windows_sids::scan_windows_sids;
 use crate::windows_ssdt::scan_windows_ssdt;
+use crate::windows_suspended_threads::scan_windows_suspended_threads;
 use crate::windows_svc_diff::scan_windows_svc_diff;
 use crate::windows_symlinkscan::scan_windows_symlinks;
 use crate::windows_threads::scan_windows_threads;
@@ -375,6 +376,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_windows_threads",
             "Recover Windows threads from matching AMD64 PDB-derived active EPROCESS thread lists on validated Windows 10 builds 17134 and 19041 and Windows 11 build 26100, or scan protected Thre-tag pool allocations on Windows 7 SP1 x64 and XP SP3 x86. Returns PID/TID, separate StartAddress and Win32StartAddress values when available, times, source offsets, process-list PID, CID/list agreement, reciprocal-link status or pool metadata, and limitations. PDB results preserve forward-reachable entries after malformed backlinks or CIDs and mark the process list incomplete; pool candidates may be stale or freed.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_suspended_threads",
+            "Find Windows threads with a nonzero SuspendCount whose KTHREAD State is not Terminated, using nested _ETHREAD/_KTHREAD offsets from a matching AMD64 PDB. Returns process/thread IDs and start addresses. Module and symbol attribution is not included; a suspended thread is a triage lead, not proof of malware.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -1334,6 +1340,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_threads(&image, max_results)?)?
+        }
+        "mae_windows_suspended_threads" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(5000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_suspended_threads(&image, max_results)?)?
         }
         "mae_windows_mutants" => {
             let path = required_str(&args, "path")?;

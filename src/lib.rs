@@ -108,6 +108,7 @@ pub mod windows_shimcache_mem;
 pub mod windows_shutdown_time;
 pub mod windows_sids;
 pub mod windows_ssdt;
+pub mod windows_suspended_threads;
 pub mod windows_svc_diff;
 pub mod windows_symbols;
 pub mod windows_symlinkscan;

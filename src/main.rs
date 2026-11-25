@@ -112,6 +112,7 @@ use mae::windows_shimcache::scan_windows_shimcache;
 use mae::windows_shutdown_time::scan_windows_shutdown_time;
 use mae::windows_sids::scan_windows_sids;
 use mae::windows_ssdt::scan_windows_ssdt;
+use mae::windows_suspended_threads::scan_windows_suspended_threads;
 use mae::windows_svc_diff::scan_windows_svc_diff;
 use mae::windows_symbols::inspect_windows_symbols;
 use mae::windows_symlinkscan::scan_windows_symlinks;
@@ -988,6 +989,14 @@ enum Command {
     },
     /// Recover threads from PDB-derived process lists or supported kernel pools.
     WindowsThreads {
+        image: PathBuf,
+        #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List suspended non-terminated threads using matching AMD64 PDB layouts.
+    WindowsSuspendedThreads {
         image: PathBuf,
         #[arg(long, default_value_t = 5000)]
         max_results: usize,
@@ -5239,6 +5248,36 @@ fn main() -> Result<()> {
                 );
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsSuspendedThreads {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_suspended_threads(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                for thread in &report.threads {
+                    println!(
+                        "PID {} {} TID {} suspend={} state={} start={:#x} win32_start={}",
+                        thread.process_id,
+                        thread.process_name,
+                        thread.thread_id,
+                        thread.suspend_count,
+                        thread.thread_state,
+                        thread.start_address,
+                        thread
+                            .win32_start_address
+                            .map_or_else(|| "unknown".into(), |address| format!("{address:#x}"))
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
             }
         }

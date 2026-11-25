@@ -245,6 +245,8 @@ pub struct WindowsPdbThreadLayout {
     pub win32_start_address: Option<u64>,
     pub create_time: Option<u64>,
     pub exit_time: Option<u64>,
+    pub suspend_count: Option<u64>,
+    pub thread_state: Option<u64>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -1916,6 +1918,18 @@ fn parse_thread_layout<'a, S: std::io::Read + std::io::Seek + std::fmt::Debug + 
     let win32_start_address = offsets.get("Win32StartAddress").copied();
     let create_time = offsets.get("CreateTime").copied();
     let exit_time = offsets.get("ExitTime").copied();
+    let (suspend_count, thread_state) = find_member_type(&finder, fields, "Tcb")
+        .and_then(|(tcb_offset, tcb_type)| {
+            let TypeData::Class(tcb) = finder.find(tcb_type).ok()?.parse().ok()? else {
+                return None;
+            };
+            let fields = collect_member_offsets(&finder, tcb.fields?).ok()?;
+            Some((
+                fields.get("SuspendCount").map(|offset| tcb_offset + offset),
+                fields.get("State").map(|offset| tcb_offset + offset),
+            ))
+        })
+        .unwrap_or((None, None));
     let cid_process = cid_offsets
         .as_ref()
         .and_then(|fields| fields.get("UniqueProcess").copied());
@@ -1946,6 +1960,8 @@ fn parse_thread_layout<'a, S: std::io::Read + std::io::Seek + std::fmt::Debug + 
         win32_start_address,
         create_time,
         exit_time,
+        suspend_count,
+        thread_state,
     }))
 }
 
@@ -2068,6 +2084,34 @@ fn find_member_offset(
                 && member.name.to_string() == member_name
             {
                 return Some(member.offset);
+            }
+        }
+        let Some(next) = list.continuation else {
+            break;
+        };
+        field_index = next;
+    }
+    None
+}
+
+fn find_member_type(
+    finder: &pdb::TypeFinder<'_>,
+    mut field_index: TypeIndex,
+    member_name: &str,
+) -> Option<(u64, TypeIndex)> {
+    let mut visited = std::collections::HashSet::new();
+    for _ in 0..128 {
+        if !visited.insert(field_index) {
+            return None;
+        }
+        let TypeData::FieldList(list) = finder.find(field_index).ok()?.parse().ok()? else {
+            return None;
+        };
+        for field in list.fields {
+            if let TypeData::Member(member) = field
+                && member.name.to_string() == member_name
+            {
+                return Some((member.offset, member.field_type));
             }
         }
         let Some(next) = list.continuation else {
