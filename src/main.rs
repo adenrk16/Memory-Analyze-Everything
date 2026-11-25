@@ -847,7 +847,7 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Count AMD64 Windows mapped and nonpresent pages from the system page tables.
+    /// Count Windows mapped and nonpresent pages from the system page tables.
     WindowsStatistics {
         image: PathBuf,
         #[arg(long)]
