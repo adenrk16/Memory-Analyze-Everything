@@ -94,7 +94,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.vadregexscan.VadRegExScan` | Partial (byte-regex scanning of fully readable supported VADs; per-region and 1 GiB image bounds, no cross-VAD matches or image comparison) | `windows-vad-regex-scan` |
 | `windows.vadwalk.VadWalk` | Partial | `windows-memory-regions` |
 | `windows.virtmap.VirtMap` | Partial (AMD64 matching-PDB `_MI_VISIBLE_STATE.SystemVaRegions`, embedded `SystemVaType`, or standalone `MiSystemVaType` with `_MI_SYSTEM_VA_TYPE` labels; x86 layouts and image comparison pending) | `windows-virtmap` |
-| `windows.windows.Windows` | Missing | `—` |
+| `windows.windows.Windows` | Partial (Windows 7 SP1 x64 station/desktop traversal and bounded `spwndNext`/`spwndChild` tree walk; validates desktop links, titles, procedures, and recovered EPROCESS owners; other sessions and image comparison pending) | `windows-windows` |
 | `windows.windowstations.WindowStations` | Partial (Windows 7 SP1 x64 `Wind` pool candidates placed using identity-matched win32k `tagWINDOWSTATION`; PID 4 reverse mapping and object-header names/session IDs; other sessions and image comparison pending) | `windows-windowstations` |
 | `windows.cachedump` | Partial (current NL$ cache records decrypted with NL$KM using XP RC4/HMAC-MD5 or Vista+ AES; cache coverage and image comparison pending) | `windows-cachedump` |
 | `windows.cmdscan` | Partial (Windows 7/XP resident console command-history structures; broader builds, history-size registry search, and image comparison pending) | `windows-cmdscan` |

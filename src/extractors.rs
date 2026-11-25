@@ -1194,6 +1194,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Windows 7 SP1 x64 only, with an identity-matched win32k PDB. Places tagDESKTOP objects from Desk pool allocations, then validates object-header names and parent window-station pointers. Only PID 4 mappings are considered, only the first PtiList owner is attributed, and pool candidates may be stale or freed; other sessions and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "windows_windows",
+            description: "Enumerate GUI windows by desktop and attribute each window to a recovered process.",
+            state: ExtractorState::Implemented,
+            limitations: "Windows 7 SP1 x64 only, with identity-matched win32k GUI layouts. Walks the top-level window tree through next/child pointers, validates each window's desktop link, reads bounded titles and window procedures, and maps THREADINFO to recovered EPROCESS records. Other sessions and image comparison remain pending; damaged links can truncate the tree.",
+        },
+        ExtractorDescriptor {
             id: "windows_callbacks",
             description: "Enumerate Windows kernel notification and bugcheck callback registrations.",
             state: ExtractorState::Implemented,
