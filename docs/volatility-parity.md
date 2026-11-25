@@ -450,7 +450,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/dead_sockets.mac_dead_sockets` | Missing | `—` |
 | `mac/dead_vnodes.mac_dead_vnodes` | Missing | `—` |
 | `mac/devfs.mac_devfs` | Missing | `—` |
-| `mac/dlyd_maps.mac_dyld_maps` | Missing | `—` |
+| `mac/dlyd_maps.mac_dyld_maps` | Partial (Mavericks 10.9.3 x64 dyld image-info arrays with PID, process name, load address, and image path; other releases, malformed/missing metadata cases, and broader output comparison pending) | `macos-dyld-maps` |
 | `mac/dmesg.mac_dmesg` | Implemented, parity pending | `macos-dmesg` |
 | `mac/dump_files.mac_dump_file` | Missing | `—` |
 | `mac/dump_map.mac_dump_maps` | Missing | `—` |
