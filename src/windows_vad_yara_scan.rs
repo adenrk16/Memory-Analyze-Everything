@@ -10,6 +10,8 @@ use crate::windows_memory_regions::{
 use crate::windows_processes::{
     WindowsProcessResult, is_windows_xp_x86_layout, scan_windows_processes,
 };
+use crate::windows_sessions::extract_windows_sessions;
+use crate::windows_threads::extract_windows_threads;
 use crate::windows_x86_paging::detect_xp_paging_mode;
 
 const MAX_RULE_SOURCE_BYTES: usize = 16 * 1024 * 1024;
@@ -35,6 +37,9 @@ pub struct WindowsVadYaraProcess {
     pub pid: u64,
     pub parent_pid: u64,
     pub process_image_name: String,
+    pub create_time: Option<String>,
+    pub session_id: Option<u32>,
+    pub active_threads: Option<usize>,
     pub status: &'static str,
     pub vad_count: usize,
     pub scanned_vad_count: usize,
@@ -155,6 +160,8 @@ pub fn extract_windows_vad_yara(
     }
 
     let vad_result = extract_windows_memory_regions(image, process_result, pid_filter, 100_000)?;
+    let session_result = extract_windows_sessions(image, process_result, pid_filter, 100_000)?;
+    let thread_result = extract_windows_threads(image, process_result, 100_000)?;
     let mut remaining_bytes = MAX_TOTAL_BYTES;
     let mut hit_count = 0usize;
     let mut truncated = vad_result.truncated;
@@ -309,6 +316,28 @@ pub fn extract_windows_vad_yara(
             .collect::<Vec<_>>();
         let vad_complete =
             !vad_scans.is_empty() && vad_scans.iter().all(|scan| scan.status == "complete");
+        let session_row = session_result
+            .rows
+            .iter()
+            .find(|row| row.pid == process.pid);
+        let create_time = session_row.and_then(|row| row.process_start_time.clone());
+        let session_id = session_row.and_then(|row| row.session_id);
+        let thread_row = thread_result
+            .process_lists
+            .iter()
+            .find(|row| row.process_id == process.pid);
+        let active_threads = thread_row.map(|row| row.thread_count);
+        if create_time.is_none() {
+            process_diagnostics
+                .push("process creation time is unavailable from the selected layout/PDB".into());
+        }
+        if session_id.is_none() {
+            process_diagnostics
+                .push("session ID is unavailable from the selected layout/PDB".into());
+        }
+        if active_threads.is_none_or(|_| thread_row.is_some_and(|row| row.status != "complete")) {
+            process_diagnostics.push("active thread count is incomplete or unavailable".into());
+        }
         let status = if !vad_complete || !process_diagnostics.is_empty() {
             "incomplete"
         } else {
@@ -323,6 +352,9 @@ pub fn extract_windows_vad_yara(
             pid: process.pid,
             parent_pid: process.parent_pid,
             process_image_name: process.image_name.clone(),
+            create_time,
+            session_id,
+            active_threads,
             status,
             vad_count: process_regions.len(),
             scanned_vad_count,
@@ -355,7 +387,7 @@ pub fn extract_windows_vad_yara(
             "Supports Windows 7 SP1 x64, XP SP2/SP3 x86, and AMD64 layouts derived from an identity-matched kernel PDB.".into(),
             "VADs larger than 64 MiB and data after the 1 GiB image-wide limit are reported incomplete; readable page runs are still scanned when a VAD contains unreadable pages.".into(),
             "Matches do not cross VAD boundaries; matches crossing chunks require a span within the configured overlap.".into(),
-            "Process output currently includes PID, parent PID, and image name; create time, session ID, and active thread count from Volatility are not yet included.".into(),
+            "CreateTime is recovered through the matching PDB when available; SessionId depends on supported session layouts, and active thread counts depend on a complete PDB-derived process thread list.".into(),
             "YARA-X compatibility and image comparison with Volatility remain pending.".into(),
         ],
     })

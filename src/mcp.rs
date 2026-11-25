@@ -609,7 +609,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_vadyarascan",
-            "Compile YARA rules with YARA-X and scan readable Windows process VADs through supported x86/x64 page tables. Returns PID, parent PID, process name, rule/pattern, virtual address, per-process scan coverage, and diagnostics. VADs larger than 64 MiB are skipped; readable runs in partially unreadable VADs are scanned, and total work is capped at 1 GiB per image.",
+            "Compile YARA rules with YARA-X and scan readable Windows process VADs through supported x86/x64 page tables. Returns PID, parent PID, process name, creation time, session ID, active thread count, rule/pattern, virtual address, per-process scan coverage, and diagnostics. VADs larger than 64 MiB are skipped; readable runs in partially unreadable VADs are scanned, and total work is capped at 1 GiB per image.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"rules":{"type":"string","description":"YARA rule source"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000},"overlap":{"type":"integer","minimum":1,"maximum":16777216,"default":1048576},"timeout_ms":{"type":"integer","minimum":1,"maximum":600000,"default":30000}},"required":["path","rules"],"additionalProperties":false}),
         ),
         tool(

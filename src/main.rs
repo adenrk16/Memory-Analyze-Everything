@@ -6301,9 +6301,16 @@ fn main() -> Result<()> {
                 for process in report.processes {
                     for hit in process.hits {
                         println!(
-                            "PID {} ({}) rule={} namespace={} pattern={} VA=0x{:x} length={}",
+                            "PID {} ({}) created={} session={} threads={} rule={} namespace={} pattern={} VA=0x{:x} length={}",
                             process.pid,
                             process.process_image_name,
+                            process.create_time.as_deref().unwrap_or("N/A"),
+                            process
+                                .session_id
+                                .map_or_else(|| "N/A".to_string(), |id| id.to_string()),
+                            process
+                                .active_threads
+                                .map_or_else(|| "N/A".to_string(), |count| count.to_string()),
                             hit.rule,
                             hit.namespace,
                             hit.pattern,
