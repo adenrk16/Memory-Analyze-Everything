@@ -1,9 +1,10 @@
 use anyhow::{Context, Result};
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use crate::image::MemoryImage;
+use crate::windows_handles::extract_windows_handles;
 use crate::windows_kernel_modules::discover_pdb_kernel_base;
 use crate::windows_processes::{WindowsProcess, WindowsProcessResult, scan_windows_processes};
 use crate::windows_symbols::read_windows_pdb_symbol_rva;
@@ -21,6 +22,7 @@ pub struct WindowsPsxviewRow {
     pub physical_candidate_scan: Option<bool>,
     pub active_process_list: Option<bool>,
     pub psp_cid_table: Option<bool>,
+    pub csrss_process_handle: Option<bool>,
     pub assessment: &'static str,
 }
 
@@ -34,6 +36,7 @@ pub struct WindowsPsxviewResult {
     pub active_process_list_status: &'static str,
     pub active_process_list_count: Option<usize>,
     pub psp_cid_table_status: &'static str,
+    pub csrss_process_handle_status: &'static str,
     pub result_limit: usize,
     pub truncated: bool,
     pub diagnostics: Vec<String>,
@@ -47,24 +50,27 @@ pub fn scan_windows_psxview(
 ) -> Result<WindowsPsxviewResult> {
     let processes = scan_windows_processes(image, MAX_RESULTS)?;
     let cid_view = scan_psp_cid_table(image, &processes)?;
-    extract_windows_psxview_with_cid(&processes, max_results, cid_view)
+    let csrss_view = scan_csrss_process_handles(image, &processes)?;
+    extract_windows_psxview_with_views(&processes, max_results, cid_view, csrss_view)
 }
 
 pub fn extract_windows_psxview(
     processes: &WindowsProcessResult,
     max_results: usize,
 ) -> Result<WindowsPsxviewResult> {
-    extract_windows_psxview_with_cid(
+    extract_windows_psxview_with_views(
         processes,
         max_results,
         PspCidView::unavailable("not_scanned", "image access was not supplied"),
+        CsrssView::unavailable("not_scanned", "image access was not supplied"),
     )
 }
 
-fn extract_windows_psxview_with_cid(
+fn extract_windows_psxview_with_views(
     processes: &WindowsProcessResult,
     max_results: usize,
     cid_view: PspCidView,
+    csrss_view: CsrssView,
 ) -> Result<WindowsPsxviewResult> {
     let max_results = max_results.clamp(1, MAX_RESULTS);
     let mut rows = processes
@@ -74,6 +80,7 @@ fn extract_windows_psxview_with_cid(
             process_row(
                 process,
                 cid_view.membership.get(&process.file_offset).copied(),
+                csrss_view.membership.get(&process.file_offset).copied(),
             )
         })
         .collect::<Vec<_>>();
@@ -88,9 +95,13 @@ fn extract_windows_psxview_with_cid(
     if let Some(diagnostic) = cid_view.diagnostic.as_ref() {
         diagnostics.push(diagnostic.clone());
     }
+    if let Some(diagnostic) = csrss_view.diagnostic.as_ref() {
+        diagnostics.push(diagnostic.clone());
+    }
     let status = if processes.status != "found"
         || processes.active_list_status != "complete"
         || cid_view.status != "complete"
+        || csrss_view.status != "complete"
         || truncated
     {
         "incomplete"
@@ -114,6 +125,7 @@ fn extract_windows_psxview_with_cid(
         active_process_list_status: processes.active_list_status,
         active_process_list_count: processes.active_list_count,
         psp_cid_table_status: cid_view.status,
+        csrss_process_handle_status: csrss_view.status,
         result_limit: max_results,
         truncated,
         diagnostics,
@@ -121,10 +133,11 @@ fn extract_windows_psxview_with_cid(
             "validated physical EPROCESS candidate scan results were compared with active process-list membership".into(),
             "active-list membership is true/false only after a complete list walk; otherwise it remains unknown".into(),
             "PspCidTable membership was compared with candidate EPROCESS virtual addresses when the matching PDB and table layout were available".into(),
+            "process objects referenced by recovered CSRSS handle tables were compared with candidate EPROCESS virtual addresses".into(),
         ],
         limitations: vec![
             "The physical view is MAE's validated EPROCESS candidate scan, not Volatility's pool-tag PsScan implementation.",
-            "PspCidTable checks candidate EPROCESS objects only; it does not independently recover process objects found only in the table. CSRSS, session, desktop, and thread-owner views are not included.",
+            "PspCidTable and CSRSS checks identify membership among candidate EPROCESS objects only; neither view independently recovers process objects. Session, desktop, and thread-owner views are not included.",
             "PspCidTable validation currently requires an identity-matched AMD64 kernel PDB with public PspCidTable and HANDLE_TABLE fields.",
             "An active-list-only or candidate-only process can result from capture smear, termination, corruption, or a hidden process and requires corroboration.",
             "Image-backed parity with Volatility 3 PsXView is pending.",
@@ -132,7 +145,11 @@ fn extract_windows_psxview_with_cid(
     })
 }
 
-fn process_row(process: &WindowsProcess, psp_cid_table: Option<bool>) -> WindowsPsxviewRow {
+fn process_row(
+    process: &WindowsProcess,
+    psp_cid_table: Option<bool>,
+    csrss_process_handle: Option<bool>,
+) -> WindowsPsxviewRow {
     let physical_candidate_scan = process.physical_candidate_scan_member;
     let active_process_list = process.active_list_member;
     let assessment = match (physical_candidate_scan, active_process_list, psp_cid_table) {
@@ -159,6 +176,7 @@ fn process_row(process: &WindowsProcess, psp_cid_table: Option<bool>) -> Windows
         physical_candidate_scan,
         active_process_list,
         psp_cid_table,
+        csrss_process_handle,
         assessment,
     }
 }
@@ -169,6 +187,22 @@ struct PspCidView {
     diagnostic: Option<String>,
 }
 
+struct CsrssView {
+    status: &'static str,
+    membership: HashMap<u64, bool>,
+    diagnostic: Option<String>,
+}
+
+impl CsrssView {
+    fn unavailable(status: &'static str, diagnostic: &str) -> Self {
+        Self {
+            status,
+            membership: HashMap::new(),
+            diagnostic: Some(diagnostic.to_string()),
+        }
+    }
+}
+
 impl PspCidView {
     fn unavailable(status: &'static str, diagnostic: &str) -> Self {
         Self {
@@ -177,6 +211,85 @@ impl PspCidView {
             diagnostic: Some(diagnostic.to_string()),
         }
     }
+}
+
+fn scan_csrss_process_handles(
+    image: &MemoryImage,
+    processes: &WindowsProcessResult,
+) -> Result<CsrssView> {
+    const MAX_CSRSS_HANDLES: usize = 100_000;
+    let csrss_processes = processes
+        .processes
+        .iter()
+        .filter(|process| process.image_name.eq_ignore_ascii_case("csrss.exe"))
+        .collect::<Vec<_>>();
+    if csrss_processes.is_empty() {
+        return Ok(CsrssView::unavailable(
+            "blocked",
+            "no candidate CSRSS process was recovered",
+        ));
+    }
+
+    let process_offsets_by_va = processes
+        .processes
+        .iter()
+        .filter_map(|process| {
+            process
+                .kernel_virtual_address
+                .map(|address| (address, process.file_offset))
+        })
+        .collect::<HashMap<_, _>>();
+    let mut confirmed = HashSet::new();
+    let mut complete = true;
+    let mut diagnostic = None;
+    for csrss in csrss_processes {
+        let handles =
+            extract_windows_handles(image, processes, Some(csrss.pid), MAX_CSRSS_HANDLES)?;
+        if handles.truncated
+            || handles.processes.len() != 1
+            || handles.processes[0].status != "complete"
+        {
+            complete = false;
+            diagnostic.get_or_insert_with(|| {
+                handles
+                    .processes
+                    .first()
+                    .and_then(|scan| scan.diagnostic.clone())
+                    .unwrap_or_else(|| {
+                        format!(
+                            "CSRSS PID {} handle table did not close completely",
+                            csrss.pid
+                        )
+                    })
+            });
+        }
+        for handle in handles
+            .handles
+            .iter()
+            .filter(|handle| handle.object_type == "Process")
+        {
+            if let Some(file_offset) =
+                process_offsets_by_va.get(&handle.object_body_virtual_address)
+            {
+                confirmed.insert(*file_offset);
+            }
+        }
+    }
+
+    let mut membership = HashMap::new();
+    for process in &processes.processes {
+        if process.kernel_virtual_address.is_some() {
+            let is_member = confirmed.contains(&process.file_offset);
+            if is_member || complete {
+                membership.insert(process.file_offset, is_member);
+            }
+        }
+    }
+    Ok(CsrssView {
+        status: if complete { "complete" } else { "incomplete" },
+        membership,
+        diagnostic,
+    })
 }
 
 fn scan_psp_cid_table(image: &MemoryImage, processes: &WindowsProcessResult) -> Result<PspCidView> {
