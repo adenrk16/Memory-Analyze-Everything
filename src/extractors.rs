@@ -906,6 +906,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Supports Windows 7 SP1 x64, XP SP2/SP3 x86, and supported PDB-derived AMD64 VAD layouts. A VAD larger than 64 MiB by default or containing unreadable pages is skipped; scanning is capped at 1 GiB per image, matches do not cross VAD boundaries, and image comparison is pending.",
         },
         ExtractorDescriptor {
+            id: "windows_vad_yara_scan",
+            description: "Scan readable Windows process VADs with YARA-X rules.",
+            state: ExtractorState::Implemented,
+            limitations: "Supports Windows 7 SP1 x64, XP SP2/SP3 x86, and supported PDB-derived AMD64 VAD layouts. VADs larger than 64 MiB are skipped; readable page runs within partially unreadable VADs are scanned and reported incomplete. Scanning is capped at 1 GiB per image, matches do not cross unreadable gaps or VAD boundaries, and image comparison is pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_ssdt",
             description: "Enumerate native AMD64 Windows system service entries through a matched kernel PDB.",
             state: ExtractorState::Implemented,

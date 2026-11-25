@@ -151,6 +151,7 @@ pub mod windows_unloaded_modules;
 pub mod windows_userassist;
 pub mod windows_vad_dump;
 pub mod windows_vad_regex_scan;
+pub mod windows_vad_yara_scan;
 pub mod windows_verinfo;
 pub mod windows_virtmap;
 pub mod windows_x86_paging;
@@ -399,6 +400,9 @@ pub use windows_unloaded_modules::{
 pub use windows_vad_regex_scan::{
     WindowsVadRegexHit, WindowsVadRegexProcessScan, WindowsVadRegexScanResult,
     scan_windows_vad_regex,
+};
+pub use windows_vad_yara_scan::{
+    WindowsVadYaraHit, WindowsVadYaraProcess, WindowsVadYaraResult, scan_windows_vad_yara,
 };
 pub use windows_verinfo::{WindowsVerInfoResult, WindowsVersionRecord, scan_windows_verinfo};
 pub use windows_virtmap::{WindowsVirtmapResult, WindowsVirtualRegion, scan_windows_virtmap};

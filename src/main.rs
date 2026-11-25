@@ -155,6 +155,7 @@ use mae::windows_unloaded_modules::scan_windows_unloaded_modules;
 use mae::windows_userassist::scan_windows_userassist;
 use mae::windows_vad_dump::dump_windows_vad;
 use mae::windows_vad_regex_scan::scan_windows_vad_regex;
+use mae::windows_vad_yara_scan::scan_windows_vad_yara;
 use mae::windows_verinfo::scan_windows_verinfo;
 use mae::windows_virtmap::scan_windows_virtmap;
 use mae::yara_scan::scan_yara_image;
@@ -1580,6 +1581,21 @@ enum Command {
         context_limit: usize,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan Windows process VADs with YARA-X rules.
+    WindowsVadYaraScan {
+        image: PathBuf,
+        rule_file: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long, default_value_t = 1024 * 1024)]
+        overlap: usize,
+        #[arg(long, default_value_t = 30000)]
+        timeout_ms: u64,
         #[arg(long)]
         json: bool,
     },
@@ -6129,6 +6145,50 @@ fn main() -> Result<()> {
                     println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsVadYaraScan {
+            image,
+            rule_file,
+            pid,
+            max_results,
+            overlap,
+            timeout_ms,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let source = std::fs::read_to_string(&rule_file)?;
+            let report =
+                scan_windows_vad_yara(&image, pid, &source, max_results, overlap, timeout_ms)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Rules: {}", report.rule_count);
+                println!("Matches: {}", report.hit_count);
+                for process in report.processes {
+                    for hit in process.hits {
+                        println!(
+                            "PID {} ({}) rule={} namespace={} pattern={} VA=0x{:x} length={}",
+                            process.pid,
+                            process.process_image_name,
+                            hit.rule,
+                            hit.namespace,
+                            hit.pattern,
+                            hit.virtual_address,
+                            hit.match_length
+                        );
+                    }
+                    if let Some(diagnostic) = process.diagnostic {
+                        println!("PID {}: {diagnostic}", process.pid);
+                    }
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
                     println!("Limitation: {limitation}");
                 }
             }

@@ -155,6 +155,7 @@ use crate::windows_unloaded_modules::scan_windows_unloaded_modules;
 use crate::windows_userassist::scan_windows_userassist;
 use crate::windows_vad_dump::dump_windows_vad;
 use crate::windows_vad_regex_scan::scan_windows_vad_regex;
+use crate::windows_vad_yara_scan::scan_windows_vad_yara;
 use crate::windows_verinfo::scan_windows_verinfo;
 use crate::windows_virtmap::scan_windows_virtmap;
 use crate::yara_scan::scan_yara_image;
@@ -603,6 +604,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_vadregexscan",
             "Search readable Windows process VADs with a Rust byte regular expression. Returns process IDs, virtual match addresses, region bounds, clipped context, per-process scan coverage, and unreadable or oversized-range diagnostics. Uses a per-VAD byte bound and a 1 GiB image-wide scan bound; matches do not cross VADs.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"pattern":{"type":"string","description":"Rust byte-regex pattern"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_region_bytes":{"type":"integer","minimum":4096,"maximum":67108864,"default":67108864},"context_limit":{"type":"integer","minimum":1,"maximum":1048576,"default":128},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path","pattern"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_vadyarascan",
+            "Compile YARA rules with YARA-X and scan readable Windows process VADs through supported x86/x64 page tables. Returns PID, parent PID, process name, rule/pattern, virtual address, per-process scan coverage, and diagnostics. VADs larger than 64 MiB are skipped; readable runs in partially unreadable VADs are scanned, and total work is capped at 1 GiB per image.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"rules":{"type":"string","description":"YARA rule source"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000},"overlap":{"type":"integer","minimum":1,"maximum":16777216,"default":1048576},"timeout_ms":{"type":"integer","minimum":1,"maximum":600000,"default":30000}},"required":["path","rules"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_ssdt",
@@ -2032,6 +2038,35 @@ fn call_tool(params: &Value) -> Result<Value> {
                 max_region_bytes,
                 context_limit,
                 max_results,
+            )?)?
+        }
+        "mae_windows_vadyarascan" => {
+            let path = required_str(&args, "path")?;
+            let source = required_str(&args, "rules")?;
+            let pid = args.get("pid").and_then(Value::as_u64);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 1_000_000) as usize;
+            let overlap = args
+                .get("overlap")
+                .and_then(Value::as_u64)
+                .unwrap_or(1024 * 1024)
+                .clamp(1, 16 * 1024 * 1024) as usize;
+            let timeout_ms = args
+                .get("timeout_ms")
+                .and_then(Value::as_u64)
+                .unwrap_or(30_000)
+                .clamp(1, 600_000);
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_vad_yara(
+                &image,
+                pid,
+                source,
+                max_results,
+                overlap,
+                timeout_ms,
             )?)?
         }
         "mae_windows_ssdt" => {
@@ -3559,12 +3594,13 @@ mod tests {
         assert!(names.contains(&"mae_windows_shimcache"));
         assert!(names.contains(&"mae_windows_shellbags"));
         assert!(names.contains(&"mae_windows_iehistory"));
-        assert_eq!(names.len(), 70);
+        assert_eq!(names.len(), 71);
         assert!(names.contains(&"mae_macos_network"));
         assert!(names.contains(&"mae_macos_version"));
         assert!(names.contains(&"mae_macos_machine_info"));
         assert!(names.contains(&"mae_linux_dmesg"));
         assert!(names.contains(&"mae_linux_vmayarascan"));
+        assert!(names.contains(&"mae_windows_vadyarascan"));
         assert!(names.contains(&"mae_list_extractors"));
         assert!(names.contains(&"mae_windows_processes"));
         assert!(names.contains(&"mae_windows_command_lines"));

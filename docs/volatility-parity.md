@@ -127,7 +127,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.thrdscan` | Partial (Windows 7 SP1 x64 and XP SP3 x86 pool-tag scans plus PDB-derived AMD64 ETHREAD lists; broader builds and image comparison are pending) | `windows-threads` |
 | `windows.threads` | Partial (PDB-derived AMD64 process thread-list traversal plus Windows 7 SP1 x64 and XP SP3 x86 pool scans; broader builds and image comparison are pending) | `windows-threads` |
 | `windows.unhooked_system_calls` | Missing (Volatility dependency unavailable in inventory host) | `—` |
-| `windows.vadyarascan` | Missing (Volatility dependency unavailable in inventory host) | `—` |
+| `windows.vadyarascan` | Partial (YARA-X scans readable runs from Windows 7/XP and supported AMD64 PDB-derived process VADs; Volatility process metadata fields, oversized VADs, broader layouts, and image comparison pending) | `windows-vad-yara-scan` |
 | `windows.verinfo` | Partial (product versions from loaded PE RT_VERSION resources in process modules and kernel drivers; extensive physical OriginalFilename fallback and image comparison pending) | `windows-verinfo` |
 
 ## Linux plugins (60)
