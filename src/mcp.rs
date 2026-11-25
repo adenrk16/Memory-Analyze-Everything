@@ -733,6 +733,16 @@ fn tool_definitions() -> Vec<Value> {
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
+            "mae_atomscan",
+            "Volatility 2 AtomScan-compatible entry point. Scan supported Windows kernel pools for AtmT string atom tables. Returns table/entry addresses, atom IDs and names, reference counts, pool coverage, and limits. The current implementation does not recover session or window-station associations.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_atoms",
+            "Volatility 2 Atoms-compatible entry point. Enumerate supported AtmT atom-table pool candidates and string entries. Session and window-station association and tables not recovered by the bounded pool scan are not included.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
             "mae_windows_bigpools",
             "Enumerate Windows big-page pool allocations from PoolBigPageTable using an image-matched AMD64 PDB and PID 4 page tables. Returns allocation address, four-byte tag, pool type when described, allocation size, free/allocated status, and table bounds. Optionally filter by comma-separated tags or include freed entries. Counts are capped at one million entries and 64 MiB of table data.",
             json!({"type":"object","properties":{"path":{"type":"string"},"tags":{"type":"array","items":{"type":"string","minLength":4,"maxLength":4},"description":"Optional four-byte pool tags"},"include_free":{"type":"boolean","default":false},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
@@ -2381,7 +2391,7 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_shutdown_time(&image)?)?
         }
-        "mae_windows_atoms" => {
+        "mae_windows_atoms" | "mae_atomscan" | "mae_atoms" => {
             let path = required_str(&args, "path")?;
             let max_results = args
                 .get("max_results")
@@ -4221,6 +4231,9 @@ mod tests {
         assert!(names.contains(&"mae_windows_sids"));
         assert!(names.contains(&"mae_windows_shutdown_time"));
         assert!(names.contains(&"mae_windows_atoms"));
+        assert!(names.contains(&"mae_atomscan"));
+        assert!(names.contains(&"mae_atoms"));
+        assert_eq!(names.len(), 78);
         assert!(names.contains(&"mae_windows_memory_regions"));
         assert!(names.contains(&"mae_windows_malfind"));
         assert!(names.contains(&"mae_windows_network"));

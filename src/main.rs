@@ -1820,6 +1820,7 @@ enum Command {
         json: bool,
     },
     /// Scan Windows 7 kernel pools for string atom tables.
+    #[command(aliases = ["atomscan", "atoms"])]
     WindowsAtoms {
         image: PathBuf,
         #[arg(long, default_value_t = 10_000)]
