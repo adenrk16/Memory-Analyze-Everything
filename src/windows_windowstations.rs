@@ -9,7 +9,10 @@ use crate::windows_processes::{WindowsProcessResult, scan_windows_processes};
 use crate::windows_symbols::{
     WindowsPdbNamedTypeLayout, read_windows_pdb_type_layouts, resolve_windows_pdb_named,
 };
-use crate::x86_paging::{map_kernel_physical_addresses_x86_64, read_virtual_range_windows_x86_64};
+use crate::x86_paging::{
+    map_kernel_physical_addresses_x86_64, read_virtual_range_windows_x86_64,
+    translate_windows_x86_64,
+};
 
 const WINDOWS_7_X64: &str = "Windows 6.1.7601 x64";
 const MAX_STATIONS: usize = 100_000;
@@ -24,6 +27,7 @@ pub struct WindowsWindowStation {
     pub name: String,
     pub session_id: u32,
     pub next_station: Option<u64>,
+    pub first_desktop: Option<u64>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -36,6 +40,34 @@ pub struct WindowsWindowStationsResult {
     pub pool_scan_status: &'static str,
     pub pool_candidates: usize,
     pub mapped_candidates: usize,
+    pub result_limit: usize,
+    pub truncated: bool,
+    pub diagnostics: Vec<String>,
+    pub completed_checks: Vec<String>,
+    pub limitations: Vec<&'static str>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct WindowsDesktopThread {
+    pub desktop_virtual_address: u64,
+    pub desktop_file_offset: Option<u64>,
+    pub window_station: String,
+    pub session_id: u32,
+    pub desktop_name: String,
+    pub process_name: String,
+    pub pid: u64,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct WindowsDesktopsResult {
+    pub extractor: &'static str,
+    pub status: &'static str,
+    pub selected_layout: Option<&'static str>,
+    pub gui_symbol_source: Option<String>,
+    pub rows: Vec<WindowsDesktopThread>,
+    pub station_status: &'static str,
+    pub desktop_lists_status: &'static str,
+    pub unattributed_threads: usize,
     pub result_limit: usize,
     pub truncated: bool,
     pub diagnostics: Vec<String>,
@@ -99,6 +131,13 @@ pub fn extract_windows_windowstations(
             "The matching win32k PDB lacks tagWINDOWSTATION.dwSessionId.",
         ));
     };
+    let Some(desktop_list_offset) = station_layout.members.get("rpdeskList").copied() else {
+        return Ok(blocked_result(
+            processes.selected_layout,
+            max_results,
+            "The matching win32k PDB lacks tagWINDOWSTATION.rpdeskList.",
+        ));
+    };
     if station_layout.size == 0
         || station_layout.size > 0x1000
         || next_offset
@@ -106,6 +145,9 @@ pub fn extract_windows_windowstations(
             .is_none_or(|end| end > station_layout.size)
         || session_offset
             .checked_add(4)
+            .is_none_or(|end| end > station_layout.size)
+        || desktop_list_offset
+            .checked_add(8)
             .is_none_or(|end| end > station_layout.size)
     {
         return Ok(blocked_result(
@@ -211,6 +253,12 @@ pub fn extract_windows_windowstations(
                 virtual_address.saturating_add(next_offset),
             )
             .filter(|address| *address >= 0xffff_8000_0000_0000 && *address & 7 == 0);
+            let first_desktop = read_u64_at(
+                image,
+                system_dtb,
+                virtual_address.saturating_add(desktop_list_offset),
+            )
+            .filter(|address| *address >= 0xffff_8000_0000_0000 && *address & 7 == 0);
             stations.push(WindowsWindowStation {
                 virtual_address: *virtual_address,
                 file_offset: physical_to_file.get(physical).copied(),
@@ -218,6 +266,7 @@ pub fn extract_windows_windowstations(
                 name,
                 session_id,
                 next_station,
+                first_desktop,
             });
         }
         if truncated {
@@ -247,6 +296,345 @@ pub fn extract_windows_windowstations(
             "Currently supports Windows 7 SP1 x64 with an identity-matched win32k PDB that exposes tagWINDOWSTATION.",
             "Only objects mapped in the System process address space are inspected; GUI stations in other sessions are not enumerated, so successful output remains partial.",
             "Pool-tag matches and object-header names are candidate evidence; freed or smeared objects can remain, and Volatility image comparison is pending.",
+        ],
+    })
+}
+
+pub fn scan_windows_desktops(
+    image: &MemoryImage,
+    max_results: usize,
+) -> Result<WindowsDesktopsResult> {
+    let processes = scan_windows_processes(image, MAX_STATIONS)?;
+    extract_windows_desktops(image, &processes, max_results)
+}
+
+pub fn extract_windows_desktops(
+    image: &MemoryImage,
+    processes: &WindowsProcessResult,
+    max_results: usize,
+) -> Result<WindowsDesktopsResult> {
+    let max_results = max_results.clamp(1, MAX_STATIONS);
+    let stations = extract_windows_windowstations(image, processes, max_results)?;
+    if stations.status == "blocked" {
+        return Ok(blocked_desktops_result(
+            processes.selected_layout,
+            max_results,
+            stations
+                .diagnostics
+                .first()
+                .map(String::as_str)
+                .unwrap_or("window-station scan is blocked"),
+        ));
+    }
+    let Some(gui_pdb) = stations.gui_symbol_source.as_deref() else {
+        return Ok(blocked_desktops_result(
+            processes.selected_layout,
+            max_results,
+            "The matching win32k PDB is unavailable.",
+        ));
+    };
+    let layouts = read_windows_pdb_type_layouts(
+        std::path::Path::new(gui_pdb),
+        &["tagDESKTOP", "tagTHREADINFO", "tagPROCESSINFO"],
+    )?;
+    let Some(desktop_layout) = layouts.get("tagDESKTOP") else {
+        return Ok(blocked_desktops_result(
+            processes.selected_layout,
+            max_results,
+            "The matching win32k PDB does not contain tagDESKTOP.",
+        ));
+    };
+    let Some(thread_layout) = layouts.get("tagTHREADINFO") else {
+        return Ok(blocked_desktops_result(
+            processes.selected_layout,
+            max_results,
+            "The matching win32k PDB does not contain tagTHREADINFO.",
+        ));
+    };
+    let Some(process_info_layout) = layouts.get("tagPROCESSINFO") else {
+        return Ok(blocked_desktops_result(
+            processes.selected_layout,
+            max_results,
+            "The matching win32k PDB does not contain tagPROCESSINFO.",
+        ));
+    };
+    let Some(desktop_next) = desktop_layout.members.get("rpdeskNext").copied() else {
+        return Ok(blocked_desktops_result(
+            processes.selected_layout,
+            max_results,
+            "tagDESKTOP.rpdeskNext is missing from the matching win32k PDB.",
+        ));
+    };
+    let Some(desktop_station) = desktop_layout.members.get("rpwinstaParent").copied() else {
+        return Ok(blocked_desktops_result(
+            processes.selected_layout,
+            max_results,
+            "tagDESKTOP.rpwinstaParent is missing from the matching win32k PDB.",
+        ));
+    };
+    let Some(desktop_thread_list) = desktop_layout.members.get("PtiList").copied() else {
+        return Ok(blocked_desktops_result(
+            processes.selected_layout,
+            max_results,
+            "tagDESKTOP.PtiList is missing from the matching win32k PDB.",
+        ));
+    };
+    let Some(thread_link) = thread_layout.members.get("PtiLink").copied() else {
+        return Ok(blocked_desktops_result(
+            processes.selected_layout,
+            max_results,
+            "tagTHREADINFO.PtiLink is missing from the matching win32k PDB.",
+        ));
+    };
+    let Some(thread_process_info) = thread_layout.members.get("ppi").copied() else {
+        return Ok(blocked_desktops_result(
+            processes.selected_layout,
+            max_results,
+            "tagTHREADINFO.ppi is missing from the matching win32k PDB.",
+        ));
+    };
+    let Some(process_info_process) = process_info_layout.members.get("Process").copied() else {
+        return Ok(blocked_desktops_result(
+            processes.selected_layout,
+            max_results,
+            "tagPROCESSINFO.Process is missing from the matching win32k PDB.",
+        ));
+    };
+    if desktop_layout.size > 0x1000
+        || thread_layout.size > 0x2000
+        || process_info_layout.size > 0x2000
+        || [desktop_next, desktop_station, desktop_thread_list]
+            .iter()
+            .any(|offset| offset.saturating_add(8) > desktop_layout.size)
+        || [thread_link, thread_process_info]
+            .iter()
+            .any(|offset| offset.saturating_add(8) > thread_layout.size)
+        || process_info_process.saturating_add(8) > process_info_layout.size
+    {
+        return Ok(blocked_desktops_result(
+            processes.selected_layout,
+            max_results,
+            "The matching GUI PDB structure bounds are outside the supported limits.",
+        ));
+    }
+    let Some(system_dtb) = processes
+        .processes
+        .iter()
+        .find(|process| process.pid == 4)
+        .map(|process| process.directory_table_base)
+        .filter(|dtb| *dtb != 0)
+    else {
+        return Ok(blocked_desktops_result(
+            processes.selected_layout,
+            max_results,
+            "The System process page-table root is unavailable.",
+        ));
+    };
+    let process_by_address = processes
+        .processes
+        .iter()
+        .filter_map(|process| {
+            process
+                .kernel_virtual_address
+                .map(|address| (address, process))
+        })
+        .collect::<std::collections::HashMap<_, _>>();
+    let mut rows = Vec::new();
+    let mut diagnostics = stations.diagnostics.clone();
+    let mut lists_complete = true;
+    let mut truncated = stations.truncated;
+    let mut unattributed_threads = 0usize;
+    let mut seen_desktops = HashSet::new();
+    for station in &stations.stations {
+        let Some(mut desktop) = station.first_desktop else {
+            continue;
+        };
+        let mut station_seen = HashSet::new();
+        while desktop != 0 && station_seen.len() < 1024 {
+            if desktop < 0xffff_8000_0000_0000 || desktop & 7 != 0 {
+                diagnostics.push(format!(
+                    "invalid desktop pointer 0x{desktop:x} from station {}",
+                    station.name
+                ));
+                lists_complete = false;
+                break;
+            }
+            if !station_seen.insert(desktop) {
+                if desktop != station.first_desktop.unwrap_or(0) {
+                    diagnostics.push(format!(
+                        "desktop list for station {} cycles before closing",
+                        station.name
+                    ));
+                    lists_complete = false;
+                }
+                break;
+            }
+            let desktop_owner =
+                read_u64_at(image, system_dtb, desktop.saturating_add(desktop_station));
+            if desktop_owner != Some(station.virtual_address) {
+                diagnostics.push(format!(
+                    "desktop 0x{desktop:x} does not point back to station {}",
+                    station.name
+                ));
+                lists_complete = false;
+                break;
+            }
+            if seen_desktops.insert(desktop) {
+                let object_header = desktop.checked_sub(WIN7_OBJECT_HEADER_BODY);
+                let info_mask = object_header.and_then(|header| {
+                    read_virtual_range_windows_x86_64(
+                        image,
+                        system_dtb,
+                        header.saturating_add(WIN7_OBJECT_HEADER_INFO_MASK),
+                        1,
+                    )
+                    .ok()
+                    .and_then(|bytes| bytes.first().copied())
+                });
+                let desktop_name = object_header
+                    .zip(info_mask)
+                    .and_then(|(header, mask)| read_object_name(image, system_dtb, header, mask));
+                if let Some(desktop_name) = desktop_name.filter(|name| !name.is_empty()) {
+                    let head = desktop.saturating_add(desktop_thread_list);
+                    let first = read_u64_at(image, system_dtb, head);
+                    let tail = read_u64_at(image, system_dtb, head.saturating_add(8));
+                    if let (Some(first), Some(tail)) = (first, tail) {
+                        let mut link = first;
+                        let mut previous = head;
+                        let mut thread_seen = HashSet::new();
+                        while link != head && thread_seen.len() < 4096 {
+                            if link < thread_link
+                                || link < 0xffff_8000_0000_0000
+                                || link & 7 != 0
+                                || !thread_seen.insert(link)
+                            {
+                                diagnostics.push(format!("invalid or repeated THREADINFO link 0x{link:x} in desktop {desktop_name}"));
+                                lists_complete = false;
+                                break;
+                            }
+                            let thread = link - thread_link;
+                            let next =
+                                read_u64_at(image, system_dtb, thread.saturating_add(thread_link));
+                            let back = read_u64_at(
+                                image,
+                                system_dtb,
+                                thread.saturating_add(thread_link).saturating_add(8),
+                            );
+                            if back != Some(previous) {
+                                diagnostics.push(format!(
+                                    "THREADINFO back-link mismatch in desktop {desktop_name}"
+                                ));
+                                lists_complete = false;
+                                break;
+                            }
+                            let ppi = read_u64_at(
+                                image,
+                                system_dtb,
+                                thread.saturating_add(thread_process_info),
+                            );
+                            let eprocess = ppi.and_then(|ppi| {
+                                read_u64_at(
+                                    image,
+                                    system_dtb,
+                                    ppi.saturating_add(process_info_process),
+                                )
+                            });
+                            if let Some(process) =
+                                eprocess.and_then(|address| process_by_address.get(&address))
+                            {
+                                let physical = translate_windows_x86_64(image, system_dtb, desktop)
+                                    .ok()
+                                    .flatten();
+                                rows.push(WindowsDesktopThread {
+                                    desktop_virtual_address: desktop,
+                                    desktop_file_offset: physical
+                                        .and_then(|address| image.physical_to_file_offset(address)),
+                                    window_station: station.name.clone(),
+                                    session_id: station.session_id,
+                                    desktop_name: desktop_name.clone(),
+                                    process_name: process.image_name.clone(),
+                                    pid: process.pid,
+                                });
+                                if rows.len() >= max_results {
+                                    truncated = true;
+                                    break;
+                                }
+                            } else {
+                                unattributed_threads = unattributed_threads.saturating_add(1);
+                            }
+                            previous = link;
+                            let Some(next) = next else {
+                                diagnostics.push(format!(
+                                    "THREADINFO next link is unreadable in desktop {desktop_name}"
+                                ));
+                                lists_complete = false;
+                                break;
+                            };
+                            link = next;
+                        }
+                        if link != head {
+                            lists_complete = false;
+                            diagnostics.push(format!(
+                                "THREADINFO traversal bound reached in desktop {desktop_name}"
+                            ));
+                        } else if previous != tail {
+                            lists_complete = false;
+                            diagnostics.push(format!(
+                                "THREADINFO tail pointer mismatch in desktop {desktop_name}"
+                            ));
+                        }
+                    } else {
+                        diagnostics
+                            .push(format!("PtiList is unreadable in desktop {desktop_name}"));
+                        lists_complete = false;
+                    }
+                }
+            }
+            if truncated {
+                break;
+            }
+            let Some(next) = read_u64_at(image, system_dtb, desktop.saturating_add(desktop_next))
+            else {
+                diagnostics.push(format!(
+                    "rpdeskNext is unreadable in station {}",
+                    station.name
+                ));
+                lists_complete = false;
+                break;
+            };
+            desktop = next;
+        }
+        if station_seen.len() >= 1024 {
+            diagnostics.push(format!(
+                "desktop traversal bound reached in station {}",
+                station.name
+            ));
+            lists_complete = false;
+        }
+        if truncated {
+            break;
+        }
+    }
+    Ok(WindowsDesktopsResult {
+        extractor: "windows-desktops",
+        status: "incomplete",
+        selected_layout: processes.selected_layout,
+        gui_symbol_source: stations.gui_symbol_source,
+        rows,
+        station_status: stations.status,
+        desktop_lists_status: if lists_complete { "complete" } else { "incomplete" },
+        unattributed_threads,
+        result_limit: max_results,
+        truncated,
+        diagnostics,
+        completed_checks: vec![
+            "validated window stations were followed through rpdeskList and reciprocal desktop ownership pointers".into(),
+            "desktop PtiList links were traversed and owning EPROCESS pointers were correlated with the recovered process candidate set".into(),
+        ],
+        limitations: vec![
+            "Currently supports Windows 7 SP1 x64 with an identity-matched win32k PDB containing desktop, thread-info, and process-info layouts.",
+            "Only GUI objects mapped in the System process address space are covered; other sessions, pool-only desktop recovery, and image comparison remain pending.",
+            "Process attribution is limited to EPROCESS objects recovered by MAE; stale GUI links may be omitted or remain ambiguous.",
         ],
     })
 }
@@ -335,6 +723,32 @@ fn blocked_result(
             "Currently supports Windows 7 SP1 x64 with an identity-matched win32k PDB that exposes tagWINDOWSTATION.",
             "Only objects mapped in the System process address space are inspected; GUI stations in other sessions are not enumerated.",
             "Pool-tag matches and object-header names are candidate evidence; freed or smeared objects can remain, and Volatility image comparison is pending.",
+        ],
+    }
+}
+
+fn blocked_desktops_result(
+    selected_layout: Option<&'static str>,
+    max_results: usize,
+    diagnostic: &str,
+) -> WindowsDesktopsResult {
+    WindowsDesktopsResult {
+        extractor: "windows-desktops",
+        status: "blocked",
+        selected_layout,
+        gui_symbol_source: None,
+        rows: Vec::new(),
+        station_status: "not_scanned",
+        desktop_lists_status: "not_scanned",
+        unattributed_threads: 0,
+        result_limit: max_results,
+        truncated: false,
+        diagnostics: vec![diagnostic.to_string()],
+        completed_checks: Vec::new(),
+        limitations: vec![
+            "Currently supports Windows 7 SP1 x64 with an identity-matched win32k PDB containing desktop, thread-info, and process-info layouts.",
+            "Only GUI objects mapped in the System process address space are covered; other sessions, pool-only desktop recovery, and image comparison remain pending.",
+            "Process attribution is limited to EPROCESS objects recovered by MAE; stale GUI links may be omitted or remain ambiguous.",
         ],
     }
 }

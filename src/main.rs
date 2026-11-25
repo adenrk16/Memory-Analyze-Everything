@@ -235,7 +235,7 @@ use mae::windows_vad_yara_scan::scan_windows_vad_yara;
 use mae::windows_verinfo::scan_windows_verinfo;
 use mae::windows_virtmap::scan_windows_virtmap;
 use mae::windows_win10cookie::scan_windows_ob_header_cookie;
-use mae::windows_windowstations::scan_windows_windowstations;
+use mae::windows_windowstations::{scan_windows_desktops, scan_windows_windowstations};
 use mae::yara_scan::scan_yara_image;
 use mae::{analyze_image, mcp};
 use serde::Serialize;
@@ -2348,6 +2348,15 @@ enum Command {
     /// Scan Windows 7 x64 GUI pool allocations for named window stations.
     #[command(name = "windows-windowstations")]
     WindowsWindowStations {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Traverse Windows 7 x64 window stations, desktops, and owning processes.
+    #[command(name = "windows-desktops")]
+    WindowsDesktops {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -11718,6 +11727,38 @@ fn main() -> Result<()> {
                     println!(
                         "0x{:016x} session {} {}",
                         station.virtual_address, station.session_id, station.name
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsDesktops {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_desktops(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Desktop lists: {}", report.desktop_lists_status);
+                println!("Unattributed GUI threads: {}", report.unattributed_threads);
+                for row in &report.rows {
+                    println!(
+                        "0x{:016x} session {} {}\\{} | PID {} {}",
+                        row.desktop_virtual_address,
+                        row.session_id,
+                        row.window_station,
+                        row.desktop_name,
+                        row.pid,
+                        row.process_name
                     );
                 }
                 for diagnostic in &report.diagnostics {

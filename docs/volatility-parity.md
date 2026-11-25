@@ -32,7 +32,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.cmdline.CmdLine` | Partial | `windows-command-lines` |
 | `windows.crashinfo.Crashinfo` | Partial (full/bitmap dump header signature, versions, bugcheck, processor count, key kernel pointers, physical runs, formatted uptime/UTC time, comment, and bitmap summary; kernel/small dumps and image comparison pending) | `inspect` |
 | `windows.deskscan.DeskScan` | Missing | `—` |
-| `windows.desktops.Desktops` | Missing | `—` |
+| `windows.desktops.Desktops` | Partial (Windows 7 SP1 x64 station desktop-list traversal, reciprocal PtiList walk, and recovered EPROCESS owner attribution; other sessions, unknown owners, and image comparison pending) | `windows-desktops` |
 | `windows.devicetree.DeviceTree` | Partial (AMD64 PDB-backed Driver/DEVICE_OBJECT pool candidates and validated device/attachment chains on builds 19041/26100; broader builds and image comparison pending) | `windows-device-tree` |
 | `windows.dlllist.DllList` | Partial | `windows-modules` |
 | `windows.driverirp.DriverIrp` | Partial (28 dispatch slots from validated Driver object pool candidates; module attribution and kernel PDB names when available; stale candidates and image comparison remain) | `windows-driver-irp` |

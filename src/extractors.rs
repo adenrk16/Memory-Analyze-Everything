@@ -1182,6 +1182,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Windows 7 SP1 x64 only, with an identity-matched win32k PDB containing tagWINDOWSTATION. Reverse-maps Wind pool candidates through PID 4 page tables and validates session IDs and object-header names. Only the System address space is covered, so stations in other sessions and image comparison remain pending; pool candidates can be stale or freed.",
         },
         ExtractorDescriptor {
+            id: "windows_desktops",
+            description: "Traverse GUI window stations and desktops and attribute desktop threads to recovered processes.",
+            state: ExtractorState::Implemented,
+            limitations: "Windows 7 SP1 x64 only, with an identity-matched win32k PDB containing tagWINDOWSTATION, tagDESKTOP, tagTHREADINFO, and tagPROCESSINFO. Follows station desktop lists and reciprocal PtiList links through PID 4 page tables. Other sessions, pool-only desktop recovery, unknown EPROCESS owners, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_callbacks",
             description: "Enumerate Windows kernel notification and bugcheck callback registrations.",
             state: ExtractorState::Implemented,
