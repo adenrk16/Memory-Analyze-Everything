@@ -369,7 +369,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_scheduled_tasks",
-            "Recover scheduled task paths from bounded SOFTWARE TaskCache\\Tree registry data and link TaskCache\\Tasks values by GUID. Raw registry evidence and offsets are preserved; action/trigger payload decoding and task XML cross-checking are not implemented yet.",
+            "Recover task paths and GUID-linked TaskCache values. Decodes executable, COM-handler, email, and message-box actions, common trigger fields, and DynamicInfo timestamps when bounded structures validate. Returns raw registry values, offsets, and per-task decode diagnostics; some trigger variants, task XML cross-checking, and full Volatility schema parity remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

@@ -5102,11 +5102,40 @@ fn main() -> Result<()> {
                 println!("Scheduled tasks: {}", report.tasks.len());
                 for task in &report.tasks {
                     println!(
-                        "{} | GUID {} | matched TaskCache record {}",
+                        "{} | GUID {} | TaskCache record {}",
                         task.task_path,
                         task.guid.as_deref().unwrap_or("-"),
                         task.task_key_path
                     );
+                    if let Some(principal) = &task.principal_id {
+                        println!("  Principal: {principal}");
+                    }
+                    if let Some(display_name) = &task.display_name {
+                        println!("  Display name: {display_name}");
+                    }
+                    for action in &task.actions {
+                        println!(
+                            "  Action [{}]: {} {}",
+                            action.action_type,
+                            action.action.as_deref().unwrap_or("-"),
+                            action.arguments.as_deref().unwrap_or("")
+                        );
+                    }
+                    for trigger in &task.triggers {
+                        println!(
+                            "  Trigger [{}]: enabled={:?} start={} end={}",
+                            trigger.trigger_type,
+                            trigger.enabled,
+                            trigger.start_time.as_deref().unwrap_or("-"),
+                            trigger.end_time.as_deref().unwrap_or("-")
+                        );
+                    }
+                    if let Some(last_run) = &task.last_run_time {
+                        println!("  Last run: {last_run}");
+                    }
+                    for diagnostic in &task.decode_diagnostics {
+                        println!("  Decode diagnostic: {diagnostic}");
+                    }
                 }
                 for diagnostic in &report.diagnostics {
                     println!("Diagnostic: {diagnostic}");

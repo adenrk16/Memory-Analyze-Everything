@@ -543,7 +543,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_scheduled_tasks",
             description: "Recover task paths and linked registry records from Windows TaskCache.",
             state: ExtractorState::Implemented,
-            limitations: "Traverses bounded SOFTWARE TaskCache\\Tree and TaskCache\\Tasks keys and links recovered GUIDs. Raw Actions/Triggers data is retained but not decoded into Volatility's schema; XML/runtime cross-checks and image comparison are pending.",
+            limitations: "Traverses bounded SOFTWARE TaskCache\\Tree and TaskCache\\Tasks keys and links recovered GUIDs. Decodes executable, COM-handler, email, and message-box actions, common trigger types, and DynamicInfo timestamps; unusual payload variants remain raw with diagnostics. Task XML/runtime cross-checks, full schema parity, and image comparison are pending.",
         },
         ExtractorDescriptor {
             id: "windows_auditpol",
