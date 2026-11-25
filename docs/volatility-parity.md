@@ -402,7 +402,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/netscan.linux_netscan` | Partial | `linux-tcp; linux-udp` |
 | `linux/netstat.linux_netstat` | Partial | `linux-tcp; linux-udp; linux-unix-sockets` |
 | `linux/pidhashtable.linux_pidhashtable` | Partial (XArray-backed initial PID namespace enumeration; no legacy pid_hash/radix-tree path or image comparison) | `linux-pid-hash-table` |
-| `linux/pkt_queues.linux_pkt_queues` | Missing | `—` |
+| `linux/pkt_queues.linux_pkt_queues` | Partial (exports contiguous packet buffers from process-visible socket receive/write queues with per-queue packet lengths and hashes; kernel-only sockets, nonlinear fragments, 32-bit validation, and comparison pending) | `linux-pkt-queues` |
 | `linux/plthook.linux_plthook` | Missing | `—` |
 | `linux/proc_maps.linux_proc_maps` | Partial | `linux-memory-regions` |
 | `linux/proc_maps_rb.linux_proc_maps_rb` | Partial (profile-described VMA red-black tree traversal; same rows are exposed through `linux-memory-regions`, without a separate Volatility-compatible command or image comparison) | `linux-memory-regions` |

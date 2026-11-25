@@ -49,6 +49,7 @@ pub mod linux_network_interfaces;
 pub mod linux_page_cache;
 pub mod linux_perf_events;
 pub mod linux_pidhashtable;
+pub mod linux_pkt_queues;
 pub mod linux_process_memory;
 pub mod linux_process_spoofing;
 pub mod linux_processes;
@@ -278,6 +279,7 @@ pub use linux_page_cache::{
     export_linux_page_cache, scan_linux_page_cache,
 };
 pub use linux_perf_events::{LinuxPerfEvent, LinuxPerfEventsResult, scan_linux_perf_events};
+pub use linux_pkt_queues::{LinuxPacketQueue, LinuxPacketQueuesResult, scan_linux_pkt_queues};
 pub use linux_process_memory::{
     LinuxProcessMemory, LinuxProcessMemoryResult, scan_linux_process_memory,
 };

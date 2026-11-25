@@ -53,6 +53,7 @@ use mae::linux_network_interfaces::scan_linux_network_interfaces;
 use mae::linux_page_cache::{export_linux_page_cache, scan_linux_page_cache};
 use mae::linux_perf_events::scan_linux_perf_events;
 use mae::linux_pidhashtable::scan_linux_pidhashtable;
+use mae::linux_pkt_queues::scan_linux_pkt_queues;
 use mae::linux_process_memory::scan_linux_process_memory;
 use mae::linux_process_spoofing::scan_linux_process_spoofing;
 use mae::linux_processes::scan_linux_processes;
@@ -798,6 +799,16 @@ enum Command {
         /// Include objects marked free by the legacy SLAB metadata.
         #[arg(long)]
         unallocated: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Export packets waiting in process-visible Linux socket queues.
+    LinuxPacketQueues {
+        image: PathBuf,
+        #[arg(long)]
+        output_directory: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
         #[arg(long)]
         json: bool,
     },
@@ -4445,6 +4456,52 @@ fn main() -> Result<()> {
                         packet.output_path
                     );
                     if let Some(diagnostic) = packet.diagnostic {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxPacketQueues {
+            image,
+            output_directory,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_pkt_queues(&image, &output_directory, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source {
+                    println!("Profile: {source}");
+                }
+                println!(
+                    "Queues: {}, packets: {}, bytes: {}",
+                    report.queue_count, report.packet_count, report.bytes_written
+                );
+                for queue in report.queues {
+                    println!(
+                        "{} pid={} fd={} socket={:#x} packets={} bytes={} {} {:?}",
+                        queue.direction,
+                        queue.pid,
+                        queue.fd,
+                        queue.socket_address,
+                        queue.packet_count,
+                        queue.bytes_written,
+                        queue.status,
+                        queue.output_path
+                    );
+                    if let Some(diagnostic) = queue.diagnostic {
                         println!("  Diagnostic: {diagnostic}");
                     }
                 }

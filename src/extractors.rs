@@ -558,6 +558,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Reads contiguous sk_buff.data buffers from the legacy skbuff_head_cache and skbuff_fclone_cache using exact-release layouts. Packet files are bounded and never overwrite existing files. SLUB, nonlinear fragment reconstruction, 32-bit image validation, and Volatility comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "linux_pkt_queues",
+            description: "Export queued packet data from process-visible Linux socket receive and write queues.",
+            state: ExtractorState::Implemented,
+            limitations: "Requires exact-release socket and sk_buff layouts, recovered file descriptors, and kernel direct-map access. Only contiguous packet data is written; kernel-only sockets, nonlinear fragments, SLUB, 32-bit image validation, and Volatility comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "linux_vma_yara_scan",
             description: "Scan bounded, readable Linux process VMAs using compiled YARA-X rules.",
             state: ExtractorState::Implemented,

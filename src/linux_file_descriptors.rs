@@ -65,6 +65,12 @@ pub struct LinuxFileDescriptorResult {
     pub truncated: bool,
     pub completed_checks: Vec<String>,
     pub limitations: Vec<&'static str>,
+    #[serde(skip)]
+    pub(crate) profile: Option<LinuxProfile>,
+    #[serde(skip)]
+    pub(crate) direct_map_base: Option<u64>,
+    #[serde(skip)]
+    pub(crate) pointer_width: Option<usize>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -221,7 +227,7 @@ pub fn scan_linux_file_descriptors(
             extractor: "linux_file_descriptors",
             status,
             kernel_release: Some(release.to_string()),
-            profile_source: Some(profile.source),
+            profile_source: Some(profile.source.clone()),
             active_list_status: tasks.active_list_status,
             active_list_count: tasks.active_list_count,
             pid_filter,
@@ -240,6 +246,9 @@ pub fn scan_linux_file_descriptors(
                 "Descriptor tables are sampled from the capture and do not prove the process was active at acquisition time.",
                 "Descriptor scanning is capped at 65,536 slots per process and the caller's result limit.",
             ],
+            profile: Some(profile.clone()),
+            direct_map_base,
+            pointer_width: Some(layout.pointer_width),
         });
             Ok(total_descriptors > 0)
         },
@@ -291,6 +300,9 @@ fn blocked_result(
         limitations: vec![
             "Open-file absence is not established when symbols or a supported fdtable layout are unavailable.",
         ],
+        profile: None,
+        direct_map_base: None,
+        pointer_width: None,
     }
 }
 
