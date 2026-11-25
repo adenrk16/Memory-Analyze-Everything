@@ -330,6 +330,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Reads proc-sized free elements from the allocator free_elements chain and reports stale-prone PID, PPID, PGID, UID/GID, command, and state fields. Entries may be overwritten/reused and are candidates rather than proof of complete terminated processes. Requires exact-banner symbols and x86_64 kernel page tables; initial profile coverage is Mavericks 10.9.3 x64 and image comparison remains pending.",
         },
         ExtractorDescriptor {
+            id: "macos_dead_vnodes",
+            description: "Recover candidate freed vnode records from the macOS vnodes zone.",
+            state: ExtractorState::Implemented,
+            limitations: "Traverses free_elements of the profile-described vnodes zone and reports residual vnode metadata and reconstructed paths. Free structures may be stale/reused; parent paths may be incomplete. Requires exact-banner macOS symbols and x86_64 kernel page tables; initial profile support and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_kernel_tables",
             description: "Enumerate the macOS syscall and Mach trap handler tables.",
             state: ExtractorState::Implemented,

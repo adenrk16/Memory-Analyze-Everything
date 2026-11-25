@@ -87,6 +87,7 @@ use mae::macos_check_fop::scan_macos_check_fop;
 use mae::macos_check_mig_table::scan_macos_check_mig_table;
 use mae::macos_check_syscall_shadow::scan_macos_check_syscall_shadow;
 use mae::macos_dead_procs::scan_macos_dead_processes;
+use mae::macos_dead_vnodes::scan_macos_dead_vnodes;
 use mae::macos_devfs::scan_macos_devfs;
 use mae::macos_dmesg::scan_macos_dmesg;
 use mae::macos_dump_map::dump_macos_memory_map;
@@ -708,6 +709,15 @@ enum Command {
     /// Recover candidate terminated macOS process records from the freed proc zone.
     #[command(aliases = ["mac-dead-procs", "mac_dead_procs"])]
     MacosDeadProcs {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover candidate freed vnode records from the macOS vnodes zone.
+    #[command(aliases = ["mac-dead-vnodes", "mac_dead_vnodes"])]
+    MacosDeadVnodes {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -4512,6 +4522,48 @@ fn main() -> Result<()> {
                         }
                     );
                     for diagnostic in process.diagnostics {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosDeadVnodes {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_dead_vnodes(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Candidate freed vnodes: {}", report.vnode_count);
+                println!("Address            Parent             Type Flags      ID   Path");
+                for vnode in report.vnodes {
+                    println!(
+                        "0x{:016x} 0x{:016x} {:>4} 0x{:08x} {:>6} {}{}",
+                        vnode.vnode_address,
+                        vnode.parent_address.unwrap_or(0),
+                        vnode
+                            .vnode_type
+                            .map_or_else(|| "?".into(), |n| n.to_string()),
+                        vnode.flags.unwrap_or(0),
+                        vnode.vnode_id.map_or_else(|| "?".into(), |n| n.to_string()),
+                        vnode.path.as_deref().unwrap_or("?"),
+                        if vnode.active_mount_member {
+                            " [also-active]"
+                        } else {
+                            ""
+                        }
+                    );
+                    for diagnostic in vnode.diagnostics {
                         println!("  Diagnostic: {diagnostic}");
                     }
                 }
