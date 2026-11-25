@@ -412,7 +412,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/psenv.linux_psenv` | Partial | `linux-process-memory` |
 | `linux/pslist.linux_memmap` | Partial (VMA virtual addresses resolved to physical leaf mappings with capture-byte availability; no page-content export or image comparison) | `linux-memmap` |
 | `linux/pslist.linux_pslist` | Partial | `linux-processes` |
-| `linux/pslist_cache.linux_pslist_cache` | Missing | `—` |
+| `linux/pslist_cache.linux_pslist_cache` | Partial (profile-described aligned task_struct candidates with active-list membership; does not enumerate from kmem_cache or provide Volatility's allocated/unallocated cache selection) | `linux-processes` |
 | `linux/psscan.linux_psscan` | Partial | `linux-processes` |
 | `linux/pstree.linux_pstree` | Partial | `linux-pstree` (process leaders; Volatility 2 credential columns and full task tree semantics are not all present) |
 | `linux/psxview.linux_psxview` | Partial (physical task candidates compared with the active task list and initial PID namespace XArray IDR; other Volatility views, legacy IDR layouts, nested namespaces, and image comparison are pending) | `linux-psxview` |
