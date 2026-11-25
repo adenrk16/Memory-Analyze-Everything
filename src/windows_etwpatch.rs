@@ -330,7 +330,7 @@ pub fn scan_windows_etwpatch(
     })
 }
 
-fn find_exports(
+pub(crate) fn find_exports(
     image: &MemoryImage,
     process: &WindowsProcess,
     module: &WindowsModule,

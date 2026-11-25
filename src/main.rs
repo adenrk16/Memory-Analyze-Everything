@@ -179,6 +179,7 @@ use mae::windows_timers::scan_windows_timers;
 use mae::windows_truecrypt::scan_windows_truecrypt_passphrases;
 use mae::windows_truecrypt_master::scan_windows_truecrypt_master_keys;
 use mae::windows_truecrypt_summary::scan_windows_truecrypt_summary;
+use mae::windows_unhooked_syscalls::scan_windows_unhooked_syscalls;
 use mae::windows_unloaded_modules::scan_windows_unloaded_modules;
 use mae::windows_userassist::scan_windows_userassist;
 use mae::windows_vad_dump::dump_windows_vad;
@@ -1244,6 +1245,17 @@ enum Command {
     /// Check ETW export entry points for RET or near-JMP patches.
     #[command(alias = "etwpatch")]
     WindowsEtwPatch {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Compare selected ntdll syscall stubs across Windows processes.
+    #[command(alias = "unhooked-system-calls")]
+    WindowsUnhookedSystemCalls {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u64>,
@@ -6462,6 +6474,56 @@ fn main() -> Result<()> {
                         finding.first_byte,
                         finding.opcode
                     );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsUnhookedSystemCalls {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_unhooked_syscalls(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Functions: {}; distinct implementations: {}",
+                    report.functions_scanned, report.distinct_implementation_count
+                );
+                println!("Function                         Arch Distinct Samples Classification");
+                for finding in &report.findings {
+                    println!(
+                        "{:<32} {:<4} {:>8} {:>7} {}",
+                        finding.function,
+                        finding.architecture,
+                        finding.distinct_implementations,
+                        finding.total_implementations,
+                        finding.classification
+                    );
+                    for implementation in &finding.implementations {
+                        let process_list = implementation
+                            .processes
+                            .iter()
+                            .map(|process| format!("{}:{}", process.pid, process.process_name))
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        println!(
+                            "  {} count={} bytes={} [{}]",
+                            implementation.implementation_id,
+                            implementation.process_count,
+                            implementation.bytes_hex,
+                            process_list
+                        );
+                    }
                 }
                 for diagnostic in report.diagnostics {
                     println!("Diagnostic: {diagnostic}");

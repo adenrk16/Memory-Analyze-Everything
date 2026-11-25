@@ -181,6 +181,7 @@ use crate::windows_timers::scan_windows_timers;
 use crate::windows_truecrypt::scan_windows_truecrypt_passphrases;
 use crate::windows_truecrypt_master::scan_windows_truecrypt_master_keys;
 use crate::windows_truecrypt_summary::scan_windows_truecrypt_summary;
+use crate::windows_unhooked_syscalls::scan_windows_unhooked_syscalls;
 use crate::windows_unloaded_modules::scan_windows_unloaded_modules;
 use crate::windows_userassist::scan_windows_userassist;
 use crate::windows_vad_dump::dump_windows_vad;
@@ -445,6 +446,16 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_etwpatch",
             "Inspect selected ETW exports in loaded ntdll.dll and advapi32.dll images. Returns function addresses whose first byte is RET (0xC3) or near JMP (0xE9), per-process/module scan status, and limitations. These opcode patterns are suspicious indicators, not proof of malicious patching.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_unhooked_system_calls",
+            "Compare the first 32 bytes of selected ntdll syscall exports across supported Windows processes. Returns every observed byte variant, architecture, process membership, and whether implementations differ. Differences are investigation leads; module-version differences and process-specific state can also explain them.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"pid":{"type":"integer","minimum":0,"description":"Optional PID filter; a single-process filter cannot establish cross-process consistency"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_malware_unhooked_system_calls",
+            "Volatility malware/unhooked_system_calls-compatible entry point. Group 32-byte implementations of selected ntdll syscall stubs across process modules and report all variants with architecture and process IDs. Differences are review leads, not proof of malicious patching.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"pid":{"type":"integer","minimum":0,"description":"Optional PID filter; a single-process filter cannot establish cross-process consistency"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_impscan",
@@ -1758,6 +1769,17 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_etwpatch(&image, pid, max_results)?)?
+        }
+        "mae_windows_unhooked_system_calls" | "mae_windows_malware_unhooked_system_calls" => {
+            let path = required_str(&args, "path")?;
+            let pid = args.get("pid").and_then(Value::as_u64);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_unhooked_syscalls(&image, pid, max_results)?)?
         }
         "mae_windows_impscan" => {
             let path = required_str(&args, "path")?;
@@ -4270,7 +4292,9 @@ mod tests {
         assert!(names.contains(&"mae_windows_indirect_system_calls"));
         assert!(names.contains(&"mae_windows_malware_indirect_system_calls"));
         assert!(names.contains(&"mae_windows_etwpatch"));
-        assert_eq!(names.len(), 83);
+        assert!(names.contains(&"mae_windows_unhooked_system_calls"));
+        assert!(names.contains(&"mae_windows_malware_unhooked_system_calls"));
+        assert_eq!(names.len(), 85);
         assert!(names.contains(&"mae_macos_network"));
         assert!(names.contains(&"mae_macos_version"));
         assert!(names.contains(&"mae_macos_machine_info"));

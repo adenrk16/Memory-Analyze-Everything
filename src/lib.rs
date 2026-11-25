@@ -175,6 +175,7 @@ pub mod windows_timers;
 pub mod windows_truecrypt;
 pub mod windows_truecrypt_master;
 pub mod windows_truecrypt_summary;
+pub mod windows_unhooked_syscalls;
 pub mod windows_unloaded_modules;
 pub mod windows_userassist;
 pub mod windows_vad_dump;
@@ -478,6 +479,11 @@ pub use windows_truecrypt_master::{
 pub use windows_truecrypt_summary::{
     WindowsTrueCryptEvidence, WindowsTrueCryptSource, WindowsTrueCryptSummaryResult,
     scan_windows_truecrypt_summary,
+};
+pub use windows_unhooked_syscalls::{
+    WindowsSyscallImplementation, WindowsSyscallImplementationProcess,
+    WindowsUnhookedSyscallFinding, WindowsUnhookedSyscallProcess, WindowsUnhookedSyscallsResult,
+    scan_windows_unhooked_syscalls,
 };
 pub use windows_unloaded_modules::{
     WindowsUnloadedModule, WindowsUnloadedModulesResult, scan_windows_unloaded_modules,

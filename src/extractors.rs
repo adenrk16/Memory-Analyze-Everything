@@ -1026,6 +1026,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Reads the first byte of selected ETW exports from loader-listed ntdll.dll and advapi32.dll modules on Windows 7/PDB-derived AMD64 and XP SP2/SP3 x86. Only RET and near JMP are reported; short jumps, other patch forms, manually mapped modules, and image comparison are pending. These signatures are suspicious indicators, not proof of malicious patching.",
         },
         ExtractorDescriptor {
+            id: "windows_unhooked_syscalls",
+            description: "Compare selected ntdll syscall-stub implementations across Windows processes.",
+            state: ExtractorState::Implemented,
+            limitations: "Compares 32 bytes for 45 named ntdll exports and groups x86/x64 variants separately. Differences may reflect legitimate module-version or process-specific changes and are not proof of hooking. PEB loader lists, Windows 7/PDB-derived AMD64 and XP SP2/SP3 x86 are supported; WOW64 nuances, manually mapped modules, broader layouts, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_impscan",
             description: "Disassemble executable main-image sections and locate indirect calls or jumps referencing parsed IAT slots.",
             state: ExtractorState::Implemented,
