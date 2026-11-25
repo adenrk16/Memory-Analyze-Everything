@@ -813,7 +813,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_dumpcerts",
             description: "Scan memory for DER-encoded X.509 certificates and PKCS private-key candidates.",
             state: ExtractorState::Implemented,
-            limitations: "Scans mapped physical/image bytes using Volatility 2's DER prefixes and bounded length check; process VAD scanning, PID attribution, full DER validation, OpenSSL subject parsing, and image comparison are pending. Optional candidate exports use exclusive file creation.",
+            limitations: "Default mode scans supported Windows process VADs; --physical scans mapped image bytes. Requires Windows 7/XP VAD layouts or supported PDB-derived AMD64 data; unreadable/oversized VADs and a 1 GiB total scan cap are reported. DER prefix/length checks do not fully validate certificates or keys; OpenSSL subject parsing and image comparison are pending. Optional candidate exports use exclusive file creation.",
         },
         ExtractorDescriptor {
             id: "windows_getcellroutine",

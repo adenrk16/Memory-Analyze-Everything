@@ -1346,6 +1346,11 @@ enum Command {
     WindowsDumpCerts {
         image: PathBuf,
         #[arg(long)]
+        pid: Option<u64>,
+        /// Scan physical image bytes instead of process VADs.
+        #[arg(long)]
+        physical: bool,
+        #[arg(long)]
         output_directory: Option<PathBuf>,
         #[arg(long, default_value_t = 1000)]
         max_results: usize,
@@ -6596,26 +6601,39 @@ fn main() -> Result<()> {
         }
         Command::WindowsDumpCerts {
             image,
+            pid,
+            physical,
             output_directory,
             max_results,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_windows_dumpcerts(&image, max_results, output_directory.as_deref())?;
+            let report = scan_windows_dumpcerts(
+                &image,
+                pid,
+                physical,
+                max_results,
+                output_directory.as_deref(),
+            )?;
             if json {
                 emit(&report, true)?;
             } else {
                 println!("Status: {}", report.status);
+                println!("Scan mode: {}", report.scan_mode);
                 println!("Candidates: {}", report.entries.len());
                 println!("Scanned bytes: {}", report.scanned_bytes);
                 for entry in &report.entries {
                     println!(
-                        "{} address={} file=0x{:x} length={} sha256={}{}",
+                        "{} pid={} address={} file={} length={} sha256={}{}",
                         entry.certificate_type,
+                        entry.pid.map_or_else(|| "-".into(), |v| v.to_string()),
                         entry
                             .physical_address
+                            .or(entry.virtual_address)
                             .map_or_else(|| "unavailable".into(), |v| format!("0x{v:x}")),
-                        entry.file_offset,
+                        entry
+                            .file_offset
+                            .map_or_else(|| "unavailable".into(), |v| format!("0x{v:x}")),
                         entry.length,
                         entry.sha256,
                         entry

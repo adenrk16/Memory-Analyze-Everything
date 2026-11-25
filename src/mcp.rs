@@ -457,8 +457,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_dumpcerts",
-            "Scan mapped image bytes for DER-prefixed X.509 certificates and PKCS private-key candidates, returning file/physical offsets, lengths, and SHA-256. An optional new output directory exports candidate bytes. Scans physical/image bytes only; process VAD scanning, PID attribution, full DER validation, and OpenSSL subject parsing are pending.",
-            json!({"type":"object","properties":{"path":{"type":"string"},"output_directory":{"type":"string","description":"Optional new directory for candidate DER exports"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
+            "Scan supported Windows process VADs for DER-prefixed X.509 certificates and PKCS private-key candidates, returning PID/virtual addresses, lengths, and SHA-256. Optional PID filtering and candidate exports are supported. Set physical=true to scan mapped physical/image bytes instead; PID filtering is unavailable in that mode. Full DER validation and OpenSSL subject parsing are pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional PID filter for the default process-VAD mode"},"physical":{"type":"boolean","default":false,"description":"Scan physical/image bytes instead of process VADs"},"output_directory":{"type":"string","description":"Optional new directory for candidate DER exports"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_kernel_modules",
@@ -1733,6 +1733,11 @@ fn call_tool(params: &Value) -> Result<Value> {
         }
         "mae_dumpcerts" => {
             let path = required_str(&args, "path")?;
+            let pid = args.get("pid").and_then(Value::as_u64);
+            let physical = args
+                .get("physical")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
             let output_directory = args.get("output_directory").and_then(Value::as_str);
             let max_results = args
                 .get("max_results")
@@ -1742,6 +1747,8 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_dumpcerts(
                 &image,
+                pid,
+                physical,
                 max_results,
                 output_directory.map(std::path::Path::new),
             )?)?
