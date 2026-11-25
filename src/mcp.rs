@@ -101,6 +101,7 @@ use crate::strings::extract_image_strings;
 use crate::timeline::scan_timeline;
 use crate::vmcore_info::{scan_qemu_info, scan_vbox_info};
 use crate::vmscan::scan_vmscan;
+use crate::vmware_info::scan_vmware_info;
 use crate::windows_amcache::scan_windows_amcache;
 use crate::windows_atoms::scan_windows_atoms;
 use crate::windows_auditpol::scan_windows_auditpol;
@@ -440,6 +441,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_qemuinfo",
             "Validate a QEMU CORE ELF note and report fully file-backed PT_LOAD physical memory ranges.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Path to a QEMU ELF core dump"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_vmwareinfo",
+            "Parse VMware VMSS/VMSN group and tag metadata, report scalar tags and mapped physical memory runs. A VMEM input needs its sibling snapshot metadata file.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Path to a .vmem, .vmss, or .vmsn file"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_lsadump",
@@ -1685,6 +1691,11 @@ fn call_tool(params: &Value) -> Result<Value> {
             let path = required_str(&args, "path")?;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_qemu_info(&image)?)?
+        }
+        "mae_vmwareinfo" => {
+            let path = required_str(&args, "path")?;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_vmware_info(&image)?)?
         }
         "mae_windows_lsadump" => {
             let path = required_str(&args, "path")?;

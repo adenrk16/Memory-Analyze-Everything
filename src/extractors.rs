@@ -1032,6 +1032,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Validates the QEMU CORE note in little-endian ELF32/ELF64 cores and lists file-backed PT_LOAD ranges. Architecture-specific CPU-note details, guest profile discovery, and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "vmwareinfo",
+            description: "Inspect VMware snapshot metadata groups, tags, and physical memory runs.",
+            state: ExtractorState::Implemented,
+            limitations: "Parses VMSS/VMSN tags and supported page maps; CPU-state and screenshot contents are not decoded, VMEM requires a sidecar, direct snapshot metadata is used as backing only when its ranges validate, and image comparison remains pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_lsadump",
             description: "Decrypt named LSA secrets from the Windows SECURITY hive.",
             state: ExtractorState::Implemented,

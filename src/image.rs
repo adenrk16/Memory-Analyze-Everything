@@ -392,14 +392,17 @@ impl MemoryImage {
     }
 }
 
-fn find_vmware_metadata(vmem_path: &Path) -> Option<PathBuf> {
+pub(crate) fn find_vmware_metadata(vmem_path: &Path) -> Option<PathBuf> {
     ["vmss", "vmsn"]
         .into_iter()
         .map(|extension| vmem_path.with_extension(extension))
         .find(|candidate| candidate.is_file())
 }
 
-fn parse_vmware_vmem_regions(vmem_size: u64, metadata: &[u8]) -> Result<Vec<MemoryRegion>> {
+pub(crate) fn parse_vmware_vmem_regions(
+    vmem_size: u64,
+    metadata: &[u8],
+) -> Result<Vec<MemoryRegion>> {
     let magic = read_u32_le(metadata, 0)?;
     if !matches!(magic, 0xbed2_bed0 | 0xbad1_bad1 | 0xbed2_bed2 | 0xbed3_bed3) {
         bail!("invalid VMware snapshot metadata signature 0x{magic:08x}");

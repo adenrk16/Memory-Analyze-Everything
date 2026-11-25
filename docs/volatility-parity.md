@@ -344,7 +344,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `vboxinfo.QemuInfo` | Partial (validates the QEMU CORE ELF note and lists fully file-backed PT_LOAD physical ranges; architecture-specific CPU-note details, profile discovery, and image comparison pending) | `qemuinfo` |
 | `vboxinfo.VBoxInfo` | Partial (validates supported ELF64 VBCORE descriptor and lists fully file-backed PT_LOAD physical ranges; CPU-state notes, other core versions, profile discovery, and image comparison pending) | `vboxinfo` |
 | `verinfo.VerInfo` | Partial (reads fixed file/product versions, flags, OS/type/date fields, and RT_VERSION string tables from loaded process/kernel PE images; Volatility's physical OriginalFilename scan and image comparison remain pending) | `windows-verinfo` |
-| `vmwareinfo.VMwareInfo` | Missing | `—` |
+| `vmwareinfo.VMwareInfo` | Partial (enumerates bounded VMSS/VMSN groups and tags, decodes scalar tag values, and validates memory runs for associated backing data; CPU-state and screenshot decoding plus image comparison pending) | `vmwareinfo` |
 | `volshell.volshell` | Missing | `—` |
 | `win10cookie.Win10Cookie` | Partial (reads the PDB-identified ObHeaderCookie through validated AMD64 kernel mappings; other architectures/layouts and image comparison remain pending) | `windows-ob-header-cookie` |
 

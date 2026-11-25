@@ -100,6 +100,7 @@ use mae::strings::{StringEncoding, extract_image_strings};
 use mae::timeline::scan_timeline;
 use mae::vmcore_info::{scan_qemu_info, scan_vbox_info};
 use mae::vmscan::scan_vmscan;
+use mae::vmware_info::scan_vmware_info;
 use mae::windows_amcache::scan_windows_amcache;
 use mae::windows_atoms::scan_windows_atoms;
 use mae::windows_auditpol::scan_windows_auditpol;
@@ -1233,6 +1234,12 @@ enum Command {
     },
     /// Inspect a QEMU ELF core dump and its memory ranges.
     Qemuinfo {
+        image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect VMware VMSS/VMSN metadata and snapshot memory runs.
+    Vmwareinfo {
         image: PathBuf,
         #[arg(long)]
         json: bool,
@@ -6340,6 +6347,56 @@ fn main() -> Result<()> {
             let image = MemoryImage::open(image)?;
             let report = scan_qemu_info(&image)?;
             print_vmcore_info(&report, json)?;
+        }
+        Command::Vmwareinfo { image, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_vmware_info(&image)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Magic: {}",
+                    report
+                        .magic
+                        .map_or_else(|| "unknown".to_string(), |value| format!("0x{value:08x}"))
+                );
+                println!(
+                    "Version: {}",
+                    report
+                        .version
+                        .map_or_else(|| "unknown".to_string(), |value| value.to_string())
+                );
+                println!("Groups: {}", report.group_count);
+                for group in &report.groups {
+                    println!("[{}] tags at 0x{:x}", group.name, group.tags_offset);
+                    for tag in &group.tags {
+                        let indices = tag
+                            .indices
+                            .iter()
+                            .map(|index| format!("[{index}]"))
+                            .collect::<String>();
+                        println!(
+                            "  {}{} offset=0x{:x} size={} value={}",
+                            tag.name,
+                            indices,
+                            tag.data_offset,
+                            tag.data_memory_size,
+                            tag.scalar_value.as_deref().unwrap_or("")
+                        );
+                    }
+                }
+                println!("Memory runs: {}", report.memory_runs.len());
+                for run in &report.memory_runs {
+                    println!(
+                        "  physical 0x{:x} <- file 0x{:x}, {} bytes",
+                        run.physical_start, run.file_offset, run.size
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+            }
         }
         Command::WindowsLsadump {
             image,
