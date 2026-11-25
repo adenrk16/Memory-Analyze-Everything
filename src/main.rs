@@ -84,6 +84,7 @@ use mae::macos_bash::scan_macos_bash;
 use mae::macos_bash_hash::scan_macos_bash_hash;
 use mae::macos_boot_args::scan_macos_boot_args;
 use mae::macos_check_fop::scan_macos_check_fop;
+use mae::macos_check_mig_table::scan_macos_check_mig_table;
 use mae::macos_check_syscall_shadow::scan_macos_check_syscall_shadow;
 use mae::macos_dmesg::scan_macos_dmesg;
 use mae::macos_dump_map::dump_macos_memory_map;
@@ -634,6 +635,12 @@ enum Command {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Enumerate Mach Interface Generator (MIG) routine handlers.
+    MacosCheckMigTable {
+        image: PathBuf,
         #[arg(long)]
         json: bool,
     },
@@ -4151,6 +4158,37 @@ fn main() -> Result<()> {
                         entry.index,
                         entry.handler_address,
                         entry.handler_symbol.as_deref().unwrap_or("-")
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosCheckMigTable { image, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_check_mig_table(&image, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(address) = report.table_address {
+                    println!(
+                        "MIG table: 0x{address:016x} ({} entries)",
+                        report.declared_entries
+                    );
+                }
+                println!("Non-null routines: {}", report.routines.len());
+                for routine in report.routines {
+                    println!(
+                        "{:>4} 0x{:016x} {:<24} {}",
+                        routine.index,
+                        routine.routine_address,
+                        routine.routine_name.as_deref().unwrap_or("<unresolved>"),
+                        routine.classification
                     );
                 }
                 for diagnostic in report.diagnostics {

@@ -300,6 +300,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses profile-described vfstbllist/vfsops and vnode operation vectors. Exact kernel symbols are named; kext attribution, additional releases, and image comparison remain pending. Non-null callbacks alone do not establish hooks.",
         },
         ExtractorDescriptor {
+            id: "macos_check_mig_table",
+            description: "Enumerate profile-described macOS MIG routine handlers and exact kernel symbol matches.",
+            state: ExtractorState::Implemented,
+            limitations: "Requires a profile-described mig_buckets entry layout and exact-banner ISF. Unresolved handlers are not proof of hooks; kext attribution, broader releases, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_check_syscall_shadow",
             description: "Disassemble supported macOS x86_64 syscall dispatch functions and detect RIP-relative references to noncanonical syscall tables.",
             state: ExtractorState::Implemented,
