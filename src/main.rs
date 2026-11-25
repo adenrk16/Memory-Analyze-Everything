@@ -87,6 +87,7 @@ use mae::macos_calendar::scan_macos_calendar;
 use mae::macos_check_fop::scan_macos_check_fop;
 use mae::macos_check_mig_table::scan_macos_check_mig_table;
 use mae::macos_check_syscall_shadow::scan_macos_check_syscall_shadow;
+use mae::macos_contacts::scan_macos_contacts;
 use mae::macos_dead_procs::scan_macos_dead_processes;
 use mae::macos_dead_sockets::scan_macos_dead_sockets;
 use mae::macos_dead_vnodes::scan_macos_dead_vnodes;
@@ -909,6 +910,17 @@ enum Command {
     /// Recover accepted local Calendar event records from captured macOS memory.
     MacosCalendar {
         image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover Contacts.app entries from writable private SQLite mappings.
+    #[command(aliases = ["mac-contacts", "mac_contacts"])]
+    MacosContacts {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<i32>,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -5432,6 +5444,45 @@ fn main() -> Result<()> {
                     );
                 }
                 for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosContacts {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_contacts(&image, pid, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Contacts: {}; processes: {}",
+                    report.contacts.len(),
+                    report.processes.len()
+                );
+                for contact in &report.contacts {
+                    println!(
+                        "PID {} {} 0x{:x} {}",
+                        contact.pid, contact.process_name, contact.virtual_address, contact.contact
+                    );
+                }
+                for process in &report.processes {
+                    if let Some(diagnostic) = &process.diagnostic {
+                        println!(
+                            "PID {} {} [{}]: {}",
+                            process.pid, process.process_name, process.status, diagnostic
+                        );
+                    }
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in &report.limitations {
                     println!("Limitation: {limitation}");
                 }
             }

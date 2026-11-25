@@ -216,6 +216,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Scans captured image bytes for the local_ Calendar record format and accepted status marker. Calendar process-private shared/global events, stale-record validation, and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "macos_contacts",
+            description: "Recover Contacts.app person records from mapped process SQLite regions.",
+            state: ExtractorState::Implemented,
+            limitations: "Scans writable private process mappings for SQLite 3 headers and bounded :ABPerson records using exact-banner x86_64 ISFs and validated user page tables. Backing paths are not exposed by the current VM-map reader, so private copy-on-write mappings cannot be fully excluded; SQLite page parsing and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_lsmod",
             description: "Walk the profile-described macOS kmod_info list and report kernel modules.",
             state: ExtractorState::Implemented,

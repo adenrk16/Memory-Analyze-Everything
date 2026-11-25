@@ -83,6 +83,7 @@ pub mod macos_calendar;
 pub mod macos_check_fop;
 pub mod macos_check_mig_table;
 pub mod macos_check_syscall_shadow;
+pub mod macos_contacts;
 pub mod macos_dead_procs;
 pub mod macos_dead_sockets;
 pub mod macos_dead_vnodes;

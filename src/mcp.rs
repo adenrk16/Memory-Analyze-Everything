@@ -90,6 +90,7 @@ use crate::macos_calendar::scan_macos_calendar;
 use crate::macos_check_fop::scan_macos_check_fop;
 use crate::macos_check_mig_table::scan_macos_check_mig_table;
 use crate::macos_check_syscall_shadow::scan_macos_check_syscall_shadow;
+use crate::macos_contacts::scan_macos_contacts;
 use crate::macos_dead_procs::scan_macos_dead_processes;
 use crate::macos_dead_sockets::scan_macos_dead_sockets;
 use crate::macos_dead_vnodes::scan_macos_dead_vnodes;
@@ -1422,6 +1423,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_calendar",
             "Carve accepted local macOS Calendar event records from captured image bytes. Reports image file offsets, event descriptions, and locations. Calendar process-private shared/global events and stale-record validation remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_contacts",
+            "Recover :ABPerson contact records from writable private macOS process mappings whose first bytes identify SQLite 3. Uses exact-banner x86_64 ISFs and profile-derived process page tables. Returns PID, process name, user virtual address, contact text, per-process coverage, unreadable-page counts, and bounds. Backing paths are unavailable, so private copy-on-write mappings cannot be fully excluded; SQLite pages are not parsed.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a macOS memory image"},"pid":{"type":"integer","minimum":0,"description":"Optional active process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_process_environment",
@@ -4422,6 +4428,22 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_calendar(&image, max_results))?
         }
+        "mae_macos_contacts" => {
+            let path = required_str(&args, "path")?;
+            let pid = match args.get("pid").and_then(Value::as_i64) {
+                Some(pid) => {
+                    Some(i32::try_from(pid).context("pid must fit in a signed 32-bit integer")?)
+                }
+                None => None,
+            };
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_contacts(&image, pid, max_results, None)?)?
+        }
         "mae_macos_process_environment" | "mae_macos_bash_env" => {
             let path = required_str(&args, "path")?;
             let pid = match args.get("pid").and_then(Value::as_i64) {
@@ -5627,7 +5649,8 @@ mod tests {
         assert!(names.contains(&"mae_windows_atoms"));
         assert!(names.contains(&"mae_atomscan"));
         assert!(names.contains(&"mae_atoms"));
-        assert_eq!(names.len(), 78);
+        assert!(names.contains(&"mae_macos_contacts"));
+        assert_eq!(names.len(), 79);
         assert!(names.contains(&"mae_windows_memory_regions"));
         assert!(names.contains(&"mae_windows_malfind"));
         assert!(names.contains(&"mae_windows_network"));

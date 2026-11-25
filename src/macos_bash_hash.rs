@@ -432,7 +432,7 @@ fn scan_process(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn process_user_root(
+pub(crate) fn process_user_root(
     image: &MemoryImage,
     kernel_root: u64,
     process_address: u64,
@@ -459,7 +459,7 @@ fn process_user_root(
     Ok(root)
 }
 
-fn pmap_layout(isf: &Value) -> Result<(u64, u64, u64, u64, u64, u32)> {
+pub(crate) fn pmap_layout(isf: &Value) -> Result<(u64, u64, u64, u64, u64, u32)> {
     let proc_fields = isf
         .pointer("/user_types/proc/fields")
         .context("ISF has no proc fields")?;
@@ -511,7 +511,12 @@ fn pointer_type<'a>(fields: &'a Value, field: &str) -> Result<&'a str> {
         .with_context(|| format!("ISF does not describe the {field} pointer target"))
 }
 
-fn read_region(image: &MemoryImage, root: u64, start: u64, length: usize) -> (Vec<u8>, usize) {
+pub(crate) fn read_region(
+    image: &MemoryImage,
+    root: u64,
+    start: u64,
+    length: usize,
+) -> (Vec<u8>, usize) {
     let mut bytes = Vec::with_capacity(length);
     let mut unreadable = 0usize;
     let mut cursor = start;
