@@ -427,7 +427,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_psxview",
-            "Compare validated Windows EPROCESS physical candidates with reciprocal ActiveProcessLinks, PspCidTable membership, and process handles referenced by recovered CSRSS processes. Returns view membership and preserves unknown values when a walk is unavailable or incomplete; CSRSS negative membership requires complete recovered CSRSS handle-table walks. PspCidTable and CSRSS views do not independently recover candidate processes; the physical scan is not Volatility's pool-tag PsScan, and session/desktop/thread views remain pending.",
+            "Compare validated Windows EPROCESS physical candidates with reciprocal ActiveProcessLinks, PspCidTable membership, process handles referenced by recovered CSRSS processes, and pool-scanned ETHREAD owner PIDs on fixed Windows 7/XP layouts. Preserves unknown values when a walk is unavailable or incomplete; CSRSS negative membership requires complete recovered CSRSS handle-table walks. PspCidTable and CSRSS views do not independently recover candidate processes; the physical scan is not Volatility's pool-tag PsScan, and session/desktop views remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

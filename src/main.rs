@@ -8476,18 +8476,19 @@ fn main() -> Result<()> {
             } else {
                 println!("Status: {}", report.status);
                 println!(
-                    "Physical candidate scan: {}; active process list: {}; PspCidTable: {}; CSRSS handles: {}",
+                    "Physical candidate scan: {}; active process list: {}; PspCidTable: {}; CSRSS handles: {}; ETHREAD owners: {}",
                     report.physical_candidate_scan_status,
                     report.active_process_list_status,
                     report.psp_cid_table_status,
-                    report.csrss_process_handle_status
+                    report.csrss_process_handle_status,
+                    report.thread_owner_status
                 );
                 println!(
-                    "PID      Candidate  Active  CID     CSRSS   Assessment           Image name"
+                    "PID      Candidate  Active  CID     CSRSS   Thread  Assessment           Image name"
                 );
                 for row in &report.rows {
                     println!(
-                        "{:<8} {:<10} {:<7} {:<7} {:<7} {:<21} {}",
+                        "{:<8} {:<10} {:<7} {:<7} {:<7} {:<7} {:<21} {}",
                         row.pid,
                         row.physical_candidate_scan
                             .map_or_else(|| "unknown".to_string(), |value| value.to_string()),
@@ -8496,6 +8497,8 @@ fn main() -> Result<()> {
                         row.psp_cid_table
                             .map_or_else(|| "unknown".to_string(), |value| value.to_string()),
                         row.csrss_process_handle
+                            .map_or_else(|| "unknown".to_string(), |value| value.to_string()),
+                        row.thread_owner_pid
                             .map_or_else(|| "unknown".to_string(), |value| value.to_string()),
                         row.assessment,
                         row.image_name

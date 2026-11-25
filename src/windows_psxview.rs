@@ -8,6 +8,7 @@ use crate::windows_handles::extract_windows_handles;
 use crate::windows_kernel_modules::discover_pdb_kernel_base;
 use crate::windows_processes::{WindowsProcess, WindowsProcessResult, scan_windows_processes};
 use crate::windows_symbols::read_windows_pdb_symbol_rva;
+use crate::windows_threads::extract_windows_threads;
 use crate::x86_paging::read_virtual_range_windows_x86_64;
 
 const MAX_RESULTS: usize = 100_000;
@@ -23,6 +24,7 @@ pub struct WindowsPsxviewRow {
     pub active_process_list: Option<bool>,
     pub psp_cid_table: Option<bool>,
     pub csrss_process_handle: Option<bool>,
+    pub thread_owner_pid: Option<bool>,
     pub assessment: &'static str,
 }
 
@@ -37,6 +39,7 @@ pub struct WindowsPsxviewResult {
     pub active_process_list_count: Option<usize>,
     pub psp_cid_table_status: &'static str,
     pub csrss_process_handle_status: &'static str,
+    pub thread_owner_status: &'static str,
     pub result_limit: usize,
     pub truncated: bool,
     pub diagnostics: Vec<String>,
@@ -51,7 +54,8 @@ pub fn scan_windows_psxview(
     let processes = scan_windows_processes(image, MAX_RESULTS)?;
     let cid_view = scan_psp_cid_table(image, &processes)?;
     let csrss_view = scan_csrss_process_handles(image, &processes)?;
-    extract_windows_psxview_with_views(&processes, max_results, cid_view, csrss_view)
+    let thread_view = scan_thread_owners(image, &processes)?;
+    extract_windows_psxview_with_views(&processes, max_results, cid_view, csrss_view, thread_view)
 }
 
 pub fn extract_windows_psxview(
@@ -63,6 +67,7 @@ pub fn extract_windows_psxview(
         max_results,
         PspCidView::unavailable("not_scanned", "image access was not supplied"),
         CsrssView::unavailable("not_scanned", "image access was not supplied"),
+        ThreadOwnerView::unavailable("not_scanned", "image access was not supplied"),
     )
 }
 
@@ -71,6 +76,7 @@ fn extract_windows_psxview_with_views(
     max_results: usize,
     cid_view: PspCidView,
     csrss_view: CsrssView,
+    thread_view: ThreadOwnerView,
 ) -> Result<WindowsPsxviewResult> {
     let max_results = max_results.clamp(1, MAX_RESULTS);
     let mut rows = processes
@@ -81,6 +87,7 @@ fn extract_windows_psxview_with_views(
                 process,
                 cid_view.membership.get(&process.file_offset).copied(),
                 csrss_view.membership.get(&process.file_offset).copied(),
+                thread_view.membership.get(&process.file_offset).copied(),
             )
         })
         .collect::<Vec<_>>();
@@ -98,10 +105,14 @@ fn extract_windows_psxview_with_views(
     if let Some(diagnostic) = csrss_view.diagnostic.as_ref() {
         diagnostics.push(diagnostic.clone());
     }
+    if let Some(diagnostic) = thread_view.diagnostic.as_ref() {
+        diagnostics.push(diagnostic.clone());
+    }
     let status = if processes.status != "found"
         || processes.active_list_status != "complete"
         || cid_view.status != "complete"
         || csrss_view.status != "complete"
+        || thread_view.status != "complete"
         || truncated
     {
         "incomplete"
@@ -126,6 +137,7 @@ fn extract_windows_psxview_with_views(
         active_process_list_count: processes.active_list_count,
         psp_cid_table_status: cid_view.status,
         csrss_process_handle_status: csrss_view.status,
+        thread_owner_status: thread_view.status,
         result_limit: max_results,
         truncated,
         diagnostics,
@@ -134,10 +146,11 @@ fn extract_windows_psxview_with_views(
             "active-list membership is true/false only after a complete list walk; otherwise it remains unknown".into(),
             "PspCidTable membership was compared with candidate EPROCESS virtual addresses when the matching PDB and table layout were available".into(),
             "process objects referenced by recovered CSRSS handle tables were compared with candidate EPROCESS virtual addresses".into(),
+            "pool-scanned ETHREAD owner PIDs were compared with candidate process IDs on supported fixed layouts".into(),
         ],
         limitations: vec![
             "The physical view is MAE's validated EPROCESS candidate scan, not Volatility's pool-tag PsScan implementation.",
-            "PspCidTable and CSRSS checks identify membership among candidate EPROCESS objects only; neither view independently recovers process objects. Session, desktop, and thread-owner views are not included.",
+            "PspCidTable and CSRSS checks identify membership among candidate EPROCESS objects only; neither view independently recovers process objects. The thread-owner view is PID-based and available only for fixed Windows 7/XP pool scans; session and desktop views are not included.",
             "PspCidTable validation currently requires an identity-matched AMD64 kernel PDB with public PspCidTable and HANDLE_TABLE fields.",
             "An active-list-only or candidate-only process can result from capture smear, termination, corruption, or a hidden process and requires corroboration.",
             "Image-backed parity with Volatility 3 PsXView is pending.",
@@ -149,6 +162,7 @@ fn process_row(
     process: &WindowsProcess,
     psp_cid_table: Option<bool>,
     csrss_process_handle: Option<bool>,
+    thread_owner_pid: Option<bool>,
 ) -> WindowsPsxviewRow {
     let physical_candidate_scan = process.physical_candidate_scan_member;
     let active_process_list = process.active_list_member;
@@ -177,6 +191,7 @@ fn process_row(
         active_process_list,
         psp_cid_table,
         csrss_process_handle,
+        thread_owner_pid,
         assessment,
     }
 }
@@ -191,6 +206,22 @@ struct CsrssView {
     status: &'static str,
     membership: HashMap<u64, bool>,
     diagnostic: Option<String>,
+}
+
+struct ThreadOwnerView {
+    status: &'static str,
+    membership: HashMap<u64, bool>,
+    diagnostic: Option<String>,
+}
+
+impl ThreadOwnerView {
+    fn unavailable(status: &'static str, diagnostic: &str) -> Self {
+        Self {
+            status,
+            membership: HashMap::new(),
+            diagnostic: Some(diagnostic.to_string()),
+        }
+    }
 }
 
 impl CsrssView {
@@ -289,6 +320,46 @@ fn scan_csrss_process_handles(
         status: if complete { "complete" } else { "incomplete" },
         membership,
         diagnostic,
+    })
+}
+
+fn scan_thread_owners(
+    image: &MemoryImage,
+    processes: &WindowsProcessResult,
+) -> Result<ThreadOwnerView> {
+    const WIN7: &str = "Windows 6.1.7601 x64";
+    const XP: &str = "Windows XP SP3 x86";
+    if !matches!(processes.selected_layout, Some(WIN7 | XP)) {
+        return Ok(ThreadOwnerView::unavailable(
+            "blocked",
+            "pool-based ETHREAD owner view supports only fixed Windows 7/XP layouts",
+        ));
+    }
+    let threads = extract_windows_threads(image, processes, MAX_RESULTS)?;
+    let complete = !threads.truncated
+        && matches!(threads.status, "found" | "not_found_after_completed_checks");
+    let owners = threads
+        .threads
+        .iter()
+        .filter(|thread| thread.thread_id != 0)
+        .map(|thread| thread.process_id)
+        .collect::<HashSet<_>>();
+    let mut membership = HashMap::new();
+    for process in &processes.processes {
+        let is_member = owners.contains(&process.pid);
+        if is_member || complete {
+            membership.insert(process.file_offset, is_member);
+        }
+    }
+    Ok(ThreadOwnerView {
+        status: if complete { "complete" } else { "incomplete" },
+        membership,
+        diagnostic: (!complete).then(|| {
+            format!(
+                "pool ETHREAD scan did not complete fully (status={}, truncated={})",
+                threads.status, threads.truncated
+            )
+        }),
     })
 }
 
