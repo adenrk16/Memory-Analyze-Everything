@@ -170,6 +170,7 @@ use crate::windows_shellbags::scan_windows_shellbags;
 use crate::windows_shimcache::scan_windows_shimcache;
 use crate::windows_shutdown_time::scan_windows_shutdown_time;
 use crate::windows_sids::scan_windows_sids;
+use crate::windows_skeleton_key_check::scan_windows_skeleton_key_check;
 use crate::windows_sockscan::scan_windows_sockscan;
 use crate::windows_ssdt::scan_windows_ssdt;
 use crate::windows_statistics::scan_windows_statistics;
@@ -457,6 +458,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_pe_symbols",
             "Resolve requested named exports from a selected DLL in loader-listed Windows process modules. Returns process, module path/base, symbol VA and RVA, unresolved names, coverage, and limitations. Supports Windows 7/PDB AMD64 and XP SP2/SP3 x86. Kernel PDB symbols, address-to-name lookup, imports, forwarded-export recursion, manually mapped DLLs, and image comparison are not implemented.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"module":{"type":"string","description":"DLL name or path, such as ntdll.dll"},"symbols":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":4096,"description":"Named PE exports to resolve"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path","module","symbols"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_skeleton_key_check",
+            "Scan active LSASS cryptdll.dll mappings for RC4-HMAC KERB_ECRYPT structures. Flags Initialize/Decrypt pointers outside cryptdll and reports candidate pointers, VAD coverage, and diagnostics. Supports Windows 7/PDB-derived AMD64 VAD layouts. PDB function validation, disassembly fallback, x86, broader layouts, and image comparison are pending. Findings are indicators, not confirmation of malware.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"pid":{"type":"integer","minimum":0,"description":"Optional LSASS process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":4096,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_malware_unhooked_system_calls",
@@ -1816,6 +1822,17 @@ fn call_tool(params: &Value) -> Result<Value> {
                 pid,
                 max_results,
             )?)?
+        }
+        "mae_windows_skeleton_key_check" => {
+            let path = required_str(&args, "path")?;
+            let pid = args.get("pid").and_then(Value::as_u64);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 4096) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_skeleton_key_check(&image, pid, max_results)?)?
         }
         "mae_windows_impscan" => {
             let path = required_str(&args, "path")?;
@@ -4331,7 +4348,8 @@ mod tests {
         assert!(names.contains(&"mae_windows_unhooked_system_calls"));
         assert!(names.contains(&"mae_windows_malware_unhooked_system_calls"));
         assert!(names.contains(&"mae_windows_pe_symbols"));
-        assert_eq!(names.len(), 86);
+        assert!(names.contains(&"mae_windows_skeleton_key_check"));
+        assert_eq!(names.len(), 87);
         assert!(names.contains(&"mae_macos_network"));
         assert!(names.contains(&"mae_macos_version"));
         assert!(names.contains(&"mae_macos_machine_info"));

@@ -1038,6 +1038,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Resolves named PE exports from loader-listed process modules, returning process, module, VA, and RVA. Supports Windows 7/PDB-derived AMD64 and XP SP2/SP3 x86. Kernel PDB symbol resolution, address-to-name lookup, imports, forwarded-export recursion, manually mapped DLLs, broader layouts, and image comparison are pending.",
         },
         ExtractorDescriptor {
+            id: "windows_skeleton_key_check",
+            description: "Check active LSASS cryptdll RC4-HMAC structures for function pointers outside cryptdll.",
+            state: ExtractorState::Implemented,
+            limitations: "Implements bounded scanning of loader-listed cryptdll.dll VADs for RC4-HMAC KERB_ECRYPT candidates and flags Initialize/Decrypt pointers outside the mapping. Supports Windows 7/PDB-derived AMD64 VAD layouts. PDB expected-function validation, CDLocateCSystem disassembly fallback, XP/x86, broader builds, and image comparison are pending; findings are indicators, not confirmation of Skeleton Key malware.",
+        },
+        ExtractorDescriptor {
             id: "windows_impscan",
             description: "Disassemble executable main-image sections and locate indirect calls or jumps referencing parsed IAT slots.",
             state: ExtractorState::Implemented,

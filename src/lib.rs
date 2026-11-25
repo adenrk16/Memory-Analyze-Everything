@@ -163,6 +163,7 @@ pub mod windows_shimcache;
 pub mod windows_shimcache_mem;
 pub mod windows_shutdown_time;
 pub mod windows_sids;
+pub mod windows_skeleton_key_check;
 pub mod windows_sockscan;
 pub mod windows_ssdt;
 pub mod windows_statistics;

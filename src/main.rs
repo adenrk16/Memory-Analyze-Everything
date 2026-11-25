@@ -167,6 +167,7 @@ use mae::windows_shellbags::scan_windows_shellbags;
 use mae::windows_shimcache::scan_windows_shimcache;
 use mae::windows_shutdown_time::scan_windows_shutdown_time;
 use mae::windows_sids::scan_windows_sids;
+use mae::windows_skeleton_key_check::scan_windows_skeleton_key_check;
 use mae::windows_sockscan::scan_windows_sockscan;
 use mae::windows_ssdt::scan_windows_ssdt;
 use mae::windows_statistics::scan_windows_statistics;
@@ -1275,6 +1276,17 @@ enum Command {
         #[arg(long)]
         pid: Option<u64>,
         #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Check LSASS cryptdll RC4-HMAC function pointers for Skeleton Key indicators.
+    #[command(alias = "skeleton-key-check")]
+    WindowsSkeletonKeyCheck {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
+        #[arg(long, default_value_t = 1000)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -6587,6 +6599,40 @@ fn main() -> Result<()> {
                             process.unresolved_symbols.join(", ")
                         );
                     }
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsSkeletonKeyCheck {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_skeleton_key_check(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "PID      Process          Structure          Initialize         Decrypt            Hook suspected"
+                );
+                for finding in &report.findings {
+                    println!(
+                        "{:<8} {:<16} 0x{:016x} 0x{:016x} 0x{:016x} {}",
+                        finding.pid,
+                        finding.process_name,
+                        finding.structure_address,
+                        finding.initialize,
+                        finding.decrypt,
+                        finding.hook_suspected
+                    );
                 }
                 for diagnostic in report.diagnostics {
                     println!("Diagnostic: {diagnostic}");
