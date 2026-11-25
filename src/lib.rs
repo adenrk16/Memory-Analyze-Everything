@@ -68,6 +68,7 @@ pub mod windows_atoms;
 pub mod windows_auditpol;
 pub mod windows_bigpools;
 pub mod windows_callbacks;
+pub mod windows_certificates;
 pub mod windows_command_history;
 pub mod windows_command_lines;
 pub mod windows_consoles;

@@ -74,6 +74,7 @@ use crate::windows_atoms::scan_windows_atoms;
 use crate::windows_auditpol::scan_windows_auditpol;
 use crate::windows_bigpools::scan_windows_bigpools;
 use crate::windows_callbacks::scan_windows_callbacks;
+use crate::windows_certificates::scan_windows_certificates;
 use crate::windows_command_history::scan_windows_command_history;
 use crate::windows_command_lines::scan_windows_command_lines;
 use crate::windows_consoles::scan_windows_consoles;
@@ -382,6 +383,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_registry",
             "Read registry keys on Windows 7 SP1 x64, XP SP3 x86, or AMD64 builds with a matching kernel PDB; PDB-derived cell traversal is validated on Windows 10 builds 17134 and 19041 and Windows 11 build 26100. Returns subkeys and named values with registry types, decoded common data, raw hex, last-write FILETIME, hive offsets, per-list status, and page-frame source. Optionally filters hive names and traverses descendants to a bounded max_depth (0 returns only the requested key). Version 5 big-data chains up to 64 KiB are reconstructed with length checks; missing cells, malformed chains, result limits, and depth limits are disclosed.",
             json!({"type":"object","properties":{"path":{"type":"string"},"hive_name":{"type":"string","description":"Optional case-insensitive substring of the recovered hive name"},"key_path":{"type":"string","description":"Optional path relative to the hive root, for example Microsoft\\Windows NT\\CurrentVersion"},"max_depth":{"type":"integer","minimum":0,"maximum":32,"default":0,"description":"Descendant levels to include below the requested key; 0 returns only that key"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_certificates",
+            "Enumerate certificate records under the SYSTEM and SOFTWARE Microsoft\\SystemCertificates registry trees. Returns store section, certificate ID, friendly name, blob size, SHA-256, hive source, and optional exported .crt path. The certificate blob is exported through output_directory; issuer, validity, and trust-chain analysis are not included.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000},"output_directory":{"type":"string","description":"Optional directory for exclusively created certificate blobs"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_amcache",
@@ -1332,6 +1338,24 @@ fn call_tool(params: &Value) -> Result<Value> {
                 key_path,
                 max_results,
                 max_depth,
+            )?)?
+        }
+        "mae_windows_certificates" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let output_directory = args
+                .get("output_directory")
+                .and_then(Value::as_str)
+                .map(std::path::Path::new);
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_certificates(
+                &image,
+                max_results,
+                output_directory,
             )?)?
         }
         "mae_windows_amcache" => {

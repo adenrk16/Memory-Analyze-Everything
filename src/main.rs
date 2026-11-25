@@ -73,6 +73,7 @@ use mae::windows_atoms::scan_windows_atoms;
 use mae::windows_auditpol::scan_windows_auditpol;
 use mae::windows_bigpools::scan_windows_bigpools;
 use mae::windows_callbacks::scan_windows_callbacks;
+use mae::windows_certificates::scan_windows_certificates;
 use mae::windows_command_history::scan_windows_command_history;
 use mae::windows_command_lines::scan_windows_command_lines;
 use mae::windows_consoles::scan_windows_consoles;
@@ -1009,6 +1010,16 @@ enum Command {
         max_results: usize,
         #[arg(long, default_value_t = 0)]
         max_depth: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover certificate-store entries from SYSTEM and SOFTWARE hives.
+    WindowsCertificates {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        output_directory: Option<PathBuf>,
         #[arg(long)]
         json: bool,
     },
@@ -5223,6 +5234,49 @@ fn main() -> Result<()> {
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsCertificates {
+            image,
+            max_results,
+            output_directory,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report =
+                scan_windows_certificates(&image, max_results, output_directory.as_deref())?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                for certificate in &report.certificates {
+                    println!(
+                        "{}\\{}\\{} | {} | {} bytes | SHA-256 {}{}",
+                        certificate.certificate_path,
+                        certificate.certificate_section,
+                        certificate.certificate_id,
+                        certificate
+                            .certificate_name
+                            .as_deref()
+                            .unwrap_or("[no friendly name]"),
+                        certificate
+                            .certificate_size
+                            .map(|size| size.to_string())
+                            .unwrap_or_else(|| "?".into()),
+                        certificate.sha256.as_deref().unwrap_or("[unavailable]"),
+                        certificate
+                            .dump_path
+                            .as_deref()
+                            .map(|path| format!(" | {path}"))
+                            .unwrap_or_default()
+                    );
+                    if let Some(diagnostic) = &certificate.diagnostic {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
             }
         }

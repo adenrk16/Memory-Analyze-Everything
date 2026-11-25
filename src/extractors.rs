@@ -546,6 +546,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Traverses bounded SOFTWARE TaskCache\\Tree and TaskCache\\Tasks keys and links recovered GUIDs. Decodes executable, COM-handler, email, and message-box actions, common trigger types, and DynamicInfo timestamps; unusual payload variants remain raw with diagnostics. Task XML/runtime cross-checks, full schema parity, and image comparison are pending.",
         },
         ExtractorDescriptor {
+            id: "windows_certificates",
+            description: "Recover Windows certificate-store records and optionally export certificate blobs.",
+            state: ExtractorState::Implemented,
+            limitations: "Traverses bounded SYSTEM and SOFTWARE Microsoft\\SystemCertificates keys, decodes friendly names and certificate data, and computes SHA-256 hashes. User stores, issuer/validity/chain analysis, data above the registry read bound, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_hollow_processes",
             description: "Compare Windows process image base, section base, executable VAD protections, and PEB loader modules.",
             state: ExtractorState::Implemented,

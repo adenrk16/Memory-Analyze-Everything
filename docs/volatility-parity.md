@@ -70,7 +70,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.psscan.PsScan` | Partial | `processes` |
 | `windows.pstree.PsTree` | Partial | `windows-pstree` (tree view; Volatility's extra process fields are not all present) |
 | `windows.registry.amcache.Amcache` | Partial (same bounded Amcache hive extraction; field/schema parity and image comparison pending) | `windows-amcache` |
-| `windows.registry.certificates.Certificates` | Missing | `—` |
+| `windows.registry.certificates.Certificates` | Partial (SYSTEM/SOFTWARE certificate-store records, friendly names, SHA-256, optional `.crt` export; user stores, issuer/validity/chain fields, and image comparison pending) | `windows-certificates` |
 | `windows.registry.getcellroutine.GetCellRoutine` | Missing | `—` |
 | `windows.registry.hivelist.HiveList` | Partial | `windows-registry-hives` |
 | `windows.registry.hivescan.HiveScan` | Partial | `windows-registry-hives` |
