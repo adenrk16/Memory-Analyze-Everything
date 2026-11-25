@@ -77,6 +77,7 @@ pub mod macos_bash;
 pub mod macos_bash_hash;
 pub mod macos_boot_args;
 pub mod macos_dmesg;
+pub mod macos_dump_map;
 pub mod macos_dyld_maps;
 pub mod macos_ifconfig;
 pub mod macos_kauth;
@@ -322,6 +323,7 @@ pub use linux_unix_sockets::{
     scan_linux_unix_sockets_with_descriptors,
 };
 pub use linux_vma_cache::{LinuxVmaCacheEntry, LinuxVmaCacheResult, scan_linux_vma_cache};
+pub use macos_dump_map::{MacosMemoryMapDumpResult, dump_macos_memory_map};
 pub use macos_kauth::{MacosKauthListener, MacosKauthResult, MacosKauthScope, scan_macos_kauth};
 pub use macos_kernel_tables::{
     MacosKernelTableEntry, MacosKernelTablesResult, scan_macos_kernel_tables,

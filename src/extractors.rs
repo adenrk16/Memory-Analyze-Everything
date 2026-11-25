@@ -282,6 +282,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Validated on Mavericks 10.9.3 x64. It reports map metadata and does not assert that all mapped pages are resident or provide backing-file paths. Malformed entry links and mismatched header counts preserve readable entries with incomplete status.",
         },
         ExtractorDescriptor {
+            id: "macos_dump_map",
+            description: "Export one selected macOS process vm_map region through process page tables.",
+            state: ExtractorState::Implemented,
+            limitations: "Exports one selected x86_64 vm_map region up to 256 MiB and zero-fills unreadable pages with ranges reported. Automatic multi-region process dumps, other architectures, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_malfind",
             description: "Find executable macOS process mappings and read bounded process-memory samples.",
             state: ExtractorState::Implemented,

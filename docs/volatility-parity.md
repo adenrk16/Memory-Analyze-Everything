@@ -453,7 +453,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/dlyd_maps.mac_dyld_maps` | Partial (Mavericks 10.9.3 x64 dyld image-info arrays with PID, process name, load address, and image path; other releases, malformed/missing metadata cases, and broader output comparison pending) | `macos-dyld-maps` |
 | `mac/dmesg.mac_dmesg` | Implemented, parity pending | `macos-dmesg` |
 | `mac/dump_files.mac_dump_file` | Missing | `—` |
-| `mac/dump_map.mac_dump_maps` | Missing | `—` |
+| `mac/dump_map.mac_dump_maps` | Partial (exports one selected x86_64 process vm_map region with unreadable pages zero-filled and reported; automatic all-map output, other architectures, and image comparison pending) | `macos-dump-map` |
 | `mac/find_aslr_shift.mac_find_aslr_shift` | Missing | `—` |
 | `mac/get_profile.mac_get_profile` | Missing | `—` |
 | `mac/gkextmap.mac_lsmod_kext_map` | Missing | `—` |

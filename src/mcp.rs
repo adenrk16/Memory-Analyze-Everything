@@ -84,6 +84,7 @@ use crate::macos_bash::scan_macos_bash;
 use crate::macos_bash_hash::scan_macos_bash_hash;
 use crate::macos_boot_args::scan_macos_boot_args;
 use crate::macos_dmesg::scan_macos_dmesg;
+use crate::macos_dump_map::dump_macos_memory_map;
 use crate::macos_dyld_maps::scan_macos_dyld_maps;
 use crate::macos_ifconfig::scan_macos_ifconfig;
 use crate::macos_kauth::scan_macos_kauth;
@@ -1213,6 +1214,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_memory_regions",
             "Enumerate profile-described macOS vm_map entries for active processes, including address bounds, size, current and maximum protections, object offsets, sharing, and sub-map flags. Accepts an optional PID filter and bounded process count. Inconsistent links and entry counts remain incomplete; mappings do not imply that every page is resident. Validated on Mavericks 10.9.3 x64.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional active process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_dump_map",
+            "Export one selected macOS process vm_map region through validated x86_64 page tables. Requires PID, map_start, and a new output path; unreadable pages are zero-filled and listed in missing_ranges.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0},"map_start":{"type":"integer","minimum":0},"output":{"type":"string"}},"required":["path","pid","map_start","output"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_malfind",
@@ -3723,6 +3729,21 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_memory_regions(&image, pid, max_results, None)?)?
+        }
+        "mae_macos_dump_map" => {
+            let path = required_str(&args, "path")?;
+            let pid = args
+                .get("pid")
+                .and_then(Value::as_i64)
+                .and_then(|pid| i32::try_from(pid).ok())
+                .context("pid must be an i32")?;
+            let map_start = args
+                .get("map_start")
+                .and_then(Value::as_u64)
+                .context("map_start must be a nonnegative integer")?;
+            let output = std::path::Path::new(required_str(&args, "output")?);
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(dump_macos_memory_map(&image, pid, map_start, output, None)?)?
         }
         "mae_macos_malfind" => {
             let path = required_str(&args, "path")?;

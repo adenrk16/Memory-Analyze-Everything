@@ -82,6 +82,7 @@ use mae::macos_bash::scan_macos_bash;
 use mae::macos_bash_hash::scan_macos_bash_hash;
 use mae::macos_boot_args::scan_macos_boot_args;
 use mae::macos_dmesg::scan_macos_dmesg;
+use mae::macos_dump_map::dump_macos_memory_map;
 use mae::macos_dyld_maps::scan_macos_dyld_maps;
 use mae::macos_ifconfig::scan_macos_ifconfig;
 use mae::macos_kauth::scan_macos_kauth;
@@ -653,6 +654,18 @@ enum Command {
         pid: Option<i32>,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Export one selected macOS process vm_map region.
+    MacosDumpMap {
+        image: PathBuf,
+        #[arg(long, required = true)]
+        pid: i32,
+        #[arg(long, required = true)]
+        map_start: String,
+        #[arg(long, required = true)]
+        output: PathBuf,
         #[arg(long)]
         json: bool,
     },
@@ -4075,6 +4088,44 @@ fn main() -> Result<()> {
                     if let Some(diagnostic) = candidate.diagnostic {
                         println!("  Diagnostic: {diagnostic}");
                     }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosDumpMap {
+            image,
+            pid,
+            map_start,
+            output,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let map_start = parse_file_offset(&map_start)?;
+            let report = dump_macos_memory_map(&image, pid, map_start, &output, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "PID: {} {}",
+                    report.pid,
+                    report.process_name.as_deref().unwrap_or("unknown")
+                );
+                println!(
+                    "Map: 0x{:x}-0x{:x}",
+                    report.start,
+                    report.end.unwrap_or(report.start)
+                );
+                println!("Bytes written: {}", report.bytes_written);
+                println!(
+                    "SHA-256: {}",
+                    report.sha256.as_deref().unwrap_or("unavailable")
+                );
+                println!("Output: {}", report.destination.display());
+                for (start, end) in report.missing_ranges {
+                    println!("Missing: 0x{start:x}-0x{end:x} (zero-filled)");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
