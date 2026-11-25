@@ -78,7 +78,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.registry.scheduled_tasks.ScheduledTasks` | Partial (bounded TaskCache traversal, all four action types, common trigger fields, and DynamicInfo timestamps; some trigger variants, task XML cross-checks, full schema parity, and image comparison pending) | `windows-scheduled-tasks` |
 | `windows.registry.userassist.UserAssist` | Partial | `windows-user-assist` |
 | `windows.scheduled_tasks.ScheduledTasks` | Partial (deprecated alias; same bounded TaskCache extraction and partial decoder, with full schema parity and image comparison pending) | `windows-scheduled-tasks` |
-| `windows.sessions.Sessions` | Missing | `—` |
+| `windows.sessions.Sessions` | Partial (per-process session IDs through matching PDB `_EPROCESS.Session` and `_MM_SESSION_SPACE.SessionId`, environment-derived user/session name, and creation time; fixed-layout session fields, GUI session-space enumeration, and image comparison pending) | `windows-sessions` |
 | `windows.shimcachemem.ShimcacheMem` | Partial | `windows-shimcache` |
 | `windows.ssdt.SSDT` | Partial (native AMD64 KiServiceTable via matching PDB; no x86 or Win32k shadow table, driver PDB names, or image comparison) | `windows-ssdt` |
 | `windows.statistics.Statistics` | Missing | `—` |

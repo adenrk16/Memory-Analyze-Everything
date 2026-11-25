@@ -99,6 +99,7 @@ use crate::windows_registry_hives::scan_windows_registry_hives;
 use crate::windows_scheduled_tasks::scan_windows_scheduled_tasks;
 use crate::windows_service_sids::scan_windows_service_sids;
 use crate::windows_services::scan_windows_services;
+use crate::windows_sessions::scan_windows_sessions;
 use crate::windows_shellbags::scan_windows_shellbags;
 use crate::windows_shimcache::scan_windows_shimcache;
 use crate::windows_shutdown_time::scan_windows_shutdown_time;
@@ -371,6 +372,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_scheduled_tasks",
             "Recover task paths and GUID-linked TaskCache values. Decodes executable, COM-handler, email, and message-box actions, common trigger fields, and DynamicInfo timestamps when bounded structures validate. Returns raw registry values, offsets, and per-task decode diagnostics; some trigger variants, task XML cross-checking, and full Volatility schema parity remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_sessions",
+            "List Windows processes with recovered session IDs, SESSIONNAME, USERNAME/USERDOMAIN, and process creation times. Uses the validated active EPROCESS list and resolves session IDs through _EPROCESS.Session into _MM_SESSION_SPACE.SessionId, including the documented Windows 11 24H2 offset-8 fallback. Returns field-level diagnostics and limitations; GUI session enumeration is not included.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_services",
@@ -1276,6 +1282,17 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_scheduled_tasks(&image, max_results)?)?
+        }
+        "mae_windows_sessions" => {
+            let path = required_str(&args, "path")?;
+            let pid = args.get("pid").and_then(Value::as_u64);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_sessions(&image, pid, max_results)?)?
         }
         "mae_windows_services" => {
             let path = required_str(&args, "path")?;

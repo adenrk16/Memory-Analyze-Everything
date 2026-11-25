@@ -98,6 +98,7 @@ use mae::windows_registry_hives::scan_windows_registry_hives;
 use mae::windows_scheduled_tasks::scan_windows_scheduled_tasks;
 use mae::windows_service_sids::scan_windows_service_sids;
 use mae::windows_services::scan_windows_services;
+use mae::windows_sessions::scan_windows_sessions;
 use mae::windows_shellbags::scan_windows_shellbags;
 use mae::windows_shimcache::scan_windows_shimcache;
 use mae::windows_shutdown_time::scan_windows_shutdown_time;
@@ -982,6 +983,16 @@ enum Command {
     /// Recover scheduled task paths and linked TaskCache registry records.
     WindowsScheduledTasks {
         image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List processes with recovered Windows session and environment context.
+    WindowsSessions {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -5135,6 +5146,45 @@ fn main() -> Result<()> {
                     }
                     for diagnostic in &task.decode_diagnostics {
                         println!("  Decode diagnostic: {diagnostic}");
+                    }
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsSessions {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_sessions(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Active process list: {}", report.active_list_status);
+                println!("Environment extraction: {}", report.environment_status);
+                for row in &report.rows {
+                    println!(
+                        "Session {:?} ({}) | PID {} {} | {}/{} | {}",
+                        row.session_id,
+                        row.session_type.as_deref().unwrap_or("unknown session"),
+                        row.pid,
+                        row.process_name,
+                        row.user_domain.as_deref().unwrap_or(""),
+                        row.user_name.as_deref().unwrap_or("unknown user"),
+                        row.process_start_time
+                            .as_deref()
+                            .unwrap_or("unknown start time")
+                    );
+                    for diagnostic in &row.diagnostics {
+                        println!("  Diagnostic: {diagnostic}");
                     }
                 }
                 for diagnostic in &report.diagnostics {

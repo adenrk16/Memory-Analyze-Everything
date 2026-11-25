@@ -546,6 +546,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Traverses bounded SOFTWARE TaskCache\\Tree and TaskCache\\Tasks keys and links recovered GUIDs. Decodes executable, COM-handler, email, and message-box actions, common trigger types, and DynamicInfo timestamps; unusual payload variants remain raw with diagnostics. Task XML/runtime cross-checks, full schema parity, and image comparison are pending.",
         },
         ExtractorDescriptor {
+            id: "windows_sessions",
+            description: "List Windows process session IDs, session names, and environment-derived user context.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses validated active EPROCESS membership when available and reads USERNAME, USERDOMAIN, SESSIONNAME, and creation time from supported process layouts. Session IDs require an identity-matched PDB _EPROCESS.Session and _MM_SESSION_SPACE.SessionId, with the upstream offset-8 fallback on Windows 11 24H2; GUI session-space enumeration and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_auditpol",
             description: "Decode configured Windows audit categories from SECURITY\\Policy\\PolAdtEv.",
             state: ExtractorState::Implemented,
