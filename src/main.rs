@@ -72,6 +72,7 @@ use mae::windows_amcache::scan_windows_amcache;
 use mae::windows_atoms::scan_windows_atoms;
 use mae::windows_auditpol::scan_windows_auditpol;
 use mae::windows_bigpools::scan_windows_bigpools;
+use mae::windows_callbacks::scan_windows_callbacks;
 use mae::windows_command_history::scan_windows_command_history;
 use mae::windows_command_lines::scan_windows_command_lines;
 use mae::windows_consoles::scan_windows_consoles;
@@ -1004,6 +1005,14 @@ enum Command {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u64>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List supported Windows kernel notification and bugcheck callbacks.
+    WindowsCallbacks {
+        image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -5230,6 +5239,36 @@ fn main() -> Result<()> {
                         row.job_address,
                         row.job_session_id,
                         row.list_status
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsCallbacks {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_callbacks(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Callbacks found: {}", report.callbacks.len());
+                for callback in &report.callbacks {
+                    println!(
+                        "{} | 0x{:x} | {}!{} | {}",
+                        callback.callback_type,
+                        callback.callback_address,
+                        callback.module.as_deref().unwrap_or("unknown module"),
+                        callback.symbol.as_deref().unwrap_or("unknown symbol"),
+                        callback.detail.as_deref().unwrap_or("-")
                     );
                 }
                 for diagnostic in &report.diagnostics {

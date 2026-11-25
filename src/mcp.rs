@@ -73,6 +73,7 @@ use crate::windows_amcache::scan_windows_amcache;
 use crate::windows_atoms::scan_windows_atoms;
 use crate::windows_auditpol::scan_windows_auditpol;
 use crate::windows_bigpools::scan_windows_bigpools;
+use crate::windows_callbacks::scan_windows_callbacks;
 use crate::windows_command_history::scan_windows_command_history;
 use crate::windows_command_lines::scan_windows_command_lines;
 use crate::windows_consoles::scan_windows_consoles;
@@ -383,6 +384,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_joblinks",
             "Enumerate Windows EJOB objects referenced by active processes and traverse each EJOB ProcessListHead using identity-matched AMD64 PDB layouts. Returns job session/count fields when readable, member rows, list validation status, and diagnostics. Requires PID 4 page tables and complete _EPROCESS/_EJOB layouts; process session IDs, image paths, and image comparison are not included.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_callbacks",
+            "List AMD64 Windows image/thread/process notification routines and linked bugcheck callback registrations from an identity-matched kernel PDB. Returns callback address, owning loaded module and exact PDB symbol when available, registration detail, and read/list diagnostics. Requires PID 4 page tables; callback pool scans and registry callbacks are not yet included.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_services",
@@ -1310,6 +1316,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_joblinks(&image, pid, max_results)?)?
+        }
+        "mae_windows_callbacks" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_callbacks(&image, max_results)?)?
         }
         "mae_windows_services" => {
             let path = required_str(&args, "path")?;

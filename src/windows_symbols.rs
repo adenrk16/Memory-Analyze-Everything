@@ -1462,6 +1462,58 @@ pub fn read_windows_pdb_symbol_rva(path: &Path, requested_name: &str) -> Result<
     find_data_symbol_rva(&mut pdb, requested_name)
 }
 
+/// Resolve several global data/public symbol RVAs with a single PDB symbol scan.
+pub fn read_windows_pdb_symbol_rvas(
+    path: &Path,
+    requested_names: &[&str],
+) -> Result<std::collections::HashMap<String, Option<u32>>> {
+    let file = File::open(path).with_context(|| format!("cannot open PDB {}", path.display()))?;
+    let mut pdb =
+        PDB::open(file).with_context(|| format!("cannot parse PDB {}", path.display()))?;
+    let address_map = pdb.address_map().context("cannot read PDB address map")?;
+    let symbols = pdb
+        .global_symbols()
+        .context("cannot read PDB global symbols")?;
+    let requested = requested_names
+        .iter()
+        .copied()
+        .collect::<std::collections::HashSet<_>>();
+    let mut matches = requested_names
+        .iter()
+        .map(|name| (*name, std::collections::BTreeSet::new()))
+        .collect::<std::collections::HashMap<_, _>>();
+    let mut iterator = symbols.iter();
+    while let Some(symbol) = iterator.next()? {
+        let Ok(data) = symbol.parse() else {
+            continue;
+        };
+        let (name, offset) = match data {
+            SymbolData::Data(data) => (data.name.to_string(), data.offset),
+            SymbolData::Public(data) => (data.name.to_string(), data.offset),
+            _ => continue,
+        };
+        if requested.contains(name.as_ref())
+            && let Some(rva) = offset.to_rva(&address_map)
+            && let Some(values) = matches.get_mut(name.as_ref())
+        {
+            values.insert(rva.0);
+        }
+    }
+    let mut output = std::collections::HashMap::new();
+    for name in requested_names {
+        let values = matches.get(name).expect("requested name inserted");
+        let rva = if values.len() == 1 {
+            values.first().copied()
+        } else if values.is_empty() {
+            find_public_symbol_rva(&mut pdb, name)?
+        } else {
+            None
+        };
+        output.insert((*name).to_string(), rva);
+    }
+    Ok(output)
+}
+
 /// Build a bounded exact-address index of public code and global procedures
 /// from an image-matched PDB.
 pub fn read_windows_pdb_function_names(

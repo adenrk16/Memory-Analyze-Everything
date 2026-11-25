@@ -552,6 +552,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses validated active EPROCESS membership when available and reads USERNAME, USERDOMAIN, SESSIONNAME, and creation time from supported process layouts. Session IDs require an identity-matched PDB _EPROCESS.Session and _MM_SESSION_SPACE.SessionId, with the upstream offset-8 fallback on Windows 11 24H2; GUI session-space enumeration and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "windows_callbacks",
+            description: "Enumerate Windows kernel notification and bugcheck callback registrations.",
+            state: ExtractorState::Implemented,
+            limitations: "Matching AMD64 PDB-backed process/thread/image notification arrays and bugcheck callback lists. Pool-scanned IoFs/IoSh/Cbrb/DbCb/Pnp callback objects, registry callbacks, x86 layouts, and image comparison are pending; callback registration does not establish behavior or execution.",
+        },
+        ExtractorDescriptor {
             id: "windows_joblinks",
             description: "Enumerate Windows job objects and their linked processes.",
             state: ExtractorState::Implemented,
