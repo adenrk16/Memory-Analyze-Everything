@@ -122,6 +122,7 @@ use crate::windows_files::scan_windows_files;
 use crate::windows_getcellroutine::scan_windows_getcellroutine;
 use crate::windows_handles::scan_windows_handles;
 use crate::windows_hashdump::scan_windows_hashdump;
+use crate::windows_hibinfo::scan_windows_hibinfo;
 use crate::windows_hollow_processes::scan_windows_hollow_processes;
 use crate::windows_iat::scan_windows_iat;
 use crate::windows_idt_gdt::scan_windows_idt_gdt;
@@ -406,6 +407,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_hashdump",
             "Decrypt local SAM account LM/NT hashes when SYSTEM and SAM registry hives are readable. Returns usernames, RIDs, and password verifier hashes; it does not recover plaintext passwords. Domain credentials and cached logons are outside this extractor.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_hibinfo",
+            "Read Windows PO_MEMORY_IMAGE hibr/wake header fields and check the Xpress marker. Returns header time/page metadata and diagnostics. Hibernation decompression, processor registers, PEB, and Windows version recovery are pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_lsadump",
@@ -1615,6 +1621,11 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_hashdump(&image, max_results)?)?
+        }
+        "mae_hibinfo" => {
+            let path = required_str(&args, "path")?;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_hibinfo(&image))?
         }
         "mae_windows_lsadump" => {
             let path = required_str(&args, "path")?;

@@ -116,6 +116,7 @@ pub mod windows_files;
 pub mod windows_getcellroutine;
 pub mod windows_handles;
 pub mod windows_hashdump;
+pub mod windows_hibinfo;
 pub mod windows_hollow_processes;
 pub mod windows_iat;
 pub mod windows_idt_gdt;
@@ -354,6 +355,7 @@ pub use windows_handles::{
     scan_windows_handles,
 };
 pub use windows_hashdump::{WindowsHashdumpEntry, WindowsHashdumpResult, scan_windows_hashdump};
+pub use windows_hibinfo::{WindowsHibInfoResult, scan_windows_hibinfo};
 pub use windows_iat::{WindowsIatEntry, WindowsIatProcess, WindowsIatResult, scan_windows_iat};
 pub use windows_idt_gdt::{
     WindowsGdtEntry, WindowsIdtEntry, WindowsIdtGdtResult, scan_windows_idt_gdt,

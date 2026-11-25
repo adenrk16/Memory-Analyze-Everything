@@ -266,7 +266,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `gui/windows.Windows` | Missing | `—` |
 | `gui/windowstations.WndScan` | Missing | `—` |
 | `handles.Handles` | Partial | `windows-handles` |
-| `hibinfo.HibInfo` | Missing | `—` |
+| `hibinfo.HibInfo` | Partial (recognizes hibr/wake and parses PO_MEMORY_IMAGE header metadata, checks the first Xpress marker; hibernation decompression, CR registers, PEB/Windows version, and image comparison pending) | `hibinfo` |
 | `hpakinfo.HPAKExtract` | Missing | `—` |
 | `hpakinfo.HPAKInfo` | Missing | `—` |
 | `iehistory.IEHistory` | Partial (resident URL records match all 104 unique Windows 7 and 18 XP Volatility 2.6.1 records in supplied captures; DEST, opt-in LEAK, and opt-in REDR extraction added but those record types need image comparison; newer Windows layouts pending) | `windows-iehistory` |

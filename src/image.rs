@@ -10,6 +10,7 @@ use std::sync::OnceLock;
 #[serde(rename_all = "snake_case")]
 pub enum ImageFormat {
     WindowsCrashDump,
+    WindowsHibernation,
     ElfCore,
     MachO,
     Lime,
@@ -99,6 +100,7 @@ impl MemoryImage {
         let memory_regions = match format {
             ImageFormat::Lime => parse_lime_regions(&map)?,
             ImageFormat::WindowsCrashDump => parse_windows_crash_dump_regions(&map)?,
+            ImageFormat::WindowsHibernation => Vec::new(),
             ImageFormat::ElfCore => parse_elf_core_regions(&map)?,
             ImageFormat::MachO => Vec::new(),
             ImageFormat::VmwareVmem => {
@@ -585,6 +587,13 @@ pub fn detect_format(bytes: &[u8]) -> (ImageFormat, Vec<String>) {
             &bytes[..8.min(bytes.len())]
         ));
         return (ImageFormat::WindowsCrashDump, evidence);
+    }
+    if bytes.starts_with(b"hibr") || bytes.starts_with(b"wake") {
+        evidence.push(format!(
+            "recognized Windows hibernation signature {:?}; compressed memory pages are not mapped",
+            &bytes[..4]
+        ));
+        return (ImageFormat::WindowsHibernation, evidence);
     }
     if bytes.starts_with(b"\x7fELF") {
         evidence.push("ELF magic at file offset 0".to_string());

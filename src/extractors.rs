@@ -996,6 +996,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Reconstructs the active SYSTEM boot key from registry key classes, then decrypts SAM hashed boot keys and user LM/NT verifiers for SAM/HBootKey revisions 2/3 and hash revisions 1/2. Domain credentials, cached logons, LSA secrets, unreadable hives, and image comparison are not covered.",
         },
         ExtractorDescriptor {
+            id: "windows_hibinfo",
+            description: "Inspect Windows hibernation PO_MEMORY_IMAGE metadata and the first Xpress marker.",
+            state: ExtractorState::Implemented,
+            limitations: "Parses header fields and checks the Xpress marker position; hibernation page decompression, physical memory mapping, processor-state registers, PEB/Windows version discovery, zeroed-header brute force, Windows 8+ formats, and image comparison are pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_lsadump",
             description: "Decrypt named LSA secrets from the Windows SECURITY hive.",
             state: ExtractorState::Implemented,

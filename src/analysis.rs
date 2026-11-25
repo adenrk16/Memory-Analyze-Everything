@@ -2835,6 +2835,11 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
             "The input is a Mach-O memory dump; byte scans use file offsets, while Mach-O segment virtual addresses are not treated as physical addresses.".to_string(),
         );
     }
+    if image_info.format == ImageFormat::WindowsHibernation {
+        observations.push(
+            "The input is a Windows hibernation file; its compressed pages are recognized, but MAE has not mapped them into physical memory for the other extractors.".to_string(),
+        );
+    }
     if let Some(os) = &os_assessment {
         observations.push(format!(
             "Memory contains {} signature(s) consistent with {}; verify against additional structures before treating this as an exact OS/build identification.",

@@ -121,6 +121,7 @@ use mae::windows_files::scan_windows_files;
 use mae::windows_getcellroutine::scan_windows_getcellroutine;
 use mae::windows_handles::scan_windows_handles;
 use mae::windows_hashdump::scan_windows_hashdump;
+use mae::windows_hibinfo::scan_windows_hibinfo;
 use mae::windows_hollow_processes::scan_windows_hollow_processes;
 use mae::windows_iat::scan_windows_iat;
 use mae::windows_idt_gdt::scan_windows_idt_gdt;
@@ -1190,6 +1191,13 @@ enum Command {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect the PO_MEMORY_IMAGE header from a Windows hibernation file.
+    #[command(name = "hibinfo")]
+    WindowsHibInfo {
+        image: PathBuf,
         #[arg(long)]
         json: bool,
     },
@@ -6162,6 +6170,42 @@ fn main() -> Result<()> {
                     println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsHibInfo { image, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_hibinfo(&image);
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(signature) = &report.signature {
+                    println!("Signature: {signature}");
+                }
+                if let Some(value) = report.version {
+                    println!("Version: {value}");
+                }
+                if let Some(value) = report.page_size {
+                    println!("Page size: {value}");
+                }
+                if let Some(value) = &report.system_time {
+                    println!("System time: {value}");
+                }
+                if let Some(value) = report.total_pages {
+                    println!("Total pages: {value}");
+                }
+                if let Some(value) = report.first_table_page {
+                    println!("First table page: {value}");
+                }
+                if let Some(value) = report.xpress_header_offset {
+                    println!("Xpress header offset: 0x{value:x}");
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in &report.limitations {
                     println!("Limitation: {limitation}");
                 }
             }
