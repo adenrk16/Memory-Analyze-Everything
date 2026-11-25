@@ -112,6 +112,7 @@ use crate::windows_consoles::scan_windows_consoles;
 use crate::windows_debugregisters::scan_windows_debugregisters;
 use crate::windows_device_tree::scan_windows_device_tree;
 use crate::windows_driver_irp::scan_windows_driver_irp;
+use crate::windows_driver_module::scan_windows_driver_modules;
 use crate::windows_driver_objects::scan_windows_driver_objects;
 use crate::windows_envars::scan_windows_envars;
 use crate::windows_files::scan_windows_files;
@@ -487,6 +488,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_driver_irp",
             "Enumerate the 28 IRP major dispatch handlers from validated Windows Driver object pool candidates. Returns driver object offsets and names, handler addresses, linked kernel-module attribution, and matching kernel PDB function names when available. Pool candidates may be stale or freed; supported layouts are Windows 7 x64, XP SP3 x86, and selected PDB-derived AMD64 builds.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_driver_module",
+            "Associate supported Windows Driver object pool candidates with loaded kernel-module image ranges. Returns driver object name, DriverStart/size, service key, module name/base/size, and whether each range matched a loaded module. Pool candidates may be stale; incomplete KDBG/module or driver-object scans keep unmatched membership unknown.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_handles",
@@ -1728,6 +1734,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 1_000_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_driver_irp(&image, max_results)?)?
+        }
+        "mae_windows_driver_module" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_driver_modules(&image, max_results)?)?
         }
         "mae_windows_handles" => {
             let path = required_str(&args, "path")?;

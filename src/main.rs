@@ -111,6 +111,7 @@ use mae::windows_consoles::scan_windows_consoles;
 use mae::windows_debugregisters::scan_windows_debugregisters;
 use mae::windows_device_tree::scan_windows_device_tree;
 use mae::windows_driver_irp::scan_windows_driver_irp;
+use mae::windows_driver_module::scan_windows_driver_modules;
 use mae::windows_driver_objects::scan_windows_driver_objects;
 use mae::windows_envars::scan_windows_envars;
 use mae::windows_files::scan_windows_files;
@@ -1377,6 +1378,14 @@ enum Command {
     },
     /// Inspect Windows driver IRP major-function dispatch routines.
     WindowsDriverIrp {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Associate Windows Driver object candidates with loaded kernel modules.
+    WindowsDriverModule {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -7044,6 +7053,39 @@ fn main() -> Result<()> {
                     "Pool tags: {}; candidates: {}; rejected: {}",
                     report.scanned_pool_tags, report.pool_candidates, report.rejected_candidates
                 );
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsDriverModule {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_driver_modules(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Driver objects: {}", report.driver_object_count);
+                println!("Loaded modules: {}", report.linked_module_count);
+                println!("Range matches: {}", report.matched_driver_count);
+                println!("Driver       Module       DriverStart        Size       Service key");
+                for row in &report.rows {
+                    println!(
+                        "{:<12} {:<12} 0x{:016x} 0x{:08x} {}",
+                        row.object_name.as_deref().unwrap_or("[unnamed]"),
+                        row.module_name.as_deref().unwrap_or("[unknown]"),
+                        row.driver_start,
+                        row.driver_size,
+                        row.service_key_name.as_deref().unwrap_or("")
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
                 }

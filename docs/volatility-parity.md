@@ -238,7 +238,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `connscan.ConnScan` | Partial | `windows-network` |
 | `crashinfo.CrashInfo` | Partial (Windows crash-dump version, architecture, dump type, DTB, and KDBG metadata; bugcheck and timestamp fields pending) | `inspect` |
 | `dlldump.DLLDump` | Missing | `—` |
-| `drivermodule.drivermodule` | Missing | `—` |
+| `drivermodule.drivermodule` | Partial (associates supported Driver object candidates with linked kernel-module ranges by DriverStart; pool candidates can be stale, broader layouts and image comparison remain pending) | `windows-driver-module` |
 | `dumpcerts.DumpCerts` | Missing | `—` |
 | `dumpfiles.DumpFiles` | Missing | `—` |
 | `envars.Envars` | Partial | `windows-envars` |
@@ -246,8 +246,8 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `filescan.DriverScan` | Partial | `windows-driver-objects` |
 | `filescan.FileScan` | Partial | `windows-files` |
 | `filescan.MutantScan` | Partial | `windows-mutants` |
-| `filescan.PSScan` | Missing | `—` |
-| `filescan.SymLinkScan` | Missing | `—` |
+| `filescan.PSScan` | Partial (physical EPROCESS candidate scans expose PID, parent, DTB, name, and times; Volatility pool-tag validation, complete layout coverage, and image comparison remain pending) | `processes` |
+| `filescan.SymLinkScan` | Partial (scans supported AMD64 symbolic-link pool tags and reports object counts, name, target, and creation time; broader layouts and image comparison pending) | `windows-symlink-scan; windows_symlinkscan` |
 | `getservicesids.GetServiceSids` | Partial (derives S-1-5-80 service SIDs from recovered active SYSTEM service keys; does not filter Volatility's bundled known-service names, image comparison pending) | `windows-service-sids` |
 | `getsids.GetSIDs` | Partial (PDB-backed process token SIDs and attributes with built-in/domain-RID, ProfileList, and SYSTEM service-name resolution; older x86 layouts and exact Volatility service alias coverage pending) | `windows-sids` |
 | `gui/atoms.AtomScan` | Missing | `—` |
@@ -281,7 +281,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `malware/cmdhistory.CmdScan` | Partial | `windows-cmdscan` |
 | `malware/cmdhistory.Consoles` | Partial | `windows-consoles` |
 | `malware/devicetree.DeviceTree` | Partial (AMD64 PDB-backed Driver/DEVICE_OBJECT pool candidates and validated device/attachment chains on builds 19041/26100; broader builds and image comparison pending) | `windows-device-tree` |
-| `malware/devicetree.DriverIrp` | Missing | `—` |
+| `malware/devicetree.DriverIrp` | Partial (decodes 28 major-function dispatch addresses from supported Driver-object pool candidates with optional module/PDB attribution; image comparison pending) | `windows-driver-irp` |
 | `malware/idt.GDT` | Missing | `—` |
 | `malware/idt.IDT` | Missing | `—` |
 | `malware/impscan.ImpScan` | Missing | `—` |
@@ -297,9 +297,9 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mftparser.MFTParser` | Partial (FILE/BAAD carving and resident file metadata, with previews or opt-in full resident $DATA values capped at 16 MiB, and nonresident stream sizes; full data runs and image comparison pending) | `windows-mftscan` |
 | `moddump.ModDump` | Partial (AMD64 loaded kernel module virtual image export with zero-filled unreadable pages and a missing-range manifest; no PE disk-layout reconstruction, XP x86 support, or image comparison) | `windows-kernel-module-dump` |
 | `modscan.ModScan` | Partial | `windows-kernel-modules` |
-| `modscan.ThrdScan` | Missing | `—` |
+| `modscan.ThrdScan` | Partial (pool-scans supported Windows 7/XP thread layouts and reports PID/TID, start address, and times; newer builds use active-list walks, so exact pool-scan and image parity remain pending) | `windows-threads` |
 | `modules.Modules` | Partial (loaded list through `windows-kernel-modules`; AMD64 unloaded-driver ring through `windows-unloaded-modules`; x86 unloaded-driver layouts and image comparison pending) | `windows-kernel-modules; windows-unloaded-modules` |
-| `modules.UnloadedModules` | Missing | `—` |
+| `modules.UnloadedModules` | Partial (reads AMD64 MmUnloadedDrivers records with name, start/end addresses, and time; x86 layouts and image comparison pending) | `windows-unloaded-modules` |
 | `multiscan.MultiScan` | Missing | `—` |
 | `netscan.Netscan` | Partial | `windows-network` |
 | `notepad.Notepad` | Missing | `—` |
@@ -334,7 +334,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `taskmods.MemMap` | Partial (physical mapping for pages inside recovered VADs; no pages outside VADs, per-process dump output, or image comparison) | `windows-memmap` |
 | `taskmods.PSList` | Partial | `processes` |
 | `tcaudit.TrueCryptMaster` | Missing | `—` |
-| `tcaudit.TrueCryptPassphrase` | Missing | `—` |
+| `tcaudit.TrueCryptPassphrase` | Partial (scans the loaded AMD64/x86 truecrypt.sys .data section for length-validated cached passphrases with printable-ASCII and zero-padding checks; broader product/version coverage and image comparison pending) | `windows-truecrypt-passphrase` |
 | `tcaudit.TrueCryptSummary` | Missing | `—` |
 | `timeliner.TimeLiner` | Partial (chronologically combines Windows MFT, registry, thread, unloaded-module, network, and session timestamps; Linux Bash history/boot time and macOS Bash history; remaining Volatility timeline sources and image comparison pending) | `timeliner` |
 | `vadinfo.VADDump` | Partial (single selected VAD export with zero-filled missing pages and hash; output comparison pending) | `windows-vad-dump` |

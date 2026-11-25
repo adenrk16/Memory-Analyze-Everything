@@ -106,6 +106,7 @@ pub mod windows_consoles;
 pub mod windows_debugregisters;
 pub mod windows_device_tree;
 pub mod windows_driver_irp;
+pub mod windows_driver_module;
 pub mod windows_driver_objects;
 pub mod windows_envars;
 pub mod windows_files;

@@ -696,6 +696,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Decodes Windows 7 SP1 x64 and XP SP3 x86 fixed layouts plus PDB-derived AMD64 _DRIVER_OBJECT offsets for supported builds. Pool candidates may be stale or freed; module attribution uses the linked kernel-module list, and exact function names are resolved only from the kernel PDB. Broader layouts and image comparison are pending.",
         },
         ExtractorDescriptor {
+            id: "windows_driver_module",
+            description: "Associate recovered Windows Driver objects with loaded kernel-module ranges.",
+            state: ExtractorState::Implemented,
+            limitations: "Joins supported Driver object pool candidates to the linked kernel-module list by DriverStart address. Pool objects can be stale or freed, and a range match is not proof of an active driver. Supported layouts and image comparison follow the source extractors; Volatility 2's optional single-address query is not implemented.",
+        },
+        ExtractorDescriptor {
             id: "windows_handles",
             description: "Enumerate process handles and object types using fixed Windows 7/XP layouts or supported AMD64 PDB layouts.",
             state: ExtractorState::Implemented,
