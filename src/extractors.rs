@@ -126,6 +126,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses the exact-banner ISF-described mountlist TAILQ and vfsstatfs name fields. The initial profile path covers Mavericks 10.9.3 x64; additional releases and image comparison remain pending. Only records reachable from the active list are reported.",
         },
         ExtractorDescriptor {
+            id: "macos_sysctl",
+            description: "Walk the profile-described macOS sysctl OID tree and report handlers and values.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses the exact-banner ISF-described OID lists, basic values, and permission bits. The initial profile path covers Mavericks 10.9.3 x64; handler module/symbol attribution, other releases, and image comparison remain pending. Dynamic handlers are not invoked and unsupported control types are not decoded.",
+        },
+        ExtractorDescriptor {
             id: "macos_process_arguments",
             description: "Recover process argument strings through profile-described macOS x86_64 task page tables.",
             state: ExtractorState::Implemented,

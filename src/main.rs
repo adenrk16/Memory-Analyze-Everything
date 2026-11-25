@@ -68,6 +68,7 @@ use mae::macos_network::scan_macos_network;
 use mae::macos_process_arguments::scan_macos_process_arguments;
 use mae::macos_process_environment::scan_macos_process_environment;
 use mae::macos_processes::scan_macos_processes;
+use mae::macos_sysctl::scan_macos_sysctl;
 use mae::process_memory_read::read_process_memory;
 use mae::process_tree::{
     ProcessTreeResult, scan_linux_process_tree, scan_macos_process_tree, scan_windows_process_tree,
@@ -347,6 +348,14 @@ enum Command {
     MacosMounts {
         image: PathBuf,
         #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List profile-described macOS sysctl OIDs and handler addresses.
+    MacosSysctl {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -2305,6 +2314,43 @@ fn main() -> Result<()> {
                     println!(
                         "{:<22} {:<22} {}",
                         mount.device, mount.mount_point, mount.file_system_type
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosSysctl {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_sysctl(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                if let Some(source) = report.symbol_source {
+                    println!("Symbols: {source}");
+                }
+                println!("Sysctls: {}", report.sysctls.len());
+                println!("Name                 Number Perms Handler          Value");
+                for entry in report.sysctls {
+                    let handler = entry
+                        .handler_address
+                        .map(|address| format!("0x{address:016x}"))
+                        .unwrap_or_else(|| "-".to_string());
+                    println!(
+                        "{:<20} {:<6} {:<5} {:<16} {}",
+                        entry.name, entry.number, entry.permissions, handler, entry.value
                     );
                 }
                 for diagnostic in report.diagnostics {

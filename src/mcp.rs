@@ -70,6 +70,7 @@ use crate::macos_network::scan_macos_network;
 use crate::macos_process_arguments::scan_macos_process_arguments;
 use crate::macos_process_environment::scan_macos_process_environment;
 use crate::macos_processes::scan_macos_processes;
+use crate::macos_sysctl::scan_macos_sysctl;
 use crate::process_tree::{
     scan_linux_process_tree, scan_macos_process_tree, scan_windows_process_tree,
 };
@@ -787,6 +788,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_mounts",
             "Walk the ISF-described macOS mountlist TAILQ and report active mount device, mount point, and filesystem type records. Requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; additional releases and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":4096,"default":1000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_sysctl",
+            "Walk the ISF-described macOS sysctl OID tree and report each name, number, permissions, handler address, control type, and supported basic value. Requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; handler module/symbol attribution, other releases, and image comparison remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_pstree",
@@ -2382,6 +2388,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 4096) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_mounts(&image, max_results, None)?)?
+        }
+        "mae_macos_sysctl" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_sysctl(&image, max_results, None)?)?
         }
         "mae_macos_process_arguments" => {
             let path = required_str(&args, "path")?;

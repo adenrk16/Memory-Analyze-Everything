@@ -201,7 +201,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 |---|---|---|
 | `mac.bash.Bash` | Partial (profile-derived x86_64 history-entry scan; no image comparison) | `macos-bash` |
 | `mac.check_syscall.Check_syscall` | Missing | `—` |
-| `mac.check_sysctl.Check_sysctl` | Missing | `—` |
+| `mac.check_sysctl.Check_sysctl` | Partial (ISF-described sysctl OID walk and basic values; handler attribution and image comparison pending) | `macos-sysctl` |
 | `mac.check_trap_table.Check_trap_table` | Missing | `—` |
 | `mac.dmesg.Dmesg` | Partial (x86_64 profile only; no image comparison yet) | `macos-dmesg` |
 | `mac.ifconfig.Ifconfig` | Partial (x86_64 profile only; no image comparison yet) | `macos-ifconfig` |
@@ -441,7 +441,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/check_mig_table.mac_check_mig_table` | Missing | `—` |
 | `mac/check_syscall_shadow.mac_check_syscall_shadow` | Missing | `—` |
 | `mac/check_syscall_table.mac_check_syscalls` | Missing | `—` |
-| `mac/check_sysctl.mac_check_sysctl` | Missing | `—` |
+| `mac/check_sysctl.mac_check_sysctl` | Partial (ISF-described sysctl OID walk and basic values; handler attribution and image comparison pending) | `macos-sysctl` |
 | `mac/check_trap_table.mac_check_trap_table` | Missing | `—` |
 | `mac/classes.mac_kernel_classes` | Missing | `—` |
 | `mac/compressed_swap.mac_compressed_swap` | Missing | `—` |

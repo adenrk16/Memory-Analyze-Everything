@@ -12,6 +12,8 @@ The macOS Bash history extractor scans bounded writable private regions in activ
 
 `mae macos-mounts <image>` follows the matched ISF's `mountlist` TAILQ and reads each mount's profile-described `vfsstatfs` names. Output uses the same Device, Mount Point, and Type field mapping as Volatility 3. It requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; image comparison and other releases remain pending.
 
+`mae macos-sysctl <image>` walks the matched ISF's `sysctl__children` tree and reports OID names, numbers, permission bits, handler addresses, and supported basic values. It bounds list length and tree depth, detects repeated OIDs/lists, and never invokes a handler. Handler module/symbol attribution, additional macOS releases, and image comparison remain pending.
+
 ## Beta installation
 
 See [INSTALL.md](../INSTALL.md) for prerequisites, build steps, Codex setup, a local MCP install smoke, and beta feedback guidance. The repository contains source and reference fixtures, not memory images. Linux x86_64 is the validated host platform for this beta.
