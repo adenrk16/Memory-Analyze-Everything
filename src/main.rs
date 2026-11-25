@@ -48,6 +48,7 @@ use mae::linux_memory_regions::{
 };
 use mae::linux_module_extract::{dump_linux_module_elf, export_linux_module_core};
 use mae::linux_modules::scan_linux_modules;
+use mae::linux_mount_cache::scan_linux_mount_cache;
 use mae::linux_netfilter::scan_linux_netfilter;
 use mae::linux_network::{scan_linux_tcp, scan_linux_udp};
 use mae::linux_network_interfaces::scan_linux_network_interfaces;
@@ -765,6 +766,17 @@ enum Command {
         image: PathBuf,
         #[arg(long, default_value_t = 1000)]
         max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover allocated or SLAB-marked unallocated Linux mount objects.
+    LinuxMountCache {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        /// Include objects marked free by legacy SLAB metadata.
+        #[arg(long)]
+        unallocated: bool,
         #[arg(long)]
         json: bool,
     },
@@ -4370,6 +4382,44 @@ fn main() -> Result<()> {
                         cache.objects_per_slab,
                         cache.active_slabs,
                         cache.total_slabs
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxMountCache {
+            image,
+            max_results,
+            unallocated,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_mount_cache(&image, max_results, unallocated)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(profile) = report.profile_source {
+                    println!("Profile: {profile}");
+                }
+                println!(
+                    "Mount objects: {} (allocated {}, unallocated {})",
+                    report.mount_count, report.allocated_count, report.unallocated_count
+                );
+                for entry in report.entries {
+                    println!(
+                        "{} dev={} fs={} id={} flags={:?} [{}]",
+                        entry.mount_address,
+                        entry.device_name.as_deref().unwrap_or("<unknown>"),
+                        entry.filesystem_type.as_deref().unwrap_or("<unknown>"),
+                        entry.filesystem_id.as_deref().unwrap_or("<unknown>"),
+                        entry.flags,
+                        entry.allocation
                     );
                 }
                 for diagnostic in report.diagnostics {

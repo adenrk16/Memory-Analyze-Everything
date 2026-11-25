@@ -50,6 +50,7 @@ use crate::linux_memory_regions::{
 };
 use crate::linux_module_extract::{dump_linux_module_elf, export_linux_module_core};
 use crate::linux_modules::scan_linux_modules;
+use crate::linux_mount_cache::scan_linux_mount_cache;
 use crate::linux_netfilter::scan_linux_netfilter;
 use crate::linux_network::{scan_linux_tcp, scan_linux_udp};
 use crate::linux_network_interfaces::scan_linux_network_interfaces;
@@ -1257,6 +1258,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_slabinfo",
             "Summarize legacy Linux SLAB allocator caches using exact-release ISF or DWARF layouts and validated kernel page tables. Returns cache names, object/slab counts, sizes, traversal checks, and limitations. SLUB layouts are detected but not decoded.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_mount_cache",
+            "Enumerate mount or vfsmount objects from legacy Linux SLAB caches with profile-available device, filesystem, flags, parent, and root metadata. Set unallocated=true to include objects marked free by SLAB metadata. SLUB and mount path reconstruction are unsupported.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000},"unallocated":{"type":"boolean","default":false,"description":"Include objects marked free by legacy SLAB metadata"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_dentry_cache",
@@ -3816,6 +3822,24 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_linux_slabinfo(&image, max_results)?)?
+        }
+        "mae_linux_mount_cache" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 100_000) as usize;
+            let include_unallocated = args
+                .get("unallocated")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_mount_cache(
+                &image,
+                max_results,
+                include_unallocated,
+            )?)?
         }
         "mae_linux_dentry_cache" => {
             let path = required_str(&args, "path")?;

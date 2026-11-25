@@ -570,6 +570,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Walks only the legacy global packet_sklist with exact-profile x86_64 layouts and matches socket inode numbers to open file descriptors. Per-network-namespace socket lists, 32-bit layouts, promiscuous-mode interface checks, and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "linux_mount_cache",
+            description: "Recover allocated or SLAB-marked unallocated Linux mount structures.",
+            state: ExtractorState::Implemented,
+            limitations: "Enumerates mount and vfsmount objects from the legacy mount or mnt_cache SLAB cache. Reports profile-available device/filesystem metadata, raw dentry addresses, and flags; mount path reconstruction, SLUB, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "linux_sk_buff_cache",
             description: "Recover packet bytes from allocated or SLAB-marked unallocated sk_buff objects.",
             state: ExtractorState::Implemented,

@@ -397,7 +397,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/lsof.linux_lsof` | Partial | `linux-files` |
 | `linux/malfind.linux_malfind` | Partial (RWX, anonymous RX, and first executable dirty page; no disassembly/dump or image comparison) | `linux-malfind` |
 | `linux/mount.linux_mount` | Partial | `linux-find-files (mount-related paths)` |
-| `linux/mount_cache.linux_mount_cache` | Missing | `—` |
+| `linux/mount_cache.linux_mount_cache` | Partial (enumerates allocated and optional unallocated mount/vfsmount objects from legacy SLAB caches; path reconstruction and image comparison pending) | `linux-mount-cache` |
 | `linux/netfilter.linux_netfilter` | Partial (modern x86_64 IPv4/IPv6 per-network-namespace hook arrays; older layouts, ARP, bridge, DECnet, NETDEV hooks, and image comparison are pending) | `linux-netfilter` |
 | `linux/netscan.linux_netscan` | Partial | `linux-tcp; linux-udp` |
 | `linux/netstat.linux_netstat` | Partial | `linux-tcp; linux-udp; linux-unix-sockets` |

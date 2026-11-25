@@ -1,0 +1,466 @@
+use anyhow::Result;
+use serde::Serialize;
+
+use crate::image::MemoryImage;
+use crate::linux_process_memory::{
+    dwarf_member_offset, dwarf_structure_size, isf_member_offset, isf_structure_size, read_pointer,
+};
+use crate::linux_processes::{LinuxProcessResult, LinuxProfile, scan_linux_processes};
+use crate::linux_slabinfo::{
+    LinuxSlabCache, LinuxSlabInfoResult, read_kernel_range, scan_linux_slab_cache_objects,
+};
+
+const MAX_MOUNTS: usize = 100_000;
+const MAX_STRING_BYTES: usize = 256;
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxMountCacheEntry {
+    pub mount_address: u64,
+    pub vfsmount_address: u64,
+    pub parent_mount: Option<u64>,
+    pub mountpoint_dentry: Option<u64>,
+    pub root_dentry: Option<u64>,
+    pub superblock: Option<u64>,
+    pub device_name: Option<String>,
+    pub filesystem_type: Option<String>,
+    pub filesystem_id: Option<String>,
+    pub flags: Option<u64>,
+    pub allocation: &'static str,
+    pub diagnostic: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxMountCacheResult {
+    pub extractor: &'static str,
+    pub status: &'static str,
+    pub kernel_release: Option<String>,
+    pub profile_source: Option<String>,
+    pub cache_name: Option<String>,
+    pub mount_count: usize,
+    pub allocated_count: usize,
+    pub unallocated_count: usize,
+    pub result_limit: usize,
+    pub truncated: bool,
+    pub entries: Vec<LinuxMountCacheEntry>,
+    pub diagnostics: Vec<String>,
+    pub completed_checks: Vec<String>,
+    pub limitations: Vec<String>,
+}
+
+#[derive(Clone)]
+struct MountLayout {
+    pointer_width: usize,
+    mount_size: Option<usize>,
+    mount_vfsmount: Option<usize>,
+    mount_parent: Option<usize>,
+    mount_mountpoint: Option<usize>,
+    vfsmount_size: usize,
+    vfsmount_parent: Option<usize>,
+    vfsmount_mountpoint: Option<usize>,
+    vfsmount_root: usize,
+    vfsmount_superblock: usize,
+    vfsmount_flags: Option<usize>,
+    vfsmount_devname: Option<usize>,
+    superblock_size: usize,
+    superblock_type: Option<usize>,
+    superblock_id: Option<usize>,
+    fs_type_size: Option<usize>,
+    fs_type_name: Option<usize>,
+}
+
+impl MountLayout {
+    fn parse(profile: &LinuxProfile, pointer_width: usize) -> Option<Self> {
+        let get = |structure: &str, member: &str| {
+            profile
+                .isf
+                .as_ref()
+                .and_then(|isf| isf_member_offset(isf, structure, member))
+                .or_else(|| dwarf_member_offset(&profile.dwarf, structure, member))
+        };
+        let size = |structure: &str| {
+            profile
+                .isf
+                .as_ref()
+                .and_then(|isf| isf_structure_size(isf, structure))
+                .or_else(|| dwarf_structure_size(&profile.dwarf, structure))
+        };
+        let layout = Self {
+            pointer_width,
+            mount_size: size("mount"),
+            mount_vfsmount: get("mount", "mnt"),
+            mount_parent: get("mount", "mnt_parent"),
+            mount_mountpoint: get("mount", "mnt_mountpoint"),
+            vfsmount_size: size("vfsmount")?,
+            vfsmount_parent: get("vfsmount", "mnt_parent"),
+            vfsmount_mountpoint: get("vfsmount", "mnt_mountpoint"),
+            vfsmount_root: get("vfsmount", "mnt_root")?,
+            vfsmount_superblock: get("vfsmount", "mnt_sb")?,
+            vfsmount_flags: get("vfsmount", "mnt_flags"),
+            vfsmount_devname: get("mount", "mnt_devname")
+                .or_else(|| get("vfsmount", "mnt_devname")),
+            superblock_size: size("super_block")?,
+            superblock_type: get("super_block", "s_type"),
+            superblock_id: get("super_block", "s_id"),
+            fs_type_size: size("file_system_type"),
+            fs_type_name: get("file_system_type", "name"),
+        };
+        if !matches!(pointer_width, 4 | 8)
+            || layout.vfsmount_size == 0
+            || layout.superblock_size == 0
+            || layout
+                .mount_vfsmount
+                .zip(layout.mount_size)
+                .is_some_and(|(offset, size)| {
+                    offset
+                        .checked_add(layout.vfsmount_size)
+                        .is_none_or(|end| end > size)
+                })
+        {
+            return None;
+        }
+        Some(layout)
+    }
+}
+
+pub fn scan_linux_mount_cache(
+    image: &MemoryImage,
+    max_results: usize,
+    include_unallocated: bool,
+) -> Result<LinuxMountCacheResult> {
+    let max_results = max_results.clamp(1, MAX_MOUNTS);
+    let tasks = scan_linux_processes(image, 100_000)?;
+    let mut slab =
+        scan_linux_slab_cache_objects(image, &tasks, "mount", max_results, include_unallocated)?;
+    if slab.profile.is_some()
+        && slab.caches.is_empty()
+        && slab.status == "not_found_after_completed_checks"
+    {
+        slab = scan_linux_slab_cache_objects(
+            image,
+            &tasks,
+            "mnt_cache",
+            max_results,
+            include_unallocated,
+        )?;
+    }
+    extract_mounts(image, &tasks, slab, max_results, include_unallocated)
+}
+
+fn extract_mounts(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    slab: LinuxSlabInfoResult,
+    max_results: usize,
+    include_unallocated: bool,
+) -> Result<LinuxMountCacheResult> {
+    let Some(profile) = slab.profile.as_ref() else {
+        return Ok(blocked(
+            slab,
+            max_results,
+            "exact-release profile is unavailable",
+        ));
+    };
+    let Some(pointer_width) = slab.pointer_width else {
+        return Ok(blocked(
+            slab,
+            max_results,
+            "profile pointer width is unavailable",
+        ));
+    };
+    let Some(layout) = MountLayout::parse(profile, pointer_width) else {
+        return Ok(blocked(
+            slab,
+            max_results,
+            "profile does not provide a supported mount/vfsmount and superblock layout",
+        ));
+    };
+    let Some(root) = slab.kernel_root.or(slab.direct_map_base) else {
+        return Ok(blocked(
+            slab,
+            max_results,
+            "kernel page-table root and direct map are unavailable",
+        ));
+    };
+    let read_virtual = |address, length| {
+        read_kernel_range(
+            image,
+            root,
+            slab.direct_map_base,
+            address,
+            length,
+            pointer_width,
+        )
+    };
+    let Some(cache) = slab.caches.first() else {
+        return Ok(LinuxMountCacheResult {
+            extractor: "linux_mount_cache",
+            status: slab.status,
+            kernel_release: slab.kernel_release,
+            profile_source: slab.profile_source,
+            cache_name: None,
+            mount_count: 0,
+            allocated_count: 0,
+            unallocated_count: 0,
+            result_limit: max_results,
+            truncated: slab.truncated,
+            entries: Vec::new(),
+            diagnostics: slab.diagnostics,
+            completed_checks: slab.completed_checks,
+            limitations: limitations(),
+        });
+    };
+    let cache_name = cache.name.clone();
+    let (entries, allocated_count, unallocated_count, truncated, mut diagnostics) =
+        read_cache_objects(
+            &read_virtual,
+            &layout,
+            cache,
+            include_unallocated,
+            max_results,
+        );
+    diagnostics.extend(slab.diagnostics.clone());
+    let status = if truncated || !diagnostics.is_empty() || slab.status == "incomplete" {
+        "incomplete"
+    } else if entries.is_empty() {
+        "not_found_after_completed_checks"
+    } else {
+        "found"
+    };
+    Ok(LinuxMountCacheResult {
+        extractor: "linux_mount_cache",
+        status,
+        kernel_release: tasks.kernel_release.clone().or(slab.kernel_release),
+        profile_source: slab.profile_source,
+        cache_name: Some(cache_name),
+        mount_count: entries.len(),
+        allocated_count,
+        unallocated_count,
+        result_limit: max_results,
+        truncated: truncated || slab.truncated,
+        entries,
+        diagnostics,
+        completed_checks: vec![
+            "enumerated mount or vfsmount objects from the profile-selected legacy SLAB cache"
+                .into(),
+            "recovered profile-available mount, superblock, device, and filesystem metadata".into(),
+        ],
+        limitations: limitations(),
+    })
+}
+
+fn read_cache_objects<F>(
+    read_virtual: &F,
+    layout: &MountLayout,
+    cache: &LinuxSlabCache,
+    include_unallocated: bool,
+    max_results: usize,
+) -> (Vec<LinuxMountCacheEntry>, usize, usize, bool, Vec<String>)
+where
+    F: Fn(u64, usize) -> Option<Vec<u8>>,
+{
+    let mut entries = Vec::new();
+    let mut allocated_count = 0;
+    let mut unallocated_count = 0;
+    let mut truncated = false;
+    let mut diagnostics = Vec::new();
+    let mut objects = cache
+        .object_addresses
+        .iter()
+        .map(|address| (*address, "allocated"))
+        .collect::<Vec<_>>();
+    if include_unallocated {
+        objects.extend(
+            cache
+                .unallocated_object_addresses
+                .iter()
+                .map(|address| (*address, "unallocated")),
+        );
+    }
+    for (object, allocation) in objects {
+        if entries.len() >= max_results {
+            truncated = true;
+            break;
+        }
+        let (vfsmount_address, parent_offset, mountpoint_offset) =
+            if let Some(container_offset) = layout.mount_vfsmount {
+                let Some(vfsmount) = object.checked_add(container_offset as u64) else {
+                    diagnostics.push(format!(
+                        "mount object 0x{object:x} vfsmount address overflows"
+                    ));
+                    continue;
+                };
+                (vfsmount, layout.mount_parent, layout.mount_mountpoint)
+            } else {
+                (object, layout.vfsmount_parent, layout.vfsmount_mountpoint)
+            };
+        let vfsmount_bytes = match read_virtual(vfsmount_address, layout.vfsmount_size) {
+            Some(bytes) => bytes,
+            None => {
+                diagnostics.push(format!("vfsmount at 0x{vfsmount_address:x} is unreadable"));
+                continue;
+            }
+        };
+        let mut diagnostic = None;
+        let root_dentry = read_pointer(&vfsmount_bytes, layout.vfsmount_root, layout.pointer_width)
+            .filter(|address| *address != 0);
+        let superblock = read_pointer(
+            &vfsmount_bytes,
+            layout.vfsmount_superblock,
+            layout.pointer_width,
+        )
+        .filter(|address| *address != 0);
+        let flags = layout
+            .vfsmount_flags
+            .and_then(|offset| read_uint(&vfsmount_bytes, offset, 4));
+        let parent_mount = parent_offset
+            .and_then(|offset| {
+                read_virtual(object, offset.saturating_add(layout.pointer_width))
+                    .and_then(|bytes| read_pointer(&bytes, offset, layout.pointer_width))
+            })
+            .filter(|pointer| *pointer != 0);
+        let mountpoint_dentry = mountpoint_offset
+            .and_then(|offset| {
+                read_virtual(object, offset.saturating_add(layout.pointer_width))
+                    .and_then(|bytes| read_pointer(&bytes, offset, layout.pointer_width))
+            })
+            .filter(|pointer| *pointer != 0);
+        let device_name = layout
+            .vfsmount_devname
+            .and_then(|offset| read_pointer(&vfsmount_bytes, offset, layout.pointer_width))
+            .filter(|pointer| *pointer != 0)
+            .and_then(|pointer| read_kernel_string(read_virtual, pointer));
+        let (filesystem_type, filesystem_id) = if let Some(sb) = superblock {
+            let sb_data = read_virtual(sb, layout.superblock_size);
+            let fs_name = sb_data
+                .as_ref()
+                .and_then(|bytes| {
+                    layout
+                        .superblock_type
+                        .and_then(|offset| read_pointer(bytes, offset, layout.pointer_width))
+                })
+                .filter(|pointer| *pointer != 0)
+                .and_then(|fs| {
+                    layout
+                        .fs_type_size
+                        .and_then(|size| read_virtual(fs, size))
+                        .and_then(|bytes| {
+                            layout.fs_type_name.and_then(|offset| {
+                                read_pointer(&bytes, offset, layout.pointer_width)
+                            })
+                        })
+                        .filter(|pointer| *pointer != 0)
+                })
+                .and_then(|name| read_kernel_string(read_virtual, name));
+            let sb_id = sb_data.as_ref().and_then(|bytes| {
+                layout
+                    .superblock_id
+                    .and_then(|offset| read_fixed_string(bytes, offset, 32))
+            });
+            (fs_name, sb_id)
+        } else {
+            diagnostic = Some("super_block pointer is unavailable".into());
+            (None, None)
+        };
+        if root_dentry.is_none() {
+            diagnostic.get_or_insert_with(|| "mount root dentry is unavailable".into());
+        }
+        if allocation == "allocated" {
+            allocated_count += 1;
+        } else {
+            unallocated_count += 1;
+        }
+        entries.push(LinuxMountCacheEntry {
+            mount_address: object,
+            vfsmount_address,
+            parent_mount,
+            mountpoint_dentry,
+            root_dentry,
+            superblock,
+            device_name,
+            filesystem_type,
+            filesystem_id,
+            flags,
+            allocation,
+            diagnostic,
+        });
+    }
+    (
+        entries,
+        allocated_count,
+        unallocated_count,
+        truncated,
+        diagnostics,
+    )
+}
+
+fn read_kernel_string<F>(read_virtual: &F, address: u64) -> Option<String>
+where
+    F: Fn(u64, usize) -> Option<Vec<u8>>,
+{
+    let bytes = read_virtual(address, MAX_STRING_BYTES)?;
+    let end = bytes
+        .iter()
+        .position(|byte| *byte == 0)
+        .unwrap_or(bytes.len());
+    Some(String::from_utf8_lossy(&bytes[..end]).into_owned())
+}
+
+fn read_fixed_string(bytes: &[u8], offset: usize, length: usize) -> Option<String> {
+    let field = bytes.get(offset..offset.checked_add(length)?)?;
+    let end = field
+        .iter()
+        .position(|byte| *byte == 0)
+        .unwrap_or(field.len());
+    Some(String::from_utf8_lossy(&field[..end]).into_owned())
+}
+
+fn read_uint(bytes: &[u8], offset: usize, width: usize) -> Option<u64> {
+    match width {
+        4 => Some(
+            u32::from_le_bytes(bytes.get(offset..offset.checked_add(4)?)?.try_into().ok()?) as u64,
+        ),
+        8 => Some(u64::from_le_bytes(
+            bytes.get(offset..offset.checked_add(8)?)?.try_into().ok()?,
+        )),
+        _ => None,
+    }
+}
+
+fn blocked(
+    slab: LinuxSlabInfoResult,
+    max_results: usize,
+    diagnostic: &str,
+) -> LinuxMountCacheResult {
+    LinuxMountCacheResult {
+        extractor: "linux_mount_cache",
+        status: if slab.status == "blocked" {
+            "blocked"
+        } else {
+            "unsupported"
+        },
+        kernel_release: slab.kernel_release,
+        profile_source: slab.profile_source,
+        cache_name: None,
+        mount_count: 0,
+        allocated_count: 0,
+        unallocated_count: 0,
+        result_limit: max_results,
+        truncated: slab.truncated,
+        entries: Vec::new(),
+        diagnostics: slab
+            .diagnostics
+            .into_iter()
+            .chain(std::iter::once(diagnostic.to_string()))
+            .collect(),
+        completed_checks: slab.completed_checks,
+        limitations: limitations(),
+    }
+}
+
+fn limitations() -> Vec<String> {
+    vec![
+        "Requires legacy Linux SLAB caches named mount or mnt_cache; SLUB object enumeration is unsupported.".into(),
+        "The scan reports cached mount structures and raw dentry addresses; it does not reconstruct mount paths or namespace visibility.".into(),
+        "Only profile-available device, filesystem, superblock, flags, and parent fields are returned; image comparison with Volatility remains pending.".into(),
+    ]
+}

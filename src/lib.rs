@@ -44,6 +44,7 @@ pub mod linux_malfind;
 pub mod linux_memory_regions;
 pub mod linux_module_extract;
 pub mod linux_modules;
+pub mod linux_mount_cache;
 pub mod linux_netfilter;
 pub mod linux_network;
 pub mod linux_network_interfaces;
@@ -274,6 +275,7 @@ pub use linux_module_extract::{
     export_linux_module_core,
 };
 pub use linux_modules::{LinuxModule, LinuxModuleResult, scan_linux_modules};
+pub use linux_mount_cache::{LinuxMountCacheEntry, LinuxMountCacheResult, scan_linux_mount_cache};
 pub use linux_netfilter::{LinuxNetfilterHook, LinuxNetfilterResult, scan_linux_netfilter};
 pub use linux_network::{
     LinuxNetworkResult, LinuxTcpResult, LinuxTcpSocket, LinuxUdpResult, LinuxUdpSocket,
