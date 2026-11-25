@@ -90,6 +90,7 @@ use mae::macos_ifconfig::scan_macos_ifconfig;
 use mae::macos_kauth::scan_macos_kauth;
 use mae::macos_kernel_tables::scan_macos_kernel_tables;
 use mae::macos_kevents::scan_macos_kevents;
+use mae::macos_ldrmodules::scan_macos_ldrmodules;
 use mae::macos_list_files::scan_macos_list_files;
 use mae::macos_list_raw::scan_macos_list_raw;
 use mae::macos_lsmod::scan_macos_lsmod;
@@ -775,6 +776,16 @@ enum Command {
     },
     /// Recover loader-reported macOS images from dyld process metadata.
     MacosDyldMaps {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<i32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Compare macOS Mach-O mappings with dyld's loaded image list.
+    MacosLdrModules {
         image: PathBuf,
         #[arg(long)]
         pid: Option<i32>,
@@ -4707,6 +4718,39 @@ fn main() -> Result<()> {
                     }
                     if let Some(diagnostic) = process.diagnostic {
                         println!("  Diagnostic: {diagnostic}");
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosLdrModules {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_ldrmodules(&image, pid, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Processes: {}", report.process_count);
+                println!("Mach-O mapping rows: {}", report.row_count);
+                for process in report.processes {
+                    println!("PID {} {} [{}]", process.pid, process.name, process.status);
+                    for row in process.rows {
+                        println!(
+                            "  0x{:x} vm_map={} dyld={} {}",
+                            row.start,
+                            row.in_vm_map,
+                            row.in_dyld,
+                            row.image_file_path
+                                .as_deref()
+                                .unwrap_or("<path unavailable>")
+                        );
                     }
                 }
                 for limitation in report.limitations {

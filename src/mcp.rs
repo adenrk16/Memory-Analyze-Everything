@@ -92,6 +92,7 @@ use crate::macos_ifconfig::scan_macos_ifconfig;
 use crate::macos_kauth::scan_macos_kauth;
 use crate::macos_kernel_tables::scan_macos_kernel_tables;
 use crate::macos_kevents::scan_macos_kevents;
+use crate::macos_ldrmodules::scan_macos_ldrmodules;
 use crate::macos_list_files::scan_macos_list_files;
 use crate::macos_list_raw::scan_macos_list_raw;
 use crate::macos_lsmod::scan_macos_lsmod;
@@ -1285,6 +1286,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_macos_dyld_maps",
             "Recover loader-reported macOS images from each process's dyld_all_image_infos and image-info array through profile-selected x86_64 process page tables. Returns load addresses, user-space path strings, declared image counts, per-process read status, PID filtering, and result bounds. Image metadata does not prove that pages are resident or that an image remains executable; validated on Mavericks 10.9.3 x64.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional active process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_ldrmodules",
+            "Compare Mach-O headers found at macOS process vm_map range starts with dyld image load addresses. Reports PID, name, address, vm_map/dyld membership, and dyld path when available. The initial path supports the exact Mavericks 10.9.3 x64 profile; vm_map-only backing paths and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional active process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -3990,6 +3996,22 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_dyld_maps(&image, pid, max_results, None)?)?
+        }
+        "mae_macos_ldrmodules" => {
+            let path = required_str(&args, "path")?;
+            let pid = match args.get("pid").and_then(Value::as_i64) {
+                Some(pid) => {
+                    Some(i32::try_from(pid).context("pid must fit in a signed 32-bit integer")?)
+                }
+                None => None,
+            };
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_ldrmodules(&image, pid, max_results, None)?)?
         }
         "mae_macos_network" => {
             let path = required_str(&args, "path")?;

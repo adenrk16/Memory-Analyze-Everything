@@ -354,6 +354,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Validated against Volatility 2 mac_dyld_maps on Mavericks 10.9.3 x64. It decodes the versioned 64-bit dyld image-info structures found in that capture. Missing pages, invalid array entries, malformed paths, and declared-count mismatches remain incomplete; loader metadata does not establish residency or continued execution.",
         },
         ExtractorDescriptor {
+            id: "macos_ldrmodules",
+            description: "Compare Mach-O headers found in macOS process vm_map ranges with the dyld image list.",
+            state: ExtractorState::Implemented,
+            limitations: "Exact-profile Mavericks 10.9.3 x64 path. vm_map-only rows do not yet resolve vnode backing paths, and image comparison remains pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_network",
             description: "Recover global TCP, UDP, and raw PCB endpoint records from profile-described macOS kernel tables.",
             state: ExtractorState::Implemented,
