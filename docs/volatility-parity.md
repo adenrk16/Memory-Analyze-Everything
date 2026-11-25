@@ -200,9 +200,9 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | Volatility 3 plugin | MAE status | MAE path |
 |---|---|---|
 | `mac.bash.Bash` | Partial (profile-derived x86_64 history-entry scan; no image comparison) | `macos-bash` |
-| `mac.check_syscall.Check_syscall` | Missing | `—` |
+| `mac.check_syscall.Check_syscall` | Partial (ISF-described syscall handlers; kext attribution and image comparison pending) | `macos-kernel-tables` |
 | `mac.check_sysctl.Check_sysctl` | Partial (ISF-described sysctl OID walk and basic values; handler attribution and image comparison pending) | `macos-sysctl` |
-| `mac.check_trap_table.Check_trap_table` | Missing | `—` |
+| `mac.check_trap_table.Check_trap_table` | Partial (ISF-described Mach trap handlers; kext attribution and image comparison pending) | `macos-kernel-tables` |
 | `mac.dmesg.Dmesg` | Partial (x86_64 profile only; no image comparison yet) | `macos-dmesg` |
 | `mac.ifconfig.Ifconfig` | Partial (x86_64 profile only; no image comparison yet) | `macos-ifconfig` |
 | `mac.kauth_listeners.Kauth_listeners` | Partial (ISF-described scope listener arrays; callback attribution and image comparison pending) | `macos-kauth` |
@@ -440,9 +440,9 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/check_fop.mac_check_fop` | Missing | `—` |
 | `mac/check_mig_table.mac_check_mig_table` | Missing | `—` |
 | `mac/check_syscall_shadow.mac_check_syscall_shadow` | Missing | `—` |
-| `mac/check_syscall_table.mac_check_syscalls` | Missing | `—` |
+| `mac/check_syscall_table.mac_check_syscalls` | Partial (ISF-described syscall handlers; kext attribution and image comparison pending) | `macos-kernel-tables` |
 | `mac/check_sysctl.mac_check_sysctl` | Partial (ISF-described sysctl OID walk and basic values; handler attribution and image comparison pending) | `macos-sysctl` |
-| `mac/check_trap_table.mac_check_trap_table` | Missing | `—` |
+| `mac/check_trap_table.mac_check_trap_table` | Partial (ISF-described Mach trap handlers; kext attribution and image comparison pending) | `macos-kernel-tables` |
 | `mac/classes.mac_kernel_classes` | Missing | `—` |
 | `mac/compressed_swap.mac_compressed_swap` | Missing | `—` |
 | `mac/contacts.mac_contacts` | Missing | `—` |

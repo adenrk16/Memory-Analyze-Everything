@@ -62,6 +62,7 @@ use mae::macos_dmesg::scan_macos_dmesg;
 use mae::macos_dyld_maps::scan_macos_dyld_maps;
 use mae::macos_ifconfig::scan_macos_ifconfig;
 use mae::macos_kauth::scan_macos_kauth;
+use mae::macos_kernel_tables::scan_macos_kernel_tables;
 use mae::macos_lsmod::scan_macos_lsmod;
 use mae::macos_memory_regions::scan_macos_memory_regions;
 use mae::macos_mounts::scan_macos_mounts;
@@ -368,6 +369,14 @@ enum Command {
         max_scopes: usize,
         #[arg(long, default_value_t = 10000)]
         max_listeners: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Check macOS syscall and Mach trap handler tables.
+    MacosKernelTables {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
         #[arg(long)]
         json: bool,
     },
@@ -2412,6 +2421,44 @@ fn main() -> Result<()> {
                             .map(|address| format!("0x{address:016x}"))
                             .unwrap_or_else(|| "-".to_string()),
                         listener.callback
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosKernelTables {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_kernel_tables(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(banner) = report.kernel_banner {
+                    println!("Kernel: {banner}");
+                }
+                if let Some(source) = report.symbol_source {
+                    println!("Symbols: {source}");
+                }
+                println!("Syscall slots: {}", report.syscall_slot_count);
+                println!("Mach trap slots: {}", report.mach_trap_slot_count);
+                println!("Non-null handlers: {}", report.handlers.len());
+                println!("Table       Index Handler           Kernel symbol");
+                for entry in report.handlers {
+                    println!(
+                        "{:<11} {:<5} 0x{:016x} {}",
+                        entry.table_name,
+                        entry.index,
+                        entry.handler_address,
+                        entry.handler_symbol.as_deref().unwrap_or("-")
                     );
                 }
                 for diagnostic in report.diagnostics {

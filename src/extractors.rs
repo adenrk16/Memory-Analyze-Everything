@@ -138,6 +138,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses the exact-banner ISF-described kauth_scopes TAILQ and embedded kauth_local_listener arrays. The initial profile path covers Mavericks 10.9.3 x64; callback module/symbol attribution, other releases, and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "macos_kernel_tables",
+            description: "Enumerate the macOS syscall and Mach trap handler tables.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses exact-banner ISF-described arrays and exact kernel symbol matches. The initial profile path covers Mavericks 10.9.3 x64; kext attribution, other releases, and image comparison remain pending. Non-null handlers alone are not evidence of hooks.",
+        },
+        ExtractorDescriptor {
             id: "macos_process_arguments",
             description: "Recover process argument strings through profile-described macOS x86_64 task page tables.",
             state: ExtractorState::Implemented,
