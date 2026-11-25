@@ -125,6 +125,7 @@ pub mod windows_symbols;
 pub mod windows_symlinkscan;
 pub mod windows_threads;
 pub mod windows_timers;
+pub mod windows_truecrypt;
 pub mod windows_unloaded_modules;
 pub mod windows_userassist;
 pub mod windows_vad_dump;
@@ -341,6 +342,9 @@ pub use windows_threads::{
     WindowsThreadCandidate, WindowsThreadResult, extract_windows_threads, scan_windows_threads,
 };
 pub use windows_timers::{WindowsTimer, WindowsTimersResult, scan_windows_timers};
+pub use windows_truecrypt::{
+    WindowsTrueCryptPassphrase, WindowsTrueCryptResult, scan_windows_truecrypt_passphrases,
+};
 pub use windows_unloaded_modules::{
     WindowsUnloadedModule, WindowsUnloadedModulesResult, scan_windows_unloaded_modules,
 };

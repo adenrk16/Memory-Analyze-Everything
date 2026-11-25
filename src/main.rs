@@ -129,6 +129,7 @@ use mae::windows_symbols::inspect_windows_symbols;
 use mae::windows_symlinkscan::scan_windows_symlinks;
 use mae::windows_threads::scan_windows_threads;
 use mae::windows_timers::scan_windows_timers;
+use mae::windows_truecrypt::scan_windows_truecrypt_passphrases;
 use mae::windows_unloaded_modules::scan_windows_unloaded_modules;
 use mae::windows_userassist::scan_windows_userassist;
 use mae::windows_vad_dump::dump_windows_vad;
@@ -857,6 +858,16 @@ enum Command {
     /// Enumerate Windows system virtual-address regions using a matching kernel PDB.
     WindowsVirtmap {
         image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Search a loaded TrueCrypt kernel module for cached passphrase structures.
+    WindowsTruecryptPassphrase {
+        image: PathBuf,
+        #[arg(long, default_value_t = 5, value_name = "1-64")]
+        minimum_length: usize,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
         #[arg(long)]
         json: bool,
     },
@@ -4416,6 +4427,39 @@ fn main() -> Result<()> {
                         region.start_address,
                         region.end_address_inclusive,
                         region.size_bytes
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsTruecryptPassphrase {
+            image,
+            minimum_length,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_truecrypt_passphrases(&image, minimum_length, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Loaded-module list: {}", report.module_list_status);
+                println!("TrueCrypt modules: {}", report.truecrypt_module_count);
+                println!("Data sections scanned: {}", report.data_sections_scanned);
+                println!("Passphrases: {}", report.passphrases.len());
+                for candidate in &report.passphrases {
+                    println!(
+                        "0x{:016x} len={} null_terminated={} {}",
+                        candidate.passphrase_address,
+                        candidate.length,
+                        candidate.null_terminated,
+                        candidate.passphrase
                     );
                 }
                 for diagnostic in report.diagnostics {

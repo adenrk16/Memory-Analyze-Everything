@@ -750,6 +750,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Currently supports AMD64 PDBs with _MI_VISIBLE_STATE.SystemVaRegions, embedded SystemVaType, or standalone MiSystemVaType and _MI_SYSTEM_VA_TYPE. x86-specific layouts and image comparison are pending.",
         },
         ExtractorDescriptor {
+            id: "windows_truecrypt_passphrase",
+            description: "Recover cached TrueCrypt passphrases from loaded truecrypt.sys .data sections.",
+            state: ExtractorState::Implemented,
+            limitations: "Scans a loaded PE module's .data section for printable, length-validated Password structures with Volatility's three-zero-padding check; NUL termination is reported but not required. Supports Windows 7/PDB AMD64 and XP SP2/SP3 x86 module mappings; unloaded modules and other products are not scanned, and image comparison is pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_memmap",
             description: "Translate Windows process VAD virtual pages to physical addresses and captured image offsets.",
             state: ExtractorState::Implemented,
