@@ -204,6 +204,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Requires an exact-banner macOS ISF and captured x86_64 kernel page tables. Reads only the profile-described _PE_state.bootArgs pointer and boot_args.CommandLine array. The initial validated profile path covers Mavericks 10.9.3 x64; broader releases and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "macos_calendar",
+            description: "Carve accepted local Calendar event records from captured macOS image bytes.",
+            state: ExtractorState::Implemented,
+            limitations: "Scans captured image bytes for the local_ Calendar record format and accepted status marker. Calendar process-private shared/global events, stale-record validation, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_lsmod",
             description: "Walk the profile-described macOS kmod_info list and report kernel modules.",
             state: ExtractorState::Implemented,

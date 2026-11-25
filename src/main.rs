@@ -83,6 +83,7 @@ use mae::macos_arp::scan_macos_arp;
 use mae::macos_bash::scan_macos_bash;
 use mae::macos_bash_hash::scan_macos_bash_hash;
 use mae::macos_boot_args::scan_macos_boot_args;
+use mae::macos_calendar::scan_macos_calendar;
 use mae::macos_check_fop::scan_macos_check_fop;
 use mae::macos_check_mig_table::scan_macos_check_mig_table;
 use mae::macos_check_syscall_shadow::scan_macos_check_syscall_shadow;
@@ -882,6 +883,14 @@ enum Command {
     #[command(aliases = ["mac-print-boot-cmdline", "mac_print_boot_cmdline"])]
     MacosBootArgs {
         image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover accepted local Calendar event records from captured macOS memory.
+    MacosCalendar {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
         #[arg(long)]
         json: bool,
     },
@@ -5210,6 +5219,30 @@ fn main() -> Result<()> {
                 }
                 for diagnostic in report.diagnostics {
                     println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosCalendar {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_calendar(&image, max_results);
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Events: {}", report.events.len());
+                println!("Image offset         Description | Location");
+                for event in report.events {
+                    println!(
+                        "0x{:016x} {} | {}",
+                        event.image_offset, event.description, event.location
+                    );
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

@@ -78,6 +78,7 @@ pub mod macos_arp;
 pub mod macos_bash;
 pub mod macos_bash_hash;
 pub mod macos_boot_args;
+pub mod macos_calendar;
 pub mod macos_check_fop;
 pub mod macos_check_mig_table;
 pub mod macos_check_syscall_shadow;

@@ -86,6 +86,7 @@ use crate::macos_arp::scan_macos_arp;
 use crate::macos_bash::scan_macos_bash;
 use crate::macos_bash_hash::scan_macos_bash_hash;
 use crate::macos_boot_args::scan_macos_boot_args;
+use crate::macos_calendar::scan_macos_calendar;
 use crate::macos_check_fop::scan_macos_check_fop;
 use crate::macos_check_mig_table::scan_macos_check_mig_table;
 use crate::macos_check_syscall_shadow::scan_macos_check_syscall_shadow;
@@ -1358,6 +1359,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_boot_args",
             "Read the profile-described macOS `_PE_state.bootArgs` pointer and `boot_args.CommandLine` array through captured x86_64 kernel page tables. Requires an exact-banner ISF and KASLR slide. This recovers the kernel boot command line only; image comparison is pending.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a macOS memory image"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_calendar",
+            "Carve accepted local macOS Calendar event records from captured image bytes. Reports image file offsets, event descriptions, and locations. Calendar process-private shared/global events and stale-record validation remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_process_environment",
@@ -4186,6 +4192,16 @@ fn call_tool(params: &Value) -> Result<Value> {
             let path = required_str(&args, "path")?;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_boot_args(&image, None)?)?
+        }
+        "mae_macos_calendar" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_calendar(&image, max_results))?
         }
         "mae_macos_process_environment" | "mae_macos_bash_env" => {
             let path = required_str(&args, "path")?;
