@@ -143,6 +143,7 @@ use mae::windows_mftscan::scan_windows_mft_with_options;
 use mae::windows_modules::scan_windows_modules;
 use mae::windows_mutants::scan_windows_mutants;
 use mae::windows_network::scan_windows_network;
+use mae::windows_notepad::scan_windows_notepad;
 use mae::windows_orphan_kernel_threads::scan_windows_orphan_kernel_threads;
 use mae::windows_peb_masquerade::scan_windows_peb_masquerade;
 use mae::windows_pedump::scan_windows_pe_dump;
@@ -1468,6 +1469,14 @@ enum Command {
         pid: Option<u64>,
         #[arg(long, default_value_t = 1000)]
         max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover text-bearing extra heap allocations from Windows XP Notepad.
+    Notepad {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_candidates: usize,
         #[arg(long)]
         json: bool,
     },
@@ -7705,6 +7714,34 @@ fn main() -> Result<()> {
                     if let Some(diagnostic) = &process.diagnostic {
                         println!("PID {} {}: {diagnostic}", process.pid, process.process_name);
                     }
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+            }
+        }
+        Command::Notepad {
+            image,
+            max_candidates,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_notepad(&image, max_candidates)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Notepad processes: {}", report.processes.len());
+                println!("Text candidates: {}", report.text_candidates.len());
+                for candidate in &report.text_candidates {
+                    println!(
+                        "PID {} {} | heap entry 0x{:x} | {} bytes",
+                        candidate.pid,
+                        candidate.process_name,
+                        candidate.heap_entry_address,
+                        candidate.allocation_bytes
+                    );
+                    println!("{}", candidate.text);
                 }
                 for diagnostic in &report.diagnostics {
                     println!("Diagnostic: {diagnostic}");

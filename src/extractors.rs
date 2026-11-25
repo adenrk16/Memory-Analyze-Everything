@@ -852,6 +852,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "AMD64 process page tables only; relies on a readable PEB.ImageBaseAddress and the mapped-image reconstruction backend. x86, non-executable process images, missing-page recovery parity, and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "windows_notepad",
+            description: "Recover candidate unsaved text from Windows XP Notepad heap allocations.",
+            state: ExtractorState::Implemented,
+            limitations: "Walks only XP SP3 x86 default-heap segments using profile-backed offsets and the extra-entry flag; candidates may be stale or unrelated to the current edit buffer. XP SP2, Windows 2003, newer heap layouts, alternate heaps, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_dlldump",
             description: "Discover loader-listed Windows DLLs and export their in-memory PE images.",
             state: ExtractorState::Implemented,

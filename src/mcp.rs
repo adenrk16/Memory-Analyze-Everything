@@ -144,6 +144,7 @@ use crate::windows_mftscan::scan_windows_mft_with_options;
 use crate::windows_modules::scan_windows_modules;
 use crate::windows_mutants::scan_windows_mutants;
 use crate::windows_network::scan_windows_network;
+use crate::windows_notepad::scan_windows_notepad;
 use crate::windows_orphan_kernel_threads::scan_windows_orphan_kernel_threads;
 use crate::windows_peb_masquerade::scan_windows_peb_masquerade;
 use crate::windows_pedump::scan_windows_pe_dump;
@@ -543,6 +544,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_procdump",
             "Reconstruct each supported Windows process executable from PEB.ImageBaseAddress, writing a PE image and missing-page manifest into a new or existing output directory. Supports AMD64 page tables and optional PID filtering.",
             json!({"type":"object","properties":{"path":{"type":"string"},"output_directory":{"type":"string"},"pid":{"type":"integer","minimum":0},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":1000}},"required":["path","output_directory"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_notepad",
+            "Recover candidate UTF-16 text from XP SP3 x86 notepad.exe default-heap entries flagged as carrying extra heap metadata. Candidates can include stale or unrelated strings.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_candidates":{"type":"integer","minimum":1,"maximum":10000,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_peb_masquerade",
@@ -1955,6 +1961,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 output_directory,
                 max_results,
             )?)?
+        }
+        "mae_notepad" => {
+            let path = required_str(&args, "path")?;
+            let max_candidates = args
+                .get("max_candidates")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 10_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_notepad(&image, max_candidates)?)?
         }
         "mae_windows_peb_masquerade" => {
             let path = required_str(&args, "path")?;

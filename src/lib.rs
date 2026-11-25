@@ -138,6 +138,7 @@ pub mod windows_mftscan;
 pub mod windows_modules;
 pub mod windows_mutants;
 pub mod windows_network;
+pub mod windows_notepad;
 pub mod windows_orphan_kernel_threads;
 pub mod windows_peb_masquerade;
 pub mod windows_pedump;
@@ -413,6 +414,10 @@ pub use windows_mutants::{
 };
 pub use windows_network::{
     WindowsNetworkEndpoint, WindowsNetworkResult, extract_windows_network, scan_windows_network,
+};
+pub use windows_notepad::{
+    WindowsNotepadProcess, WindowsNotepadResult, WindowsNotepadText, extract_windows_notepad,
+    scan_windows_notepad,
 };
 pub use windows_privileges::{
     WindowsPrivilege, WindowsPrivilegeProcess, WindowsPrivilegesResult, scan_windows_privileges,

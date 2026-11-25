@@ -302,7 +302,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `modules.UnloadedModules` | Partial (reads AMD64 MmUnloadedDrivers records with name, start/end addresses, and time; x86 layouts and image comparison pending) | `windows-unloaded-modules` |
 | `multiscan.MultiScan` | Missing | `—` |
 | `netscan.Netscan` | Partial | `windows-network` |
-| `notepad.Notepad` | Missing | `—` |
+| `notepad.Notepad` | Partial (walks XP SP3 x86 notepad.exe default-heap segments and returns validated UTF-16 strings from extra-flagged entries; stale/unrelated candidates, other heap layouts, and image comparison pending) | `notepad` |
 | `objtypescan.ObjTypeScan` | Missing | `—` |
 | `patcher.Patcher` | Missing | `—` |
 | `pooltracker.PoolPeek` | Missing | `—` |
