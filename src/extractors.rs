@@ -444,6 +444,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses exact-banner ISF-described arrays and exact kernel symbol matches. The initial profile path covers Mavericks 10.9.3 x64; kext attribution, other releases, and image comparison remain pending. Non-null handlers alone are not evidence of hooks.",
         },
         ExtractorDescriptor {
+            id: "macos_kernel_apihooks",
+            description: "Check XNU syscall and Mach trap handler entrypoints for early direct redirects.",
+            state: ExtractorState::Implemented,
+            limitations: "Scans table handlers and checks the first four x86_64 instructions for direct JMP/CALL redirects. Targets without exact kernel symbols are review leads; kext calls and incomplete symbols can appear similar. Kernel/kext-wide function scans, other architectures, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_check_fop",
             description: "Enumerate macOS VFS and vnode operation function pointers.",
             state: ExtractorState::Implemented,

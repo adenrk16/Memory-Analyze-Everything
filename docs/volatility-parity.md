@@ -431,7 +431,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 |---|---|---|
 | `mac/adiummsgs.mac_adium` | Partial (bounded sender/time/message span extraction from writable private Adium process mappings; narrow/wide markers and create-only exports; backing paths and image comparison pending) | `macos-adium` |
 | `mac/apihooks.mac_apihooks` | Partial (x86_64 dyld regular/lazy bind streams resolved and checked against dependency image ranges; first four target instructions checked for direct JMP/CALL, MOV-immediate/JMP, or PUSH/RET redirects; chained fixups, threaded binds, other image mappings/architectures, and image comparison pending) | `macos-apihooks; mae_macos_apihooks` |
-| `mac/apihooks_kernel.mac_apihooks_kernel` | Missing | `—` |
+| `mac/apihooks_kernel.mac_apihooks_kernel` | Partial (x86_64 XNU syscall and Mach trap handlers checked for early direct JMP/CALL redirects; kernel/kext-wide function scans, call-reference analysis, trap permissions, other architectures, and image comparison pending) | `macos-kernel-api-hooks; mae_macos_kernel_apihooks` |
 | `mac/arp.mac_arp` | Partial (ISF-described llinfo_arp list and linked IPv4 route records with link-layer gateways and interfaces; normalized time/expiry/delta, broader releases, and image comparison pending) | `macos-arp` |
 | `mac/bash.mac_bash` | Partial (timestamped history entries recovered from active Bash-family process memory; supported shell structure layouts and image comparison pending) | `macos-bash` |
 | `mac/bash_env.mac_bash_env` | Partial (deprecated Volatility 2 view mapped to initial-stack environment recovery; Bash-specific runtime tables and image comparison pending) | `macos_bash_env` / `macos-process-environment` |

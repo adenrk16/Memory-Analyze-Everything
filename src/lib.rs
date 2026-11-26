@@ -100,6 +100,7 @@ pub mod macos_ifconfig;
 pub mod macos_interest_handlers;
 pub mod macos_ip_filters;
 pub mod macos_kauth;
+pub mod macos_kernel_api_hooks;
 pub mod macos_kernel_classes;
 pub mod macos_kernel_tables;
 pub mod macos_kevents;

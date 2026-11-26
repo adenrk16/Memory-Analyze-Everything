@@ -104,6 +104,7 @@ use mae::macos_ifconfig::scan_macos_ifconfig;
 use mae::macos_interest_handlers::scan_macos_interest_handlers;
 use mae::macos_ip_filters::scan_macos_ip_filters;
 use mae::macos_kauth::scan_macos_kauth;
+use mae::macos_kernel_api_hooks::scan_macos_kernel_api_hooks;
 use mae::macos_kernel_classes::scan_macos_kernel_classes;
 use mae::macos_kernel_tables::scan_macos_kernel_tables;
 use mae::macos_kevents::scan_macos_kevents;
@@ -842,6 +843,14 @@ enum Command {
     },
     /// Check macOS syscall and Mach trap handler tables.
     MacosKernelTables {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Inspect XNU syscall and Mach trap entrypoints for early direct redirects.
+    MacosKernelApiHooks {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -5339,6 +5348,40 @@ fn main() -> Result<()> {
                     for diagnostic in socket.diagnostics {
                         println!("  Diagnostic: {diagnostic}");
                     }
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosKernelApiHooks {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_kernel_api_hooks(&image, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Handlers: {}", report.handler_count);
+                println!("Functions scanned: {}", report.functions_scanned);
+                println!("Hook candidates: {}", report.hooks_found);
+                for entry in report.entries {
+                    println!(
+                        "{}[{}] 0x{:016x} {} -> 0x{:016x} {}",
+                        entry.table_name,
+                        entry.index,
+                        entry.function_address,
+                        entry.function_symbol.as_deref().unwrap_or("<unnamed>"),
+                        entry.target_address,
+                        entry.redirect_type
+                    );
+                    println!("  Review: {}", entry.diagnostic);
                 }
                 for diagnostic in report.diagnostics {
                     println!("Diagnostic: {diagnostic}");

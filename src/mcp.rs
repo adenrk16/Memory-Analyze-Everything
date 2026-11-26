@@ -107,6 +107,7 @@ use crate::macos_ifconfig::scan_macos_ifconfig;
 use crate::macos_interest_handlers::scan_macos_interest_handlers;
 use crate::macos_ip_filters::scan_macos_ip_filters;
 use crate::macos_kauth::scan_macos_kauth;
+use crate::macos_kernel_api_hooks::scan_macos_kernel_api_hooks;
 use crate::macos_kernel_classes::scan_macos_kernel_classes;
 use crate::macos_kernel_tables::scan_macos_kernel_tables;
 use crate::macos_kevents::scan_macos_kevents;
@@ -1423,6 +1424,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_macos_kernel_tables",
             "Read ISF-described macOS syscall and Mach trap handler arrays, returning non-null handler addresses and exact kernel symbol matches. Requires exact-banner macOS symbols and captured x86_64 kernel page tables. The initial profile path covers Mavericks 10.9.3 x64; kext attribution and image comparison remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_kernel_apihooks",
+            "Read x86_64 XNU syscall and Mach trap handlers and check their first four instructions for direct JMP/CALL redirects. Targets without exact kernel ISF symbols are review leads because kext calls and incomplete symbols can look similar. Kernel/kext-wide function scanning, other architectures, and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -4601,6 +4607,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_kernel_tables(&image, max_results, None)?)?
+        }
+        "mae_macos_kernel_apihooks" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_macos_kernel_api_hooks(&image, max_results, None)?)?
         }
         "mae_macos_socket_filters" => {
             let path = required_str(&args, "path")?;

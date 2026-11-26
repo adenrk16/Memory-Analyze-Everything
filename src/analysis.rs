@@ -52,6 +52,7 @@ use crate::macos_api_hooks::scan_macos_api_hooks;
 use crate::macos_dmesg::scan_macos_dmesg;
 use crate::macos_dyld_maps::scan_macos_dyld_maps;
 use crate::macos_ifconfig::scan_macos_ifconfig;
+use crate::macos_kernel_api_hooks::scan_macos_kernel_api_hooks;
 use crate::macos_memory_regions::scan_macos_memory_regions;
 use crate::macos_network::scan_macos_network;
 use crate::macos_process_arguments::scan_macos_process_arguments;
@@ -2948,6 +2949,18 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                 examples: api_hooks.entries.iter().take(10).map(|entry| format!("pid={} process={} image={} symbol={} target={:?} pointer_hooked={:?} api_hooked={:?}", entry.pid, entry.process_name, entry.image_path, entry.symbol, entry.target_address, entry.pointer_hooked, entry.api_hooked)).collect(),
                 limitations: api_hooks.limitations.clone(),
             });
+            let kernel_api_hooks = scan_macos_kernel_api_hooks(&image, 10_000, None)?;
+            completed_checks.extend(kernel_api_hooks.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: kernel_api_hooks.extractor.to_string(),
+                status: kernel_api_hooks.status.to_string(),
+                count: kernel_api_hooks.functions_scanned,
+                partial_count: kernel_api_hooks.hooks_found,
+                truncated: kernel_api_hooks.truncated,
+                profile_source: kernel_api_hooks.symbol_source.clone(),
+                examples: kernel_api_hooks.entries.iter().take(10).map(|entry| format!("{}[{}] function=0x{:x} symbol={} {} to 0x{:x}", entry.table_name, entry.index, entry.function_address, entry.function_symbol.as_deref().unwrap_or("unknown"), entry.redirect_type, entry.target_address)).collect(),
+                limitations: kernel_api_hooks.limitations.clone(),
+            });
             let network = scan_macos_network(&image, 10_000, None)?;
             completed_checks.extend(network.completed_checks.iter().cloned());
             artifact_summaries.push(ArtifactSummary {
@@ -3195,6 +3208,8 @@ mod tests {
                         | "macos_process_environment"
                         | "macos_memory_regions"
                         | "macos_dyld_maps"
+                        | "macos_api_hooks"
+                        | "macos_kernel_api_hooks"
                         | "macos_network"
                         | "macos_ifconfig"
                 )
