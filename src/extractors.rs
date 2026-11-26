@@ -1089,7 +1089,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_module_extract",
             description: "Export a loaded Linux module's core allocation as raw bytes or a bounded reconstructed ELF view.",
             state: ExtractorState::Implemented,
-            limitations: "Raw export preserves core-allocation bytes. The ELF reconstruction includes section bytes and a generated ELF64 section table, but does not rebuild symbol tables, relocations, or normalized symbol values; section sizes are inferred from adjacent section starts and the final size uses a 0x4000-byte estimate. Both paths require supported x86_64 profiles; candidates may be stale and requested bytes must be readable.",
+            limitations: "Raw export preserves core-allocation bytes. The ELF reconstruction includes x86 ELF32 or ELF64 section bytes and a generated section table, but does not rebuild symbol tables, relocations, or normalized symbol values; section sizes are inferred from adjacent section starts and the final size uses a 0x4000-byte estimate. Both paths require supported x86 or x86_64 profiles; candidates may be stale and requested bytes must be readable.",
         },
         ExtractorDescriptor {
             id: "linux_recover_fs",

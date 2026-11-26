@@ -449,12 +449,37 @@ pub(crate) fn resolve_kernel_symbol_runtime_x86(
         return None;
     }
     let direct_map = direct_map?;
-    let init_symbol = linux_symbol_address(profile, "init_task")?;
     let init_task = tasks
         .iter()
         .find(|task| task.pid == 0 && task.tgid == 0 && task.comm == "swapper/0")?;
-    let init_task_virtual = init_task.kernel_virtual_address?;
-    let init_task_physical = init_task.physical_address?;
+    resolve_kernel_symbol_runtime_x86_at_anchor(
+        image,
+        profile,
+        init_task.kernel_virtual_address?,
+        init_task.physical_address?,
+        Some(direct_map),
+        symbol,
+    )
+}
+
+pub(crate) fn resolve_kernel_symbol_runtime_x86_at_anchor(
+    image: &MemoryImage,
+    profile: &LinuxProfile,
+    init_task_virtual: u64,
+    init_task_physical: u64,
+    direct_map: Option<u64>,
+    symbol: &str,
+) -> Option<(u64, u64)> {
+    let pointer_width = profile
+        .isf
+        .as_ref()
+        .and_then(crate::linux_processes::isf_pointer_width)
+        .or_else(|| parse_task_layout_from_profile(profile).map(|layout| layout.pointer_width))?;
+    if pointer_width != 4 {
+        return None;
+    }
+    let direct_map = direct_map?;
+    let init_symbol = linux_symbol_address(profile, "init_task")?;
     let relocate = |address: u64| {
         if address >= init_symbol {
             init_task_virtual.checked_add(address - init_symbol)

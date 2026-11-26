@@ -131,13 +131,13 @@ pub fn export_linux_module_core(
         limitations: vec![
             "The file is the loaded module core-memory allocation, not an ELF reconstruction. ELF section tables, symbol/string tables, relocations, and normalized symbol values are not restored.",
             "Only modules found by the bounded MAE structure scan with a known core base and size are available. A candidate may be stale; active-list membership is reported but does not establish that all bytes belong to a currently loaded module.",
-            "The current page-table reader is validated for supported x86_64 profiles and requires every byte in the core allocation to be readable.",
+            "The page-table reader supports x86 and x86_64 profiles and requires every byte in the core allocation to be readable.",
         ],
     })
 }
 
-/// Rebuild a bounded ELF64 relocatable view from the recovered module sections.
-/// Symbol tables and relocation data are not reconstructed.
+/// Rebuild a bounded x86 ELF32 or ELF64 relocatable view from recovered module
+/// sections. Symbol tables and relocation data are not reconstructed.
 pub fn dump_linux_module_elf(
     image: &MemoryImage,
     core_base: u64,
@@ -149,6 +149,10 @@ pub fn dump_linux_module_elf(
     }
     let modules = scan_linux_modules(image, 100_000)?;
     let module = select_module(&modules, core_base)?;
+    let pointer_width = modules
+        .pointer_width
+        .filter(|width| matches!(width, 4 | 8))
+        .context("module profile pointer width is unavailable")?;
     if module.section_status != "complete" {
         bail!(
             "module section metadata is {}: {}",
@@ -183,7 +187,8 @@ pub fn dump_linux_module_elf(
         bail!("multiple module sections share a start address; section sizes are ambiguous");
     }
 
-    let mut next_file_offset = 64u64;
+    let elf_header_size = if pointer_width == 4 { 52u64 } else { 64u64 };
+    let mut next_file_offset = elf_header_size;
     let mut sections = Vec::with_capacity(ordered.len());
     if ordered.is_empty() {
         bail!("module has no recoverable loadable sections");
@@ -256,8 +261,8 @@ pub fn dump_linux_module_elf(
         .open(destination)
         .with_context(|| format!("creating module ELF {}", destination.display()))?;
     let write_result = (|| -> Result<(String, u64)> {
-        output.write_all(&[0u8; 64])?;
-        let mut written = 64u64;
+        output.write_all(&vec![0u8; elf_header_size as usize])?;
+        let mut written = elf_header_size;
         for section in &sections {
             if written != section.file_offset {
                 bail!("internal module ELF section offset mismatch");
@@ -284,15 +289,25 @@ pub fn dump_linux_module_elf(
         if written != section_header_offset {
             bail!("internal module ELF section header offset mismatch");
         }
-        output.write_all(&[0u8; 64])?; // null section header
+        output.write_all(&vec![0u8; if pointer_width == 4 { 40 } else { 64 }])?;
         for (index, section) in sections.iter().enumerate() {
-            write_elf64_section_header(
-                &mut output,
-                name_offsets[index],
-                section,
-                1, // SHT_PROGBITS; original symbols and relocations are omitted.
-                section_flags_for_name(&section.name),
-            )?;
+            if pointer_width == 4 {
+                write_elf32_section_header(
+                    &mut output,
+                    name_offsets[index],
+                    section,
+                    1,
+                    section_flags_for_name(&section.name) as u32,
+                )?;
+            } else {
+                write_elf64_section_header(
+                    &mut output,
+                    name_offsets[index],
+                    section,
+                    1, // SHT_PROGBITS; original symbols and relocations are omitted.
+                    section_flags_for_name(&section.name),
+                )?;
+            }
         }
         let shstrtab = LinuxModuleElfSection {
             name: ".shstrtab".into(),
@@ -300,13 +315,25 @@ pub fn dump_linux_module_elf(
             file_offset: next_file_offset,
             size: section_names.len() as u64,
         };
-        write_elf64_section_header(&mut output, shstrtab_name_offset, &shstrtab, 3, 0)?;
+        if pointer_width == 4 {
+            write_elf32_section_header(&mut output, shstrtab_name_offset, &shstrtab, 3, 0)?;
+        } else {
+            write_elf64_section_header(&mut output, shstrtab_name_offset, &shstrtab, 3, 0)?;
+        }
         output.seek(SeekFrom::Start(0))?;
-        output.write_all(&elf64_header(
-            section_header_offset,
-            section_count as u16,
-            (section_count - 1) as u16,
-        ))?;
+        if pointer_width == 4 {
+            output.write_all(&elf32_header(
+                section_header_offset,
+                section_count as u16,
+                (section_count - 1) as u16,
+            )?)?;
+        } else {
+            output.write_all(&elf64_header(
+                section_header_offset,
+                section_count as u16,
+                (section_count - 1) as u16,
+            ))?;
+        }
         output.flush()?;
         output.sync_all()?;
         let bytes_written = output.seek(SeekFrom::End(0))?;
@@ -333,21 +360,29 @@ pub fn dump_linux_module_elf(
     Ok(LinuxModuleElfResult {
         extractor: "linux_moddump",
         status: "partial",
-        architecture: "ELF64 x86-64",
+        architecture: if pointer_width == 4 {
+            "ELF32 x86"
+        } else {
+            "ELF64 x86-64"
+        },
         module_name: module.name.clone(),
         base_address: core_base,
         active_list_member: module.active_list_member,
         final_section_bound,
         section_count: sections.len(),
         sections,
-        output_format: "elf64_reconstructed_without_symbols_or_relocations",
+        output_format: if pointer_width == 4 {
+            "elf32_reconstructed_without_symbols_or_relocations"
+        } else {
+            "elf64_reconstructed_without_symbols_or_relocations"
+        },
         output_path: destination.to_path_buf(),
         output_sha256,
         bytes_written,
         limitations: vec![
-            "The reconstruction contains recovered section bytes and a new ELF64 section table; symbol tables and relocation records are not rebuilt.",
+            "The reconstruction contains recovered section bytes and a new ELF32 or ELF64 section table; symbol tables and relocation records are not rebuilt.",
             "Section lengths are inferred from the next section address; the final section ends at the known core-allocation boundary when available, otherwise Volatility's 0x4000-byte estimate is used.",
-            "Only supported x86_64 Linux profile mappings with complete section metadata are handled. The source module candidate may be stale; active-list membership is reported separately.",
+            "Only supported x86 and x86_64 Linux profile mappings with complete section metadata are handled. The source module candidate may be stale; active-list membership is reported separately.",
         ],
     })
 }
@@ -368,6 +403,62 @@ fn elf64_header(
     header[60..62].copy_from_slice(&section_count.to_le_bytes());
     header[62..64].copy_from_slice(&string_section_index.to_le_bytes());
     header
+}
+
+fn elf32_header(
+    section_header_offset: u64,
+    section_count: u16,
+    string_section_index: u16,
+) -> Result<[u8; 52]> {
+    let mut header = [0u8; 52];
+    header[..16].copy_from_slice(b"\x7fELF\x01\x01\x01\0\0\0\0\0\0\0\0\0");
+    header[16..18].copy_from_slice(&1u16.to_le_bytes()); // ET_REL
+    header[18..20].copy_from_slice(&3u16.to_le_bytes()); // EM_386
+    header[20..24].copy_from_slice(&1u32.to_le_bytes());
+    header[32..36].copy_from_slice(
+        &u32::try_from(section_header_offset)
+            .context("ELF32 section-header offset exceeds 32 bits")?
+            .to_le_bytes(),
+    );
+    header[40..42].copy_from_slice(&52u16.to_le_bytes());
+    header[42..44].copy_from_slice(&32u16.to_le_bytes());
+    header[44..46].copy_from_slice(&0u16.to_le_bytes());
+    header[46..48].copy_from_slice(&40u16.to_le_bytes());
+    header[48..50].copy_from_slice(&section_count.to_le_bytes());
+    header[50..52].copy_from_slice(&string_section_index.to_le_bytes());
+    Ok(header)
+}
+
+fn write_elf32_section_header(
+    output: &mut impl Write,
+    name_offset: u32,
+    section: &LinuxModuleElfSection,
+    section_type: u32,
+    flags: u32,
+) -> Result<()> {
+    output.write_all(&name_offset.to_le_bytes())?;
+    output.write_all(&section_type.to_le_bytes())?;
+    output.write_all(&flags.to_le_bytes())?;
+    output.write_all(
+        &u32::try_from(section.virtual_address)
+            .context("ELF32 section address exceeds 32 bits")?
+            .to_le_bytes(),
+    )?;
+    output.write_all(
+        &u32::try_from(section.file_offset)
+            .context("ELF32 section offset exceeds 32 bits")?
+            .to_le_bytes(),
+    )?;
+    output.write_all(
+        &u32::try_from(section.size)
+            .context("ELF32 section size exceeds 32 bits")?
+            .to_le_bytes(),
+    )?;
+    output.write_all(&0u32.to_le_bytes())?; // sh_link
+    output.write_all(&0u32.to_le_bytes())?; // sh_info
+    output.write_all(&1u32.to_le_bytes())?; // sh_addralign
+    output.write_all(&0u32.to_le_bytes())?; // sh_entsize
+    Ok(())
 }
 
 fn write_elf64_section_header(

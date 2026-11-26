@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
+use crate::linux_dmesg::resolve_kernel_symbol_runtime_x86_at_anchor;
 use crate::linux_processes::{
     LinuxProfile, attribute_text, attribute_usize, die_identifier, dwarf_type_size,
     is_kernel_pointer, isf_pointer_width, linux_symbol_address, linux_symbol_runtime_matches,
@@ -52,6 +53,8 @@ pub struct LinuxModuleResult {
     pub truncated: bool,
     pub completed_checks: Vec<String>,
     pub limitations: Vec<&'static str>,
+    #[serde(skip)]
+    pub(crate) pointer_width: Option<usize>,
     #[serde(skip)]
     pub(crate) kernel_page_table_root: Option<u64>,
     #[serde(skip)]
@@ -126,15 +129,11 @@ pub fn scan_linux_modules(image: &MemoryImage, max_results: usize) -> Result<Lin
             attempts += 1;
             let acquired_isf = profile.isf.is_some();
             let mut modules = Vec::new();
-            let task_context = if layout.pointer_width == 8 {
-                parse_task_layout_from_profile(&profile).and_then(|task_layout| {
-                    linux_symbol_address(&profile, "init_task")
-                        .map(|init_task_symbol| (task_layout, init_task_symbol))
-                })
-            } else {
-                None
-            };
-            let mut x64_init_tasks = Vec::new();
+            let task_context = parse_task_layout_from_profile(&profile).and_then(|task_layout| {
+                linux_symbol_address(&profile, "init_task")
+                    .map(|init_task_symbol| (task_layout, init_task_symbol))
+            });
+            let mut init_task_anchors = Vec::new();
             let mut truncated = false;
             image.scan_image_chunks_while(
                 layout.size.max(
@@ -196,16 +195,22 @@ pub fn scan_linux_modules(image: &MemoryImage, max_results: usize) -> Result<Lin
                             ) else {
                                 continue;
                             };
-                            if task.pid == 0
-                                && task.tgid == 0
-                                && task.comm == "swapper/0"
-                                && linux_symbol_runtime_matches(
+                            let init_anchor_matches = if task_layout.pointer_width == 8 {
+                                linux_symbol_runtime_matches(
                                     *init_task_symbol,
                                     task.real_parent_pointer,
                                 )
+                            } else {
+                                task.real_parent_pointer >= 0x8000_0000
+                                    && task.real_parent_pointer <= u32::MAX as u64
+                            };
+                            if task.pid == 0
+                                && task.tgid == 0
+                                && task.comm == "swapper/0"
+                                && init_anchor_matches
                                 && let Some(physical) = task.physical_address
                             {
-                                x64_init_tasks.push((task.real_parent_pointer, physical));
+                                init_task_anchors.push((task.real_parent_pointer, physical));
                             }
                         }
                     }
@@ -218,14 +223,32 @@ pub fn scan_linux_modules(image: &MemoryImage, max_results: usize) -> Result<Lin
                     && left.name == right.name
                     && left.state == right.state
             });
-            let active_list = validate_active_module_list(
+            let mut active_list = validate_active_module_list(
                 image,
                 &profile,
                 &layout,
                 &mut modules,
                 truncated,
-                &x64_init_tasks,
+                &init_task_anchors,
             );
+            if layout.pointer_width == 4 && active_list.kernel_page_table_root.is_none() {
+                if let Some(direct_map_base) = active_list.direct_map_base {
+                    active_list.kernel_page_table_root =
+                        init_task_anchors
+                            .iter()
+                            .find_map(|(virtual_address, physical_address)| {
+                                resolve_kernel_symbol_runtime_x86_at_anchor(
+                                    image,
+                                    &profile,
+                                    *virtual_address,
+                                    *physical_address,
+                                    Some(direct_map_base),
+                                    "init_task",
+                                )
+                                .map(|(root, _)| root)
+                            });
+                }
+            }
             for module in &mut modules {
                 read_module_sections(image, module, layout.pointer_width, &layout, &active_list);
             }
@@ -295,6 +318,7 @@ pub fn scan_linux_modules(image: &MemoryImage, max_results: usize) -> Result<Lin
                     "Candidates with missing core-memory evidence, unavailable reference counts, or out-of-range counts are returned with partial validation.",
                     "Profile-described section names and virtual addresses are returned when the module section-attribute layout and validated direct-map translation are available; absent or unreadable attributes remain unavailable or incomplete.",
                 ],
+                pointer_width: Some(layout.pointer_width),
                 kernel_page_table_root: active_list.kernel_page_table_root,
                 direct_map_base: active_list.direct_map_base,
             });
@@ -348,6 +372,7 @@ fn result_without_scan(
             "Linux module enumeration requires an exact-release local profile or a matching x86/x86_64 Linux ISF in the configured remote index.",
             "No module candidates are returned when profile matching or parsing is blocked.",
         ],
+        pointer_width: None,
         kernel_page_table_root: None,
         direct_map_base: None,
     }
@@ -1137,7 +1162,7 @@ pub(crate) fn read_module_virtual_range(
 ) -> Result<Vec<u8>> {
     read_kernel_virtual_range(
         image,
-        8,
+        modules.pointer_width.unwrap_or(8),
         modules.kernel_page_table_root,
         modules.direct_map_base,
         address,
@@ -1156,6 +1181,13 @@ fn read_kernel_virtual_range(
     if pointer_width == 8
         && let Some(root) = kernel_page_table_root
         && let Ok(bytes) = read_virtual_range_x86_64(image, root, address, length)
+    {
+        return Ok(bytes);
+    }
+    if pointer_width == 4
+        && let Some(root) = kernel_page_table_root
+        && let Ok(bytes) =
+            crate::x86_paging::read_virtual_range_x86_auto(image, root, address, length)
     {
         return Ok(bytes);
     }

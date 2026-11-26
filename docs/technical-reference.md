@@ -197,11 +197,11 @@ The first working slice provides:
 - bounded ELF, PE, PDF, ZIP/GZIP-member, and SQLite candidate detection with format-specific structural checks;
 - Linux kernel banner recovery without symbols;
 - LiME physical memory ranges from validated segment headers through `linux-lime-info`;
-- Linux x86_64 virtual and physical ASLR shifts from an exact-profile `init_task` validated against the recovered PID 0 task and captured page tables;
+- Linux x86 and x86_64 virtual and physical ASLR shifts from an exact-profile `init_task` validated against the recovered PID 0 task and captured page tables;
 - Linux `linux.boottime` recovery from relocated `tk_core.timekeeper.offs_real - offs_boot`, with per-time-namespace adjustment when the exact x86_64 ISF exposes task and time-namespace layouts; not yet image-compared with Volatility;
 - Linux kernel-thread candidates from `task_struct.mm == NULL`, with `kthread.threadfn` addresses, exact core/module symbol matches, and validated module core-range attribution when described by the exact x86_64 ISF; module symbol scans are bounded to 4,096 entries and image comparison remains pending;
 - Linux `linux.kallsyms` extraction from compressed exact-profile core tables, loaded-module ELF names/addresses/sizes/types and export flags when the profile describes their tables, ftrace module-map/trampoline symbols, and modern `bpf_ksym` plus legacy `bpf_prog_aux` kallsyms. `mae linux-kallsyms IMAGE` includes all four sources by default; add `--core`, `--modules`, `--ftrace`, or `--bpf` to select sources, with `--max-results` applied per source. Pinned image comparison remains pending;
-- Linux module core-allocation export from a validated module candidate's profile-described kernel address range; it is raw memory rather than Volatility's reconstructed ELF, and symbol/relocation repair remains pending;
+- Linux module core-allocation export as raw bytes or a bounded x86 ELF32/x86_64 ELF64 section reconstruction from a validated module candidate's profile-described kernel address range; symbol tables and relocations remain unreconstructed;
 - Linux `linux.vmcoreinfo` key/value reports from validated VMCOREINFO ELF notes found in image bytes; offsets are file offsets and may differ from Volatility's translated layer;
 - Linux `linux.elfs` per-process VMA scans with validated program headers and runtime `PT_DYNAMIC` SONAME/dependency recovery; mapped ELF bytes are not dumped;
 - bounded-result byte-regex scans over mapped memory with file/physical offsets and clipped match context; Rust regex syntax is used;
