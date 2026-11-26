@@ -1215,7 +1215,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "timeliner",
             description: "Order recovered Windows, Linux, and macOS timestamps into a forensic timeline.",
             state: ExtractorState::Implemented,
-            limitations: "Aggregates Windows MFT, registry, thread, unloaded-module, network, and session timestamps; Linux Bash history, boot time, and profile-described active task creation times; and macOS Bash history. Other Linux/macOS timeline sources remain pending. Recovered artifacts can be stale or smeared; incomplete source plugins keep the timeline incomplete, and image comparison with Volatility Timeliner is pending.",
+            limitations: "Aggregates Windows MFT, registry, thread, unloaded-module, network, and session timestamps; Linux Bash history, boot time, profile-described active task creation times, and open-file inode access/change/modification timestamps; and macOS Bash history. Other Linux/macOS timeline sources remain pending. Recovered artifacts can be stale or smeared; incomplete source plugins keep the timeline incomplete, and image comparison with Volatility Timeliner is pending.",
         },
         ExtractorDescriptor {
             id: "windows_threads",

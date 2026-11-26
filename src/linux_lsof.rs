@@ -92,15 +92,22 @@ pub fn scan_linux_lsof(
 ) -> Result<LinuxLsofResult> {
     let max_results = max_results.clamp(1, MAX_DESCRIPTORS);
     let process_scan = scan_linux_processes_with_threads(image, MAX_DESCRIPTORS)?;
-    let descriptor_scan = scan_linux_file_descriptors_with_threads(
-        image,
-        &process_scan,
-        pid_filter,
-        MAX_DESCRIPTORS,
-    )?;
+    scan_linux_lsof_with_tasks(image, &process_scan, pid_filter, files_only, max_results)
+}
+
+pub(crate) fn scan_linux_lsof_with_tasks(
+    image: &MemoryImage,
+    process_scan: &LinuxProcessResult,
+    pid_filter: Option<u32>,
+    files_only: bool,
+    max_results: usize,
+) -> Result<LinuxLsofResult> {
+    let max_results = max_results.clamp(1, MAX_DESCRIPTORS);
+    let descriptor_scan =
+        scan_linux_file_descriptors_with_threads(image, process_scan, pid_filter, MAX_DESCRIPTORS)?;
     Ok(scan_linux_lsof_from_descriptors(
         image,
-        &process_scan,
+        process_scan,
         &descriptor_scan,
         pid_filter,
         files_only,

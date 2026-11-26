@@ -5,7 +5,8 @@ use crate::image::{ImageFormat, MemoryImage};
 use crate::linux_banner::extract_linux_banners;
 use crate::linux_bash_history::scan_linux_bash_history_with_tasks;
 use crate::linux_boottime::scan_linux_boottime_with_tasks;
-use crate::linux_processes::scan_linux_processes;
+use crate::linux_lsof::scan_linux_lsof_with_tasks;
+use crate::linux_processes::scan_linux_processes_with_threads;
 use crate::macos_bash::scan_macos_bash;
 use crate::macos_version::scan_macos_version;
 use crate::windows_amcache::extract_windows_amcache;
@@ -693,7 +694,7 @@ fn scan_linux_timeline_sources(image: &MemoryImage, max_events: usize) -> Result
     let mut source_records = 0usize;
     let mut source_incomplete = false;
     let mut source_diagnostics = Vec::new();
-    let tasks = match scan_linux_processes(image, 100_000) {
+    let tasks = match scan_linux_processes_with_threads(image, 100_000) {
         Ok(tasks) => tasks,
         Err(error) => {
             source_incomplete = true;
@@ -849,6 +850,67 @@ fn scan_linux_timeline_sources(image: &MemoryImage, max_events: usize) -> Result
         }
     }
 
+    match scan_linux_lsof_with_tasks(image, &tasks, None, false, source_limit) {
+        Ok(report) => {
+            source_count += 1;
+            source_records += report.descriptor_count;
+            source_incomplete |= report.status == "incomplete" || report.truncated;
+            note_source_status(&mut source_diagnostics, "linux.lsof", report.status);
+            for file in report.files {
+                if let Some(diagnostic) = file.diagnostic {
+                    source_diagnostics.push(format!(
+                        "linux.lsof PID/TID {}/{} FD {}: {diagnostic}",
+                        file.tgid, file.pid, file.fd
+                    ));
+                }
+                let description = format!(
+                    "Process {} ({}/{}) opened {} (FD {})",
+                    file.process,
+                    file.tgid,
+                    file.pid,
+                    file.path.as_deref().unwrap_or("<unknown path>"),
+                    file.fd
+                );
+                for (event_type, seconds, nanoseconds) in [
+                    (
+                        TimelineEventType::Changed,
+                        file.changed_unix_seconds,
+                        file.changed_nanoseconds,
+                    ),
+                    (
+                        TimelineEventType::Modified,
+                        file.modified_unix_seconds,
+                        file.modified_nanoseconds,
+                    ),
+                    (
+                        TimelineEventType::Accessed,
+                        file.accessed_unix_seconds,
+                        file.accessed_nanoseconds,
+                    ),
+                ] {
+                    if let (Some(seconds), Some(nanoseconds)) = (seconds, nanoseconds) {
+                        push_unix_seconds_nanos_event(
+                            &mut events,
+                            seconds,
+                            nanoseconds,
+                            event_type,
+                            "linux.lsof",
+                            &description,
+                            file.inode_address,
+                        );
+                    }
+                }
+            }
+            if report.truncated {
+                source_diagnostics.push("linux.lsof reached its source-row limit".into());
+            }
+        }
+        Err(error) => {
+            source_incomplete = true;
+            source_diagnostics.push(format!("linux.lsof failed: {error:#}"));
+        }
+    }
+
     finish_timeline(
         events,
         source_count,
@@ -857,8 +919,8 @@ fn scan_linux_timeline_sources(image: &MemoryImage, max_events: usize) -> Result
         source_diagnostics,
         max_events,
         vec![
-            "Linux Bash history timestamps and timekeeper-derived boot times were queried using one shared process inventory.",
-            "Verified active Linux process and user-thread creation events use profile-described nanosecond task start fields and the root timekeeper boot time.",
+            "Linux Bash history, inode timestamps, timekeeper-derived boot times, and process creation times were queried using a shared process inventory.",
+            "Inode access/change/modification events use profile-described timestamps; active-task creation events combine nanosecond start fields and root timekeeper boot time.",
         ],
     )
 }
@@ -1025,6 +1087,34 @@ fn push_unix_seconds_event(
         record_number,
         record_file_offset,
         attribute_file_offset,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn push_unix_seconds_nanos_event(
+    events: &mut Vec<TimelineEvent>,
+    seconds: i64,
+    nanoseconds: u32,
+    event_type: TimelineEventType,
+    source: &'static str,
+    description: &str,
+    source_offset: Option<u64>,
+) {
+    let Ok(microseconds) =
+        i64::try_from(i128::from(seconds) * 1_000_000 + i128::from(nanoseconds) / 1_000)
+    else {
+        return;
+    };
+    push_unix_microseconds_event(
+        events,
+        microseconds,
+        event_type,
+        source,
+        description,
+        source_offset,
+        None,
+        None,
+        None,
     );
 }
 
