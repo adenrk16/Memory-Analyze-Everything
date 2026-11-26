@@ -1680,6 +1680,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Enumerates only pages within supported Windows 7/XP VADs or supported PDB-derived AMD64 VADs; pages elsewhere in a process address space and Volatility-style dump output are not implemented. Physical addresses outside captured image ranges remain uncaptured, and image comparison is pending.",
         },
         ExtractorDescriptor {
+            id: "windows_strings",
+            description: "Extract printable Windows image strings and attribute captured process VAD pages to virtual addresses.",
+            state: ExtractorState::Implemented,
+            limitations: "Extracts strings directly from captured image bytes rather than consuming a separate strings file. Attribution covers captured process VAD pages only, not kernel/module virtual aliases; uncaptured strings remain unattributed and image comparison is pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_vad_regex_scan",
             description: "Search readable Windows process VADs with a byte regular expression.",
             state: ExtractorState::Implemented,

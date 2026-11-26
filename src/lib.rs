@@ -249,6 +249,7 @@ pub mod windows_skeleton_key_check;
 pub mod windows_sockscan;
 pub mod windows_ssdt;
 pub mod windows_statistics;
+pub mod windows_strings;
 pub mod windows_suspended_threads;
 pub mod windows_suspicious_threads;
 pub mod windows_svc_diff;
@@ -608,6 +609,7 @@ pub use windows_sids::{WindowsSid, WindowsSidProcess, WindowsSidsResult, scan_wi
 pub use windows_sockscan::{WindowsSockScanEntry, WindowsSockScanResult, scan_windows_sockscan};
 pub use windows_ssdt::{WindowsSsdtEntry, WindowsSsdtResult, scan_windows_ssdt};
 pub use windows_statistics::{WindowsStatisticsResult, scan_windows_statistics};
+pub use windows_strings::{WindowsStringRow, WindowsStringsResult, scan_windows_strings};
 pub use windows_svc_diff::{
     WindowsServiceMismatch, WindowsSvcDiffResult, diff_windows_services, extract_windows_svc_diff,
     scan_windows_svc_diff,

@@ -253,6 +253,7 @@ use mae::windows_skeleton_key_check::scan_windows_skeleton_key_check;
 use mae::windows_sockscan::scan_windows_sockscan;
 use mae::windows_ssdt::scan_windows_ssdt;
 use mae::windows_statistics::scan_windows_statistics;
+use mae::windows_strings::scan_windows_strings;
 use mae::windows_suspended_threads::scan_windows_suspended_threads;
 use mae::windows_suspicious_threads::scan_windows_suspicious_threads;
 use mae::windows_svc_diff::scan_windows_svc_diff;
@@ -3034,6 +3035,20 @@ enum Command {
         pid: Option<u64>,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Extract image strings and attribute captured pages to Windows processes.
+    WindowsStrings {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
+        #[arg(long, default_value_t = 8)]
+        min_chars: usize,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long, value_enum, default_value_t = EncodingArg::Both)]
+        encoding: EncodingArg,
         #[arg(long)]
         json: bool,
     },
@@ -11821,6 +11836,46 @@ fn run_cli() -> Result<()> {
                     println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsStrings {
+            image,
+            pid,
+            min_chars,
+            max_results,
+            encoding,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let (ascii, utf16le) = encoding.string_flags();
+            let report = scan_windows_strings(&image, pid, min_chars, max_results, ascii, utf16le)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Strings scanned: {}", report.scanned_string_count);
+                println!("Strings attributed: {}", report.attributed_string_count);
+                println!(
+                    "String                  PID      Image             Virtual address     Text"
+                );
+                for row in &report.rows {
+                    println!(
+                        "0x{:016x}  {:<8} {:<16} {} {}",
+                        row.physical_address.unwrap_or(row.file_offset),
+                        row.process_id
+                            .map_or_else(|| "-".into(), |pid| pid.to_string()),
+                        row.process_name.as_deref().unwrap_or("-"),
+                        row.virtual_address
+                            .map_or_else(|| "-".into(), |va| format!("0x{va:016x}")),
+                        row.text
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
                     println!("Limitation: {limitation}");
                 }
             }
