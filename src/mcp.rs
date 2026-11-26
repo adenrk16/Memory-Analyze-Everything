@@ -1240,7 +1240,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_ftrace",
-            "Inspect the exact-profile Linux ftrace_ops_list and each operation's function-filter hash. Returns callback addresses, decoded flags, filtered hook addresses, exact core-symbol matches, and module-range attribution. Currently supports x86_64 ISFs with ftrace structure layouts; callback module symbols and image comparison are pending.",
+            "Inspect the exact-profile Linux ftrace_ops_list and each operation's function-filter hash. Returns callback addresses, decoded flags, filtered hook addresses, exact core-symbol matches, module-range attribution, and exact module kallsyms matches when readable. Currently supports x86_64 ISFs with ftrace structure layouts; unfiltered hooks, non-exact core function addresses, and image comparison are pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
 use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_kthreads::resolve_linux_module_symbol_names;
 use crate::linux_modules::{LinuxModuleResult, scan_linux_modules};
 use crate::linux_process_memory::{infer_direct_map_base, isf_member_offset, isf_structure_size};
 use crate::linux_processes::{
@@ -22,6 +23,7 @@ pub struct LinuxFtraceOperation {
     pub address: u64,
     pub callback_address: u64,
     pub callback_symbol: Option<String>,
+    pub callback_symbol_source: Option<&'static str>,
     pub module_name: Option<String>,
     pub module_address: Option<u64>,
     pub flags: u64,
@@ -41,6 +43,8 @@ pub struct LinuxFtraceResult {
     pub architecture: Option<&'static str>,
     pub operation_count: usize,
     pub hook_count: usize,
+    pub module_symbol_count: usize,
+    pub module_symbol_status: &'static str,
     pub operations: Vec<LinuxFtraceOperation>,
     pub result_limit: usize,
     pub truncated: bool,
@@ -289,6 +293,13 @@ fn scan_profile(
     let mut visited = HashSet::new();
     let mut operations = Vec::new();
     let mut diagnostics = Vec::new();
+    let modules_compatible = modules.profile_source.as_deref() == Some(profile.source.as_str());
+    if !modules_compatible {
+        diagnostics.push(format!(
+            "module profile {:?} differs from ftrace profile {}",
+            modules.profile_source, profile.source
+        ));
+    }
     let mut truncated = modules.truncated;
     let mut hook_count = 0usize;
     let mut list_complete = false;
@@ -327,6 +338,9 @@ fn scan_profile(
             address: current,
             callback_address: callback,
             callback_symbol: core_names.get(&callback).cloned(),
+            callback_symbol_source: core_names
+                .contains_key(&callback)
+                .then_some("core_profile_symbol"),
             module_name: None,
             module_address: None,
             flags: u64::from(flags),
@@ -336,13 +350,26 @@ fn scan_profile(
             filter_status: "unavailable",
             diagnostic: None,
         };
-        if let Some(module) = modules.modules.iter().find_map(|module| {
-            let base = module.core_base?;
-            let end = base.checked_add(module.core_size?)?;
-            (callback >= base && callback < end).then(|| (module.name.clone(), base))
-        }) {
-            operation.module_name = Some(module.0);
-            operation.module_address = Some(module.1);
+        let matching_modules = if modules_compatible {
+            modules
+                .modules
+                .iter()
+                .filter(|module| {
+                    module.validation == "structure_validated"
+                        && module.active_list_member.is_some()
+                })
+                .filter_map(|module| {
+                    let base = module.core_base?;
+                    let end = base.checked_add(module.core_size?)?;
+                    (callback >= base && callback < end).then(|| (module.name.clone(), base))
+                })
+                .collect::<Vec<_>>()
+        } else {
+            Vec::new()
+        };
+        if let [(name, base)] = matching_modules.as_slice() {
+            operation.module_name = Some(name.clone());
+            operation.module_address = Some(*base);
         }
         if callback != 0 && !is_kernel_pointer(callback) {
             operation.diagnostic = Some("callback is not a canonical kernel address".into());
@@ -377,6 +404,59 @@ fn scan_profile(
     if !list_complete {
         diagnostics.push("ftrace_ops_list traversal did not reach ftrace_list_end".into());
     }
+    let mut module_symbol_count = 0usize;
+    let mut module_symbol_status = "not_attempted";
+    if modules_compatible {
+        let mut symbol_addresses = operations
+            .iter()
+            .filter(|operation| operation.module_name.is_some())
+            .filter(|operation| operation.callback_symbol.is_none())
+            .map(|operation| operation.callback_address)
+            .collect::<Vec<_>>();
+        symbol_addresses.extend(
+            operations
+                .iter()
+                .flat_map(|operation| operation.hooked_addresses.iter().copied())
+                .filter(|address| !core_names.contains_key(address)),
+        );
+        symbol_addresses.sort_unstable();
+        symbol_addresses.dedup();
+        if !symbol_addresses.is_empty() {
+            if let Some(direct_map) = direct_map {
+                if let Some(symbols) = resolve_linux_module_symbol_names(
+                    image,
+                    root,
+                    direct_map,
+                    profile,
+                    modules,
+                    &symbol_addresses,
+                ) {
+                    module_symbol_status = "attempted";
+                    for operation in &mut operations {
+                        if let Some(symbol) = symbols.get(&operation.callback_address) {
+                            operation.callback_symbol = Some(symbol.clone());
+                            operation.callback_symbol_source = Some("module_kallsyms");
+                            module_symbol_count = module_symbol_count.saturating_add(1);
+                        }
+                        for address in &operation.hooked_addresses {
+                            if let Some(symbol) = symbols.get(address) {
+                                operation.hooked_symbols.push(symbol.clone());
+                                module_symbol_count = module_symbol_count.saturating_add(1);
+                            }
+                        }
+                        operation.hooked_symbols.sort();
+                        operation.hooked_symbols.dedup();
+                    }
+                } else {
+                    module_symbol_status = "unsupported_layout";
+                }
+            } else {
+                module_symbol_status = "unavailable_mapping";
+            }
+        }
+    } else {
+        module_symbol_status = "profile_mismatch";
+    }
     if hook_count >= result_limit {
         truncated = true;
     }
@@ -399,6 +479,8 @@ fn scan_profile(
         architecture: Some("x86_64"),
         operation_count: operations.len(),
         hook_count,
+        module_symbol_count,
+        module_symbol_status,
         operations,
         result_limit,
         truncated,
@@ -407,10 +489,11 @@ fn scan_profile(
             "walked ftrace_ops_list to the profile-resolved ftrace_list_end sentinel".into(),
             "decoded ftrace callback pointers and flags from the matched kernel ISF".into(),
             "walked each operation's function-filter hash and resolved exact core-symbol hook addresses".into(),
+            format!("module kallsyms resolution status is {module_symbol_status}; resolved {module_symbol_count} callback or hook symbols"),
         ],
         limitations: vec![
             "Only function-filtered ftrace hooks are listed; unfiltered operations have no hooked-address rows.".into(),
-            "Callback module symbols are not resolved; module attribution uses recovered module core ranges.".into(),
+            "Exact callback and filtered-hook module symbols are resolved when matching module kallsyms are readable; non-exact core function addresses remain unresolved.".into(),
             "Currently supports x86_64 ISF layouts; image comparison with Volatility is pending. An unrecognized callback is a review lead, not proof of malicious hooking.".into(),
         ],
     }
@@ -696,7 +779,8 @@ fn unsupported(
     LinuxFtraceResult {
         extractor: "linux_ftrace", status: "unsupported", kernel_release: tasks.kernel_release.clone(),
         profile_source: Some(profile.source.clone()), architecture: Some("x86_64"), operation_count: 0,
-        hook_count: 0, operations: Vec::new(), result_limit: limit, truncated: false,
+        hook_count: 0, module_symbol_count: 0, module_symbol_status: "not_attempted",
+        operations: Vec::new(), result_limit: limit, truncated: false,
         diagnostics: vec![reason.into()], completed_checks: Vec::new(),
         limitations: vec!["Ftrace operations are not reported unless the matched profile describes the active list and filter hashes.".into()],
     }
@@ -716,6 +800,8 @@ fn empty(
         architecture: None,
         operation_count: 0,
         hook_count: 0,
+        module_symbol_count: 0,
+        module_symbol_status: "not_attempted",
         operations: Vec::new(),
         result_limit: limit,
         truncated: false,

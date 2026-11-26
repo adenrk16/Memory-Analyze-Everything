@@ -8322,12 +8322,17 @@ fn run_cli() -> Result<()> {
                 );
                 println!("Ftrace operations: {}", report.operation_count);
                 println!("Filtered hook addresses: {}", report.hook_count);
+                println!(
+                    "Module symbols: {} ({})",
+                    report.module_symbol_count, report.module_symbol_status
+                );
                 for operation in &report.operations {
                     println!(
-                        "ops=0x{:016x} callback=0x{:016x} symbol={} module={} flags={:#x} hooks={} filter={}",
+                        "ops=0x{:016x} callback=0x{:016x} symbol={} symbol_source={} module={} flags={:#x} hooks={} filter={}",
                         operation.address,
                         operation.callback_address,
                         operation.callback_symbol.as_deref().unwrap_or("unknown"),
+                        operation.callback_symbol_source.unwrap_or("unresolved"),
                         operation.module_name.as_deref().unwrap_or("unknown"),
                         operation.flags,
                         operation.hooked_addresses.len(),
@@ -8338,7 +8343,7 @@ fn run_cli() -> Result<()> {
                     }
                     if !operation.hooked_symbols.is_empty() {
                         println!(
-                            "  resolved core symbols: {}",
+                            "  resolved hook symbols: {}",
                             operation.hooked_symbols.join(", ")
                         );
                     }
