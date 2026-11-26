@@ -1030,7 +1030,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_memmap",
-            "Map Windows process virtual memory to physical page frames and source-image offsets. AMD64 enumerates present and transition PTEs across the user address space; XP x86 remains VAD-based. Supports PID filters and bounded results; this does not create per-process dump files.",
+            "Map Windows process address spaces to physical page frames and source-image offsets. Supports present/transition PTEs, large pages, AMD64, and XP x86 PAE/non-PAE. Supports PID filters and bounded results; this does not create per-process dump files.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":100000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

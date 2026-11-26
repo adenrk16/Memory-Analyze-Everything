@@ -3028,7 +3028,7 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Map Windows process virtual memory to physical and image-file offsets.
+    /// Map Windows process address spaces to physical and image-file offsets.
     WindowsMemmap {
         image: PathBuf,
         #[arg(long)]
@@ -11819,11 +11819,11 @@ fn run_cli() -> Result<()> {
                     report.unmapped_count
                 );
                 println!(
-                    "PID      Image name       Virtual            Physical           Size       Image offset"
+                    "PID      Image name       Virtual            Physical           Size       Transition  Image offset"
                 );
                 for mapping in &report.mappings {
                     println!(
-                        "{:<8} {:<16} 0x{:016x} {} 0x{:x} {}",
+                        "{:<8} {:<16} 0x{:016x} {} 0x{:x} {:<10} {}",
                         mapping.pid,
                         mapping.process_image_name,
                         mapping.virtual_address,
@@ -11831,6 +11831,7 @@ fn run_cli() -> Result<()> {
                             .physical_address
                             .map_or_else(|| "unmapped".into(), |value| format!("0x{value:016x}")),
                         mapping.page_size,
+                        mapping.transition,
                         mapping
                             .image_file_offset
                             .map_or_else(|| "not-captured".into(), |value| format!("0x{value:x}"))

@@ -5,6 +5,11 @@ use crate::image::MemoryImage;
 
 const PAGE_SIZE: u64 = 4096;
 const X64_FRAME_MASK: u64 = 0x000f_ffff_ffff_f000;
+const WINDOWS_X64_FRAME_MASK: u64 = 0x0000_1fff_ffff_f000;
+const WINDOWS_X64_LARGE_2M_MASK: u64 = 0x0000_1fff_ffe0_0000;
+const WINDOWS_X64_LARGE_1G_MASK: u64 = 0x0000_1fc0_0000_0000;
+const WINDOWS_PAE_FRAME_MASK: u64 = 0x0000_00ff_ffff_f000;
+const WINDOWS_PAE_LARGE_2M_MASK: u64 = 0x0000_00ff_ffe0_0000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct X86PageMapping {
@@ -28,7 +33,7 @@ pub fn enumerate_windows_user_mappings_x86_64(
     directory_table_base: u64,
     max_mappings: usize,
 ) -> Result<(Vec<X86VirtualPageMapping>, bool)> {
-    let root = directory_table_base & X64_FRAME_MASK;
+    let root = directory_table_base & WINDOWS_X64_FRAME_MASK;
     if root == 0 {
         return Ok((Vec::new(), false));
     }
@@ -46,7 +51,7 @@ pub fn enumerate_windows_user_mappings_x86_64(
         }
         walk_all_windows_user_tables(
             image,
-            entry & X64_FRAME_MASK,
+            entry & WINDOWS_X64_FRAME_MASK,
             3,
             pml4_index << 39,
             max_mappings,
@@ -54,6 +59,128 @@ pub fn enumerate_windows_user_mappings_x86_64(
             &mut visited,
             &mut truncated,
         )?;
+        if truncated {
+            break;
+        }
+    }
+    Ok((mappings, truncated))
+}
+
+/// Enumerate Windows 32-bit non-PAE mappings across the four-gigabyte address space.
+pub fn enumerate_windows_mappings_x86_non_pae(
+    image: &MemoryImage,
+    directory_table_base: u64,
+    max_mappings: usize,
+) -> Result<(Vec<X86VirtualPageMapping>, bool)> {
+    let directory = directory_table_base & 0xffff_f000;
+    if directory == 0 {
+        return Ok((Vec::new(), false));
+    }
+    let mut mappings = Vec::new();
+    let mut truncated = false;
+    for directory_index in 0..1024u64 {
+        if mappings.len() >= max_mappings {
+            truncated = true;
+            break;
+        }
+        let entry = read_u32(image, directory + directory_index * 4)?;
+        if entry & 1 == 0 {
+            continue;
+        }
+        let virtual_prefix = directory_index << 22;
+        if entry & (1 << 7) != 0 {
+            mappings.push(X86VirtualPageMapping {
+                virtual_address: virtual_prefix,
+                physical_address: u64::from(entry & 0xffc0_0000),
+                page_size: 0x40_0000,
+                transition: false,
+            });
+            continue;
+        }
+        let table = u64::from(entry & 0xffff_f000);
+        for table_index in 0..1024u64 {
+            if mappings.len() >= max_mappings {
+                truncated = true;
+                break;
+            }
+            let pte = read_u32(image, table + table_index * 4)?;
+            let transition = pte & (1 << 11) != 0 && pte & (1 << 10) == 0;
+            if pte & 1 == 0 && !transition {
+                continue;
+            }
+            mappings.push(X86VirtualPageMapping {
+                virtual_address: virtual_prefix | (table_index << 12),
+                physical_address: u64::from(pte & 0xffff_f000),
+                page_size: PAGE_SIZE,
+                transition,
+            });
+        }
+        if truncated {
+            break;
+        }
+    }
+    Ok((mappings, truncated))
+}
+
+/// Enumerate Windows 32-bit PAE mappings across the four-gigabyte address space.
+pub fn enumerate_windows_mappings_x86_pae(
+    image: &MemoryImage,
+    directory_table_base: u64,
+    max_mappings: usize,
+) -> Result<(Vec<X86VirtualPageMapping>, bool)> {
+    let pdpt = directory_table_base & 0xffff_ffe0;
+    if pdpt == 0 {
+        return Ok((Vec::new(), false));
+    }
+    let mut mappings = Vec::new();
+    let mut truncated = false;
+    for pdpt_index in 0..4u64 {
+        let pdpte = read_u64(image, pdpt + pdpt_index * 8)?;
+        if pdpte & 1 == 0 {
+            continue;
+        }
+        let directory = pdpte & WINDOWS_PAE_FRAME_MASK;
+        for directory_index in 0..512u64 {
+            if mappings.len() >= max_mappings {
+                truncated = true;
+                break;
+            }
+            let pde = read_u64(image, directory + directory_index * 8)?;
+            if pde & 1 == 0 {
+                continue;
+            }
+            let virtual_prefix = (pdpt_index << 30) | (directory_index << 21);
+            if pde & (1 << 7) != 0 {
+                mappings.push(X86VirtualPageMapping {
+                    virtual_address: virtual_prefix,
+                    physical_address: pde & WINDOWS_PAE_LARGE_2M_MASK,
+                    page_size: 0x20_0000,
+                    transition: false,
+                });
+                continue;
+            }
+            let table = pde & WINDOWS_PAE_FRAME_MASK;
+            for table_index in 0..512u64 {
+                if mappings.len() >= max_mappings {
+                    truncated = true;
+                    break;
+                }
+                let pte = read_u64(image, table + table_index * 8)?;
+                let transition = pte & (1 << 11) != 0 && pte & (1 << 10) == 0;
+                if pte & 1 == 0 && !transition {
+                    continue;
+                }
+                mappings.push(X86VirtualPageMapping {
+                    virtual_address: virtual_prefix | (table_index << 12),
+                    physical_address: pte & WINDOWS_PAE_FRAME_MASK,
+                    page_size: PAGE_SIZE,
+                    transition,
+                });
+            }
+            if truncated {
+                break;
+            }
+        }
         if truncated {
             break;
         }
@@ -89,9 +216,9 @@ fn walk_all_windows_user_tables(
         let virtual_prefix = prefix | (index << shift);
         let large_page = entry & (1 << 7) != 0;
         let leaf = match level {
-            1 => Some((entry & X64_FRAME_MASK, PAGE_SIZE)),
-            2 if large_page => Some((entry & 0x000f_ffff_ffe0_0000, 0x20_0000)),
-            3 if large_page => Some((entry & 0x000f_ffff_c000_0000, 0x4000_0000)),
+            1 => Some((entry & WINDOWS_X64_FRAME_MASK, PAGE_SIZE)),
+            2 if large_page => Some((entry & WINDOWS_X64_LARGE_2M_MASK, 0x20_0000)),
+            3 if large_page => Some((entry & WINDOWS_X64_LARGE_1G_MASK, 0x4000_0000)),
             _ => None,
         };
         if let Some((physical_address, page_size)) = leaf {
@@ -104,7 +231,7 @@ fn walk_all_windows_user_tables(
         } else if level > 1 {
             walk_all_windows_user_tables(
                 image,
-                entry & X64_FRAME_MASK,
+                entry & WINDOWS_X64_FRAME_MASK,
                 level - 1,
                 virtual_prefix,
                 max_mappings,

@@ -1675,9 +1675,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "windows_memmap",
-            description: "Map Windows process virtual memory to physical addresses and captured image offsets.",
+            description: "Map Windows process address spaces to physical addresses and captured image offsets.",
             state: ExtractorState::Implemented,
-            limitations: "AMD64 walks present and transition page-table entries across the user address space; XP x86 remains limited to recovered VADs. Per-process dump output, kernel address-space mappings, and image comparison remain pending.",
+            limitations: "AMD64 walks four-level user addresses; XP x86 PAE/non-PAE traverses the full 32-bit address space. Per-process dump output and image comparison remain pending.",
         },
         ExtractorDescriptor {
             id: "windows_strings",
