@@ -342,7 +342,16 @@ fn resolve_module_symbols(
             continue;
         };
         let requested = &requested_by_base[&base];
-        let mut symbol_names = HashMap::new();
+        let mut requested_addresses = requested.iter().copied().collect::<Vec<_>>();
+        requested_addresses.sort_unstable();
+        let typetab = layout
+            .kallsyms_typetab
+            .and_then(|offset| read_pointer(&kallsyms, offset, 8))
+            .filter(|address| is_kernel_pointer(*address, 8))
+            .and_then(|address| {
+                read_kernel_virtual_range(image, root, Some(direct_map), address, symbol_count)
+            });
+        let mut symbol_matches = HashMap::<u64, Vec<(u64, u64, String, bool)>>::new();
         for symbol_index in 0..symbol_count {
             let offset = symbol_index * layout.elf_symbol_size;
             let Some(name_offset) = read_u32(&symbol_bytes, offset + layout.elf_symbol_name) else {
@@ -352,7 +361,36 @@ fn resolve_module_symbols(
             else {
                 break;
             };
-            if !requested.contains(&value) || name_offset > 16 * 1024 * 1024 {
+            let Some(size) = read_pointer(&symbol_bytes, offset + layout.elf_symbol_size_offset, 8)
+            else {
+                break;
+            };
+            let symbol_info = layout
+                .elf_symbol_info
+                .and_then(|info| symbol_bytes.get(offset + info).copied());
+            let symbol_type = typetab
+                .as_ref()
+                .and_then(|types| types.get(symbol_index))
+                .copied()
+                .map(char::from);
+            let is_function = symbol_type
+                .map(|kind| matches!(kind, 't' | 'T'))
+                .or_else(|| symbol_info.map(|info| info & 0x0f == 2))
+                .unwrap_or(false);
+            let exact_match = requested.contains(&value);
+            let interior_matches = if !exact_match && is_function && size > 0 {
+                value
+                    .checked_add(size)
+                    .map(|end| {
+                        let first = requested_addresses.partition_point(|address| *address < value);
+                        let last = requested_addresses.partition_point(|address| *address < end);
+                        requested_addresses[first..last].to_vec()
+                    })
+                    .unwrap_or_default()
+            } else {
+                Vec::new()
+            };
+            if (!exact_match && interior_matches.is_empty()) || name_offset > 16 * 1024 * 1024 {
                 continue;
             }
             let Some(name_address) = strtab.checked_add(name_offset as u64) else {
@@ -361,26 +399,60 @@ fn resolve_module_symbols(
             if let Some(name) = read_kernel_c_string(image, root, direct_map, name_address, 256)
                 && !name.is_empty()
             {
-                symbol_names.entry(value).or_insert(name);
+                if exact_match {
+                    symbol_matches.entry(value).or_default().push((
+                        value,
+                        size,
+                        name.clone(),
+                        true,
+                    ));
+                }
+                for address in interior_matches {
+                    symbol_matches.entry(address).or_default().push((
+                        value,
+                        size,
+                        name.clone(),
+                        false,
+                    ));
+                }
             }
         }
         for thread in threads.iter_mut().filter(|thread| {
             thread.handler_module_base == Some(base)
                 && thread
                     .handler_address
-                    .is_some_and(|address| symbol_names.contains_key(&address))
+                    .is_some_and(|address| symbol_matches.contains_key(&address))
         }) {
             if let Some(address) = thread.handler_address
-                && let Some(name) = symbol_names.get(&address)
+                && let Some(matches) = symbol_matches.get(&address)
             {
-                thread.handler_symbol = Some(name.clone());
-                thread.handler_resolution = "exact_module_symbol";
+                if let Some((_, _, name, _)) = matches.iter().find(|entry| entry.3) {
+                    thread.handler_symbol = Some(name.clone());
+                    thread.handler_resolution = "exact_module_symbol";
+                } else if let Some(nearest_start) = matches.iter().map(|entry| entry.0).max() {
+                    let mut names = matches
+                        .iter()
+                        .filter(|entry| entry.0 == nearest_start)
+                        .map(|entry| entry.2.clone())
+                        .collect::<Vec<_>>();
+                    names.sort_unstable();
+                    names.dedup();
+                    if names.len() == 1 {
+                        thread.handler_symbol = names.into_iter().next();
+                        thread.handler_resolution = "module_function_interior";
+                    }
+                }
             }
         }
     }
     let resolved_thread_count = threads
         .iter()
-        .filter(|thread| thread.handler_resolution == "exact_module_symbol")
+        .filter(|thread| {
+            matches!(
+                thread.handler_resolution,
+                "exact_module_symbol" | "module_function_interior"
+            )
+        })
         .count();
     (resolved_thread_count, false)
 }
@@ -1128,12 +1200,15 @@ fn scan_with_profile(
         .filter(|thread| {
             !matches!(
                 thread.handler_resolution,
-                "exact_core_symbol" | "exact_module_symbol" | "module_core_range"
+                "exact_core_symbol"
+                    | "exact_module_symbol"
+                    | "module_function_interior"
+                    | "module_core_range"
             )
         })
         .count();
     let mut limitations = vec![
-        "Core and module symbols are matched by exact address. Module ranges are attributed by validated module core ranges; module symbol scans are bounded to 4,096 entries per module, and function-interior lookup is not implemented.".to_string(),
+        "Core symbols are matched by exact address. Module handlers are matched exactly or within profile-described nonzero ELF function sizes; module ranges are attributed by validated module core ranges, and symbol scans are bounded to 4,096 entries per module.".to_string(),
         "The x86_64 exact-profile path has not yet been image-compared with Volatility.".to_string(),
     ];
     if unresolved_handlers > 0 {
@@ -1153,7 +1228,7 @@ fn scan_with_profile(
         .count();
     if module_range_handler_count > 0 {
         limitations.push(format!(
-            "Exact module symbol names were resolved for {module_symbols_resolved} handlers; {module_range_handler_count} module-range handlers remain without an exact symbol name."
+            "Module symbol names were resolved exactly or by containing function range for {module_symbols_resolved} handlers; {module_range_handler_count} module-range handlers remain without a resolved symbol name."
         ));
     }
     if modules.status != "complete" || modules.truncated {
@@ -1208,7 +1283,7 @@ fn scan_with_profile(
             "kthread.threadfn was read through the captured kernel page tables when available"
                 .into(),
             "handler addresses were checked against relocated core symbols and validated module core ranges".into(),
-            "module symbol names were matched by exact relocated address when module kallsyms were readable".into(),
+            "module symbol names were matched by exact relocated address or containing ELF function range when module kallsyms were readable".into(),
         ],
         limitations,
     }

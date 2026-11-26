@@ -153,7 +153,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.kallsyms.Kallsyms` | Partial (core symbols, loaded-module names/addresses/sizes/types/export flags when described, ftrace module-map/trampoline symbols, and modern `bpf_ksym` plus legacy `bpf_prog_aux` entries; supports Volatility-style source selection and per-source result limits; image comparison pending) | `linux-kallsyms` |
 | `linux.keyboard_notifiers.Keyboard_notifiers` | Partial (x86_64 atomic notifier chain walk, exact core symbols, and exact module kallsyms when readable; image comparison pending) | `linux-keyboard-notifiers` |
 | `linux.kmsg.Kmsg` | Partial | `linux-dmesg` |
-| `linux.kthreads.Kthreads` | Partial (x86_64 exact core/module symbol matches and validated module-range attribution; symbol scans capped at 4,096 entries, function-interior resolution and image comparison pending) | `linux-kthreads` |
+| `linux.kthreads.Kthreads` | Partial (x86_64 exact core/module symbol matches, containing module-function resolution when ELF sizes are available, and validated module-range attribution; symbol scans capped at 4,096 entries and image comparison pending) | `linux-kthreads` |
 | `linux.library_list.LibraryList` | Partial (ELF dynamic-table/link_map traversal; no image comparison) | `linux-library-list` |
 | `linux.lsmod.Lsmod` | Partial | `linux-modules` |
 | `linux.lsof.Lsof` | Partial | `linux-files` |
@@ -182,7 +182,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.psaux.PsAux` | Partial | `linux-process-memory` |
 | `linux.pscallstack.PsCallStack` | Partial (bounded saved-stack value scan; no module symbols or image comparison) | `linux-pscallstack` |
 | `linux.pslist.PsList` | Partial (dedicated active-list view with Volatility-style offset, PID/TID/PPID, comm, UID/GID/EUID/EGID, profile-derived creation time from nanosecond task start fields plus timekeeper boot time, PID filtering, user threads followed through `thread_group` or `signal.thread_head`, comm decoration, and opt-in main executable reconstruction with missing-page reports; image comparison pending) | `linux-pslist; mae_linux_pslist` |
-| `linux.psscan.PsScan` | Partial (dedicated physical candidate view with Volatility-compatible offset, PID/TID/PPID, comm, and exit-state filters; uses aligned profile-derived task_struct scanning rather than sched_class signature scanning; image comparison pending) | `linux-psscan; mae_linux_psscan` |
+| `linux.psscan.PsScan` | Partial (profile-resolved physical `sched_class` pointer scan with Volatility PID/exit-state filters and an explicit aligned-scan fallback when signatures cannot resolve; profile coverage and image comparison pending) | `linux-psscan; mae_linux_psscan` |
 | `linux.pstree.PsTree` | Partial (PID filtering, optional user-thread rows attached beneath TGID leaders through profile-described thread lists, and user/kernel `comm` decoration when `task_struct.flags` is profile-described; image comparison pending) | `linux-pstree` |
 | `linux.ptrace.Ptrace` | Partial (profile-described task relationships; no image comparison) | `linux-ptrace` |
 | `linux.sockscan.Sockscan` | Partial | `linux-tcp; linux-udp; linux-unix-sockets` |
