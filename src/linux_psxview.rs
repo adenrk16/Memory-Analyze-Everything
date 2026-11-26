@@ -85,6 +85,11 @@ pub(crate) fn compare_linux_process_views(
     let pid_table_complete =
         matches!(pid_table.status, "found" | "not_found") && !pid_table.truncated;
     let pid_table_is_xarray = pid_table.implementation == "xarray_pid_namespace_idr";
+    let pid_table_addresses = pid_table
+        .tasks
+        .iter()
+        .map(|entry| entry.task_address)
+        .collect::<std::collections::HashSet<_>>();
     let task_cache_complete = task_cache.task_cache_found
         && task_cache.cache_status == "found"
         && !task_cache.truncated
@@ -150,11 +155,7 @@ pub(crate) fn compare_linux_process_views(
             task_scan_candidate: true,
             active_task_list_member: task.active_list_member,
             pid_table_member: task.kernel_virtual_address.and_then(|address| {
-                if pid_table
-                    .tasks
-                    .iter()
-                    .any(|entry| entry.task_address == address)
-                {
+                if pid_table_addresses.contains(&address) {
                     Some(true)
                 } else {
                     pid_table_complete.then_some(false)
@@ -162,11 +163,7 @@ pub(crate) fn compare_linux_process_views(
             }),
             init_pid_namespace_idr_member: if pid_table_is_xarray {
                 task.kernel_virtual_address.and_then(|address| {
-                    if pid_table
-                        .tasks
-                        .iter()
-                        .any(|entry| entry.task_address == address)
-                    {
+                    if pid_table_addresses.contains(&address) {
                         Some(true)
                     } else {
                         pid_table_complete.then_some(false)
@@ -271,21 +268,13 @@ pub(crate) fn compare_linux_process_views(
             comm: Some(entry.comm.clone()),
             task_scan_candidate: false,
             active_task_list_member: entry.active_list_member,
-            pid_table_member: if pid_table
-                .tasks
-                .iter()
-                .any(|task| task.task_address == entry.offset)
-            {
+            pid_table_member: if pid_table_addresses.contains(&entry.offset) {
                 Some(true)
             } else {
                 pid_table_complete.then_some(false)
             },
             init_pid_namespace_idr_member: if pid_table_is_xarray {
-                if pid_table
-                    .tasks
-                    .iter()
-                    .any(|task| task.task_address == entry.offset)
-                {
+                if pid_table_addresses.contains(&entry.offset) {
                     Some(true)
                 } else {
                     pid_table_complete.then_some(false)
@@ -338,21 +327,13 @@ pub(crate) fn compare_linux_process_views(
                         .eq("complete")
                         .then_some(false)
                 }),
-            pid_table_member: if pid_table
-                .tasks
-                .iter()
-                .any(|task| task.task_address == address)
-            {
+            pid_table_member: if pid_table_addresses.contains(&address) {
                 Some(true)
             } else {
                 pid_table_complete.then_some(false)
             },
             init_pid_namespace_idr_member: if pid_table_is_xarray {
-                if pid_table
-                    .tasks
-                    .iter()
-                    .any(|task| task.task_address == address)
-                {
+                if pid_table_addresses.contains(&address) {
                     Some(true)
                 } else {
                     pid_table_complete.then_some(false)
