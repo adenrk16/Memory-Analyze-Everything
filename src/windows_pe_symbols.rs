@@ -4,8 +4,14 @@ use std::collections::HashMap;
 
 use crate::image::MemoryImage;
 use crate::windows_etwpatch::{find_export_names_by_address, find_exports};
+use crate::windows_kernel_modules::{
+    discover_pdb_kernel_base_for_symbol, scan_windows_kernel_modules,
+};
 use crate::windows_modules::{WindowsModule, extract_windows_modules};
 use crate::windows_processes::{WindowsProcess, is_windows_xp_x86_layout, scan_windows_processes};
+use crate::windows_symbols::{
+    read_windows_pdb_function_names, read_windows_pdb_symbol_rvas, resolve_windows_kernel_pdb,
+};
 use crate::windows_x86_paging::detect_xp_paging_mode;
 
 const MAX_RESULTS: usize = 100_000;
@@ -40,6 +46,7 @@ pub struct WindowsPeSymbolProcess {
 #[derive(Clone, Debug, Serialize)]
 pub struct WindowsPeSymbolsResult {
     pub extractor: &'static str,
+    pub source: &'static str,
     pub status: &'static str,
     pub selected_layout: Option<&'static str>,
     pub selected_pid: Option<u64>,
@@ -80,6 +87,26 @@ pub fn scan_windows_pe_symbols_with_addresses(
     module_filter: &str,
     requested_symbols: &[String],
     requested_addresses: &[u64],
+    pid_filter: Option<u64>,
+    max_results: usize,
+) -> Result<WindowsPeSymbolsResult> {
+    scan_windows_pe_symbols_from_source(
+        image,
+        module_filter,
+        requested_symbols,
+        requested_addresses,
+        "processes",
+        pid_filter,
+        max_results,
+    )
+}
+
+pub fn scan_windows_pe_symbols_from_source(
+    image: &MemoryImage,
+    module_filter: &str,
+    requested_symbols: &[String],
+    requested_addresses: &[u64],
+    source: &str,
     pid_filter: Option<u64>,
     max_results: usize,
 ) -> Result<WindowsPeSymbolsResult> {
@@ -124,6 +151,27 @@ pub fn scan_windows_pe_symbols_with_addresses(
             addresses,
             "Provide between one and 4096 total ASCII export names or nonzero absolute addresses.",
         ));
+    }
+    if !matches!(source, "kernel" | "processes") {
+        return Ok(empty_result(
+            None,
+            pid_filter,
+            module_name,
+            requested,
+            addresses,
+            "Source must be either kernel or processes.",
+        ));
+    }
+    if source == "kernel" {
+        if pid_filter.is_some() {
+            return Ok(empty_kernel_result(
+                module_name,
+                requested,
+                addresses,
+                "PID filtering applies only to the processes source.",
+            ));
+        }
+        return scan_kernel_pe_symbols(image, module_name, requested, addresses, max_results);
     }
     let process_result = scan_windows_processes(image, 100_000)?;
     let Some(layout) = process_result.selected_layout else {
@@ -186,6 +234,7 @@ pub fn scan_windows_pe_symbols_with_addresses(
     if module_result.status == "blocked" {
         return Ok(WindowsPeSymbolsResult {
             extractor: "windows_pe_symbols",
+            source: "processes",
             status: "blocked",
             selected_layout: Some(layout),
             selected_pid: pid_filter,
@@ -430,6 +479,7 @@ pub fn scan_windows_pe_symbols_with_addresses(
     process_rows.sort_unstable_by_key(|row| row.pid);
     Ok(WindowsPeSymbolsResult {
         extractor: "windows_pe_symbols",
+        source: "processes",
         status: if incomplete {
             "incomplete"
         } else if findings.is_empty() {
@@ -483,6 +533,7 @@ fn empty_result(
 ) -> WindowsPeSymbolsResult {
     WindowsPeSymbolsResult {
         extractor: "windows_pe_symbols",
+        source: "processes",
         status: if layout.is_some() {
             "blocked"
         } else {
@@ -503,9 +554,271 @@ fn empty_result(
     }
 }
 
+fn empty_kernel_result(
+    module_name: String,
+    requested_symbols: Vec<String>,
+    requested_addresses: Vec<u64>,
+    diagnostic: &str,
+) -> WindowsPeSymbolsResult {
+    WindowsPeSymbolsResult {
+        extractor: "windows_pe_symbols",
+        source: "kernel",
+        status: "blocked",
+        selected_layout: None,
+        selected_pid: None,
+        selected_module: module_name,
+        requested_symbols,
+        unresolved_addresses: requested_addresses.clone(),
+        requested_addresses,
+        resolved_symbols: 0,
+        findings: Vec::new(),
+        processes: Vec::new(),
+        truncated: false,
+        diagnostics: vec![diagnostic.to_string()],
+        limitations: limitations(),
+    }
+}
+
+fn scan_kernel_pe_symbols(
+    image: &MemoryImage,
+    module_name: String,
+    requested_symbols: Vec<String>,
+    requested_addresses: Vec<u64>,
+    max_results: usize,
+) -> Result<WindowsPeSymbolsResult> {
+    let process_result = scan_windows_processes(image, 100_000)?;
+    if !matches!(
+        process_result.selected_layout,
+        Some("Windows 6.1.7601 x64" | "PDB-derived AMD64 EPROCESS")
+    ) {
+        return Ok(empty_kernel_result(
+            module_name,
+            requested_symbols,
+            requested_addresses,
+            "Kernel PE symbol lookup currently requires an AMD64 Windows layout.",
+        ));
+    }
+    let Some(system) = process_result
+        .processes
+        .iter()
+        .find(|process| process.pid == 4)
+    else {
+        return Ok(empty_kernel_result(
+            module_name,
+            requested_symbols,
+            requested_addresses,
+            "System process page tables are unavailable for kernel symbol resolution.",
+        ));
+    };
+    let symbol_path = if let Some(path) = process_result.symbol_source.as_deref() {
+        std::path::PathBuf::from(path)
+    } else {
+        match resolve_windows_kernel_pdb(image) {
+            Ok(Some(path)) => path,
+            Ok(None) => {
+                return Ok(empty_kernel_result(
+                    module_name,
+                    requested_symbols,
+                    requested_addresses,
+                    "No identity-matched kernel PDB was found for this image.",
+                ));
+            }
+            Err(error) => {
+                return Ok(empty_kernel_result(
+                    module_name,
+                    requested_symbols,
+                    requested_addresses,
+                    &format!("Kernel PDB resolution failed: {error:#}"),
+                ));
+            }
+        }
+    };
+    let Some(kernel_base) = discover_pdb_kernel_base_for_symbol(
+        image,
+        &symbol_path.display().to_string(),
+        system.directory_table_base,
+    )?
+    else {
+        return Ok(empty_kernel_result(
+            module_name,
+            requested_symbols,
+            requested_addresses,
+            "The image-matched kernel PDB could not be correlated to an in-memory kernel base.",
+        ));
+    };
+    let modules = scan_windows_kernel_modules(image, 16_384)?;
+    let kernel_module = modules
+        .modules
+        .iter()
+        .find(|module| module.dll_base == kernel_base);
+    let selected_name = kernel_module
+        .and_then(|module| module.base_name.as_deref())
+        .unwrap_or("ntoskrnl.exe")
+        .to_string();
+    if !module_name.eq_ignore_ascii_case("ntoskrnl.exe")
+        && !module_name.eq_ignore_ascii_case(&selected_name)
+    {
+        return Ok(empty_kernel_result(
+            module_name,
+            requested_symbols,
+            requested_addresses,
+            "Kernel PDB lookup currently supports only the base kernel image; loaded driver PDBs are not resolved.",
+        ));
+    }
+    let image_size = kernel_module.map(|module| module.size_of_image);
+    let requested_refs = requested_symbols
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>();
+    let symbol_rvas = if requested_refs.is_empty() {
+        HashMap::new()
+    } else {
+        read_windows_pdb_symbol_rvas(&symbol_path, &requested_refs)?
+    };
+    let mut findings = Vec::new();
+    let mut resolved_names = Vec::new();
+    let mut diagnostics = Vec::new();
+    for name in &requested_symbols {
+        let Some(Some(rva)) = symbol_rvas.get(name) else {
+            continue;
+        };
+        if image_size.is_some_and(|size| *rva >= size) {
+            diagnostics.push(format!(
+                "kernel PDB symbol {name} has RVA 0x{rva:x} outside the loaded kernel image"
+            ));
+            continue;
+        }
+        let Some(address) = kernel_base.checked_add(u64::from(*rva)) else {
+            diagnostics.push(format!("kernel PDB symbol {name} address overflowed"));
+            continue;
+        };
+        resolved_names.push(name.clone());
+        findings.push(WindowsPeSymbolFinding {
+            pid: 4,
+            process_name: "System".into(),
+            module: selected_name.clone(),
+            module_path: kernel_module.and_then(|module| module.full_name.clone()),
+            module_base: kernel_base,
+            symbol: name.clone(),
+            requested_address: None,
+            address,
+            rva: *rva,
+        });
+        if findings.len() >= max_results {
+            break;
+        }
+    }
+    let mut address_rvas = Vec::new();
+    for address in &requested_addresses {
+        let Some(rva) = address
+            .checked_sub(kernel_base)
+            .and_then(|rva| u32::try_from(rva).ok())
+            .filter(|rva| image_size.is_none_or(|size| *rva < size))
+        else {
+            continue;
+        };
+        address_rvas.push(rva);
+    }
+    address_rvas.sort_unstable();
+    address_rvas.dedup();
+    let (address_names, symbols_truncated) =
+        read_windows_pdb_function_names(&symbol_path, &address_rvas)?;
+    if symbols_truncated {
+        diagnostics.push("kernel PDB function lookup reached its symbol scan bound".into());
+    }
+    let mut resolved_addresses = Vec::new();
+    for address in &requested_addresses {
+        if findings.len() >= max_results {
+            break;
+        }
+        let Some(rva) = address
+            .checked_sub(kernel_base)
+            .and_then(|rva| u32::try_from(rva).ok())
+        else {
+            continue;
+        };
+        let Some(symbol) = address_names.get(&rva) else {
+            continue;
+        };
+        resolved_addresses.push(*address);
+        findings.push(WindowsPeSymbolFinding {
+            pid: 4,
+            process_name: "System".into(),
+            module: selected_name.clone(),
+            module_path: kernel_module.and_then(|module| module.full_name.clone()),
+            module_base: kernel_base,
+            symbol: symbol.clone(),
+            requested_address: Some(*address),
+            address: *address,
+            rva,
+        });
+    }
+    let unresolved_symbols = requested_symbols
+        .iter()
+        .filter(|name| !resolved_names.contains(name))
+        .cloned()
+        .collect::<Vec<_>>();
+    let unresolved_addresses = requested_addresses
+        .iter()
+        .filter(|address| !resolved_addresses.contains(address))
+        .copied()
+        .collect::<Vec<_>>();
+    let mut truncated =
+        findings.len() >= max_results || (modules.truncated && kernel_module.is_none());
+    if modules.list_status != "complete" {
+        diagnostics.push(format!(
+            "kernel module list status is {}; image size validation may be unavailable",
+            modules.list_status
+        ));
+    }
+    if findings.len() > max_results {
+        findings.truncate(max_results);
+        truncated = true;
+    }
+    let status = if !diagnostics.is_empty() || truncated {
+        "incomplete"
+    } else if findings.is_empty() {
+        "not_found"
+    } else {
+        "found"
+    };
+    Ok(WindowsPeSymbolsResult {
+        extractor: "windows_pe_symbols",
+        source: "kernel",
+        status,
+        selected_layout: process_result.selected_layout,
+        selected_pid: None,
+        selected_module: selected_name,
+        requested_symbols: requested_symbols.clone(),
+        requested_addresses: requested_addresses.clone(),
+        unresolved_addresses: unresolved_addresses.clone(),
+        resolved_symbols: findings.len(),
+        findings,
+        processes: vec![WindowsPeSymbolProcess {
+            pid: 4,
+            process_name: "System".into(),
+            modules_scanned: 1,
+            symbols_found: requested_symbols.len() + requested_addresses.len()
+                - unresolved_symbols.len()
+                - unresolved_addresses.len(),
+            status: if diagnostics.is_empty() {
+                "complete"
+            } else {
+                "incomplete"
+            },
+            unresolved_symbols,
+            unresolved_addresses,
+            diagnostic: (!diagnostics.is_empty()).then(|| diagnostics.join("; ")),
+        }],
+        truncated,
+        diagnostics,
+        limitations: limitations(),
+    })
+}
+
 fn limitations() -> Vec<&'static str> {
     vec![
-        "Resolves requested named exports and exact absolute-address matches through named export tables in loader-listed process PE images. Kernel PDB symbols, imports, forwarded-export recursion, manually mapped DLLs, and image comparison are not implemented.",
+        "The processes source resolves named exports and exact absolute-address matches through loader-listed process PE images. The kernel source resolves names through the identity-matched AMD64 base-kernel PDB and exact addresses through PDB function symbols; loaded driver PDBs, imports, forwarded-export recursion, manually mapped images, and image comparison remain pending.",
         "Supports Windows 7/PDB-derived AMD64 and XP SP2/SP3 x86 process/module layouts; other builds and incomplete PEB loader lists are reported as blocked or incomplete.",
     ]
 }

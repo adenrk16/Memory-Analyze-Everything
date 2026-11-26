@@ -238,7 +238,7 @@ use crate::windows_network::scan_windows_network;
 use crate::windows_notepad::scan_windows_notepad;
 use crate::windows_objtypescan::scan_windows_objtypescan;
 use crate::windows_orphan_kernel_threads::scan_windows_orphan_kernel_threads;
-use crate::windows_pe_symbols::scan_windows_pe_symbols_with_addresses;
+use crate::windows_pe_symbols::scan_windows_pe_symbols_from_source;
 use crate::windows_peb_masquerade::scan_windows_peb_masquerade;
 use crate::windows_pedump::scan_windows_pe_dump;
 use crate::windows_pool_peek::scan_windows_pool_peek;
@@ -573,8 +573,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_pe_symbols",
-            "Resolve requested PE exports by name or exact absolute export-entry address from a selected DLL in loader-listed Windows process modules. Returns process, module path/base, symbol VA/RVA, and unresolved requests. Supports Windows 7/PDB AMD64 and XP SP2/SP3 x86. Kernel PDB symbols, imports, forwarded-export recursion, manually mapped DLLs, and image comparison are not implemented.",
-            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"module":{"type":"string","description":"DLL name or path, such as ntdll.dll"},"symbols":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":4096,"description":"Named PE exports to resolve"},"addresses":{"type":"array","items":{"oneOf":[{"type":"integer","minimum":1},{"type":"string","pattern":"^(0[xX][0-9a-fA-F]+|[0-9]+)$"}]},"minItems":1,"maxItems":4096,"description":"Exact absolute export-entry addresses to reverse-resolve; use numbers or 0x-prefixed strings"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path","module"],"anyOf":[{"required":["symbols"]},{"required":["addresses"]}],"additionalProperties":false}),
+            "Resolve PE exports by name or exact absolute address, from either loader-listed process modules or the identity-matched base kernel PDB. Returns process/module context, symbol VA/RVA, and unresolved requests. Kernel source supports the AMD64 base kernel; loaded driver PDBs, imports, forwarded-export recursion, manually mapped DLLs, and image comparison remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"module":{"type":"string","description":"DLL/module name, such as ntdll.dll or ntoskrnl.exe"},"symbols":{"type":"array","items":{"type":"string"},"minItems":1,"maxItems":4096,"description":"Named PE/PDB symbols to resolve"},"addresses":{"type":"array","items":{"oneOf":[{"type":"integer","minimum":1},{"type":"string","pattern":"^(0[xX][0-9a-fA-F]+|[0-9]+)$"}]},"minItems":1,"maxItems":4096,"description":"Exact absolute export or PDB function addresses to reverse-resolve"},"source":{"type":"string","enum":["kernel","processes"],"default":"processes","description":"Resolve in the base kernel PDB or in process DLLs"},"pid":{"type":"integer","minimum":0,"description":"Optional process filter; only applies to processes source"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path","module"],"anyOf":[{"required":["symbols"]},{"required":["addresses"]}],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_skeleton_key_check",
@@ -2574,6 +2574,10 @@ fn call_tool(params: &Value) -> Result<Value> {
                     })
                 })
                 .collect::<Result<Vec<_>>>()?;
+            let source = args
+                .get("source")
+                .and_then(Value::as_str)
+                .unwrap_or("processes");
             let pid = args.get("pid").and_then(Value::as_u64);
             let max_results = args
                 .get("max_results")
@@ -2581,11 +2585,12 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .unwrap_or(10_000)
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_windows_pe_symbols_with_addresses(
+            serde_json::to_value(scan_windows_pe_symbols_from_source(
                 &image,
                 module,
                 &symbols,
                 &addresses,
+                source,
                 pid,
                 max_results,
             )?)?

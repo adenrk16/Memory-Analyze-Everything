@@ -1671,7 +1671,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_pe_symbols",
             description: "Resolve named exports from selected DLLs loaded in Windows processes.",
             state: ExtractorState::Implemented,
-            limitations: "Resolves named PE exports and reverse-maps absolute addresses through named export tables in loader-listed process modules, returning process, module, VA, and RVA. Supports Windows 7/PDB-derived AMD64 and XP SP2/SP3 x86. Kernel PDB symbol resolution, imports, forwarded-export recursion, manually mapped DLLs, broader layouts, and image comparison are pending.",
+            limitations: "The processes source resolves named PE exports and exact absolute-address matches in loader-listed process modules. The kernel source resolves names through the identity-matched AMD64 base-kernel PDB and exact addresses through PDB function symbols. Loaded driver PDBs, imports, forwarded-export recursion, manually mapped images, XP kernel PDBs, broader layouts, and image comparison remain pending.",
         },
         ExtractorDescriptor {
             id: "windows_skeleton_key_check",
