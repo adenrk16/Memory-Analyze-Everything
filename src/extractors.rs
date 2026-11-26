@@ -906,6 +906,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Requires an exact-release local DWARF or exact-banner ISF profile with a supported legacy mm_struct.mmap list or x86_64 maple-tree layout. Dentry-plus-mount paths are reconstructed when profile fields and kernel objects are available; otherwise paths may be dentry-only or unavailable. 32-bit maple trees and page residency are not covered.",
         },
         ExtractorDescriptor {
+            id: "linux_proc_maps_rb",
+            description: "Force traversal of profile-described Linux VMA red-black trees.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses the exact-release profile's mm_struct.mm_rb and vm_area_struct.vm_rb layouts and reports missing/unsupported trees per process. It never falls back to legacy mmap lists or maple trees; results include VMA metadata only, not page residency or content. Image comparison with Volatility 2 linux_proc_maps_rb is pending.",
+        },
+        ExtractorDescriptor {
             id: "linux_vma_cache",
             description: "Enumerate allocated or SLAB-marked unallocated vm_area_struct cache objects.",
             state: ExtractorState::Implemented,

@@ -454,6 +454,7 @@ target/release/mae linux-process-memory /path/to/linux-memory.raw --max-results 
 target/release/mae linux-bash-history /path/to/linux-memory.raw --pid 2042
 target/release/mae read-process-memory /path/to/linux-memory.raw --pid 1687 --address 0xbfbff000 --length 64 --json
 target/release/mae linux-memory-regions /path/to/linux-memory.raw --pid 1234
+target/release/mae linux-proc-maps-rb /path/to/linux-memory.raw --pid 1234
 target/release/mae linux-files /path/to/linux-memory.raw --pid 1234
 target/release/mae linux-page-cache /path/to/linux-memory.raw --inode-address 0xffff888012345678
 target/release/mae linux-find-files /path/to/linux-memory.raw --path /etc/passwd --json
@@ -506,6 +507,8 @@ target/release/mae windows-cachedump /path/to/windows-memory.raw
 `linux-unix-sockets` scans profile-described `unix_sock` structures and reports AF_UNIX socket type, state, local and optional peer pathnames, matched process owners and descriptor numbers, and file/physical offsets. Exact-release DWARF or exact-banner ISF layouts are required. An owner is linked only when a recovered open file descriptor's `socket.sk` pointer exactly matches the candidate's embedded `sock`; unreadable descriptor tables and unmatched candidates remain disclosed. Active-table membership is reported only when the exact table symbol, inferred bucket extent, and reciprocal hlist traversal validate; on the Debian 5 image, six linked sockets are distinguished from two unlinked candidates. Stale/zero-reference candidates remain incomplete evidence.
 
 `linux-pslist` reports the process page-table root as a physical DTB when the task's profile-described `mm_struct.pgd` is readable through the inferred kernel direct map. Kernel threads and unresolved roots show `N/A` in text output and `null` in JSON with a diagnostic.
+
+`linux-proc-maps-rb` forces the profile-described `mm_struct.mm_rb` VMA tree traversal for the Volatility 2 `linux_proc_maps_rb` view. It reports an incomplete per-process result when the profile or capture does not provide a usable red-black tree, rather than switching to `mm_struct.mmap` or maple trees.
 
 General analysis JSON includes a top-level `schema_version`. Use `mae analyze --save PATH` to preserve the bounded report as a versioned JSON snapshot; MAE creates a new file and refuses to overwrite an existing path. The snapshot contains summaries and examples, not every extracted record, so focused follow-up queries still read the source image.
 

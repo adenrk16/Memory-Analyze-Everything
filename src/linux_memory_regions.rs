@@ -432,6 +432,29 @@ pub fn scan_linux_memory_regions(
         false,
         None,
         None,
+        false,
+    )
+}
+
+/// Traverse the profile-described Linux VMA red-black tree without falling back to lists.
+pub fn scan_linux_proc_maps_rb(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    pid_filter: Option<u32>,
+    max_results: usize,
+) -> Result<LinuxMemoryRegionResult> {
+    scan_linux_memory_regions_inner(
+        image,
+        tasks,
+        pid_filter,
+        max_results,
+        false,
+        false,
+        None,
+        false,
+        None,
+        None,
+        true,
     )
 }
 
@@ -1158,6 +1181,7 @@ pub(crate) fn scan_linux_memory_regions_for_malfind(
         true,
         None,
         None,
+        false,
     )
 }
 
@@ -1178,6 +1202,7 @@ pub(crate) fn scan_linux_memory_regions_for_elfs(
         false,
         None,
         None,
+        false,
     )
 }
 
@@ -1209,6 +1234,7 @@ pub(crate) fn scan_linux_memory_regions_for_yara_filtered(
         false,
         Some(&scan_vma),
         scan_filter,
+        false,
     )
 }
 
@@ -1229,6 +1255,7 @@ pub(crate) fn scan_linux_loader_views(
         false,
         None,
         None,
+        false,
     )
 }
 
@@ -1242,7 +1269,7 @@ pub fn scan_linux_library_list(
 ) -> Result<LinuxLibraryListResult> {
     let max_results = max_results.clamp(1, 100_000);
     let mut regions = scan_linux_memory_regions_inner(
-        image, tasks, pid_filter, 100_000, false, true, None, false, None, None,
+        image, tasks, pid_filter, 100_000, false, true, None, false, None, None, false,
     )?;
     let mut remaining = max_results;
     let mut truncated = false;
@@ -2649,7 +2676,7 @@ fn scan_linux_elfdump(
     }
     let tasks = scan_linux_processes(image, 100_000)?;
     let maps = scan_linux_memory_regions_inner(
-        image, &tasks, pid_filter, 100_000, true, false, None, false, None, None,
+        image, &tasks, pid_filter, 100_000, true, false, None, false, None, None, false,
     )?;
     let Some(release) = tasks.kernel_release.as_deref() else {
         let mut empty = librarydump_empty(
@@ -2934,6 +2961,7 @@ pub fn scan_linux_vma_regex(
         false,
         None,
         None,
+        false,
     )?;
     let mut remaining = max_results;
     let mut truncated = false;
@@ -3004,6 +3032,7 @@ fn scan_linux_memory_regions_inner(
     inspect_malfind: bool,
     scan_vma: Option<&RefCell<&mut dyn FnMut(u32, u32, &str, u64, &[u8]) -> bool>>,
     scan_vma_filter: Option<&dyn Fn(u32, u64, u64) -> bool>,
+    force_rb_tree: bool,
 ) -> Result<LinuxMemoryRegionResult> {
     let max_results = max_results.clamp(1, 100_000);
     let Some(release) = tasks.kernel_release.as_deref() else {
@@ -3077,6 +3106,7 @@ fn scan_linux_memory_regions_inner(
                     inspect_malfind,
                     scan_vma,
                     scan_vma_filter,
+                    force_rb_tree,
                 );
                 total_regions = total_regions.saturating_add(scan.regions.len());
                 if total_regions >= max_results {
@@ -3103,7 +3133,11 @@ fn scan_linux_memory_regions_inner(
                 profile.source, process_count, region_count, truncated
             ));
             last_result = Some(LinuxMemoryRegionResult {
-                extractor: "linux_memory_regions",
+                extractor: if force_rb_tree {
+                    "linux_proc_maps_rb"
+                } else {
+                    "linux_memory_regions"
+                },
                 status,
                 kernel_release: Some(release.to_string()),
                 profile_source: Some(profile.source),
@@ -3116,7 +3150,11 @@ fn scan_linux_memory_regions_inner(
                 truncated,
                 completed_checks: vec![
                     "Linux task_struct.mm and mm_struct offsets loaded from an exact-release DWARF profile or exact-banner ISF".into(),
-                    "walked legacy VMA lists, bounded VMA red-black trees, or bounded x86_64 maple trees and checked map_count where available".into(),
+                    if force_rb_tree {
+                        "forced profile-described VMA red-black tree traversal and checked map_count where available".into()
+                    } else {
+                        "walked legacy VMA lists, bounded VMA red-black trees, or bounded x86_64 maple trees and checked map_count where available".into()
+                    },
                     format!("traversed memory maps for {process_count} process leaders and recovered {region_count} regions"),
                 ],
                 limitations: vec![
@@ -3417,6 +3455,7 @@ fn scan_process_regions(
     inspect_malfind: bool,
     scan_vma: Option<&RefCell<&mut dyn FnMut(u32, u32, &str, u64, &[u8]) -> bool>>,
     scan_vma_filter: Option<&dyn Fn(u32, u64, u64) -> bool>,
+    force_rb_tree: bool,
 ) -> LinuxProcessRegionScan {
     let empty = |status, expected_region_count, diagnostic| LinuxProcessRegionScan {
         pid: task.pid,
@@ -3496,9 +3535,24 @@ fn scan_process_regions(
     } else {
         None
     };
-    let (mut vma_addresses, mut diagnostic) = if let (Some(mmap_offset), Some(next_offset)) =
-        (layout.mm_mmap, layout.vm_next)
-    {
+    let (mut vma_addresses, mut diagnostic) = if force_rb_tree {
+        if let Some(root_offset) = layout.mm_rb_node.filter(|_| supports_rb_vma_layout(layout)) {
+            let Some(root) = read_pointer(&mm_bytes, root_offset, layout.pointer_width) else {
+                return empty(
+                    "incomplete",
+                    expected_count,
+                    Some("mm_struct.mm_rb.rb_node is unreadable".into()),
+                );
+            };
+            collect_rb_vma_addresses(image, root, layout, direct_map_base)
+        } else {
+            return empty(
+                "incomplete",
+                expected_count,
+                Some("profile has no supported VMA red-black tree layout".into()),
+            );
+        }
+    } else if let (Some(mmap_offset), Some(next_offset)) = (layout.mm_mmap, layout.vm_next) {
         let Some(head) = read_pointer(&mm_bytes, mmap_offset, layout.pointer_width) else {
             return empty(
                 "incomplete",

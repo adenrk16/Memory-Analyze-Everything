@@ -47,8 +47,8 @@ use mae::linux_list_raw::scan_linux_list_raw;
 use mae::linux_malfind::scan_linux_malfind_with_dump;
 use mae::linux_memory_regions::{
     dump_linux_memory_map, scan_linux_apihooks, scan_linux_library_list, scan_linux_librarydump,
-    scan_linux_memmap, scan_linux_memory_regions, scan_linux_plthook, scan_linux_procdump,
-    scan_linux_vma_regex,
+    scan_linux_memmap, scan_linux_memory_regions, scan_linux_plthook, scan_linux_proc_maps_rb,
+    scan_linux_procdump, scan_linux_vma_regex,
 };
 use mae::linux_module_extract::{dump_linux_module_elf, export_linux_module_core};
 use mae::linux_modules::scan_linux_modules;
@@ -1470,6 +1470,17 @@ enum Command {
     },
     /// Recover Linux process virtual-memory regions from VMA lists or x86_64 maple trees.
     LinuxMemoryRegions {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover Linux process maps by forcing the profile-described VMA red-black tree.
+    #[command(name = "linux-proc-maps-rb")]
+    LinuxProcMapsRb {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u32>,
@@ -7862,6 +7873,51 @@ fn run_cli() -> Result<()> {
                     }
                     if let Some(diagnostic) = process.diagnostic {
                         println!("PID {}: {diagnostic}", process.pid);
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxProcMapsRb {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            let report = scan_linux_proc_maps_rb(&image, &tasks, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source {
+                    println!("Profile: {source}");
+                }
+                println!("Traversal: forced VMA red-black tree");
+                println!("Processes: {}", report.processes.len());
+                println!("Regions: {}", report.total_regions);
+                for process in report.processes {
+                    println!(
+                        "PID {} ({}) [{}]",
+                        process.pid, process.comm, process.status
+                    );
+                    for region in process.regions {
+                        println!(
+                            "  0x{:x}-0x{:x} {} {}",
+                            region.start,
+                            region.end,
+                            region.permissions,
+                            region.file_path.as_deref().unwrap_or("")
+                        );
+                    }
+                    if let Some(diagnostic) = process.diagnostic {
+                        println!("  Diagnostic: {diagnostic}");
                     }
                 }
                 for limitation in report.limitations {
