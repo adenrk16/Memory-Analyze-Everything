@@ -965,9 +965,7 @@ fn scan_profile(
         );
         symbol_addresses.sort_unstable();
         symbol_addresses.dedup();
-        if !symbol_addresses.is_empty() && layout.pointer_width == 4 {
-            module_symbol_status = "unsupported_architecture";
-        } else if !symbol_addresses.is_empty() {
+        if !symbol_addresses.is_empty() {
             if let Some(direct_map) = direct_map {
                 if let Some(symbols) = resolve_linux_module_symbol_names(
                     image,
@@ -1040,7 +1038,7 @@ fn scan_profile(
         limitations: vec![
             "Only function-filtered ftrace hooks are listed; unfiltered operations have no hooked-address rows.".into(),
             "Exact callback and filtered-hook module symbols are resolved when matching module kallsyms are readable; non-exact core function addresses remain unresolved.".into(),
-            "Supports profile-described x86 and x86_64 layouts; exact module kallsyms name resolution is currently x86_64-only, and image comparison with Volatility is pending. An unrecognized callback is a review lead, not proof of malicious hooking.".into(),
+            "Supports profile-described x86 and x86_64 layouts; module kallsyms names require matching Elf32_Sym or Elf64_Sym profile layouts, and image comparison with Volatility is pending. An unrecognized callback is a review lead, not proof of malicious hooking.".into(),
         ],
     }
 }

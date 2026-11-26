@@ -472,6 +472,9 @@ pub(crate) fn resolve_linux_module_symbol_names(
     modules: &LinuxModuleResult,
     addresses: &[u64],
 ) -> Option<HashMap<u64, String>> {
+    if parse_task_layout_from_profile(profile)?.pointer_width == 4 {
+        return resolve_linux_module_symbol_names_x86(image, root, profile, modules, addresses);
+    }
     let layout = parse_module_symbol_layout(profile)?;
     let mut threads = Vec::new();
     for address in addresses.iter().copied().collect::<HashSet<_>>() {
@@ -517,6 +520,161 @@ pub(crate) fn resolve_linux_module_symbol_names(
             .filter_map(|thread| Some((thread.handler_address?, thread.handler_symbol?)))
             .collect(),
     )
+}
+
+fn resolve_linux_module_symbol_names_x86(
+    image: &MemoryImage,
+    root: u64,
+    profile: &LinuxProfile,
+    modules: &LinuxModuleResult,
+    addresses: &[u64],
+) -> Option<HashMap<u64, String>> {
+    let member = |structure: &str, field: &str| profile_member_offset(profile, structure, field);
+    let size = |structure: &str| profile_structure_size(profile, structure);
+    let symbol_type = "Elf32_Sym";
+    let module_size = size("module")?;
+    let module_kallsyms = member("module", "kallsyms")?;
+    let kallsyms_size = size("mod_kallsyms")?;
+    let symtab_offset = member("mod_kallsyms", "symtab")?;
+    let strtab_offset = member("mod_kallsyms", "strtab")?;
+    let count_offset = member("mod_kallsyms", "num_symtab")?;
+    let symbol_size = size(symbol_type)?;
+    let symbol_name = member(symbol_type, "st_name")?;
+    let symbol_value = member(symbol_type, "st_value")?;
+    let symbol_len = member(symbol_type, "st_size")?;
+    let symbol_info = member(symbol_type, "st_info");
+    if module_size == 0
+        || module_size > 1024 * 1024
+        || kallsyms_size == 0
+        || kallsyms_size > 4096
+        || symbol_size != 16
+        || module_kallsyms.checked_add(4)? > module_size
+        || symtab_offset.checked_add(4)? > kallsyms_size
+        || strtab_offset.checked_add(4)? > kallsyms_size
+        || count_offset.checked_add(4)? > kallsyms_size
+        || symbol_name.checked_add(4)? > symbol_size
+        || symbol_value.checked_add(4)? > symbol_size
+        || symbol_len.checked_add(4)? > symbol_size
+        || symbol_info
+            .is_some_and(|offset| offset.checked_add(1).is_none_or(|end| end > symbol_size))
+    {
+        return None;
+    }
+
+    let mut requests_by_base = HashMap::<u64, Vec<u64>>::new();
+    for address in addresses.iter().copied().collect::<HashSet<_>>() {
+        let matches = modules
+            .modules
+            .iter()
+            .filter(|module| module.validation == "structure_validated")
+            .filter_map(|module| {
+                let base = module.core_base?;
+                let end = base.checked_add(module.core_size?)?;
+                (base <= address && address < end).then_some((module, base))
+            })
+            .collect::<Vec<_>>();
+        if matches.len() == 1 {
+            requests_by_base
+                .entry(matches[0].1)
+                .or_default()
+                .push(address);
+        }
+    }
+
+    let mut resolved = HashMap::new();
+    for module in modules.modules.iter().filter(|module| {
+        module.validation == "structure_validated"
+            && module
+                .core_base
+                .is_some_and(|base| requests_by_base.contains_key(&base))
+    }) {
+        let Some(base) = module.core_base else {
+            continue;
+        };
+        let Some(physical) = module.physical_address else {
+            continue;
+        };
+        let Ok(module_bytes) = image.read_page_frame_range(physical, module_size) else {
+            continue;
+        };
+        let Some(kallsyms_address) = read_pointer(&module_bytes, module_kallsyms, 4)
+            .filter(|address| is_kernel_pointer(*address, 4))
+        else {
+            continue;
+        };
+        let Ok(kallsyms) =
+            read_virtual_range_x86_auto(image, root, kallsyms_address, kallsyms_size)
+        else {
+            continue;
+        };
+        let Some(symtab) = read_pointer(&kallsyms, symtab_offset, 4)
+            .filter(|address| is_kernel_pointer(*address, 4))
+        else {
+            continue;
+        };
+        let Some(strtab) = read_pointer(&kallsyms, strtab_offset, 4)
+            .filter(|address| is_kernel_pointer(*address, 4))
+        else {
+            continue;
+        };
+        let Some(count) = read_u32(&kallsyms, count_offset).map(|count| count as usize) else {
+            continue;
+        };
+        if count == 0 || count > 1_000_000 {
+            continue;
+        }
+        let scan_count = count.min(MAX_MODULE_SYMBOLS);
+        let Some(symbol_bytes_len) = scan_count.checked_mul(symbol_size) else {
+            continue;
+        };
+        let Ok(symbol_bytes) = read_virtual_range_x86_auto(image, root, symtab, symbol_bytes_len)
+        else {
+            continue;
+        };
+        let requested = &requests_by_base[&base];
+        for index in 0..scan_count {
+            let offset = index * symbol_size;
+            let Some(name_offset) = read_u32(&symbol_bytes, offset + symbol_name) else {
+                break;
+            };
+            if name_offset == 0 || name_offset > 16 * 1024 * 1024 {
+                continue;
+            }
+            let (Some(address), Some(size)) = (
+                read_u32(&symbol_bytes, offset + symbol_value),
+                read_u32(&symbol_bytes, offset + symbol_len),
+            ) else {
+                break;
+            };
+            let address = address as u64;
+            let size = size as u64;
+            let is_function = symbol_info
+                .and_then(|field| symbol_bytes.get(offset + field).copied())
+                .is_some_and(|info| info & 0x0f == 2);
+            let covered = requested.iter().copied().filter(|target| {
+                *target == address
+                    || (is_function
+                        && size > 0
+                        && address <= *target
+                        && *target < address.saturating_add(size))
+            });
+            let mut covered = covered.collect::<Vec<_>>();
+            if covered.is_empty() {
+                continue;
+            }
+            let Some(name_address) = strtab.checked_add(name_offset as u64) else {
+                continue;
+            };
+            let Some(name) = read_kernel_c_string_for_arch(image, root, None, 4, name_address, 256)
+            else {
+                continue;
+            };
+            for target in covered.drain(..) {
+                resolved.entry(target).or_insert_with(|| name.clone());
+            }
+        }
+    }
+    Some(resolved)
 }
 
 /// Enumerate bounded kallsyms entries from validated active module structures.
@@ -858,7 +1016,18 @@ fn read_kernel_c_string(
     address: u64,
     limit: usize,
 ) -> Option<String> {
-    if address < 0xff00_0000_0000_0000 {
+    read_kernel_c_string_for_arch(image, root, Some(direct_map), 8, address, limit)
+}
+
+fn read_kernel_c_string_for_arch(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: Option<u64>,
+    pointer_width: usize,
+    address: u64,
+    limit: usize,
+) -> Option<String> {
+    if !is_kernel_pointer(address, pointer_width) {
         return None;
     }
     let mut value = Vec::with_capacity(limit.min(256));
@@ -866,8 +1035,14 @@ fn read_kernel_c_string(
         let current = address.checked_add(value.len() as u64)?;
         let page_remaining = 4096 - (current as usize & 0xfff);
         let chunk_length = (limit - value.len()).min(page_remaining);
-        let chunk =
-            read_kernel_virtual_range(image, root, Some(direct_map), current, chunk_length)?;
+        let chunk = read_kernel_range_for_arch(
+            image,
+            root,
+            direct_map,
+            pointer_width,
+            current,
+            chunk_length,
+        )?;
         if let Some(end) = chunk.iter().position(|byte| *byte == 0) {
             value.extend_from_slice(&chunk[..end]);
             return value

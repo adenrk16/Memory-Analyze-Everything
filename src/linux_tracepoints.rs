@@ -448,9 +448,7 @@ fn scan_profile(
         .filter(|probe| probe.module_name.is_some())
         .map(|probe| probe.probe_address)
         .collect::<Vec<_>>();
-    if !probe_addresses.is_empty() && layout.pointer_width == 4 {
-        module_symbol_status = "unsupported_architecture";
-    } else if !probe_addresses.is_empty() {
+    if !probe_addresses.is_empty() {
         if modules_compatible {
             if let Some(direct_map) = direct_map {
                 if let Some(symbols) = resolve_linux_module_symbol_names(
@@ -508,7 +506,7 @@ fn scan_profile(
         ],
         limitations: vec![
             "Exact callback names are resolved from matching module kallsyms when readable; callbacks outside recovered module core ranges have no module attribution.".into(),
-            "Supports x86 and x86_64 kernels with ISF-described tracepoint and tracepoint_func structures; exact module kallsyms name resolution is x86_64-only, and image comparison is pending.".into(),
+            "Supports x86 and x86_64 kernels with ISF-described tracepoint and tracepoint_func structures; module kallsyms names require matching Elf32_Sym or Elf64_Sym profile layouts, and image comparison is pending.".into(),
             "Probe arrays are bounded at 4,096 entries each and the total result is bounded by max_results.".into(),
         ],
     }

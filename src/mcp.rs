@@ -1262,7 +1262,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_check_idt",
-            "Read the Linux IDT's first 20 exception gates plus vector 128, decode handler addresses, resolve exact core symbols, attribute unique validated module ranges, and resolve exact module kallsyms when available. Currently supports x86_64; unresolved handlers are not by themselves proof of hooking.",
+            "Read the Linux IDT's first 20 exception gates plus vector 128, decode handler addresses, resolve exact core symbols, attribute unique validated module ranges, and resolve profile-described Elf32_Sym/Elf64_Sym module names when available. Supports x86 and x86_64; unresolved handlers are not by themselves proof of hooking.",
             json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -1282,17 +1282,17 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_check_tty",
-            "Inspect Linux TTY line-discipline receive_buf callbacks. Resolves exact core symbols and validated module core ranges where available; out-of-range callbacks are review candidates only after a complete active-module walk and are not proof of hooking. Returns TTY/device names, callback addresses, attribution, and diagnostics.",
+            "Inspect x86 and x86_64 Linux TTY line-discipline receive_buf callbacks. Resolves exact core symbols, validated module core ranges, and profile-described module kallsyms names where available; symbol scans are capped at 4,096 entries per module. Out-of-range callbacks are review candidates only after a complete active-module walk and are not proof of hooking. Returns TTY/device names, callback addresses, attribution, and diagnostics.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_tracepoints",
-            "Inspect the exact-profile Linux tracepoint linker section, decode native pointer or PREL32 entries, and report attached probe callback addresses, module core-range attribution, and exact module kallsyms names when readable. Currently supports x86_64 ISFs with tracepoint structure layouts; core function symbol lookup and image comparison remain pending.",
+            "Inspect the exact-profile Linux tracepoint linker section, decode native pointer or PREL32 entries, and report attached probe callback addresses, module core-range attribution, and profile-described Elf32_Sym/Elf64_Sym module names when readable. Supports x86 and x86_64 ISFs with tracepoint structure layouts; core function symbol lookup and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":250000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_ftrace",
-            "Inspect the exact-profile Linux ftrace_ops_list and each operation's function-filter hash. Returns callback addresses, decoded flags, filtered hook addresses, exact core-symbol matches, module-range attribution, and exact module kallsyms matches when readable. Currently supports x86_64 ISFs with ftrace structure layouts; unfiltered hooks, non-exact core function addresses, and image comparison are pending.",
+            "Inspect the exact-profile Linux ftrace_ops_list and each operation's function-filter hash. Returns callback addresses, decoded flags, filtered hook addresses, exact core-symbol matches, module-range attribution, and profile-described Elf32_Sym/Elf64_Sym module names when readable. Supports x86 and x86_64 ISFs with ftrace structure layouts; unfiltered hooks, non-exact core function addresses, and image comparison are pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -1307,7 +1307,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_check_afinfo",
-            "Check initialized members of modern Linux network seq_operations globals against exact core symbols, validated module ranges, and exact module kallsyms when available. Currently supports x86_64 and newer layouts; unresolved pointers are leads for review, not proof of hooking.",
+            "Check initialized members of modern Linux network seq_operations globals against exact core symbols, validated module ranges, and profile-described Elf32_Sym/Elf64_Sym module names when available. Supports x86 and x86_64 newer layouts; unresolved pointers are leads for review, not proof of hooking.",
             json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -1327,7 +1327,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_keyboard_notifiers",
-            "Walk the x86_64 Linux keyboard_notifier_list and report notifier/callback addresses, exact core symbols, module-range attribution, and exact module kallsyms names when available. Module attribution requires a matching profile and validated unique range; unresolved callbacks are not proof of hooking.",
+            "Walk the x86 and x86_64 Linux keyboard_notifier_list and report notifier/callback addresses, exact core symbols, module-range attribution, and profile-described Elf32_Sym/Elf64_Sym module names when available. Module attribution requires a matching profile and validated unique range; unresolved callbacks are not proof of hooking.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

@@ -432,7 +432,7 @@ fn scan_profile(
         .filter(|callback| callback.module.is_some() && callback.symbol.is_none())
         .map(|callback| callback.callback_address)
         .collect::<Vec<_>>();
-    if modules_compatible && !unresolved_module_addresses.is_empty() && layout.pointer_width == 8 {
+    if modules_compatible && !unresolved_module_addresses.is_empty() {
         if let Some(symbols) = resolve_linux_module_symbol_names(
             image,
             root,
@@ -459,12 +459,8 @@ fn scan_profile(
         .filter(|callback| callback.outside_known_ranges == Some(true))
         .count();
     let has_incomplete_rows = callbacks.iter().any(|callback| callback.status != "found");
-    let module_symbols_omitted =
-        layout.pointer_width == 4 && callbacks.iter().any(|callback| callback.module.is_some());
     let status = if truncated || !diagnostics.is_empty() || has_incomplete_rows {
         "incomplete"
-    } else if module_symbols_omitted {
-        "partial"
     } else {
         "complete"
     };
@@ -474,9 +470,9 @@ fn scan_profile(
         "compared callbacks with exact core symbols and validated module ranges where available"
             .into(),
     ];
-    if layout.pointer_width == 8 {
+    if !unresolved_module_addresses.is_empty() && modules_compatible {
         completed_checks.push(
-            "resolved exact module kallsyms names where the profile and captured symbol tables permit".into(),
+            "resolved exact module kallsyms names where the architecture profile and captured symbol tables permit".into(),
         );
     }
     LinuxCheckTtyResult {
@@ -499,7 +495,7 @@ fn scan_profile(
             "Supports x86 and x86_64 ISFs with an embedded tty_drivers list and profile-described line-discipline operations.".into(),
             "Only active tty driver slots with a non-null tty_struct are reported; callbacks are not proof of malicious hooking.".into(),
             "Core symbol matches are exact-address matches. Module range checks require a matching complete module-list scan.".into(),
-            "Module symbol lookup is x86_64-only, exact-address-only, and bounded to 4,096 symbols per module.".into(),
+            "Module symbol lookup is bounded to 4,096 symbols per module; x86 profiles require Elf32_Sym layout fields.".into(),
             "Image comparison with Volatility remains pending.".into(),
         ],
     }

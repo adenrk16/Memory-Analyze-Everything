@@ -350,9 +350,7 @@ fn scan_with_profile(
                     .map(|finding| finding.handler_address)
                     .collect::<Vec<_>>();
                 if !module_addresses.is_empty() {
-                    if layout.pointer_width == 4 {
-                        module_symbol_status = "unsupported_architecture";
-                    } else if let Some(symbols) = resolve_linux_module_symbol_names(
+                    if let Some(symbols) = resolve_linux_module_symbol_names(
                         image,
                         root,
                         direct_map,
@@ -402,11 +400,6 @@ fn scan_with_profile(
         "Exact core symbols and exact module kallsyms names are resolved when available; non-exact core function addresses may remain unresolved. An unresolved pointer does not by itself prove hooking.".into(),
         "Image comparison with Volatility is pending.".into(),
     ];
-    if layout.pointer_width == 4 {
-        limitations.push(
-            "Module core ranges are attributed on x86, but module kallsyms name resolution is currently x86_64-only.".into(),
-        );
-    }
     if matches!(
         module_scan_status,
         "incomplete" | "incompatible_profile" | "unavailable"

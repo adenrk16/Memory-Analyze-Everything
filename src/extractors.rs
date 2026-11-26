@@ -765,13 +765,13 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_check_afinfo",
             description: "Check initialized Linux network seq_operations handlers against core and module symbols.",
             state: ExtractorState::Implemented,
-            limitations: "Supports modern >=4.18 x86 and x86_64 seq_operations globals. Older afinfo/file_operations layouts remain unsupported. Module core ranges are attributed on both architectures, while module kallsyms name resolution is currently x86_64-only; non-exact core function addresses and image comparison remain pending. Unresolved pointers do not by themselves prove hooking.",
+            limitations: "Supports modern >=4.18 x86 and x86_64 seq_operations globals. Older afinfo/file_operations layouts remain unsupported. Module core ranges are attributed on both architectures; profile-described Elf32_Sym/Elf64_Sym kallsyms resolve exact or function-range names when available. Non-exact core function addresses and image comparison remain pending. Unresolved pointers do not by themselves prove hooking.",
         },
         ExtractorDescriptor {
             id: "linux_check_fops",
             description: "Check file_operations handlers referenced by open files and mounted inodes against core and module code and symbols.",
             state: ExtractorState::Implemented,
-            limitations: "Supports x86 and x86_64 exact profiles, recovered open-file descriptors, and mounted inode candidates. Exact module kallsyms are resolved on x86_64 when matching module data is readable. Volatility's procfs/proc-net directory walks and kernel slab file-cache scan, function-interior resolution, and image comparison remain pending. Outside-range handlers are leads for review rather than proof of hooking.",
+            limitations: "Supports x86 and x86_64 exact profiles, recovered open-file descriptors, and mounted inode candidates. Profile-described Elf32_Sym/Elf64_Sym module kallsyms resolve exact or function-range names when matching module data is readable. Volatility's procfs/proc-net directory walks, kernel slab file-cache scan, and image comparison remain pending. Outside-range handlers are leads for review rather than proof of hooking.",
         },
         ExtractorDescriptor {
             id: "linux_check_inline_kernel",
@@ -807,7 +807,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_keyboard_notifiers",
             description: "Walk the Linux keyboard notifier chain and resolve core and module callback symbols.",
             state: ExtractorState::Implemented,
-            limitations: "Supports x86 and x86_64 atomic notifier layouts, exact core matches, and module core-range attribution. Module kallsyms name resolution is currently x86_64-only. Function interior addresses and image comparison remain pending; unresolved callbacks do not by themselves prove hooking.",
+            limitations: "Supports x86 and x86_64 atomic notifier layouts, exact core matches, and module core-range attribution. Profile-described Elf32_Sym/Elf64_Sym module kallsyms resolve exact or function-range names when available. Image comparison remains pending; unresolved callbacks do not by themselves prove hooking.",
         },
         ExtractorDescriptor {
             id: "linux_check_creds",
@@ -819,13 +819,13 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_check_idt",
             description: "Read Linux IDT gates and resolve exact core and module handler symbols.",
             state: ExtractorState::Implemented,
-            limitations: "Supports profile-described x86 and x86_64 gates. It checks IDT vectors 0-19 and 128, resolves exact core symbols, and attributes handlers only to unique validated module ranges; exact module kallsyms names are available on x86_64 only. Function interior addresses remain unresolved; unresolved entries do not prove hooking, and image comparison with Volatility is pending.",
+            limitations: "Supports profile-described x86 and x86_64 gates. It checks IDT vectors 0-19 and 128, resolves exact core symbols, and attributes handlers only to unique validated module ranges; profile-described Elf32_Sym/Elf64_Sym module kallsyms resolve exact or function-range names. Unresolved entries do not prove hooking, and image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
             id: "linux_check_syscall",
             description: "Read Linux syscall handler tables and resolve handlers against exact-profile core symbols.",
             state: ExtractorState::Implemented,
-            limitations: "Supports native x86 and x86_64 tables. It infers table lengths from profile metadata and neighboring symbols, parses matching captured unistd headers when their pages are resident, and otherwise infers names from recognized handler-symbol prefixes. Unresolved handlers are attributed to validated visible/unlisted module core ranges; exact module kallsyms matching remains x86_64-only. Non-exact core function addresses and image comparison remain pending. Module scans can be incomplete; unresolved or unlisted-module handlers are review leads, not proof of hooking.",
+            limitations: "Supports native x86 and x86_64 tables. It infers table lengths from profile metadata and neighboring symbols, parses matching captured unistd headers when their pages are resident, and otherwise infers names from recognized handler-symbol prefixes. Unresolved handlers are attributed to validated visible/unlisted module core ranges; profile-described Elf32_Sym/Elf64_Sym module kallsyms resolve exact or function-range names. Non-exact core function addresses and image comparison remain pending. Module scans can be incomplete; unresolved or unlisted-module handlers are review leads, not proof of hooking.",
         },
         ExtractorDescriptor {
             id: "linux_check_evt_arm",
@@ -843,19 +843,19 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_check_tty",
             description: "Inspect Linux TTY line-discipline receive_buf callbacks against core symbols and loaded module ranges.",
             state: ExtractorState::Implemented,
-            limitations: "Supports x86 and x86_64 ISFs with tty_drivers, tty_struct, and tty_ldisc layouts. Module-range coverage requires a matching complete active-module list; module kallsyms names are x86_64-only. Callbacks outside known ranges are review leads, not proof of hooking. Image comparison with Volatility is pending.",
+            limitations: "Supports x86 and x86_64 ISFs with tty_drivers, tty_struct, and tty_ldisc layouts. Module-range coverage requires a matching complete active-module list; module kallsyms names require profile-described Elf32_Sym or Elf64_Sym layouts and are capped at 4,096 symbols per module. Callbacks outside known ranges are review leads, not proof of hooking. Image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
             id: "linux_tracepoints",
             description: "Inspect Linux tracepoint probe callbacks, module ranges, and exact module symbols.",
             state: ExtractorState::Implemented,
-            limitations: "Supports x86 and x86_64 ISFs that describe the tracepoint linker section and tracepoint/tracepoint_func layouts. Native pointer and PREL32 section slots are decoded from ISF metadata; exact callback names are resolved from matching module kallsyms on x86_64 when readable. Core function symbols and image comparison remain pending. Probe arrays are bounded, and an unatttributed callback is not proof of hooking.",
+            limitations: "Supports x86 and x86_64 ISFs that describe the tracepoint linker section and tracepoint/tracepoint_func layouts. Native pointer and PREL32 section slots are decoded from ISF metadata; profile-described Elf32_Sym/Elf64_Sym module kallsyms resolve exact or function-range callback names when readable. Core function symbols and image comparison remain pending. Probe arrays are bounded, and an unatttributed callback is not proof of hooking.",
         },
         ExtractorDescriptor {
             id: "linux_ftrace",
             description: "Inspect active Linux ftrace operations, callbacks, flags, and function filters.",
             state: ExtractorState::Implemented,
-            limitations: "Supports x86 and x86_64 ISFs describing ftrace_ops_list, ftrace_ops, ftrace hash tables, and function entries. Walks are bounded and require valid mappings; exact callback and filtered-hook module symbols are resolved on x86_64 when matching module kallsyms are readable. Unfiltered hooks, non-exact core function addresses, and image comparison remain pending. Unrecognized callbacks are leads for review, not proof of malicious hooking.",
+            limitations: "Supports x86 and x86_64 ISFs describing ftrace_ops_list, ftrace_ops, ftrace hash tables, and function entries. Walks are bounded and require valid mappings; profile-described Elf32_Sym/Elf64_Sym module kallsyms resolve exact or function-range callback and filtered-hook names when readable. Unfiltered hooks, non-exact core function addresses, and image comparison remain pending. Unrecognized callbacks are leads for review, not proof of malicious hooking.",
         },
         ExtractorDescriptor {
             id: "linux_perf_events",

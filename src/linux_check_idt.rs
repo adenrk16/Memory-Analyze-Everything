@@ -280,9 +280,7 @@ fn scan_with_profile(
                     .filter(|entry| entry.handler_module.is_some())
                     .map(|entry| entry.handler_address)
                     .collect::<Vec<_>>();
-                if !module_addresses.is_empty() && layout.pointer_width == 4 {
-                    module_symbol_status = "unsupported_architecture";
-                } else if !module_addresses.is_empty() {
+                if !module_addresses.is_empty() {
                     if let Some(module_symbols) = resolve_linux_module_symbol_names(
                         image,
                         root,
@@ -330,8 +328,8 @@ fn scan_with_profile(
         ));
     }
     let mut limitations = vec![
-        "Supports profile-described x86 and x86_64 IDT gates; exact module kallsyms name resolution is currently available only on x86_64.".into(),
-        "Exact core and module symbol names are reported; handler addresses inside a function body may remain unresolved. Unresolved does not by itself prove hooking.".into(),
+        "Supports profile-described x86 and x86_64 IDT gates; module kallsyms names require matching Elf32_Sym or Elf64_Sym profile layouts.".into(),
+        "Exact core and module symbol names are reported; module function-interior addresses are resolved only when ELF function sizes are available. Unresolved does not by itself prove hooking.".into(),
         "The checked index set matches Volatility's first 20 gates plus vector 128; image comparison with Volatility is pending.".into(),
     ];
     if matches!(
@@ -345,11 +343,6 @@ fn scan_with_profile(
     if module_symbol_status == "unsupported_layout" {
         limitations.push(
             "The matched profile does not describe the module kallsyms layout needed to resolve module handler names.".into(),
-        );
-    }
-    if module_symbol_status == "unsupported_architecture" {
-        limitations.push(
-            "Module core ranges are available, but module kallsyms name resolution is currently supported only on x86_64.".into(),
         );
     }
     Ok(LinuxCheckIdtResult {

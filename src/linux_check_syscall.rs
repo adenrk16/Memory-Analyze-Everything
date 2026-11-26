@@ -458,7 +458,7 @@ fn scan_with_profile(
                         module_scan.kernel_page_table_root,
                         module_scan.direct_map_base,
                     ) {
-                        (Some(root), Some(direct_map)) if pointer_width == 8 => {
+                        (Some(root), Some(direct_map)) => {
                             if let Some(symbols) =
                                 crate::linux_kthreads::resolve_linux_module_symbol_names(
                                     image,
@@ -483,9 +483,6 @@ fn scan_with_profile(
                             } else {
                                 module_symbol_scan_status = "unsupported_layout";
                             }
-                        }
-                        (Some(_), Some(_)) => {
-                            module_symbol_scan_status = "unsupported_architecture"
                         }
                         _ => module_symbol_scan_status = "unavailable_mapping",
                     }
@@ -569,7 +566,7 @@ fn scan_with_profile(
         diagnostics,
         completed_checks,
         limitations: vec![
-            "Supports x86 and x86_64 syscall tables; module kallsyms attribution currently supports x86_64 only.".into(),
+            "Supports x86 and x86_64 syscall tables; module kallsyms names require matching Elf32_Sym or Elf64_Sym profile layouts.".into(),
             "Table bounds use profile symbols and syscall metadata; Capstone-based size recovery is not implemented.".into(),
             "Handlers inside validated visible or unlisted module core ranges are attributed by module name; exact module kallsyms matches are added when the matched profile exposes readable module symbol tables. Non-exact core-kernel function addresses remain unresolved. An unlisted module range can be stale and is not proof of hooking.".into(),
             "Volatility image comparison is pending.".into(),
