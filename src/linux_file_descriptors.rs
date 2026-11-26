@@ -128,6 +128,28 @@ pub fn scan_linux_file_descriptors(
     pid_filter: Option<u32>,
     max_results: usize,
 ) -> Result<LinuxFileDescriptorResult> {
+    scan_linux_file_descriptors_inner(image, tasks, pid_filter, max_results, false)
+}
+
+/// Recover file descriptors for each recovered task, including user threads.
+/// This preserves Volatility Lsof's per-TID rows while the regular descriptor
+/// extractor continues to emit one row set per process leader.
+pub fn scan_linux_file_descriptors_with_threads(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    pid_filter: Option<u32>,
+    max_results: usize,
+) -> Result<LinuxFileDescriptorResult> {
+    scan_linux_file_descriptors_inner(image, tasks, pid_filter, max_results, true)
+}
+
+fn scan_linux_file_descriptors_inner(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    pid_filter: Option<u32>,
+    max_results: usize,
+    include_threads: bool,
+) -> Result<LinuxFileDescriptorResult> {
     let max_results = max_results.clamp(1, 100_000);
     let Some(release) = tasks.kernel_release.as_deref() else {
         return Ok(blocked_result(
@@ -174,9 +196,13 @@ pub fn scan_linux_file_descriptors(
             let mut total_descriptors = 0usize;
             let mut truncated = false;
             for task in tasks.tasks.iter().filter(|task| {
-                task.pid == task.tgid && pid_filter.is_none_or(|pid| task.pid == pid)
+                (if include_threads {
+                    task.active_list_member == Some(true) || task.thread_group_member == Some(true)
+                } else {
+                    task.pid == task.tgid
+                }) && pid_filter.is_none_or(|pid| task.pid == pid)
             }) {
-                if !seen_tgids.insert(task.tgid) {
+                if !include_threads && !seen_tgids.insert(task.tgid) {
                     continue;
                 }
                 if processes.len() == process_limit {
@@ -212,11 +238,12 @@ pub fn scan_linux_file_descriptors(
             let process_count = processes.len();
             let pid_check = match pid_filter {
                 Some(pid) if no_matching_process => format!(
-                    "no recovered process leader matched PID {pid}; open-file absence is not established"
+                    "no recovered task matched PID/TID {pid}; open-file absence is not established"
                 ),
-                Some(pid) => {
-                    format!("restricted descriptor scan to recovered process leader PID {pid}")
+                Some(pid) if include_threads => {
+                    format!("restricted descriptor scan to task PID/TID {pid}")
                 }
+                Some(pid) => format!("restricted descriptor scan to process leader PID {pid}"),
                 None => "no process PID filter applied".to_string(),
             };
             attempt_history.push(format!(
@@ -237,14 +264,17 @@ pub fn scan_linux_file_descriptors(
             truncated,
             completed_checks: vec![
                 "loaded task_struct.files, files_struct, fdtable, and file offsets from an exact-release DWARF profile or exact-banner ISF".into(),
-                format!("checked open descriptor slots for {process_count} process leaders and recovered {total_descriptors} descriptors"),
+                format!(
+                    "checked open descriptor slots for {process_count} {} and recovered {total_descriptors} descriptors",
+                    if include_threads { "tasks including user threads" } else { "process leaders" }
+                ),
                 pid_check,
             ],
             limitations: vec![
                 "Kernel pointers must resolve through the inferred direct map; vmalloc-backed or absent objects remain incomplete.",
                 "Paths follow dentry and mount chains when profile metadata and kernel objects are available; missing mount context falls back to a dentry-only path, and process-relative roots may differ.",
                 "Descriptor tables are sampled from the capture and do not prove the process was active at acquisition time.",
-                "Descriptor scanning is capped at 65,536 slots per process and the caller's result limit.",
+                "Descriptor scanning is capped at 65,536 slots per task and the caller's result limit.",
             ],
             profile: Some(profile.clone()),
             direct_map_base,

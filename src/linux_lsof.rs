@@ -2,12 +2,14 @@ use anyhow::Result;
 use serde::Serialize;
 
 use crate::image::MemoryImage;
-use crate::linux_file_descriptors::{LinuxFileDescriptor, scan_linux_file_descriptors};
+use crate::linux_file_descriptors::{
+    LinuxFileDescriptor, scan_linux_file_descriptors_with_threads,
+};
 use crate::linux_process_memory::{
     dwarf_member_offset, dwarf_structure_size, isf_member_offset, isf_structure_size, read_pointer,
 };
 use crate::linux_processes::{
-    LinuxProcessResult, LinuxProfile, is_kernel_pointer, scan_linux_processes,
+    LinuxProcessResult, LinuxProfile, is_kernel_pointer, scan_linux_processes_with_threads,
 };
 
 const MAX_DESCRIPTORS: usize = 100_000;
@@ -37,6 +39,8 @@ pub struct LinuxLsofResult {
     pub kernel_release: Option<String>,
     pub profile_source: Option<String>,
     pub descriptor_scan_status: &'static str,
+    pub thread_list_status: &'static str,
+    pub thread_list_diagnostic: Option<String>,
     pub pid_filter: Option<u32>,
     pub files_only: bool,
     pub descriptor_count: usize,
@@ -66,9 +70,13 @@ pub fn scan_linux_lsof(
     max_results: usize,
 ) -> Result<LinuxLsofResult> {
     let max_results = max_results.clamp(1, MAX_DESCRIPTORS);
-    let process_scan = scan_linux_processes(image, MAX_DESCRIPTORS)?;
-    let descriptor_scan =
-        scan_linux_file_descriptors(image, &process_scan, pid_filter, MAX_DESCRIPTORS)?;
+    let process_scan = scan_linux_processes_with_threads(image, MAX_DESCRIPTORS)?;
+    let descriptor_scan = scan_linux_file_descriptors_with_threads(
+        image,
+        &process_scan,
+        pid_filter,
+        MAX_DESCRIPTORS,
+    )?;
     Ok(scan_linux_lsof_from_descriptors(
         image,
         &process_scan,
@@ -152,6 +160,7 @@ fn scan_linux_lsof_from_descriptors(
         }
     }
     let incomplete = !matches!(descriptor_scan.status, "found" | "not_found")
+        || process_scan.thread_list_status != "complete"
         || truncated
         || unresolved_file_types > 0
         || files.iter().any(|file| file.diagnostic.is_some());
@@ -169,9 +178,19 @@ fn scan_linux_lsof_from_descriptors(
         .collect::<Vec<_>>();
     limitations.extend([
         "Like the Volatility Lsof files_only option, MAE includes regular files only when that filter is enabled; unresolved inode types are retained and marked incomplete to avoid silently hiding possible files.".into(),
-        "The current file-descriptor walker enumerates recovered process leaders; per-thread duplicate FD rows, inode timestamps, and image comparison with Volatility remain pending.".into(),
+        "Per-thread rows follow the recovered thread-group lists and can repeat descriptors shared with the process leader; inode timestamps and image comparison with Volatility remain pending.".into(),
         "Device major/minor, inode type, mode, and size require the exact-release profile to describe the corresponding inode and super_block fields.".into(),
     ]);
+    if process_scan.thread_list_status != "complete" {
+        limitations.push(format!(
+            "Thread enumeration was {}; per-thread Lsof rows may be missing. {}",
+            process_scan.thread_list_status,
+            process_scan
+                .thread_list_diagnostic
+                .as_deref()
+                .unwrap_or("No thread-list diagnostic was provided.")
+        ));
+    }
     if unresolved_file_types > 0 {
         limitations.push(format!(
             "Could not determine whether {unresolved_file_types} descriptors are regular files; they were retained by --files-only."
@@ -186,6 +205,8 @@ fn scan_linux_lsof_from_descriptors(
         kernel_release: process_scan.kernel_release.clone(),
         profile_source: descriptor_scan.profile_source.clone(),
         descriptor_scan_status: descriptor_scan.status,
+        thread_list_status: process_scan.thread_list_status,
+        thread_list_diagnostic: process_scan.thread_list_diagnostic.clone(),
         pid_filter,
         files_only,
         descriptor_count: rows_seen,
