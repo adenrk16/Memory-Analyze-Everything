@@ -262,6 +262,7 @@ use crate::windows_services::scan_windows_services_with_pdb;
 use crate::windows_sessions::scan_windows_sessions;
 use crate::windows_shellbags::scan_windows_shellbags;
 use crate::windows_shimcache::scan_windows_shimcache;
+use crate::windows_shimcache_mem::scan_windows_shimcache_mem;
 use crate::windows_shutdown_time::scan_windows_shutdown_time;
 use crate::windows_sids::scan_windows_sids;
 use crate::windows_skeleton_key_check::scan_windows_skeleton_key_check;
@@ -687,6 +688,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_windows_shimcache",
             "Recover Windows Shimcache entries from the active SYSTEM AppCompatCache registry value on Windows 7 SP1 x64 and XP SP3 x86, or from the ahcache.sys memory AVL list on the validated Windows 11 24H2 build 26100 path. Returns paths, timestamps, available flags, source addresses or registry evidence, traversal status, result bounds, and limitations. Shimcache records are compatibility evidence and do not by themselves prove successful execution.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_shimcachemem",
+            "Scan the Windows ahcache.sys memory AVL cache directly, independently of the SYSTEM registry AppCompatCache value. The memory layout is supported on Windows 11 24H2 build 26100 AMD64 with a matching kernel PDB; returns paths, last-modified times when present, record addresses, traversal status, and explicit limits.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -2825,6 +2831,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_shimcache(&image, max_results)?)?
+        }
+        "mae_windows_shimcachemem" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_shimcache_mem(&image, max_results)?)?
         }
         "mae_windows_shellbags" => {
             let path = required_str(&args, "path")?;

@@ -259,6 +259,7 @@ use mae::windows_services::scan_windows_services_with_pdb;
 use mae::windows_sessions::scan_windows_sessions;
 use mae::windows_shellbags::scan_windows_shellbags;
 use mae::windows_shimcache::scan_windows_shimcache;
+use mae::windows_shimcache_mem::scan_windows_shimcache_mem;
 use mae::windows_shutdown_time::scan_windows_shutdown_time;
 use mae::windows_sids::scan_windows_sids;
 use mae::windows_skeleton_key_check::scan_windows_skeleton_key_check;
@@ -2480,6 +2481,15 @@ enum Command {
     },
     /// Decode the active Windows AppCompatCache (Shimcache) execution trace.
     WindowsShimcache {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan the Windows ahcache memory AVL list for Shimcache records.
+    #[command(name = "windows-shimcachemem")]
+    WindowsShimcacheMem {
         image: PathBuf,
         #[arg(long, default_value_t = 1000)]
         max_results: usize,
@@ -12410,6 +12420,34 @@ fn run_cli() -> Result<()> {
                     println!("Active control set: {control_set}");
                 }
                 println!("Shimcache entries: {}", report.entries.len());
+                println!("Last modified                  Path");
+                for entry in &report.entries {
+                    println!(
+                        "{:<30} {}",
+                        entry.last_modified.as_deref().unwrap_or("[unavailable]"),
+                        entry.path.as_deref().unwrap_or("[unavailable]")
+                    );
+                }
+                for check in report.completed_checks {
+                    println!("Check: {check}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsShimcacheMem {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_shimcache_mem(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Shimcache memory entries: {}", report.entries.len());
                 println!("Last modified                  Path");
                 for entry in &report.entries {
                     println!(

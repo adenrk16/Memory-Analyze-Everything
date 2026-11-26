@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use crate::image::MemoryImage;
 use crate::windows_kernel_modules::extract_windows_kernel_modules;
-use crate::windows_processes::WindowsProcessResult;
+use crate::windows_processes::{WindowsProcessResult, scan_windows_processes};
 use crate::windows_symbols::{read_windows_pdb_type_layouts, resolve_windows_kernel_pdb};
 use crate::windows_threads::format_filetime;
 use crate::x86_paging::read_virtual_range_x86_64;
@@ -30,6 +30,7 @@ pub struct WindowsShimcacheMemoryEntry {
 
 #[derive(Clone, Debug, Serialize)]
 pub struct WindowsShimcacheMemoryScan {
+    pub extractor: &'static str,
     pub status: &'static str,
     pub entries: Vec<WindowsShimcacheMemoryEntry>,
     pub table_entry_count: Option<usize>,
@@ -38,6 +39,14 @@ pub struct WindowsShimcacheMemoryScan {
     pub truncated: bool,
     pub completed_checks: Vec<String>,
     pub limitations: Vec<&'static str>,
+}
+
+pub fn scan_windows_shimcache_mem(
+    image: &MemoryImage,
+    max_results: usize,
+) -> Result<WindowsShimcacheMemoryScan> {
+    let processes = scan_windows_processes(image, 100_000)?;
+    scan_windows_shimcache_memory(image, &processes, max_results)
 }
 
 #[derive(Clone, Copy)]
@@ -233,6 +242,7 @@ pub fn scan_windows_shimcache_memory(
     }
     if valid_candidates.len() < 2 {
         return Ok(WindowsShimcacheMemoryScan {
+            extractor: "windows_shimcachemem",
             status: "incomplete",
             entries: Vec::new(),
             table_entry_count: None,
@@ -328,6 +338,7 @@ pub fn scan_windows_shimcache_memory(
         completed_checks.push(diagnostic);
     }
     Ok(WindowsShimcacheMemoryScan {
+        extractor: "windows_shimcachemem",
         status,
         entries,
         table_entry_count: Some(selected.table_count),
@@ -587,6 +598,7 @@ fn empty_scan(
 ) -> WindowsShimcacheMemoryScan {
     let _ = max_results;
     WindowsShimcacheMemoryScan {
+        extractor: "windows_shimcachemem",
         status,
         entries: Vec::new(),
         table_entry_count: None,

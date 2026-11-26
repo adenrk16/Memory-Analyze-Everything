@@ -1140,6 +1140,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Windows 7 SP1 x64 and XP SP3 x86 decode registry AppCompatCache; Windows 8.1+ AMD64 images use the separate supported ahcache memory path when a matching PDB resolves its layout (validated on Windows 11 build 26100). Shimcache entries are compatibility-cache evidence and do not prove successful execution; malformed records or unreadable pages remain incomplete.",
         },
         ExtractorDescriptor {
+            id: "windows_shimcachemem",
+            description: "Traverse the Windows ahcache memory AVL list and recover Shimcache records.",
+            state: ExtractorState::Implemented,
+            limitations: "The standalone memory-cache path is currently gated to Windows 11 24H2 build 26100 AMD64 with a matching kernel PDB. Record paths and last-modified times are returned when mapped; unavailable fields and partial AVL traversal remain explicit. Cache records do not prove successful execution.",
+        },
+        ExtractorDescriptor {
             id: "windows_shellbags",
             description: "Recover Windows Shellbag folder and file navigation records from per-user registry hives.",
             state: ExtractorState::Implemented,
