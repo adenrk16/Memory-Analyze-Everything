@@ -8134,8 +8134,12 @@ fn run_cli() -> Result<()> {
                     );
                     for handler in table.handlers {
                         println!(
-                            "  [{}] 0x{:x} {}{}",
+                            "  [{}] {} 0x{:x} {}{}",
                             handler.index,
+                            handler
+                                .syscall_name
+                                .as_deref()
+                                .unwrap_or("<unnamed syscall>"),
                             handler.handler_address,
                             handler.handler_symbol.as_deref().unwrap_or("unknown"),
                             handler

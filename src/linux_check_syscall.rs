@@ -21,6 +21,7 @@ pub struct LinuxSyscallHandler {
     pub index: usize,
     pub handler_address: u64,
     pub handler_symbol: Option<String>,
+    pub syscall_name: Option<String>,
     pub handler_module: Option<String>,
     pub module_active_list_member: Option<bool>,
     pub module_offset: Option<u64>,
@@ -333,6 +334,7 @@ fn scan_with_profile(
                 table_runtime_address: runtime_address,
                 index,
                 handler_address,
+                syscall_name: handler_symbol.as_deref().and_then(infer_syscall_name),
                 handler_symbol,
                 handler_module: None,
                 module_active_list_member: None,
@@ -439,6 +441,23 @@ fn scan_with_profile(
             "System-call names and Volatility image comparison are pending.".into(),
         ],
     }
+}
+
+fn infer_syscall_name(symbol: &str) -> Option<String> {
+    let suffix = [
+        "__x64_sys_",
+        "__ia32_sys_",
+        "__se_sys_",
+        "__do_sys_",
+        "__arm64_sys_",
+        "__sys_",
+        "compat_sys_",
+        "sys_",
+    ]
+    .iter()
+    .find_map(|prefix| symbol.strip_prefix(prefix))?;
+    (!suffix.is_empty() && !matches!(suffix, "ni_syscall" | "ni_syscall32"))
+        .then(|| suffix.to_string())
 }
 
 fn unsupported(

@@ -1187,9 +1187,10 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                     .take(10)
                     .map(|handler| {
                         format!(
-                            "{}[{}]=0x{:x} {}{}",
+                            "{}[{}] {}=0x{:x} {}{}",
                             handler.table_name,
                             handler.index,
+                            handler.syscall_name.as_deref().unwrap_or("unknown-syscall"),
                             handler.handler_address,
                             handler.handler_symbol.as_deref().unwrap_or("unknown"),
                             handler.handler_module.as_ref().map(|module| format!(" module={module} active={:?}", handler.module_active_list_member)).unwrap_or_default()
