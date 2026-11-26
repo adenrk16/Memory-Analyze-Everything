@@ -1119,7 +1119,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_threads",
-            "Return Linux process/thread rows from verified active process leaders and profile-described thread-group lists. Includes process and thread IDs/names/offsets, leader UID/GID/EUID, and legacy thread_info.addr_limit values for pre-5.10 kernels when physical offsets are available. Kernel-thread rows and image comparison remain pending; incomplete thread-list walks retain diagnostics.",
+            "Return Linux process/thread rows from verified active process leaders and profile-described thread-group lists. Includes process and thread IDs/names/offsets, user/kernel/leader classification when task_struct.flags is available, leader UID/GID/EUID, and legacy thread_info.addr_limit values for pre-5.10 kernels when physical offsets are available. Kernel-thread-group traversal and image comparison remain pending; incomplete thread-list walks retain diagnostics.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

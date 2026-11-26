@@ -4,6 +4,8 @@ use serde::Serialize;
 use crate::image::MemoryImage;
 use crate::linux_processes::{LinuxProcessResult, LinuxTask, scan_linux_processes_with_threads};
 
+const PF_KTHREAD: u32 = 0x0020_0000;
+
 #[derive(Clone, Debug, Serialize)]
 pub struct LinuxThreadEntry {
     pub process_file_offset: u64,
@@ -16,6 +18,7 @@ pub struct LinuxThreadEntry {
     pub thread_kernel_virtual_address: Option<u64>,
     pub thread_pid: u32,
     pub thread_name: String,
+    pub thread_classification: Option<&'static str>,
     pub addr_limit: Option<u64>,
     pub uid: Option<u32>,
     pub gid: Option<u32>,
@@ -149,15 +152,14 @@ fn threads_from_processes(
         completed_checks: vec![
             "active process leaders were selected only after validated init_task.tasks membership"
                 .into(),
-            "each thread row was selected from a verified leader's profile-described thread-group list"
-                .into(),
+            "rows combine validated active leaders and members recovered from profile-described thread-group lists".into(),
             "leader credentials and process identity were attached to each recovered thread row"
                 .into(),
         ],
         limitations: vec![
             "Requires an exact-release Linux profile and a readable active task list; incomplete thread-group walks retain reachable rows and diagnostics.",
             "thread_info.addr_limit is read at the Volatility 2 legacy offset (+8) only for kernels earlier than 5.10 and requires mapped physical task offsets.",
-            "Only thread-group members and their verified active process leaders are returned; kernel threads are not enumerated by this view.",
+            "Active kernel-thread leaders are included when found in the task list; kernel-thread-group traversal and image comparison remain pending.",
             "Image comparison with Volatility 2 linux_threads remains pending.",
         ],
     }
@@ -181,6 +183,15 @@ fn thread_entry(
         thread_kernel_virtual_address: thread.kernel_virtual_address,
         thread_pid: thread.pid,
         thread_name: thread.comm.clone(),
+        thread_classification: thread.flags.map(|flags| {
+            if flags & PF_KTHREAD != 0 {
+                "kernel_thread"
+            } else if thread.pid == thread.tgid {
+                "process_leader"
+            } else {
+                "user_thread"
+            }
+        }),
         addr_limit: addr_limit_supported
             .then(|| read_legacy_addr_limit(image, thread))
             .flatten(),

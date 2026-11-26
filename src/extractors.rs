@@ -153,7 +153,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_threads",
             description: "Report verified Linux process leaders and their profile-enumerated user threads.",
             state: ExtractorState::Implemented,
-            limitations: "Uses the validated init_task.tasks process list and profile-described thread_group/signal.thread_head walks. Returns process identity, thread IDs/names/offsets, leader UID/GID/EUID, and thread_info.addr_limit from the legacy +8 thread-info offset on kernels before 5.10 when physical offsets are available. Kernel-thread rows, newer layouts, and image comparison with Volatility 2 linux_threads remain pending.",
+            limitations: "Uses the validated init_task.tasks process list and profile-described thread_group/signal.thread_head walks. Returns process identity, thread IDs/names/classification/offsets, leader UID/GID/EUID, and thread_info.addr_limit from the legacy +8 thread-info offset on kernels before 5.10 when physical offsets are available. Kernel-thread-group traversal, newer layouts, and image comparison with Volatility 2 linux_threads remain pending.",
         },
         ExtractorDescriptor {
             id: "linux_pslist",

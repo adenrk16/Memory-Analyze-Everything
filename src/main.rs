@@ -4025,11 +4025,12 @@ fn run_cli() -> Result<()> {
                 );
                 for entry in report.entries {
                     println!(
-                        "process={} name={} thread={} name={} file=0x{:x} physical={:?} kernel_va={:?} addr_limit={:?} uid={:?} gid={:?} euid={:?}",
+                        "process={} name={} thread={} name={} class={:?} file=0x{:x} physical={:?} kernel_va={:?} addr_limit={:?} uid={:?} gid={:?} euid={:?}",
                         entry.tgid,
                         entry.process_name,
                         entry.thread_pid,
                         entry.thread_name,
+                        entry.thread_classification,
                         entry.thread_file_offset,
                         entry.thread_physical_address,
                         entry.thread_kernel_virtual_address,

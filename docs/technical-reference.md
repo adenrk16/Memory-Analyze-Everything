@@ -534,7 +534,7 @@ target/release/mae windows-cachedump /path/to/windows-memory.raw
 
 `linux-pslist` reports the process page-table root as a physical DTB when the task's profile-described `mm_struct.pgd` is readable through the inferred kernel direct map. Kernel threads and unresolved roots show `N/A` in text output and `null` in JSON with a diagnostic.
 
-`linux-threads` returns one row for each verified process leader and profile-enumerated user thread, with process/thread file, physical, and kernel virtual offsets; TGID, PID, names; and leader UID/GID/EUID. On kernels before 5.10, it reads `thread_info.addr_limit` at Volatility 2's legacy +8 physical offset when the capture provides a physical task offset. Newer layouts omit that field. Kernel-thread rows and image comparison with Volatility 2 remain pending. The MCP equivalent is `mae_linux_threads`.
+`linux-threads` returns one row for each verified active process leader and profile-enumerated user thread, with process/thread file, physical, and kernel virtual offsets; TGID, PID, names, and thread classification when task flags are available; and leader UID/GID/EUID. On kernels before 5.10, it reads `thread_info.addr_limit` at Volatility 2's legacy +8 physical offset when the capture provides a physical task offset. Newer layouts omit that field. Kernel-thread-group traversal and image comparison with Volatility 2 remain pending. The MCP equivalent is `mae_linux_threads`.
 
 `linux-proc-maps-rb` forces the profile-described `mm_struct.mm_rb` VMA tree traversal for the Volatility 2 `linux_proc_maps_rb` view. It reports an incomplete per-process result when the profile or capture does not provide a usable red-black tree, rather than switching to `mm_struct.mmap` or maple trees.
 
