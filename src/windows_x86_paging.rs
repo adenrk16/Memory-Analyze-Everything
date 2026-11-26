@@ -61,6 +61,71 @@ pub(crate) fn translate_xp_address(
     }
 }
 
+/// Read the present leaf entry's dirty bit using the already validated XP
+/// paging mode. Unmapped and transition pages do not provide a dirty bit.
+pub(crate) fn xp_page_dirty(
+    image: &MemoryImage,
+    dtb: u64,
+    mode: WindowsX86PagingMode,
+    address: u64,
+) -> Result<Option<bool>> {
+    if address > u32::MAX as u64 {
+        return Ok(None);
+    }
+    let address = address as u32;
+    let entry_dirty = match mode {
+        WindowsX86PagingMode::Pae => {
+            let pdpt = dtb & 0xffff_ffe0;
+            let pdpte = read_u64(image, pdpt + u64::from((address >> 30) & 3) * 8)?;
+            if pdpte & 1 == 0 {
+                return Ok(None);
+            }
+            let directory = pdpte & 0x0000_00ff_ffff_f000;
+            let pde = read_u64(image, directory + u64::from((address >> 21) & 0x1ff) * 8)?;
+            if pde & 1 == 0 {
+                return Ok(None);
+            }
+            if pde & (1 << 7) != 0 {
+                pde
+            } else {
+                let table = pde & 0x0000_00ff_ffff_f000;
+                let pte = read_u64(image, table + u64::from((address >> 12) & 0x1ff) * 8)?;
+                if pte & 1 == 0 {
+                    return Ok(None);
+                }
+                pte
+            }
+        }
+        WindowsX86PagingMode::NonPae => {
+            let directory = dtb & 0xffff_f000;
+            let pde = read_u32(image, directory + u64::from((address >> 22) & 0x3ff) * 4)?;
+            if pde & 1 == 0 {
+                return Ok(None);
+            }
+            if pde & (1 << 7) != 0 {
+                return Ok(Some(pde & (1 << 6) != 0));
+            }
+            let table = u64::from(pde & 0xffff_f000);
+            let pte = read_u32(image, table + u64::from((address >> 12) & 0x3ff) * 4)?;
+            if pte & 1 == 0 {
+                return Ok(None);
+            }
+            return Ok(Some(pte & (1 << 6) != 0));
+        }
+    };
+    Ok(Some(entry_dirty & (1 << 6) != 0))
+}
+
+fn read_u32(image: &MemoryImage, address: u64) -> Result<u32> {
+    let bytes = image.read_page_frame_range(address, 4)?;
+    Ok(u32::from_le_bytes(bytes.try_into().unwrap()))
+}
+
+fn read_u64(image: &MemoryImage, address: u64) -> Result<u64> {
+    let bytes = image.read_page_frame_range(address, 8)?;
+    Ok(u64::from_le_bytes(bytes.try_into().unwrap()))
+}
+
 pub(crate) fn read_xp_u32(
     image: &MemoryImage,
     dtb: u64,

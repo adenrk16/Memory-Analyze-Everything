@@ -3157,7 +3157,7 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Scan Windows process VADs for executable and writable injection candidates.
+    /// Scan Windows process VADs for writable-executable and dirty executable-page candidates.
     WindowsMalfind {
         image: PathBuf,
         #[arg(long, default_value_t = 1000)]

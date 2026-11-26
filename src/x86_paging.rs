@@ -1145,6 +1145,45 @@ pub fn translate_windows_x86_64(
     )
 }
 
+/// Return whether the present leaf entry for a Windows AMD64 virtual address
+/// has its hardware dirty bit set. Unmapped and transition entries return None.
+pub(crate) fn windows_x86_64_page_dirty(
+    image: &MemoryImage,
+    directory_table_base: u64,
+    virtual_address: u64,
+) -> Result<Option<bool>> {
+    let upper = virtual_address >> 48;
+    let sign = (virtual_address >> 47) & 1;
+    if (sign == 0 && upper != 0) || (sign == 1 && upper != 0xffff) {
+        return Ok(None);
+    }
+    let indices = [
+        (virtual_address >> 39) & 0x1ff,
+        (virtual_address >> 30) & 0x1ff,
+        (virtual_address >> 21) & 0x1ff,
+        (virtual_address >> 12) & 0x1ff,
+    ];
+    let mask = windows_x64_frame_mask(image);
+    let mut table = directory_table_base & mask;
+    if table == 0 {
+        return Ok(None);
+    }
+    for (level, index) in indices.into_iter().enumerate() {
+        let entry = read_u64(image, table + index * 8)?;
+        if entry & 1 == 0 {
+            return Ok(None);
+        }
+        if level == 3 || ((level == 1 || level == 2) && entry & (1 << 7) != 0) {
+            return Ok(Some(entry & (1 << 6) != 0));
+        }
+        table = entry & mask;
+        if table == 0 {
+            return Ok(None);
+        }
+    }
+    Ok(None)
+}
+
 fn translate_x86_64_impl(
     image: &MemoryImage,
     directory_table_base: u64,

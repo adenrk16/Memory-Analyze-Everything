@@ -9,14 +9,15 @@ use crate::windows_memory_regions::{
 };
 use crate::windows_processes::{WindowsProcessResult, scan_windows_processes};
 use crate::windows_x86_paging::{
-    WindowsX86PagingMode, detect_xp_paging_mode, read_xp_range, translate_xp_address,
+    WindowsX86PagingMode, detect_xp_paging_mode, read_xp_range, translate_xp_address, xp_page_dirty,
 };
-use crate::x86_paging::translate_windows_x86_64;
+use crate::x86_paging::{translate_windows_x86_64, windows_x86_64_page_dirty};
 
 const WIN7: &str = "Windows 6.1.7601 x64";
 const XP: &str = "Windows XP SP3 x86";
 const MAX_CANDIDATES: usize = 100_000;
 const MAX_EMPTY_CHECK_PAGES: u64 = 64;
+const MAX_DIRTY_SCAN_PAGES: u64 = 65_536;
 const PAGE_SIZE: u64 = 0x1000;
 
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
@@ -35,6 +36,8 @@ pub struct WindowsMalfindCandidate {
     pub data_file_offset: Option<u64>,
     pub data_physical_address: Option<u64>,
     pub data_hex: String,
+    pub evidence_type: &'static str,
+    pub dirty_page_address: Option<u64>,
     pub notes: Option<&'static str>,
     pub disassembly: Vec<String>,
     pub content_status: &'static str,
@@ -49,6 +52,8 @@ pub struct WindowsMalfindResult {
     pub page_frame_source: &'static str,
     pub candidates: Vec<WindowsMalfindCandidate>,
     pub executable_write_vads: usize,
+    pub dirty_executable_vads: usize,
+    pub dirty_page_scans_incomplete: usize,
     pub empty_vads: usize,
     pub unreadable_or_bounded_vads: usize,
     pub result_limit: usize,
@@ -140,22 +145,50 @@ pub fn extract_windows_malfind_from_regions(
         .collect::<HashMap<_, _>>();
     let mut candidates = Vec::new();
     let mut executable_write_vads = 0usize;
+    let mut dirty_executable_vads = 0usize;
+    let mut dirty_page_scans_incomplete = 0usize;
     let mut empty_vads = 0usize;
     let mut unreadable_or_bounded_vads = 0usize;
     let mut truncated = regions.truncated || processes.truncated;
     for region in &regions.regions {
-        if !is_injection_candidate(region) {
+        if !region.protection.contains("EXECUTE") {
             continue;
-        }
-        executable_write_vads = executable_write_vads.saturating_add(1);
-        if candidates.len() >= max_results {
-            truncated = true;
-            break;
         }
         let Some(process) = process_by_pid.get(&region.pid).copied() else {
             unreadable_or_bounded_vads = unreadable_or_bounded_vads.saturating_add(1);
             continue;
         };
+        let write_execute = region.protection.contains("WRITE");
+        let (dirty_page_address, dirty_scan_incomplete) = if write_execute {
+            (None, false)
+        } else {
+            find_dirty_page(
+                image,
+                process.directory_table_base,
+                region,
+                layout,
+                paging_mode,
+            )?
+        };
+        if dirty_scan_incomplete {
+            dirty_page_scans_incomplete = dirty_page_scans_incomplete.saturating_add(1);
+            unreadable_or_bounded_vads = unreadable_or_bounded_vads.saturating_add(1);
+        }
+        if !write_execute && dirty_page_address.is_none() {
+            continue;
+        }
+        if !is_injection_candidate(region) {
+            continue;
+        }
+        if candidates.len() >= max_results {
+            truncated = true;
+            break;
+        }
+        if write_execute {
+            executable_write_vads = executable_write_vads.saturating_add(1);
+        } else {
+            dirty_executable_vads = dirty_executable_vads.saturating_add(1);
+        }
         let mut page_scan_unverified = false;
         match region_has_nonzero_page(
             image,
@@ -229,6 +262,12 @@ pub fn extract_windows_malfind_from_regions(
             data_file_offset,
             data_physical_address,
             data_hex: data.as_deref().map_or_else(String::new, bytes_hex),
+            evidence_type: if write_execute {
+                "executable_writable"
+            } else {
+                "dirty_executable_page"
+            },
+            dirty_page_address,
             notes,
             disassembly,
             content_status,
@@ -238,6 +277,7 @@ pub fn extract_windows_malfind_from_regions(
     let status = if truncated
         || regions.status != "found"
         || processes.status != "found"
+        || dirty_page_scans_incomplete > 0
         || unreadable_or_bounded_vads > 0
     {
         "incomplete"
@@ -254,7 +294,7 @@ pub fn extract_windows_malfind_from_regions(
         .map(|check| (*check).to_string())
         .collect::<Vec<_>>();
     completed_checks
-        .push("VAD protection and private-memory injection heuristics were checked".into());
+        .push("VAD protection, executable dirty-page bits, and private-memory injection heuristics were checked".into());
     completed_checks.push("candidate page readability and bounded content samples were checked through process page tables".into());
     if let Some(mode) = paging_mode {
         completed_checks.push(format!(
@@ -273,6 +313,8 @@ pub fn extract_windows_malfind_from_regions(
         page_frame_source: image.page_frame_source(),
         candidates,
         executable_write_vads,
+        dirty_executable_vads,
+        dirty_page_scans_incomplete,
         empty_vads,
         unreadable_or_bounded_vads,
         result_limit: max_results,
@@ -281,6 +323,7 @@ pub fn extract_windows_malfind_from_regions(
         limitations: vec![
             "The Volatility-style heuristic selects write-and-execute VADs, including private VadS allocations and non-private regions other than PAGE_EXECUTE_WRITECOPY; this is not proof of malicious injection.",
             "Only the first 64 pages of each candidate VAD are checked; larger regions without an observed nonzero page remain unverified rather than being treated as empty.",
+            "Non-writable executable VADs are selected when a present page-table entry has its dirty bit set; dirty-bit scans stop after 65,536 pages and incomplete walks are reported.",
             "Only the first 64 bytes of each candidate VAD are returned, except a possible wiped-header sample begins at the next page.",
             "Notes and x86/x64 disassembly are derived from the bounded sample; disassembly is illustrative and is not control-flow validation.",
             "Memory contents are unavailable when process pages are absent; a candidate address alone does not establish captured bytes.",
@@ -290,13 +333,39 @@ pub fn extract_windows_malfind_from_regions(
 }
 
 fn is_injection_candidate(region: &WindowsMemoryRegion) -> bool {
-    let write_execute =
-        region.protection.contains("EXECUTE") && region.protection.contains("WRITE");
-    if !write_execute {
-        return false;
-    }
     (region.private_memory && region.vad_tag == "VadS")
         || (!region.private_memory && region.protection != "PAGE_EXECUTE_WRITECOPY")
+}
+
+fn find_dirty_page(
+    image: &MemoryImage,
+    dtb: u64,
+    region: &WindowsMemoryRegion,
+    layout: &str,
+    paging_mode: Option<WindowsX86PagingMode>,
+) -> Result<(Option<u64>, bool)> {
+    let page_count = region.size_bytes.div_ceil(PAGE_SIZE);
+    let pages_to_check = page_count.min(MAX_DIRTY_SCAN_PAGES);
+    let mut incomplete = page_count > MAX_DIRTY_SCAN_PAGES;
+    for page in 0..pages_to_check {
+        let address = region.start_address + page * PAGE_SIZE;
+        let dirty = if layout == XP {
+            xp_page_dirty(
+                image,
+                dtb,
+                paging_mode.ok_or_else(|| anyhow::anyhow!("XP paging mode was not validated"))?,
+                address,
+            )
+        } else {
+            windows_x86_64_page_dirty(image, dtb, address)
+        };
+        match dirty {
+            Ok(Some(true)) => return Ok((Some(address), incomplete)),
+            Ok(Some(false)) => {}
+            Ok(None) | Err(_) => incomplete = true,
+        }
+    }
+    Ok((None, incomplete))
 }
 
 fn region_has_nonzero_page(
@@ -448,6 +517,8 @@ fn blocked_result(
         page_frame_source: image.page_frame_source(),
         candidates: Vec::new(),
         executable_write_vads: 0,
+        dirty_executable_vads: 0,
+        dirty_page_scans_incomplete: 0,
         empty_vads: 0,
         unreadable_or_bounded_vads: 0,
         result_limit,
