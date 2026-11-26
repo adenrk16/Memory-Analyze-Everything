@@ -8,7 +8,9 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use crate::image::MemoryImage;
-use crate::windows_processes::{WindowsProcessResult, scan_windows_processes};
+use crate::windows_processes::{
+    WindowsProcessResult, scan_windows_processes, scan_windows_processes_with_pdb,
+};
 use crate::windows_x86_paging::{
     WindowsX86PagingMode as XpPagingMode, XP_KPCR_ADDRESS, detect_xp_paging_mode, read_xp_range,
     read_xp_u32, translate_xp_address,
@@ -103,7 +105,19 @@ pub fn scan_windows_kernel_modules(
     image: &MemoryImage,
     max_results: usize,
 ) -> Result<WindowsKernelModuleResult> {
-    let processes = scan_windows_processes(image, 100_000)?;
+    scan_windows_kernel_modules_with_pdb(image, max_results, None)
+}
+
+pub fn scan_windows_kernel_modules_with_pdb(
+    image: &MemoryImage,
+    max_results: usize,
+    pdb_path: Option<&Path>,
+) -> Result<WindowsKernelModuleResult> {
+    let processes = if let Some(path) = pdb_path {
+        scan_windows_processes_with_pdb(image, 100_000, path)?
+    } else {
+        scan_windows_processes(image, 100_000)?
+    };
     extract_windows_kernel_modules(image, &processes, max_results)
 }
 

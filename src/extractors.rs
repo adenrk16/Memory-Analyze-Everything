@@ -1101,7 +1101,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_kernel_modules",
             description: "Enumerate linked Windows kernel drivers through validated KDBG or PDB-derived list state.",
             state: ExtractorState::Implemented,
-            limitations: "Windows 6.1.7601 x64 uses KDBG scanning validated through the System page tables; XP SP3 x86 selects PAE or non-PAE by validating the KPCR self pointer before following KDBG; supported AMD64 builds use matching PDB-derived module-list offsets (validated on Windows 10 build 19041 and Windows 11 build 26100). Reports linked drivers and does not find unlinked or unloaded drivers; XP flat VMware page-frame reads are disclosed as a hypothesis when no snapshot map exists.",
+            limitations: "Windows 6.1.7601 x64 uses KDBG scanning validated through the System page tables; XP SP3 x86 selects PAE or non-PAE by validating the KPCR self pointer before following KDBG; supported AMD64 builds use matching PDB-derived module-list offsets (validated on Windows 10 build 19041 and Windows 11 build 26100). The standalone CLI and MCP accept a PDB only after CodeView identity verification. Reports linked drivers and does not find unlinked or unloaded drivers; XP flat VMware page-frame reads are disclosed as a hypothesis when no snapshot map exists.",
         },
         ExtractorDescriptor {
             id: "windows_kdbgscan",

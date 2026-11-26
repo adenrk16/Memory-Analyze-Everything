@@ -205,7 +205,9 @@ use mae::windows_iehistory::scan_windows_iehistory_with_options;
 use mae::windows_impscan::scan_windows_impscan;
 use mae::windows_joblinks::scan_windows_joblinks_with_pdb;
 use mae::windows_kdbgscan::scan_windows_kdbgscan;
-use mae::windows_kernel_modules::{dump_windows_kernel_module, scan_windows_kernel_modules};
+use mae::windows_kernel_modules::{
+    dump_windows_kernel_module, scan_windows_kernel_modules_with_pdb,
+};
 use mae::windows_kpcrs::scan_windows_kpcrs;
 use mae::windows_lsadump::scan_windows_lsadump;
 use mae::windows_malfind::scan_windows_malfind;
@@ -2416,6 +2418,8 @@ enum Command {
     /// Enumerate linked kernel drivers using a matching PDB or supported fixed layout.
     WindowsKernelModules {
         image: PathBuf,
+        #[arg(long, value_name = "PDB")]
+        pdb: Option<PathBuf>,
         #[arg(long, default_value_t = 5000)]
         max_results: usize,
         #[arg(long)]
@@ -12242,11 +12246,12 @@ fn run_cli() -> Result<()> {
         }
         Command::WindowsKernelModules {
             image,
+            pdb,
             max_results,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_windows_kernel_modules(&image, max_results)?;
+            let report = scan_windows_kernel_modules_with_pdb(&image, max_results, pdb.as_deref())?;
             if json {
                 emit(&report, true)?;
             } else {

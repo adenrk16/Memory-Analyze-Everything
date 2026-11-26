@@ -36,7 +36,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.devicetree.DeviceTree` | Partial (AMD64 PDB-backed Driver/DEVICE_OBJECT pool candidates and validated device/attachment chains on builds 19041/26100; broader builds and image comparison pending) | `windows-device-tree` |
 | `windows.dlllist.DllList` | Partial (Windows 7/XP fixed layouts and optional identity-matched AMD64 PDB-described process/PEB loader layouts; file-backed VAD comparison and image comparison pending) | `windows-modules` |
 | `windows.driverirp.DriverIrp` | Partial (28 dispatch slots from validated Driver object pool candidates; module attribution and kernel PDB names when available; stale candidates and image comparison remain) | `windows-driver-irp` |
-| `windows.drivermodule.DriverModule` | Partial | `windows-kernel-modules` |
+| `windows.drivermodule.DriverModule` | Partial (Windows 7/XP fixed paths and optional identity-matched AMD64 PDB-derived module list; unlinked/unloaded modules and image comparison pending) | `windows-kernel-modules` |
 | `windows.driverscan.DriverScan` | Partial | `windows-driver-objects` |
 | `windows.dumpfiles.DumpFiles` | Partial (committed named file-backed process VAD pages plus PDB-described resident DataSectionObject/ImageSectionObject pages and InitialVacbs, flat-array, and bounded sparse-tree SharedCacheMap VACBs; fixed/x86 layouts and unmapped content pending) | `windows-dumpfiles; windows-files; extract-file` |
 | `windows.envars.Envars` | Partial (Windows 7/XP fixed layouts and optional identity-matched AMD64 PDB-described process/PEB layouts; bounded environment blocks, missing pages and image comparison pending) | `windows-envars` |
@@ -60,7 +60,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.mbrscan.MBRScan` | Partial (signature/boot-code validation, partition fields and hashes; no disassembly or boot-code dump, image comparison pending) | `windows-mbr-scan` |
 | `windows.memmap.Memmap` | Partial (physical mapping for pages inside recovered VADs; no pages outside VADs, per-process dump output, or image comparison) | `windows-memmap` |
 | `windows.modscan.ModScan` | Partial | `windows-kernel-modules` |
-| `windows.modules.Modules` | Partial | `windows-kernel-modules` |
+| `windows.modules.Modules` | Partial (Windows 7/XP fixed paths and optional identity-matched AMD64 PDB-derived module list; unlinked/unloaded modules and image comparison pending) | `windows-kernel-modules` |
 | `windows.mutantscan.MutantScan` | Partial | `windows-mutants` |
 | `windows.pedump.PEDump` | Partial (caller-supplied user base reconstructed in selected AMD64 process address spaces, with section-header adjustment, fixed ImageBase, and missing-page manifests; module discovery, x86/kernel mode, and image comparison pending) | `windows-pedump` |
 | `windows.poolscanner.PoolScanner` | Partial (scans Volatility builtin or caller-selected tags and parses fixed Windows 7/XP headers or AMD64 `_POOL_HEADER` fields from a matching PDB; object-type validation, pool-state classification, layouts without usable PDB fields, and image comparison pending) | `windows-pool-scan` |

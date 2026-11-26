@@ -539,7 +539,7 @@ pub use windows_kdbgscan::{WindowsKdbgCandidate, WindowsKdbgScanResult, scan_win
 pub use windows_kernel_modules::{
     WindowsKernelModule, WindowsKernelModuleDumpResult, WindowsKernelModuleResult,
     WindowsModuleMissingRange, dump_windows_kernel_module, extract_windows_kernel_modules,
-    scan_windows_kernel_modules,
+    scan_windows_kernel_modules, scan_windows_kernel_modules_with_pdb,
 };
 pub use windows_kpcrs::{WindowsKpcr, WindowsKpcrsResult, scan_windows_kpcrs};
 pub use windows_lsadump::{WindowsLsaDumpResult, WindowsLsaSecret, scan_windows_lsadump};
