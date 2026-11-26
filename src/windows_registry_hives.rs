@@ -63,6 +63,23 @@ pub struct WindowsRegistryHiveResult {
     pub limitations: Vec<&'static str>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum HiveView {
+    Combined,
+    ActiveList,
+    PoolScan,
+}
+
+impl HiveView {
+    fn extractor(self) -> &'static str {
+        match self {
+            Self::Combined => "windows_registry_hives",
+            Self::ActiveList => "windows_hivelist",
+            Self::PoolScan => "windows_hivescan",
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 struct HiveLayout {
     pointer_width: usize,
@@ -157,6 +174,13 @@ struct ScannedHive {
     hive: WindowsRegistryHive,
     mapping_address: u64,
     known_virtual_address: Option<u64>,
+    discovery_source: HiveDiscoverySource,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum HiveDiscoverySource {
+    ActiveList,
+    PoolScan,
 }
 
 pub fn scan_windows_registry_hives(
@@ -167,10 +191,46 @@ pub fn scan_windows_registry_hives(
     extract_windows_registry_hives(image, &processes, max_results)
 }
 
+pub fn scan_windows_registry_hivelist(
+    image: &MemoryImage,
+    max_results: usize,
+) -> Result<WindowsRegistryHiveResult> {
+    let processes = scan_windows_processes(image, 100_000)?;
+    extract_windows_registry_hives_view(image, &processes, max_results, HiveView::ActiveList)
+}
+
+pub fn scan_windows_registry_hivescan(
+    image: &MemoryImage,
+    max_results: usize,
+) -> Result<WindowsRegistryHiveResult> {
+    let processes = scan_windows_processes(image, 100_000)?;
+    extract_windows_registry_hives_view(image, &processes, max_results, HiveView::PoolScan)
+}
+
 pub fn extract_windows_registry_hives(
     image: &MemoryImage,
     processes: &WindowsProcessResult,
     max_results: usize,
+) -> Result<WindowsRegistryHiveResult> {
+    extract_windows_registry_hives_view(image, processes, max_results, HiveView::Combined)
+}
+
+fn extract_windows_registry_hives_view(
+    image: &MemoryImage,
+    processes: &WindowsProcessResult,
+    max_results: usize,
+    view: HiveView,
+) -> Result<WindowsRegistryHiveResult> {
+    let mut result = extract_windows_registry_hives_core(image, processes, max_results, view)?;
+    result.extractor = view.extractor();
+    Ok(result)
+}
+
+fn extract_windows_registry_hives_core(
+    image: &MemoryImage,
+    processes: &WindowsProcessResult,
+    max_results: usize,
+    view: HiveView,
 ) -> Result<WindowsRegistryHiveResult> {
     let max_results = max_results.clamp(1, MAX_HIVES);
     let (layout_name, layout) = match processes.selected_layout {
@@ -244,35 +304,38 @@ pub fn extract_windows_registry_hives(
         && (image
             .windows_crash_dump_info()
             .is_none_or(|dump| dump.minor_version >= 9600));
-    let direct_list_hives = if !needs_big_pool && processes.selected_layout == Some(PDB_AMD64) {
-        processes
-            .registry_layout
-            .as_ref()
-            .and_then(|pdb_layout| pdb_layout.cmp_hive_list_head_rva)
-            .and_then(|list_head_rva| {
-                crate::windows_kernel_modules::discover_pdb_kernel_base(
-                    image, processes, system_dtb,
-                )
-                .ok()
-                .flatten()
-                .and_then(|kernel_base| {
-                    kernel_base
-                        .checked_add(u64::from(list_head_rva))
-                        .and_then(|head| {
-                            scan_active_hive_list(
-                                image,
-                                system_dtb,
-                                head,
-                                layout_name,
-                                layout,
-                                max_results,
-                            )
-                        })
+    let should_try_direct_list =
+        view == HiveView::ActiveList || (view == HiveView::Combined && !needs_big_pool);
+    let direct_list_hives =
+        if should_try_direct_list && processes.selected_layout == Some(PDB_AMD64) {
+            processes
+                .registry_layout
+                .as_ref()
+                .and_then(|pdb_layout| pdb_layout.cmp_hive_list_head_rva)
+                .and_then(|list_head_rva| {
+                    crate::windows_kernel_modules::discover_pdb_kernel_base(
+                        image, processes, system_dtb,
+                    )
+                    .ok()
+                    .flatten()
+                    .and_then(|kernel_base| {
+                        kernel_base
+                            .checked_add(u64::from(list_head_rva))
+                            .and_then(|head| {
+                                scan_active_hive_list(
+                                    image,
+                                    system_dtb,
+                                    head,
+                                    layout_name,
+                                    layout,
+                                    max_results,
+                                )
+                            })
+                    })
                 })
-            })
-    } else {
-        None
-    };
+        } else {
+            None
+        };
 
     if let Some(active_hives) = direct_list_hives {
         for scanned in active_hives {
@@ -448,6 +511,7 @@ pub fn extract_windows_registry_hives(
                     },
                     mapping_address,
                     known_virtual_address: None,
+                    discovery_source: HiveDiscoverySource::PoolScan,
                 });
             }
             Ok(true)
@@ -516,12 +580,23 @@ pub fn extract_windows_registry_hives(
         }
     }
 
+    match view {
+        HiveView::Combined => {}
+        HiveView::ActiveList => {
+            scanned_hives.retain(|scanned| scanned.hive.active_list_member == Some(true));
+        }
+        HiveView::PoolScan => {
+            scanned_hives
+                .retain(|scanned| scanned.discovery_source == HiveDiscoverySource::PoolScan);
+        }
+    }
     let mut hives = scanned_hives
         .into_iter()
         .map(|scanned| scanned.hive)
         .collect::<Vec<_>>();
     hives.sort_unstable_by_key(|hive| hive.file_offset);
-    let status = if truncated {
+    let view_incomplete = view == HiveView::ActiveList && active_list_status != "complete";
+    let status = if truncated || view_incomplete {
         "incomplete"
     } else if hives.is_empty() {
         "not_found_after_completed_checks"
@@ -543,23 +618,41 @@ pub fn extract_windows_registry_hives(
         result_limit: max_results,
         truncated,
         completed_checks: {
-            let mut checks = vec![
-                if needs_big_pool {
+            let mut checks = vec![match view {
+                HiveView::ActiveList => format!(
+                    "selected active registry hives after HiveList traversal status={active_list_status}"
+                ),
+                HiveView::PoolScan if needs_big_pool => {
                     format!("scanned PoolBigPageTable for {HIVE_POOL_TAG:?} live allocations")
-                } else {
+                }
+                HiveView::PoolScan => {
+                    format!("scanned mapped memory for {HIVE_POOL_TAG:?} pool candidates")
+                }
+                HiveView::Combined if needs_big_pool => {
+                    format!("scanned PoolBigPageTable for {HIVE_POOL_TAG:?} live allocations")
+                }
+                HiveView::Combined => {
                     format!("scanned mapped memory for the {HIVE_POOL_TAG:?} _CMHIVE pool tag")
-                },
-                format!("validated pool allocation bounds and HHIVE signature using {layout_name}"),
+                }
+            }];
+            if view != HiveView::ActiveList {
+                checks.push(format!(
+                    "validated pool allocation bounds and HHIVE signature using {layout_name}"
+                ));
+            }
+            checks.push(
                 "read hive names from FileFullPath, FileUserName, or HiveRootPath when mapped"
                     .to_string(),
-                format!(
+            );
+            if view != HiveView::ActiveList {
+                checks.push(format!(
                     "active HiveList traversal status={active_list_status}; members={}",
                     active_list_members.len()
-                ),
-                format!(
-                    "pool tags scanned={scanned_pool_tags}; eligible allocations={pool_candidates}; registry hives recovered={recovered}"
-                ),
-            ];
+                ));
+            }
+            checks.push(format!(
+                "pool tags scanned={scanned_pool_tags}; eligible allocations={pool_candidates}; registry hives recovered={recovered}"
+            ));
             if let Some(mode) = paging_mode {
                 checks.push(format!(
                     "validated XP paging mode: {}",
@@ -642,6 +735,7 @@ fn scan_active_hive_list(
             },
             mapping_address: physical_address,
             known_virtual_address: Some(body_va),
+            discovery_source: HiveDiscoverySource::ActiveList,
         });
         previous = current;
         current = next;
@@ -905,6 +999,7 @@ fn scan_big_pool_hives(
             },
             mapping_address: physical_address,
             known_virtual_address: Some(allocation_va),
+            discovery_source: HiveDiscoverySource::PoolScan,
         });
     }
     Ok((tags, candidates, rejected, truncated, hives))

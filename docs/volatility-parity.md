@@ -72,8 +72,8 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.registry.amcache.Amcache` | Partial (same bounded Amcache hive extraction; field/schema parity and image comparison pending) | `windows-amcache` |
 | `windows.registry.certificates.Certificates` | Partial (SYSTEM/SOFTWARE certificate-store records, friendly names, SHA-256, optional `.crt` export; user stores, issuer/validity/chain fields, and image comparison pending) | `windows-certificates` |
 | `windows.registry.getcellroutine.GetCellRoutine` | Partial (PDB-derived hive handler pointers checked against loaded kernel-module address ranges; exact function-symbol attribution, XP, and image comparison pending) | `windows-getcellroutine` |
-| `windows.registry.hivelist.HiveList` | Partial | `windows-registry-hives` |
-| `windows.registry.hivescan.HiveScan` | Partial | `windows-registry-hives` |
+| `windows.registry.hivelist.HiveList` | Partial (active HiveList members only after reciprocal list validation; incomplete walks remain explicit; image comparison pending) | `windows-hivelist; mae_windows_hivelist` |
+| `windows.registry.hivescan.HiveScan` | Partial (pool/big-pool CMHIVE candidates only, with optional active-list cross-check; stale/free candidates remain possible; image comparison pending) | `windows-hivescan; mae_windows_hivescan` |
 | `windows.registry.printkey.PrintKey` | Partial | `windows-registry` |
 | `windows.registry.scheduled_tasks.ScheduledTasks` | Partial (bounded TaskCache traversal, all four action types, common trigger fields, and DynamicInfo timestamps; some trigger variants, task XML cross-checks, full schema parity, and image comparison pending) | `windows-scheduled-tasks` |
 | `windows.registry.userassist.UserAssist` | Partial | `windows-user-assist` |
@@ -314,8 +314,8 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `registry/amcache.AmCache` | Partial (bounded Amcache hive extraction from known registry branches; schema coverage and image comparison pending) | `windows-amcache` |
 | `registry/auditpol.Auditpol` | Partial | `windows-auditpol` |
 | `registry/dumpregistry.DumpRegistry` | Partial (exports recovered hive base blocks and stable storage to `.reg` files; volatile storage, transaction-log replay, image comparison, and some hive layouts remain pending) | `windows-dump-registry` |
-| `registry/hivelist.HiveList` | Partial | `windows-registry-hives` |
-| `registry/hivescan.HiveScan` | Partial | `windows-registry-hives` |
+| `registry/hivelist.HiveList` | Partial (returns only candidates validated as active HiveList members; incomplete reciprocal walks are reported; image comparison pending) | `windows-hivelist; mae_windows_hivelist` |
+| `registry/hivescan.HiveScan` | Partial (forces pool/big-pool candidate scanning independently of active-list enumeration; stale/free candidates remain possible; image comparison pending) | `windows-hivescan; mae_windows_hivescan` |
 | `registry/lsadump.CacheDump` | Partial (current NL$ cache entries; image comparison pending) | `windows-cachedump` |
 | `registry/lsadump.HashDump` | Partial (local SAM LM/NT hashes; hive coverage and image comparison pending) | `windows-hashdump` |
 | `registry/lsadump.LSADump` | Partial (named current LSA secrets; schema and image comparison pending) | `windows-lsadump` |

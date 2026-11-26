@@ -252,7 +252,9 @@ use crate::windows_psscan::scan_windows_psscan;
 use crate::windows_psxview::scan_windows_psxview;
 use crate::windows_raw2dmp::convert_windows_raw_to_dmp;
 use crate::windows_registry::{dump_windows_registry_hives, scan_windows_registry};
-use crate::windows_registry_hives::scan_windows_registry_hives;
+use crate::windows_registry_hives::{
+    scan_windows_registry_hivelist, scan_windows_registry_hives, scan_windows_registry_hivescan,
+};
 use crate::windows_scheduled_tasks::scan_windows_scheduled_tasks;
 use crate::windows_screenshot::dump_windows_screenshots;
 use crate::windows_service_sids::scan_windows_service_sids;
@@ -845,6 +847,16 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_windows_registry_hives",
             "Scan Windows 7 SP1 x64, XP SP3 x86, or Windows 8.1+ AMD64 images with a matching kernel PDB for CM10-tag allocations containing validated registry hives. Returns source offsets, optional kernel virtual aliases and hive names, active HiveList membership when the full reciprocal list validates, pool metadata, page-frame source, and explicit limits; pool candidates may be stale or freed.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_hivelist",
+            "Walk the active Windows registry HiveList and return only hive candidates validated as list members. The scan status reports whether the reciprocal list walk completed; names, file offsets, kernel virtual aliases, and active membership are returned when available. Legacy Windows 7/XP and supported PDB-derived AMD64 layouts are covered; image comparison remains pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_hivescan",
+            "Scan Windows pool allocations for validated CMHIVE registry hive candidates, retaining pool metadata and active HiveList membership when available. Pool candidates may be stale or freed; supported layouts and image comparison remain partial.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -3247,6 +3259,26 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_registry_hives(&image, max_results)?)?
+        }
+        "mae_windows_hivelist" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(5000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_registry_hivelist(&image, max_results)?)?
+        }
+        "mae_windows_hivescan" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(5000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_registry_hivescan(&image, max_results)?)?
         }
         "mae_windows_dump_registry" => {
             let path = required_str(&args, "path")?;

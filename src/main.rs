@@ -248,7 +248,10 @@ use mae::windows_psscan::scan_windows_psscan;
 use mae::windows_psxview::scan_windows_psxview;
 use mae::windows_raw2dmp::convert_windows_raw_to_dmp;
 use mae::windows_registry::{dump_windows_registry_hives, scan_windows_registry};
-use mae::windows_registry_hives::scan_windows_registry_hives;
+use mae::windows_registry_hives::{
+    WindowsRegistryHiveResult, scan_windows_registry_hivelist, scan_windows_registry_hives,
+    scan_windows_registry_hivescan,
+};
 use mae::windows_scheduled_tasks::scan_windows_scheduled_tasks;
 use mae::windows_screenshot::dump_windows_screenshots;
 use mae::windows_service_sids::scan_windows_service_sids;
@@ -2805,6 +2808,24 @@ enum Command {
     },
     /// Scan Windows kernel pools for registry hive candidates.
     WindowsRegistryHives {
+        image: PathBuf,
+        #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List registry hives reached through the active Windows HiveList.
+    #[command(name = "windows-hivelist")]
+    WindowsHiveList {
+        image: PathBuf,
+        #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan Windows pool allocations for registry hive candidates.
+    #[command(name = "windows-hivescan")]
+    WindowsHiveScan {
         image: PathBuf,
         #[arg(long, default_value_t = 5000)]
         max_results: usize,
@@ -14152,6 +14173,32 @@ fn run_cli() -> Result<()> {
                 }
             }
         }
+        Command::WindowsHiveList {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_registry_hivelist(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                print_windows_registry_hives_text(&report);
+            }
+        }
+        Command::WindowsHiveScan {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_registry_hivescan(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                print_windows_registry_hives_text(&report);
+            }
+        }
         Command::WindowsDumpRegistry {
             image,
             output_directory,
@@ -15417,6 +15464,33 @@ fn format_optional_address(value: Option<u64>) -> String {
 fn emit<T: Serialize>(value: &T, _json: bool) -> Result<()> {
     println!("{}", serde_json::to_string_pretty(value)?);
     Ok(())
+}
+
+fn print_windows_registry_hives_text(report: &WindowsRegistryHiveResult) {
+    println!("Status: {}", report.status);
+    if let Some(layout) = report.selected_layout {
+        println!("Layout: {layout}");
+    }
+    println!("Offset(P)       Virtual          Name");
+    for hive in &report.hives {
+        println!(
+            "0x{:012x} 0x{:016x} {} active={:?}",
+            hive.file_offset,
+            hive.virtual_address.unwrap_or(0),
+            hive.name.as_deref().unwrap_or("[no name]"),
+            hive.active_list_member
+        );
+    }
+    println!(
+        "Pool tags: {}; candidates: {}; rejected: {}",
+        report.scanned_pool_tags, report.pool_candidates, report.rejected_candidates
+    );
+    for diagnostic in &report.completed_checks {
+        println!("Check: {diagnostic}");
+    }
+    for limitation in &report.limitations {
+        println!("Limitation: {limitation}");
+    }
 }
 
 fn print_vmcore_info(report: &mae::vmcore_info::VmCoreInfoResult, json: bool) -> Result<()> {
