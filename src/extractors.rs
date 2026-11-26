@@ -97,9 +97,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "linux_aslr_shift",
-            description: "Report Linux x86_64 virtual and physical kernel relocation shifts validated through init_task.",
+            description: "Report x86 or x86_64 Linux virtual and physical kernel relocation shifts validated through init_task.",
             state: ExtractorState::Implemented,
-            limitations: "Requires an exact profile, validated PID 0 task, and captured kernel page tables. The physical shift is relative to the conventional 0xffffffff80000000 x86_64 link base; 32-bit layouts and image comparison are pending. Reported shifts describe relocation but do not identify its cause.",
+            limitations: "Requires an exact profile, validated PID 0 task, and captured kernel page tables. x86 uses the conventional 0xc0000000 kernel virtual base; x86_64 uses 0xffffffff80000000. Image comparison is pending. Reported shifts describe relocation but do not identify its cause.",
         },
         ExtractorDescriptor {
             id: "linux_arp",

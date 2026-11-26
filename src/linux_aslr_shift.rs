@@ -3,13 +3,17 @@ use serde::Serialize;
 
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
-use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
-use crate::linux_process_memory::infer_direct_map_base;
+use crate::linux_dmesg::{
+    read_kernel_virtual_range, resolve_kernel_symbol_runtime, resolve_kernel_symbol_runtime_x86,
+};
+use crate::linux_process_memory::{dwarf_member_offset, infer_direct_map_base, isf_member_offset};
 use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, isf_pointer_width, linux_symbol_address,
     parse_task_layout_from_profile, scan_linux_processes, visit_linux_profiles_with,
 };
+use crate::x86_paging::read_virtual_range_x86_auto;
 
+const X86_LINK_BASE: u64 = 0xc000_0000;
 const X86_64_LINK_BASE: u64 = 0xffff_ffff_8000_0000;
 const INIT_TASK_VALIDATION_BYTES: usize = 128;
 
@@ -63,11 +67,11 @@ pub(crate) fn scan_linux_aslr_shift_with_tasks(
         release,
         &banner.banner,
         parse_aslr_profile,
-        |profile, ()| {
+        |profile, pointer_width| {
             if tasks.profile_source.as_deref() != Some(profile.source.as_str()) {
                 return Ok(false);
             }
-            result = Some(calculate_shifts(image, tasks, &profile));
+            result = Some(calculate_shifts(image, tasks, &profile, pointer_width));
             Ok(true)
         },
     )?;
@@ -75,37 +79,53 @@ pub(crate) fn scan_linux_aslr_shift_with_tasks(
         empty(
             tasks,
             "unsupported",
-            "the selected profile does not provide an x86_64 init_task symbol",
+            "the selected profile does not provide a supported x86 or x86_64 init_task symbol",
         )
     }))
 }
 
-fn parse_aslr_profile(profile: &LinuxProfile) -> Option<()> {
+fn parse_aslr_profile(profile: &LinuxProfile) -> Option<usize> {
     let pointer_width = profile
         .isf
         .as_ref()
         .and_then(isf_pointer_width)
-        .or_else(|| parse_task_layout_from_profile(profile).map(|layout| layout.pointer_width));
-    (pointer_width == Some(8) && linux_symbol_address(profile, "init_task").is_some()).then_some(())
+        .or_else(|| parse_task_layout_from_profile(profile).map(|layout| layout.pointer_width))?;
+    let x86_thread_layout = profile
+        .isf
+        .as_ref()
+        .and_then(|isf| isf_member_offset(isf, "thread_struct", "sp0"))
+        .or_else(|| dwarf_member_offset(&profile.dwarf, "thread_struct", "sp0"))
+        .is_some();
+    (matches!(pointer_width, 4 | 8)
+        && x86_thread_layout
+        && linux_symbol_address(profile, "init_task").is_some())
+    .then_some(pointer_width)
 }
 
 fn calculate_shifts(
     image: &MemoryImage,
     tasks: &LinuxProcessResult,
     profile: &LinuxProfile,
+    pointer_width: usize,
 ) -> LinuxAslrShiftResult {
+    let link_base = if pointer_width == 4 {
+        X86_LINK_BASE
+    } else {
+        X86_64_LINK_BASE
+    };
+    let architecture = if pointer_width == 4 { "x86" } else { "x86_64" };
     let incomplete = |diagnostic: &str| LinuxAslrShiftResult {
         extractor: "linux_aslr_shift",
         status: "incomplete",
         kernel_release: tasks.kernel_release.clone(),
         profile_source: Some(profile.source.clone()),
-        architecture: Some("x86_64"),
+        architecture: Some(architecture),
         profile_init_task: linux_symbol_address(profile, "init_task"),
         runtime_init_task: None,
         physical_init_task: None,
         virtual_shift: None,
         physical_shift: None,
-        physical_shift_reference_virtual_base: X86_64_LINK_BASE,
+        physical_shift_reference_virtual_base: link_base,
         diagnostic: Some(diagnostic.into()),
         completed_checks: Vec::new(),
         limitations: limitations(),
@@ -126,9 +146,18 @@ fn calculate_shifts(
     let Some(direct_map) = infer_direct_map_base(&tasks.tasks) else {
         return incomplete("kernel direct-map base could not be inferred");
     };
-    let Some((root, runtime_init_task)) =
+    let resolved = if pointer_width == 4 {
+        resolve_kernel_symbol_runtime_x86(
+            image,
+            profile,
+            &tasks.tasks,
+            Some(direct_map),
+            "init_task",
+        )
+    } else {
         resolve_kernel_symbol_runtime(image, profile, &tasks.tasks, Some(direct_map), "init_task")
-    else {
+    };
+    let Some((root, runtime_init_task)) = resolved else {
         return incomplete("init_task could not be relocated through validated kernel page tables");
     };
     if init_task.kernel_virtual_address != Some(runtime_init_task) {
@@ -136,13 +165,18 @@ fn calculate_shifts(
             "relocated init_task address does not match the recovered PID 0 task candidate",
         );
     }
-    let Some(virtual_bytes) = read_kernel_virtual_range(
-        image,
-        root,
-        Some(direct_map),
-        runtime_init_task,
-        INIT_TASK_VALIDATION_BYTES,
-    ) else {
+    let virtual_bytes = if pointer_width == 4 {
+        read_virtual_range_x86_auto(image, root, runtime_init_task, INIT_TASK_VALIDATION_BYTES).ok()
+    } else {
+        read_kernel_virtual_range(
+            image,
+            root,
+            Some(direct_map),
+            runtime_init_task,
+            INIT_TASK_VALIDATION_BYTES,
+        )
+    };
+    let Some(virtual_bytes) = virtual_bytes else {
         return incomplete("relocated init_task bytes are unreadable through kernel page tables");
     };
     let Ok(physical_bytes) =
@@ -158,8 +192,11 @@ fn calculate_shifts(
     let Some(virtual_delta) = signed_delta(runtime_init_task, profile_init_task) else {
         return incomplete("virtual shift cannot be represented as a signed 64-bit value");
     };
-    let Some(reference_offset) = runtime_init_task.checked_sub(X86_64_LINK_BASE) else {
-        return incomplete("runtime init_task lies below the selected x86_64 link base");
+    if profile_init_task < link_base {
+        return incomplete("profile init_task lies below the selected architecture link base");
+    }
+    let Some(reference_offset) = runtime_init_task.checked_sub(link_base) else {
+        return incomplete("runtime init_task lies below the selected architecture link base");
     };
     let Some(physical_delta) = signed_delta(physical_init_task, reference_offset) else {
         return incomplete("physical shift cannot be represented as a signed 64-bit value");
@@ -172,13 +209,13 @@ fn calculate_shifts(
         status: "complete",
         kernel_release: tasks.kernel_release.clone(),
         profile_source: Some(profile.source.clone()),
-        architecture: Some("x86_64"),
+        architecture: Some(architecture),
         profile_init_task: Some(profile_init_task),
         runtime_init_task: Some(runtime_init_task),
         physical_init_task: Some(physical_init_task),
         virtual_shift: Some(virtual_delta),
         physical_shift: Some(physical_delta),
-        physical_shift_reference_virtual_base: X86_64_LINK_BASE,
+        physical_shift_reference_virtual_base: link_base,
         diagnostic: None,
         completed_checks: vec![
             format!(
@@ -200,8 +237,8 @@ fn signed_delta(left: u64, right: u64) -> Option<i64> {
 
 fn limitations() -> Vec<String> {
     vec![
-        "Currently supports x86_64 ISFs with an exact init_task symbol and a recovered PID 0 task.".into(),
-        "physical_shift is relative to the conventional x86_64 link base 0xffffffff80000000; kernels linked at another base require interpreting the reported reference base.".into(),
+        "Currently supports x86 and x86_64 exact profiles with an init_task symbol and recovered PID 0 task; 32-bit profiles must use the conventional 0xc0000000 kernel virtual base.".into(),
+        "physical_shift is relative to the reported architecture link base (0xc0000000 for x86 or 0xffffffff80000000 for x86_64); kernels linked at another base require interpreting that reference.".into(),
         "This reports shifts for the captured kernel and does not identify why relocation occurred or validate every symbol in the profile.".into(),
         "Image comparison with Volatility is pending.".into(),
     ]
