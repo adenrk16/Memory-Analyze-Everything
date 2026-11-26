@@ -943,9 +943,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "linux_sockscan",
-            description: "Scan Linux memory for TCP, UDP, raw-IP, and Unix-domain sockets in one endpoint table.",
+            description: "Scan Linux memory for TCP, UDP, raw-IP, Unix-domain, and packet sockets in one table.",
             state: ExtractorState::Implemented,
-            limitations: "The inet scan searches the image for profile-described socket candidates and can include sockets without process file descriptors; Unix sockets come from validated kernel tables. IPv4/IPv6 TCP, UDP, and raw-IP fields are profile-derived. Packet, Netlink, and other families outside the supported inet and Unix scanners are omitted. Exact profile coverage and Volatility image comparison remain pending.",
+            limitations: "The inet scan searches the image for profile-described socket candidates and can include sockets without process file descriptors; Unix sockets come from validated kernel tables; packet sockets use the legacy global packet_sklist. Process descriptor rows add other families when they are open. Modern per-network-namespace packet lists and unreferenced Netlink/other socket families remain unsupported. Exact profile coverage and Volatility image comparison remain pending.",
         },
         ExtractorDescriptor {
             id: "process_memory_read",
