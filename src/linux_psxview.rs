@@ -398,7 +398,7 @@ pub(crate) fn compare_linux_process_views(
             "compared task identities by kernel virtual task_struct address across available views".into(),
         ],
         limitations: vec![
-            "The view compares physical task candidates, the active task list, the initial PID namespace IDR, the legacy task_struct SLAB cache, parent pointers, and thread leaders; runqueues, SLUB caches, and other Volatility psxview sources remain unsupported.".into(),
+            "The view compares physical task candidates, the active task list, the initial PID namespace IDR, the legacy task_struct SLAB cache, parent pointers, and thread leaders; Volatility's pool-signature psscan, SLUB caches, legacy PID tables, and other sources remain unsupported or non-equivalent.".into(),
             "The PID view covers only the initial PID namespace's supported XArray IDR layout; legacy pid_hash and radix-tree IDRs are unsupported.".into(),
             "A candidate absent from enumeration views may be stale, freed, hidden, or affected by incomplete capture data; the mismatch alone does not establish concealment.".into(),
             "Image comparison with Volatility is pending.".into(),
