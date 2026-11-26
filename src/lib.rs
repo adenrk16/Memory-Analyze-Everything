@@ -611,6 +611,7 @@ pub use windows_svc_diff::{
 pub use windows_symlinkscan::{WindowsSymlink, WindowsSymlinkScanResult, scan_windows_symlinks};
 pub use windows_threads::{
     WindowsThreadCandidate, WindowsThreadResult, extract_windows_threads, scan_windows_threads,
+    scan_windows_threads_with_pdb,
 };
 pub use windows_timers::{WindowsTimer, WindowsTimersResult, scan_windows_timers};
 pub use windows_truecrypt::{

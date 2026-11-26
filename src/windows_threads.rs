@@ -2,9 +2,12 @@ use anyhow::Result;
 use memchr::memmem;
 use serde::Serialize;
 use std::collections::HashSet;
+use std::path::Path;
 
 use crate::image::MemoryImage;
-use crate::windows_processes::{WindowsProcessResult, scan_windows_processes};
+use crate::windows_processes::{
+    WindowsProcessResult, scan_windows_processes, scan_windows_processes_with_pdb,
+};
 use crate::x86_paging::{read_virtual_range_x86_64, translate_x86_64};
 
 const WINDOWS_7_X64: &str = "Windows 6.1.7601 x64";
@@ -118,7 +121,19 @@ pub fn scan_windows_threads(
     image: &MemoryImage,
     max_results: usize,
 ) -> Result<WindowsThreadResult> {
-    let processes = scan_windows_processes(image, 100_000)?;
+    scan_windows_threads_with_pdb(image, max_results, None)
+}
+
+pub fn scan_windows_threads_with_pdb(
+    image: &MemoryImage,
+    max_results: usize,
+    pdb_path: Option<&Path>,
+) -> Result<WindowsThreadResult> {
+    let processes = if let Some(path) = pdb_path {
+        scan_windows_processes_with_pdb(image, 100_000, path)?
+    } else {
+        scan_windows_processes(image, 100_000)?
+    };
     extract_windows_threads(image, &processes, max_results)
 }
 

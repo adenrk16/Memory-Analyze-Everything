@@ -258,7 +258,7 @@ use crate::windows_suspended_threads::scan_windows_suspended_threads;
 use crate::windows_suspicious_threads::scan_windows_suspicious_threads;
 use crate::windows_svc_diff::scan_windows_svc_diff;
 use crate::windows_symlinkscan::scan_windows_symlinks;
-use crate::windows_threads::scan_windows_threads;
+use crate::windows_threads::scan_windows_threads_with_pdb;
 use crate::windows_timers::scan_windows_timers;
 use crate::windows_truecrypt::scan_windows_truecrypt_passphrases;
 use crate::windows_truecrypt_master::scan_windows_truecrypt_master_keys;
@@ -791,8 +791,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_threads",
-            "Recover Windows threads from matching AMD64 PDB-derived active EPROCESS thread lists on validated Windows 10 builds 17134 and 19041 and Windows 11 build 26100, or scan protected Thre-tag pool allocations on Windows 7 SP1 x64 and XP SP3 x86. Returns PID/TID, separate StartAddress and Win32StartAddress values when available, times, source offsets, process-list PID, CID/list agreement, reciprocal-link status or pool metadata, and limitations. PDB results preserve forward-reachable entries after malformed backlinks or CIDs and mark the process list incomplete; pool candidates may be stale or freed.",
-            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
+            "Recover Windows threads from matching AMD64 PDB-derived active EPROCESS thread lists on validated Windows 10 builds 17134 and 19041 and Windows 11 build 26100, or scan protected Thre-tag pool allocations on Windows 7 SP1 x64 and XP SP3 x86. Returns PID/TID, separate StartAddress and Win32StartAddress values when available, times, source offsets, process-list PID, CID/list agreement, reciprocal-link status or pool metadata, and limitations. PDB results preserve forward-reachable entries after malformed backlinks or CIDs and mark the process list incomplete; pool candidates may be stale or freed. A supplied PDB is used only after CodeView identity verification.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pdb_path":{"type":"string","description":"Optional local AMD64 kernel PDB; used only after CodeView identity verification"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_suspended_threads",
@@ -3040,13 +3040,21 @@ fn call_tool(params: &Value) -> Result<Value> {
         }
         "mae_windows_threads" => {
             let path = required_str(&args, "path")?;
+            let pdb_path = args
+                .get("pdb_path")
+                .and_then(Value::as_str)
+                .map(std::path::Path::new);
             let max_results = args
                 .get("max_results")
                 .and_then(Value::as_u64)
                 .unwrap_or(5000)
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_windows_threads(&image, max_results)?)?
+            serde_json::to_value(scan_windows_threads_with_pdb(
+                &image,
+                max_results,
+                pdb_path,
+            )?)?
         }
         "mae_windows_suspended_threads" => {
             let path = required_str(&args, "path")?;

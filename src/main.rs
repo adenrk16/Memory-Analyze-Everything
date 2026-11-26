@@ -255,7 +255,7 @@ use mae::windows_suspicious_threads::scan_windows_suspicious_threads;
 use mae::windows_svc_diff::scan_windows_svc_diff;
 use mae::windows_symbols::inspect_windows_symbols;
 use mae::windows_symlinkscan::scan_windows_symlinks;
-use mae::windows_threads::scan_windows_threads;
+use mae::windows_threads::scan_windows_threads_with_pdb;
 use mae::windows_timers::scan_windows_timers;
 use mae::windows_truecrypt::scan_windows_truecrypt_passphrases;
 use mae::windows_truecrypt_master::scan_windows_truecrypt_master_keys;
@@ -2586,6 +2586,8 @@ enum Command {
     /// Recover threads from PDB-derived process lists or supported kernel pools.
     WindowsThreads {
         image: PathBuf,
+        #[arg(long, value_name = "PDB")]
+        pdb: Option<PathBuf>,
         #[arg(long, default_value_t = 5000)]
         max_results: usize,
         #[arg(long)]
@@ -12867,11 +12869,12 @@ fn run_cli() -> Result<()> {
         }
         Command::WindowsThreads {
             image,
+            pdb,
             max_results,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_windows_threads(&image, max_results)?;
+            let report = scan_windows_threads_with_pdb(&image, max_results, pdb.as_deref())?;
             if json {
                 emit(&report, true)?;
             } else {
