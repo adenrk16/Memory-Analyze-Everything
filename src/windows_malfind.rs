@@ -16,7 +16,7 @@ use crate::x86_paging::{translate_windows_x86_64, windows_x86_64_page_dirty};
 const WIN7: &str = "Windows 6.1.7601 x64";
 const XP: &str = "Windows XP SP3 x86";
 const MAX_CANDIDATES: usize = 100_000;
-const MAX_EMPTY_CHECK_PAGES: u64 = 64;
+const MAX_EMPTY_CHECK_PAGES: u64 = 65_536;
 const MAX_DIRTY_SCAN_PAGES: u64 = 65_536;
 const PAGE_SIZE: u64 = 0x1000;
 
@@ -322,7 +322,7 @@ pub fn extract_windows_malfind_from_regions(
         completed_checks,
         limitations: vec![
             "The Volatility-style heuristic selects write-and-execute VADs, including private VadS allocations and non-private regions other than PAGE_EXECUTE_WRITECOPY; this is not proof of malicious injection.",
-            "Only the first 64 pages of each candidate VAD are checked; larger regions without an observed nonzero page remain unverified rather than being treated as empty.",
+            "Candidate VADs are checked for nonzero data across at most 65,536 pages; larger regions without an observed nonzero page remain unverified rather than being treated as empty.",
             "Non-writable executable VADs are selected when a present page-table entry has its dirty bit set; dirty-bit scans stop after 65,536 pages and incomplete walks are reported.",
             "Only the first 64 bytes of each candidate VAD are returned, except a possible wiped-header sample begins at the next page.",
             "Notes and x86/x64 disassembly are derived from the bounded sample; disassembly is illustrative and is not control-flow validation.",
@@ -375,11 +375,13 @@ fn region_has_nonzero_page(
     layout: &str,
     paging_mode: Option<WindowsX86PagingMode>,
 ) -> Result<Option<bool>> {
-    let page_count = region.size_bytes.div_ceil(PAGE_SIZE);
+    let first_page = region.start_address & !(PAGE_SIZE - 1);
+    let last_page = region.end_address & !(PAGE_SIZE - 1);
+    let page_count = last_page.saturating_sub(first_page) / PAGE_SIZE + 1;
     let pages_to_check = page_count.min(MAX_EMPTY_CHECK_PAGES);
     let mut unreadable_page = false;
     for page in 0..pages_to_check {
-        let address = region.start_address + page * PAGE_SIZE;
+        let address = first_page + page * PAGE_SIZE;
         match read_virtual(image, dtb, address, PAGE_SIZE as usize, layout, paging_mode) {
             Ok(bytes) if bytes.iter().any(|byte| *byte != 0) => return Ok(Some(true)),
             Ok(_) => {}

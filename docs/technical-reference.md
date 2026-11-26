@@ -517,7 +517,7 @@ Run `tests/corpus/smoke-windows-command-lines.sh` to check PEB and page-table co
 
 Run `tests/corpus/smoke-windows-memory-regions.sh` to check Windows 7 and XP VAD extraction and its general-analysis summary.
 
-Run `tests/corpus/smoke-windows-malfind.sh` to compare VAD candidates and their 64-byte samples with Volatility 2 `malfind` on the Windows 7 and XP captures. Output includes RWX and dirty executable-page evidence, Volatility-style sample notes, and bounded x86/x64 disassembly. Dirty-bit scans stop at 65,536 pages per VAD. Full-VAD empty checks, VAD dumps, and comparison against Volatility 3 remain pending. This protection heuristic flags regions for investigation; it does not establish malicious injection.
+Run `tests/corpus/smoke-windows-malfind.sh` to compare VAD candidates and their 64-byte samples with Volatility 2 `malfind` on the Windows 7 and XP captures. Output includes RWX and dirty executable-page evidence, Volatility-style sample notes, and bounded x86/x64 disassembly. Dirty-bit and nonzero-content scans stop at 65,536 pages per VAD; larger or unreadable scans remain incomplete. VAD dumps and comparison against Volatility 3 remain pending. This protection heuristic flags regions for investigation; it does not establish malicious injection.
 
 Run `tests/corpus/smoke-windows-network.sh` to check Windows 7 SP1 x64 pool scanning, representative TCP/UDP rows, and the general-analysis summary. All 95 returned rows match Volatility 2 `netscan` on the supplied capture; three malformed Volatility-only CLOSED rows are rejected.
 

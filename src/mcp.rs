@@ -1085,7 +1085,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_malfind",
-            "Scan Windows 7/XP fixed process VAD layouts or AMD64 VAD layouts derived from the matching kernel PDB using Volatility-style RWX and dirty executable-page heuristics. Returns process/VAD addresses, evidence type and dirty page, protection, private/committed metadata, a bounded 64-byte sample, sample notes, x86/x64 disassembly, possible wiped-PE-header evidence, page-frame source, and incomplete checks. Dirty scans are capped at 65,536 pages per VAD. This heuristic flags investigation candidates and does not prove malicious injection.",
+            "Scan Windows 7/XP fixed process VAD layouts or AMD64 VAD layouts derived from the matching kernel PDB using Volatility-style RWX and dirty executable-page heuristics. Returns process/VAD addresses, evidence type and dirty page, protection, private/committed metadata, a bounded 64-byte sample, sample notes, x86/x64 disassembly, possible wiped-PE-header evidence, page-frame source, and incomplete checks. Dirty-bit and nonzero-content scans are capped at 65,536 pages per VAD. This heuristic flags investigation candidates and does not prove malicious injection.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
