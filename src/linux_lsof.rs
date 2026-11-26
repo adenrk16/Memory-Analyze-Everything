@@ -6,7 +6,8 @@ use crate::linux_file_descriptors::{
     LinuxFileDescriptor, scan_linux_file_descriptors_with_threads,
 };
 use crate::linux_process_memory::{
-    dwarf_member_offset, dwarf_structure_size, isf_member_offset, isf_structure_size, read_pointer,
+    dwarf_member_offset, dwarf_member_type_name, dwarf_structure_size, isf_member_offset,
+    isf_member_type_name, isf_structure_size, read_pointer,
 };
 use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, is_kernel_pointer, scan_linux_processes_with_threads,
@@ -27,6 +28,12 @@ pub struct LinuxLsofEntry {
     pub mode: Option<String>,
     pub mode_number: Option<u16>,
     pub size: Option<i64>,
+    pub accessed_unix_seconds: Option<i64>,
+    pub accessed_nanoseconds: Option<u32>,
+    pub modified_unix_seconds: Option<i64>,
+    pub modified_nanoseconds: Option<u32>,
+    pub changed_unix_seconds: Option<i64>,
+    pub changed_nanoseconds: Option<u32>,
     pub file_object: u64,
     pub inode_address: Option<u64>,
     pub diagnostic: Option<String>,
@@ -60,6 +67,17 @@ struct InodeLayout {
     superblock: Option<usize>,
     superblock_size: Option<usize>,
     device: Option<usize>,
+    atime: InodeTimestampLayout,
+    mtime: InodeTimestampLayout,
+    ctime: InodeTimestampLayout,
+}
+
+#[derive(Clone, Copy, Default)]
+struct InodeTimestampLayout {
+    seconds: Option<usize>,
+    seconds_width: usize,
+    nanoseconds: Option<usize>,
+    nanoseconds_width: usize,
 }
 
 /// Present process-open file descriptors in a Volatility-style Lsof view.
@@ -115,17 +133,21 @@ fn scan_linux_lsof_from_descriptors(
                     .and_then(|((_, direct_map), layout)| {
                         read_inode_metadata(image, descriptor, direct_map, layout)
                     });
-            let (inode_type, mode_number, mode, size, device, diagnostic) = match metadata {
-                Some(metadata) => metadata,
-                None => (
-                    None,
-                    None,
-                    None,
-                    None,
-                    None,
-                    Some("inode metadata unavailable".to_string()),
-                ),
-            };
+            let (inode_type, mode_number, mode, size, device, atime, mtime, ctime, diagnostic) =
+                match metadata {
+                    Some(metadata) => metadata,
+                    None => (
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        (None, None),
+                        (None, None),
+                        (None, None),
+                        Some("inode metadata unavailable".to_string()),
+                    ),
+                };
             if files_only {
                 match inode_type {
                     Some("regular") => {}
@@ -150,6 +172,12 @@ fn scan_linux_lsof_from_descriptors(
                 mode,
                 mode_number,
                 size,
+                accessed_unix_seconds: atime.0,
+                accessed_nanoseconds: atime.1,
+                modified_unix_seconds: mtime.0,
+                modified_nanoseconds: mtime.1,
+                changed_unix_seconds: ctime.0,
+                changed_nanoseconds: ctime.1,
                 file_object: descriptor.file_object,
                 inode_address: descriptor.inode_kernel_address,
                 diagnostic,
@@ -178,8 +206,8 @@ fn scan_linux_lsof_from_descriptors(
         .collect::<Vec<_>>();
     limitations.extend([
         "Like the Volatility Lsof files_only option, MAE includes regular files only when that filter is enabled; unresolved inode types are retained and marked incomplete to avoid silently hiding possible files.".into(),
-        "Per-thread rows follow the recovered thread-group lists and can repeat descriptors shared with the process leader; inode timestamps and image comparison with Volatility remain pending.".into(),
-        "Device major/minor, inode type, mode, and size require the exact-release profile to describe the corresponding inode and super_block fields.".into(),
+        "Per-thread rows follow the recovered thread-group lists and can repeat descriptors shared with the process leader; Volatility-style UTC datetime rendering and image comparison remain pending.".into(),
+        "Device major/minor, inode type, mode, size, and inode timestamps require the exact-release profile to describe the corresponding inode and super_block fields. Timestamps are exposed as Unix seconds and nanoseconds.".into(),
     ]);
     if process_scan.thread_list_status != "complete" {
         limitations.push(format!(
@@ -216,7 +244,7 @@ fn scan_linux_lsof_from_descriptors(
         completed_checks: vec![
             "walked profile-described process file descriptor tables".into(),
             "resolved dentry paths and inode numbers from the shared file-descriptor extraction".into(),
-            "read inode type, permissions, size, and device identity when profile fields were available".into(),
+            "read inode type, permissions, size, device identity, and access/change/modification timestamps when profile fields were available".into(),
         ],
         limitations,
     }
@@ -234,7 +262,52 @@ fn parse_inode_layout(profile: &LinuxProfile, pointer_width: usize) -> Option<In
         superblock: profile_member(profile, "inode", "i_sb"),
         superblock_size: profile_size(profile, "super_block"),
         device: profile_member(profile, "super_block", "s_dev"),
+        atime: timestamp_layout(profile, "i_atime", pointer_width),
+        mtime: timestamp_layout(profile, "i_mtime", pointer_width),
+        ctime: timestamp_layout(profile, "i_ctime", pointer_width),
     })
+}
+
+fn timestamp_layout(
+    profile: &LinuxProfile,
+    member: &str,
+    pointer_width: usize,
+) -> InodeTimestampLayout {
+    let direct_seconds = profile_member(profile, "inode", &format!("{member}_sec"));
+    let direct_nanoseconds = profile_member(profile, "inode", &format!("{member}_nsec"));
+    if let (Some(seconds), Some(nanoseconds)) = (direct_seconds, direct_nanoseconds) {
+        return InodeTimestampLayout {
+            seconds: Some(seconds),
+            seconds_width: 8,
+            nanoseconds: Some(nanoseconds),
+            nanoseconds_width: 4,
+        };
+    }
+    let packed_name = format!("__{member}");
+    let (base, field_name, packed) =
+        if let Some(base) = profile_member(profile, "inode", &packed_name) {
+            (base, packed_name.as_str(), true)
+        } else if let Some(base) = profile_member(profile, "inode", member) {
+            (base, member, false)
+        } else {
+            return InodeTimestampLayout::default();
+        };
+    let type_name = profile_member_type_name(profile, "inode", field_name);
+    let type_name = type_name
+        .as_deref()
+        .unwrap_or(if packed { "timespec64" } else { "timespec" });
+    let type_name = type_name.strip_prefix("struct ").unwrap_or(type_name);
+    let seconds_relative = profile_member(profile, type_name, "tv_sec").unwrap_or(0);
+    let nanoseconds_relative = profile_member(profile, type_name, "tv_nsec");
+    let wide = packed || type_name.contains("64") || pointer_width == 8;
+    let seconds_width = if wide { 8 } else { pointer_width };
+    let nanoseconds_width = pointer_width;
+    InodeTimestampLayout {
+        seconds: base.checked_add(seconds_relative),
+        seconds_width,
+        nanoseconds: nanoseconds_relative.and_then(|offset| base.checked_add(offset)),
+        nanoseconds_width,
+    }
 }
 
 fn profile_member(profile: &LinuxProfile, structure: &str, member: &str) -> Option<usize> {
@@ -243,6 +316,18 @@ fn profile_member(profile: &LinuxProfile, structure: &str, member: &str) -> Opti
         .as_ref()
         .and_then(|isf| isf_member_offset(isf, structure, member))
         .or_else(|| dwarf_member_offset(&profile.dwarf, structure, member))
+}
+
+fn profile_member_type_name(
+    profile: &LinuxProfile,
+    structure: &str,
+    member: &str,
+) -> Option<String> {
+    profile
+        .isf
+        .as_ref()
+        .and_then(|isf| isf_member_type_name(isf, structure, member))
+        .or_else(|| dwarf_member_type_name(&profile.dwarf, structure, member))
 }
 
 fn profile_size(profile: &LinuxProfile, structure: &str) -> Option<usize> {
@@ -264,6 +349,9 @@ fn read_inode_metadata(
     Option<String>,
     Option<i64>,
     Option<String>,
+    (Option<i64>, Option<u32>),
+    (Option<i64>, Option<u32>),
+    (Option<i64>, Option<u32>),
     Option<String>,
 )> {
     let inode_address = descriptor.inode_kernel_address?;
@@ -282,6 +370,9 @@ fn read_inode_metadata(
     let size = layout
         .size
         .and_then(|offset| read_i64(&inode_bytes, offset));
+    let atime = read_timestamp(&inode_bytes, layout.atime);
+    let mtime = read_timestamp(&inode_bytes, layout.mtime);
+    let ctime = read_timestamp(&inode_bytes, layout.ctime);
     let device = layout
         .superblock
         .zip(layout.superblock_size)
@@ -297,7 +388,29 @@ fn read_inode_metadata(
             let minor = (encoded & 0x00ff) | ((encoded >> 12) & 0x0fff00);
             Some(format!("{major}:{minor}"))
         });
-    Some((inode_type, mode_number, mode, size, device, None))
+    Some((
+        inode_type,
+        mode_number,
+        mode,
+        size,
+        device,
+        atime,
+        mtime,
+        ctime,
+        None,
+    ))
+}
+
+fn read_timestamp(bytes: &[u8], layout: InodeTimestampLayout) -> (Option<i64>, Option<u32>) {
+    let seconds = layout
+        .seconds
+        .and_then(|offset| read_signed(bytes, offset, layout.seconds_width));
+    let nanoseconds = layout.nanoseconds.and_then(|offset| {
+        read_signed(bytes, offset, layout.nanoseconds_width)
+            .filter(|value| (0..1_000_000_000).contains(value))
+            .and_then(|value| u32::try_from(value).ok())
+    });
+    (seconds, nanoseconds)
 }
 
 fn read_object(
@@ -330,6 +443,16 @@ fn read_i64(bytes: &[u8], offset: usize) -> Option<i64> {
     Some(i64::from_le_bytes(
         bytes.get(offset..offset.checked_add(8)?)?.try_into().ok()?,
     ))
+}
+
+fn read_signed(bytes: &[u8], offset: usize, width: usize) -> Option<i64> {
+    match width {
+        4 => Some(
+            i32::from_le_bytes(bytes.get(offset..offset.checked_add(4)?)?.try_into().ok()?) as i64,
+        ),
+        8 => read_i64(bytes, offset),
+        _ => None,
+    }
 }
 
 fn inode_type(mode: u16) -> &'static str {

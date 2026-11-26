@@ -9388,11 +9388,11 @@ fn run_cli() -> Result<()> {
                     println!("Profile: {source}");
                 }
                 println!(
-                    "PID      TID      Process              FD       Device     Inode      Type             Mode       Size       Path"
+                    "PID      TID      Process              FD       Device     Inode      Type             Mode       Size       Accessed(Unix s) Modified(Unix s) Changed(Unix s) Path"
                 );
                 for file in report.files {
                     println!(
-                        "{:<8} {:<8} {:<20} {:<8} {:<10} {:<10} {:<16} {:<10} {:<10} {}",
+                        "{:<8} {:<8} {:<20} {:<8} {:<10} {:<10} {:<16} {:<10} {:<10} {:<22} {:<22} {:<22} {}",
                         file.tgid,
                         file.pid,
                         file.process,
@@ -9404,6 +9404,27 @@ fn run_cli() -> Result<()> {
                         file.mode.as_deref().unwrap_or("?"),
                         file.size
                             .map_or_else(|| "?".into(), |value| value.to_string()),
+                        file.accessed_unix_seconds.map_or_else(
+                            || "?".into(),
+                            |seconds| format!(
+                                "{seconds}.{:09}",
+                                file.accessed_nanoseconds.unwrap_or(0)
+                            )
+                        ),
+                        file.modified_unix_seconds.map_or_else(
+                            || "?".into(),
+                            |seconds| format!(
+                                "{seconds}.{:09}",
+                                file.modified_nanoseconds.unwrap_or(0)
+                            )
+                        ),
+                        file.changed_unix_seconds.map_or_else(
+                            || "?".into(),
+                            |seconds| format!(
+                                "{seconds}.{:09}",
+                                file.changed_nanoseconds.unwrap_or(0)
+                            )
+                        ),
                         file.path.as_deref().unwrap_or("?")
                     );
                     if let Some(diagnostic) = file.diagnostic {

@@ -1813,7 +1813,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_lsof",
-            "List process- and thread-visible Linux open files with inode type, permission mode, size, device, path, and file descriptor. Set files_only to retain regular files; optional pid restricts the task scan. Inode timestamps and image comparison remain pending; thread rows require a complete profile-described thread-list walk.",
+            "List process- and thread-visible Linux open files with inode type, permission mode, size, device, path, file descriptor, and inode access/change/modification times as Unix seconds plus nanoseconds. Set files_only to retain regular files; optional pid restricts the task scan. Image comparison remains pending; thread rows require a complete profile-described thread-list walk.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0},"files_only":{"type":"boolean","default":false},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

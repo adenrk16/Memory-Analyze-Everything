@@ -9,7 +9,7 @@ use crate::linux_process_memory::{
     isf_structure_size, read_pointer,
 };
 use crate::linux_processes::{
-    LinuxProcessResult, LinuxProfile, LinuxTask, parse_task_layout_from_profile,
+    LinuxProcessResult, LinuxProfile, LinuxTask, is_kernel_pointer, parse_task_layout_from_profile,
     visit_linux_profiles_with,
 };
 
@@ -91,6 +91,7 @@ struct FileLayout {
     socket_sk: Option<usize>,
     file_mount: Option<usize>,
     file_dentry: Option<usize>,
+    file_inode: Option<usize>,
     file_flags: Option<usize>,
     file_mode: Option<usize>,
     file_position: Option<usize>,
@@ -490,16 +491,22 @@ fn scan_process_files(
         let (path, mount_path_available) = dentry
             .map(|dentry| read_dentry_path(image, dentry, mount, layout, direct_map_base))
             .unwrap_or((None, false));
-        let inode = dentry.and_then(|dentry| {
-            layout.dentry_inode.and_then(|offset| {
-                read_kernel_pointer(
-                    image,
-                    dentry + offset as u64,
-                    layout.pointer_width,
-                    direct_map_base,
-                )
-            })
-        });
+        let inode = layout
+            .file_inode
+            .and_then(|offset| read_pointer(&file_bytes, offset, layout.pointer_width))
+            .filter(|pointer| is_kernel_pointer(*pointer, layout.pointer_width))
+            .or_else(|| {
+                dentry.and_then(|dentry| {
+                    layout.dentry_inode.and_then(|offset| {
+                        read_kernel_pointer(
+                            image,
+                            dentry + offset as u64,
+                            layout.pointer_width,
+                            direct_map_base,
+                        )
+                    })
+                })
+            });
         let inode_number = inode.and_then(|inode| {
             let offset = inode.checked_sub(direct_map_base)?;
             let bytes = image
@@ -612,6 +619,7 @@ fn parse_file_layout(profile: &LinuxProfile) -> Option<FileLayout> {
                     .zip(get("path", "dentry"))
                     .and_then(|(path, dentry)| path.checked_add(dentry))
             }),
+        file_inode: get("file", "f_inode"),
         file_flags: get("file", "f_flags"),
         file_mode: get("file", "f_mode"),
         file_position: get("file", "f_pos"),
@@ -657,6 +665,11 @@ fn parse_file_layout(profile: &LinuxProfile) -> Option<FileLayout> {
         || layout.fdtable_max_fds + 4 > fdtable_size
         || layout.fdtable_fd + pointer_width > fdtable_size
         || layout.file_dentry.is_none_or(|offset| {
+            offset
+                .checked_add(pointer_width)
+                .is_none_or(|end| end > file_size)
+        })
+        || layout.file_inode.is_some_and(|offset| {
             offset
                 .checked_add(pointer_width)
                 .is_none_or(|end| end > file_size)
@@ -786,6 +799,7 @@ fn parse_mount_path_layout(profile: &LinuxProfile) -> Option<FileLayout> {
         socket_sk: None,
         file_mount: None,
         file_dentry: None,
+        file_inode: None,
         file_flags: None,
         file_mode: None,
         file_position: None,

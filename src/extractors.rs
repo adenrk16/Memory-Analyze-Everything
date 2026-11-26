@@ -1011,7 +1011,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_lsof",
             description: "List process-open files with inode type, permission mode, size, and device metadata.",
             state: ExtractorState::Implemented,
-            limitations: "Uses exact-release DWARF or exact-banner ISF file-descriptor, thread-list, and inode layouts. The files-only filter includes regular files and retains unresolved inode types as incomplete; per-thread rows require complete thread-list recovery. Inode timestamps and image comparison with Volatility remain pending.",
+            limitations: "Uses exact-release DWARF or exact-banner ISF file-descriptor, thread-list, and inode layouts. The files-only filter includes regular files and retains unresolved inode types as incomplete; per-thread rows require complete thread-list recovery. Inode timestamps are Unix seconds/nanoseconds; datetime rendering and image comparison with Volatility remain pending.",
         },
         ExtractorDescriptor {
             id: "linux_kernel_opened_files",
