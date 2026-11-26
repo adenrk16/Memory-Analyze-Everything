@@ -17,7 +17,8 @@ use crate::windows_x86_paging::{
     read_xp_u32, translate_xp_address,
 };
 use crate::x86_paging::{
-    map_kernel_physical_addresses_x86_64, map_kernel_physical_pages_x86_64,
+    map_kernel_physical_addresses_x86_64, map_kernel_physical_addresses_x86_non_pae,
+    map_kernel_physical_addresses_x86_pae, map_kernel_physical_pages_x86_64,
     read_virtual_range_windows_x86_64, read_virtual_range_x86_64, translate_x86_64,
 };
 
@@ -134,6 +135,19 @@ pub fn scan_windows_modscan(
         scan_windows_processes(image, 100_000)?
     };
     let max_results = max_results.clamp(1, MODULE_LIMIT);
+    if processes.selected_layout == Some(WINDOWS_XP_SP3_X86) {
+        let Some(system) = processes.processes.iter().find(|process| process.pid == 4) else {
+            let mut report = incomplete_result(
+                max_results,
+                processes.selected_layout,
+                None,
+                "XP System process and page-table context were not recovered",
+            );
+            report.extractor = "windows_modscan";
+            return Ok(report);
+        };
+        return scan_xp_modscan(image, &processes, system, max_results);
+    }
     let layout = match processes.selected_layout {
         Some("PDB-derived AMD64 EPROCESS") => processes
             .kernel_module_layout
@@ -307,6 +321,190 @@ pub fn scan_windows_modscan(
             "Pool-scanned module candidates are AMD64-only and require a matching kernel PDB; stale or freed pool allocations can remain.",
             "Active-list membership is cross-checked by DllBase; a candidate absent from the list is not by itself proof of a malicious or currently loaded driver.",
             "Module image dumping and image comparison remain pending.",
+        ],
+    })
+}
+
+fn scan_xp_modscan(
+    image: &MemoryImage,
+    processes: &WindowsProcessResult,
+    system: &crate::windows_processes::WindowsProcess,
+    max_results: usize,
+) -> Result<WindowsKernelModuleResult> {
+    let paging_mode = match detect_xp_paging_mode(image, system.directory_table_base) {
+        Ok(mode) => mode,
+        Err(error) => {
+            let mut report = incomplete_result(
+                max_results,
+                processes.selected_layout,
+                Some(system.file_offset),
+                &format!("XP KPCR did not validate under one paging mode: {error:#}"),
+            );
+            report.extractor = "windows_modscan";
+            return Ok(report);
+        }
+    };
+    let active = extract_xp_kernel_modules(image, processes, system, MODULE_LIMIT)?;
+    let tags = vec!["MmLd".to_string()];
+    let pool = scan_windows_pool_from_process_result(image, &tags, MODULE_LIMIT, processes)?;
+    let physical_addresses = pool
+        .candidates
+        .iter()
+        .filter_map(|candidate| candidate.object_physical_address)
+        .collect::<Vec<_>>();
+    let aliases = match paging_mode {
+        XpPagingMode::Pae => map_kernel_physical_addresses_x86_pae(
+            image,
+            system.directory_table_base,
+            &physical_addresses,
+        )?,
+        XpPagingMode::NonPae => map_kernel_physical_addresses_x86_non_pae(
+            image,
+            system.directory_table_base,
+            &physical_addresses,
+        )?,
+    };
+    let active_bases = active
+        .modules
+        .iter()
+        .map(|module| module.dll_base)
+        .collect::<HashSet<_>>();
+    let mut modules = Vec::new();
+    let mut seen = HashSet::new();
+    let mut rejected = pool.rejected_candidates;
+    for candidate in &pool.candidates {
+        if (candidate.allocation_size as usize) < 0x50 {
+            rejected = rejected.saturating_add(1);
+            continue;
+        }
+        let Some(physical) = candidate.object_physical_address else {
+            rejected = rejected.saturating_add(1);
+            continue;
+        };
+        let Some(virtual_addresses) = aliases.get(&physical) else {
+            rejected = rejected.saturating_add(1);
+            continue;
+        };
+        let mut recovered = None;
+        for &structure in virtual_addresses {
+            if !is_xp_kernel_pointer(structure) || structure & 3 != 0 {
+                continue;
+            }
+            let Ok(entry) = read_xp_range(
+                image,
+                system.directory_table_base,
+                paging_mode,
+                structure,
+                0x50,
+            ) else {
+                continue;
+            };
+            let (Some(base), Some(size_of_image)) =
+                (read_u32(&entry, 0x18), read_u32(&entry, 0x20))
+            else {
+                continue;
+            };
+            let dll_base = u64::from(base);
+            if !is_xp_kernel_pointer(dll_base)
+                || size_of_image < 0x1000
+                || size_of_image > MAX_IMAGE_SIZE
+            {
+                continue;
+            }
+            let entry_point = u64::from(read_u32(&entry, 0x1c).unwrap_or(0));
+            if entry_point != 0
+                && (entry_point < dll_base
+                    || entry_point >= dll_base.saturating_add(u64::from(size_of_image)))
+            {
+                continue;
+            }
+            let module = WindowsKernelModule {
+                list_entry_virtual_address: structure,
+                file_offset: Some(candidate.object_file_offset),
+                physical_address: Some(physical),
+                dll_base,
+                entry_point,
+                size_of_image,
+                full_name: read_xp_unicode_string(
+                    image,
+                    system.directory_table_base,
+                    paging_mode,
+                    &entry,
+                    0x24,
+                ),
+                base_name: read_xp_unicode_string(
+                    image,
+                    system.directory_table_base,
+                    paging_mode,
+                    &entry,
+                    0x2c,
+                ),
+                active_list_member: active_bases.contains(&dll_base),
+            };
+            recovered = Some((structure, module));
+            break;
+        }
+        let Some((structure, module)) = recovered else {
+            rejected = rejected.saturating_add(1);
+            continue;
+        };
+        if !seen.insert((structure, module.dll_base)) {
+            continue;
+        }
+        if modules.len() >= max_results {
+            break;
+        }
+        modules.push(module);
+    }
+    modules.sort_unstable_by_key(|module| (module.dll_base, module.list_entry_virtual_address));
+    let truncated = pool.truncated || modules.len() >= max_results;
+    let recovered_count = modules.len();
+    let status =
+        if active.status != "found" || !matches!(pool.status, "found" | "not_found") || truncated {
+            "incomplete"
+        } else if modules.is_empty() {
+            "not_found_after_completed_checks"
+        } else {
+            "found"
+        };
+    let mut completed_checks = vec![
+        format!("validated XP paging mode: {paging_mode:?}"),
+        format!(
+            "scanned MmLd pool allocations; accepted headers={}; status={}",
+            pool.accepted_candidates, pool.status
+        ),
+        format!(
+            "validated XP _LDR_DATA_TABLE_ENTRY candidates; recovered={recovered_count}; rejected={rejected}"
+        ),
+        format!(
+            "cross-checked DllBase values against the XP loaded-module list; active entries={}",
+            active_bases.len()
+        ),
+    ];
+    completed_checks.extend(pool.diagnostics.iter().cloned());
+    Ok(WindowsKernelModuleResult {
+        extractor: "windows_modscan",
+        status,
+        selected_layout: processes.selected_layout,
+        page_frame_source: image.page_frame_source(),
+        system_process_file_offset: Some(system.file_offset),
+        kdbg_kernel_virtual_address: active.kdbg_kernel_virtual_address,
+        kdbg_physical_address: active.kdbg_physical_address,
+        loaded_module_list: active.loaded_module_list,
+        list_status: if matches!(pool.status, "found" | "not_found") && !pool.truncated {
+            "pool_scan_complete"
+        } else {
+            "pool_scan_incomplete"
+        },
+        modules,
+        result_limit: max_results,
+        truncated,
+        kdbg_scan_truncated: active.kdbg_scan_truncated,
+        completed_checks,
+        limitations: vec![
+            "XP SP3 x86 pool-scanned entries may be stale or freed; active-list membership is cross-checked by DllBase.",
+            "XP flat VMware page-frame reads are a disclosed hypothesis when snapshot metadata is unavailable.",
+            "Other x86 builds and image comparison remain pending.",
         ],
     })
 }
