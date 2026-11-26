@@ -163,6 +163,7 @@ pub mod windows_cache_files;
 pub mod windows_cachedump;
 pub mod windows_callbacks;
 pub mod windows_certificates;
+pub mod windows_clipboard;
 pub mod windows_command_history;
 pub mod windows_command_lines;
 pub mod windows_consoles;

@@ -1338,6 +1338,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Windows 7 SP1 x64 session-zero table only. Resolves tagSHAREDINFO in the mapped win32k .data section using an identity-matched PDB, validates the server-info table byte/count relationship, and decodes _HANDLEENTRY records. It reports object and owner pointers without resolving PID/TID ownership; other sessions, broader layouts, and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "windows_clipboard",
+            description: "Recover Windows GUI clipboard formats and bounded content.",
+            state: ExtractorState::Implemented,
+            limitations: "Windows 7 SP1 x64 session-zero GUI mapping only. Joins window-station tagCLIP formats with matched TYPE_CLIPDATA USER handles using identity-matched win32k PDB layouts. Exports at most 16 MiB per object and 64 MiB total; other sessions, delayed-rendered data, owner attribution, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_bigpools",
             description: "Enumerate Windows big-page pool allocations from PoolBigPageTable.",
             state: ExtractorState::Implemented,

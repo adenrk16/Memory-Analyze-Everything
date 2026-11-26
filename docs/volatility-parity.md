@@ -252,7 +252,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `getsids.GetSIDs` | Partial (PDB-backed process token SIDs and attributes with built-in/domain-RID, ProfileList, and SYSTEM service-name resolution; older x86 layouts and exact Volatility service alias coverage pending) | `windows-sids` |
 | `gui/atoms.AtomScan` | Partial (bounded `AtmT` kernel-pool scan and string atom decoding for Windows 7 SP1 x64 and XP SP3 x86; broader profiles, full Volatility pool validation/sorting, and image comparison pending) | `atomscan; windows-atoms` |
 | `gui/atoms.Atoms` | Partial (uses recovered `AtmT` pool candidates and string atom decoding; window-station/session association, other atom-table discovery paths, broader profiles, and image comparison pending) | `atoms; windows-atoms` |
-| `gui/clipboard.Clipboard` | Missing | `—` |
+| `gui/clipboard.Clipboard` | Partial (Windows 7 SP1 x64 session-zero clipboard formats linked to `TYPE_CLIPDATA` USER handles; bounded raw content and text decoding; other sessions and image comparison pending) | `windows-clipboard` |
 | `gui/desktops.DeskScan` | Partial (Windows 7 SP1 x64 `Desk` pool candidates with desktop/station names, session, and first recovered PtiList process owner; other sessions and image comparison pending) | `windows-deskscan` |
 | `gui/editbox.Editbox` | Missing | `—` |
 | `gui/eventhooks.EventHooks` | Missing | `—` |

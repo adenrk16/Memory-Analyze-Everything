@@ -60,6 +60,7 @@ use crate::search::SearchEncoding;
 use crate::windows_atoms::extract_windows_atoms;
 use crate::windows_auditpol::extract_windows_auditpol_from_hives;
 use crate::windows_bigpools::extract_windows_bigpools;
+use crate::windows_clipboard::scan_windows_clipboard;
 use crate::windows_command_history::extract_windows_command_history;
 use crate::windows_command_lines::extract_windows_command_lines;
 use crate::windows_consoles::extract_windows_consoles_with_handles;
@@ -2510,6 +2511,32 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                     .iter()
                     .map(|limitation| (*limitation).to_string())
                     .chain(user_handles.diagnostics.iter().cloned())
+                    .collect(),
+            });
+            let clipboard = scan_windows_clipboard(&image, 10_000)?;
+            completed_checks.extend(clipboard.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: clipboard.extractor.to_string(),
+                status: clipboard.status.to_string(),
+                count: clipboard.entries.len(),
+                partial_count: clipboard
+                    .entries
+                    .iter()
+                    .filter(|entry| entry.status != "complete")
+                    .count(),
+                truncated: clipboard.truncated,
+                profile_source: clipboard.selected_layout.map(str::to_string),
+                examples: clipboard
+                    .entries
+                    .iter()
+                    .take(10)
+                    .map(|entry| format!("station={} format={} length={} sha256={}", entry.window_station.as_deref().unwrap_or("unknown"), entry.format_name.as_deref().unwrap_or("unknown"), entry.data_length.map_or_else(|| "unknown".into(), |length| length.to_string()), entry.content_sha256.as_deref().unwrap_or("unavailable")))
+                    .collect(),
+                limitations: clipboard
+                    .limitations
+                    .iter()
+                    .map(|limitation| (*limitation).to_string())
+                    .chain(clipboard.diagnostics.iter().cloned())
                     .collect(),
             });
             let userassist = extract_windows_userassist_from_hives(

@@ -168,6 +168,7 @@ use crate::windows_bioskbd::scan_windows_bios_keyboard;
 use crate::windows_cachedump::scan_windows_cachedump;
 use crate::windows_callbacks::scan_windows_callbacks;
 use crate::windows_certificates::scan_windows_certificates;
+use crate::windows_clipboard::scan_windows_clipboard;
 use crate::windows_command_history::scan_windows_command_history;
 use crate::windows_command_lines::scan_windows_command_lines;
 use crate::windows_consoles::scan_windows_consoles;
@@ -923,6 +924,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_userhandles",
             "Enumerate Windows 7 SP1 x64 USER handles from the session-zero win32k shared handle table. Uses the identity-matched win32k PDB for tagSHAREDINFO, tagSERVERINFO, and _HANDLEENTRY layouts; returns handle IDs, types, flags, object pointers, and owner pointers. Supports an optional type name/index filter and free-handle inclusion. Thread/process owner resolution and other sessions remain unsupported.",
             json!({"type":"object","properties":{"path":{"type":"string"},"type":{"type":"string","description":"Optional USER handle type name or numeric index"},"include_free":{"type":"boolean","default":false},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_clipboard",
+            "Recover Windows 7 SP1 x64 clipboard formats and bounded data by linking window-station tagCLIP entries to identity-matched tagCLIPDATA USER handles. Returns format IDs, station names, data length, SHA-256, Base64 bytes, and decoded text for supported text formats. Session-zero GUI mappings only; larger, unreadable, or unmatched data is labeled explicitly.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_atomscan",
@@ -3189,6 +3195,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 include_free,
                 max_results,
             )?)?
+        }
+        "mae_windows_clipboard" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 10_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_clipboard(&image, max_results)?)?
         }
         "mae_windows_bigpools" | "mae_bigpagepools" => {
             let path = required_str(&args, "path")?;

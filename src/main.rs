@@ -166,6 +166,7 @@ use mae::windows_bioskbd::scan_windows_bios_keyboard;
 use mae::windows_cachedump::scan_windows_cachedump;
 use mae::windows_callbacks::scan_windows_callbacks;
 use mae::windows_certificates::scan_windows_certificates;
+use mae::windows_clipboard::scan_windows_clipboard;
 use mae::windows_command_history::scan_windows_command_history;
 use mae::windows_command_lines::scan_windows_command_lines;
 use mae::windows_consoles::scan_windows_consoles;
@@ -2587,6 +2588,15 @@ enum Command {
         handle_type: Option<String>,
         #[arg(long)]
         include_free: bool,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover clipboard formats and bounded clipboard data from Windows 7 x64 GUI state.
+    #[command(name = "windows-clipboard")]
+    WindowsClipboard {
+        image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -12772,6 +12782,15 @@ fn main() -> Result<()> {
                     println!("Limitation: {limitation}");
                 }
             }
+        }
+        Command::WindowsClipboard {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_clipboard(&image, max_results)?;
+            emit(&report, json)?;
         }
         Command::WindowsDesktops {
             image,
