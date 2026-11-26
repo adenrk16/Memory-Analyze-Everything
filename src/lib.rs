@@ -364,8 +364,8 @@ pub use linux_mount_cache::{LinuxMountCacheEntry, LinuxMountCacheResult, scan_li
 pub use linux_netfilter::{LinuxNetfilterHook, LinuxNetfilterResult, scan_linux_netfilter};
 pub use linux_netstat::{LinuxNetstatResult, scan_linux_netstat};
 pub use linux_network::{
-    LinuxNetworkResult, LinuxTcpResult, LinuxTcpSocket, LinuxUdpResult, LinuxUdpSocket,
-    scan_linux_network, scan_linux_tcp, scan_linux_udp,
+    LinuxIpSocket, LinuxNetworkResult, LinuxTcpResult, LinuxTcpSocket, LinuxUdpResult,
+    LinuxUdpSocket, scan_linux_network, scan_linux_tcp, scan_linux_udp,
 };
 pub use linux_page_cache::{
     LinuxCachedPage, LinuxMissingPageRange, LinuxPageCacheExport, LinuxPageCacheResult,

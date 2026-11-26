@@ -1966,7 +1966,7 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Recover Linux TCP and UDP socket candidates in one image pass (Volatility netscan).
+    /// Recover Linux TCP, UDP, and raw-IP socket candidates in one image pass (Volatility netscan).
     #[command(name = "linux-netscan")]
     LinuxNetscan {
         image: PathBuf,
@@ -10106,6 +10106,34 @@ fn run_cli() -> Result<()> {
                         "UDP 0x{:016x} {:<14} {}:{} -> {}:{} owners={} ({})",
                         socket.file_offset,
                         socket.state,
+                        socket.local_address,
+                        socket.local_port,
+                        socket.remote_address,
+                        socket.remote_port,
+                        socket
+                            .owners
+                            .iter()
+                            .map(|owner| format!("{}:{}", owner.comm, owner.fd))
+                            .collect::<Vec<_>>()
+                            .join(","),
+                        socket.owner_status
+                    );
+                }
+                println!(
+                    "Raw IP sockets: {}{}",
+                    report.ip_sockets.len(),
+                    if report.ip_truncated {
+                        " (truncated)"
+                    } else {
+                        ""
+                    }
+                );
+                for socket in &report.ip_sockets {
+                    println!(
+                        "IP  0x{:016x} protocol={} type={} {}:{} -> {}:{} owners={} ({})",
+                        socket.file_offset,
+                        socket.protocol_number,
+                        socket.socket_type,
                         socket.local_address,
                         socket.local_port,
                         socket.remote_address,

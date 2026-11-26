@@ -505,7 +505,7 @@ target/release/mae windows-cachedump /path/to/windows-memory.raw
 
 `linux-udp` reports active membership after it validates the full UDP table for the matched kernel layout. On Debian 2.6.26, MAE infers 128 buckets from adjacent exact `System.map` symbols and validates all four candidate memberships. On Ubuntu 6.5 x86_64, it reads the exact-profile `udp_table` symbol, obtains the bucket count from `mask`, and walks both the local-port and local-port/address arrays; all 12 recovered UDP candidates are linked. Profiles without a validated table layout keep membership unknown.
 
-`linux-netscan` runs the combined TCP/UDP extraction once and returns separate protocol rows with endpoint, owner, and active-table data. Its result limit is applied independently to TCP and UDP. It is MAE's combined counterpart to Volatility 2 `linux_netscan`; AF_UNIX and packet sockets have separate extractors, and full image comparison remains pending.
+`linux-netscan` runs the combined extraction once and returns TCP, UDP, and non-TCP/UDP Internet socket rows with endpoint and owner data; TCP and UDP rows also include active-table status. Its result limit is applied independently to each group. It is MAE's combined counterpart to Volatility 2 `linux_netscan`; AF_UNIX and packet sockets have separate extractors, and full image comparison remains pending.
 
 `linux-netstat` shares process and descriptor recovery across the TCP, UDP, and Unix-domain socket scans, then returns each protocol in a separate result list. The result limit applies independently to each list; packet sockets and full image comparison remain pending.
 

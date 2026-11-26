@@ -45,6 +45,21 @@ pub struct LinuxUdpSocket {
     pub active_list_member: Option<bool>,
 }
 
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxIpSocket {
+    pub file_offset: u64,
+    pub physical_address: Option<u64>,
+    pub protocol_number: u8,
+    pub socket_type: u16,
+    pub local_address: String,
+    pub remote_address: String,
+    pub local_port: u16,
+    pub remote_port: u16,
+    pub validation: &'static str,
+    pub owners: Vec<LinuxSocketOwner>,
+    pub owner_status: &'static str,
+}
+
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
 pub struct LinuxSocketOwner {
     pub pid: u32,
@@ -105,10 +120,12 @@ pub struct LinuxNetworkResult {
     pub udp_active_list_count: Option<usize>,
     pub tcp_sockets: Vec<LinuxTcpSocket>,
     pub udp_sockets: Vec<LinuxUdpSocket>,
+    pub ip_sockets: Vec<LinuxIpSocket>,
     pub result_limit: usize,
     pub truncated: bool,
     pub tcp_truncated: bool,
     pub udp_truncated: bool,
+    pub ip_truncated: bool,
     pub completed_checks: Vec<String>,
     pub limitations: Vec<&'static str>,
 }
@@ -247,7 +264,7 @@ pub fn scan_linux_udp(image: &MemoryImage, max_results: usize) -> Result<LinuxUd
     })
 }
 
-/// Scan profile-described IPv4/IPv6 TCP and UDP inet_sock candidates in one image pass.
+/// Scan profile-described IPv4/IPv6 TCP, UDP, and raw-IP inet_sock candidates in one image pass.
 pub fn scan_linux_network(image: &MemoryImage, max_results: usize) -> Result<LinuxNetworkResult> {
     scan_linux_network_with_context(image, max_results, None, None)
 }
@@ -321,12 +338,14 @@ pub fn scan_linux_network_with_context(
             )?;
             let found = result.truncated
                 || !result.tcp_sockets.is_empty()
-                || !result.udp_sockets.is_empty();
+                || !result.udp_sockets.is_empty()
+                || !result.ip_sockets.is_empty();
             attempt_history.push(format!(
-                "network profile scan source={} TCP candidates={} UDP candidates={} truncated={}",
+                "network profile scan source={} TCP candidates={} UDP candidates={} raw-IP candidates={} truncated={}",
                 result.profile_source.as_deref().unwrap_or("unknown"),
                 result.tcp_sockets.len(),
                 result.udp_sockets.len(),
+                result.ip_sockets.len(),
                 result.truncated
             ));
             last_result = Some(result);
@@ -340,9 +359,13 @@ pub fn scan_linux_network_with_context(
             ));
             result.completed_checks.extend(attempt_history);
         }
-        if result.tcp_sockets.is_empty() && result.udp_sockets.is_empty() && !result.truncated {
+        if result.tcp_sockets.is_empty()
+            && result.udp_sockets.is_empty()
+            && result.ip_sockets.is_empty()
+            && !result.truncated
+        {
             result.completed_checks.push(format!(
-                "no TCP or UDP candidates recovered after {attempts} compatible profile layout scans; absence is not established"
+                "no TCP, UDP, or raw-IP candidates recovered after {attempts} compatible profile layout scans; absence is not established"
             ));
         }
         return Ok(result);
@@ -374,8 +397,10 @@ fn scan_linux_network_with_profile(
 
     let mut tcp_sockets = Vec::new();
     let mut udp_sockets = Vec::new();
+    let mut ip_sockets = Vec::new();
     let mut tcp_truncated = false;
     let mut udp_truncated = false;
+    let mut ip_truncated = false;
     image.scan_image_chunks_while(
         layout.size,
         |physical_start, file_start, owned_len, bytes| {
@@ -406,6 +431,13 @@ fn scan_linux_network_with_profile(
                                 udp_sockets.push(socket);
                             }
                         }
+                        NetworkCandidate::Ip(socket) => {
+                            if ip_sockets.len() == max_results {
+                                ip_truncated = true;
+                            } else {
+                                ip_sockets.push(socket);
+                            }
+                        }
                     }
                 }
                 relative += layout.alignment as u64;
@@ -433,6 +465,15 @@ fn scan_linux_network_with_profile(
         )
     });
     udp_sockets.dedup_by(|left, right| left.file_offset == right.file_offset);
+    ip_sockets.sort_unstable_by_key(|socket| {
+        (
+            socket.protocol_number,
+            socket.local_address.clone(),
+            socket.remote_address.clone(),
+            socket.file_offset,
+        )
+    });
+    ip_sockets.dedup_by(|left, right| left.file_offset == right.file_offset);
     for socket in &mut tcp_sockets {
         attach_socket_owners(
             &mut socket.owners,
@@ -445,6 +486,17 @@ fn scan_linux_network_with_profile(
         );
     }
     for socket in &mut udp_sockets {
+        attach_socket_owners(
+            &mut socket.owners,
+            &mut socket.owner_status,
+            socket.physical_address,
+            owner_context.direct_map_base,
+            layout.socket_sk_offset,
+            &owner_context.owners_by_socket,
+            owner_context.available,
+        );
+    }
+    for socket in &mut ip_sockets {
         attach_socket_owners(
             &mut socket.owners,
             &mut socket.owner_status,
@@ -485,12 +537,13 @@ fn scan_linux_network_with_profile(
                 .map(|base| active_udp.socket_addresses.contains(&base));
         }
     }
-    let truncated = tcp_truncated || udp_truncated;
-    let status = if truncated || tcp_sockets.is_empty() && udp_sockets.is_empty() {
-        "incomplete"
-    } else {
-        "found"
-    };
+    let truncated = tcp_truncated || udp_truncated || ip_truncated;
+    let status =
+        if truncated || tcp_sockets.is_empty() && udp_sockets.is_empty() && ip_sockets.is_empty() {
+            "incomplete"
+        } else {
+            "found"
+        };
     let mut completed_checks = vec![
         "Linux kernel banner detection".into(),
         if profile.isf.is_some() {
@@ -498,12 +551,12 @@ fn scan_linux_network_with_profile(
         } else {
             "extractor-compatible exact-release local profile loaded".into()
         },
-        "aligned profile-derived IPv4/IPv6 TCP and UDP inet_sock structure scan".into(),
+        "aligned profile-derived IPv4/IPv6 TCP, UDP, and raw-IP inet_sock structure scan".into(),
         "address family, protocol, socket type, protocol pointer, and reference count validation"
             .into(),
     ];
     let mut limitations = vec![
-        "The scan covers profile-described IPv4/IPv6 TCP and UDP inet_sock records; Unix sockets and other protocols are not included.",
+        "The scan covers profile-described IPv4/IPv6 TCP, UDP, and non-TCP/UDP Internet socket candidates in inet_sock records; Unix sockets, packet sockets, and other protocols are not included.",
         "TCP/UDP list membership is established only when the exact-profile table bounds and every chain validate.",
         "No-candidate results remain incomplete because this extractor does not cover all network object types; complete table walks do not prove all socket candidates were recovered.",
         "Reported offsets are file offsets and mapped physical addresses, not kernel virtual addresses.",
@@ -529,6 +582,10 @@ fn scan_linux_network_with_profile(
         .map(|socket| socket.owners.len())
         .sum::<usize>()
         + udp_sockets
+            .iter()
+            .map(|socket| socket.owners.len())
+            .sum::<usize>()
+        + ip_sockets
             .iter()
             .map(|socket| socket.owners.len())
             .sum::<usize>();
@@ -567,10 +624,12 @@ fn scan_linux_network_with_profile(
         completed_checks,
         tcp_sockets,
         udp_sockets,
+        ip_sockets,
         result_limit: max_results,
         truncated,
         tcp_truncated,
         udp_truncated,
+        ip_truncated,
         limitations,
     })
 }
@@ -1426,13 +1485,15 @@ fn blocked_network_result(
         udp_active_list_count: None,
         tcp_sockets: Vec::new(),
         udp_sockets: Vec::new(),
+        ip_sockets: Vec::new(),
         result_limit: max_results,
         truncated: false,
         tcp_truncated: false,
         udp_truncated: false,
+        ip_truncated: false,
         completed_checks: vec![reason.into()],
         limitations: vec![
-            "This extractor covers profile-described IPv4/IPv6 TCP and UDP inet_sock records only.",
+            "This extractor covers profile-described IPv4/IPv6 TCP, UDP, and raw-IP inet_sock records only.",
         ],
     }
 }
@@ -1717,6 +1778,7 @@ fn dwarf_member_array_length(dwarf: &str, structure: &str, member: &str) -> Opti
 enum NetworkCandidate {
     Tcp(LinuxTcpSocket),
     Udp(LinuxUdpSocket),
+    Ip(LinuxIpSocket),
 }
 
 fn parse_network_candidate(
@@ -1761,11 +1823,12 @@ fn parse_network_candidate(
     } else {
         read_be_u16(bytes, base.checked_add(layout.local_port_network)?)?
     };
-    if local_port == 0 {
-        return None;
-    }
     match protocol {
-        6 if socket_type == 1 && (1..=12).contains(&state) && (state == 10 || remote_port != 0) => {
+        6 if socket_type == 1
+            && local_port != 0
+            && (1..=12).contains(&state)
+            && (state == 10 || remote_port != 0) =>
+        {
             Some(NetworkCandidate::Tcp(LinuxTcpSocket {
                 file_offset,
                 physical_address,
@@ -1781,6 +1844,7 @@ fn parse_network_candidate(
             }))
         }
         17 if socket_type == 2
+            && local_port != 0
             && state <= 12
             && ((remote_port == 0) == address_is_unspecified(&remote_address)) =>
         {
@@ -1801,6 +1865,21 @@ fn parse_network_candidate(
                 owners: Vec::new(),
                 owner_status: "unknown",
                 active_list_member: None,
+            }))
+        }
+        protocol_number if !matches!(protocol_number, 6 | 17) && matches!(socket_type, 2 | 3) => {
+            Some(NetworkCandidate::Ip(LinuxIpSocket {
+                file_offset,
+                physical_address,
+                protocol_number,
+                socket_type,
+                local_address,
+                remote_address,
+                local_port,
+                remote_port,
+                validation: "structure_validated",
+                owners: Vec::new(),
+                owner_status: "unknown",
             }))
         }
         _ => None,

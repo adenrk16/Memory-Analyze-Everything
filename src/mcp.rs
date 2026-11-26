@@ -1911,7 +1911,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_netscan",
-            "Recover profile-described IPv4/IPv6 TCP and UDP socket candidates in one Linux image pass. Returns separate TCP and UDP endpoint rows, process/FD owners, per-protocol active-table status, and scan limitations. This is MAE's combined counterpart to Volatility 2 linux_netscan; profile and image parity remain pending.",
+            "Recover profile-described IPv4/IPv6 TCP, UDP, and raw-IP socket candidates in one Linux image pass. Returns separate protocol rows, process/FD owners, TCP/UDP active-table status, and scan limitations. This is MAE's combined counterpart to Volatility 2 linux_netscan; profile and image parity remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -6306,6 +6306,7 @@ fn tool_result_text(name: &str, output: &Value) -> String {
             "sockets",
             "tcp_sockets",
             "udp_sockets",
+            "ip_sockets",
             "regions",
             "handles",
             "files",

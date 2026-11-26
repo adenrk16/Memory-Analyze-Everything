@@ -883,9 +883,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "linux_netscan",
-            description: "Recover profile-described Linux TCP and UDP socket candidates together in one image pass.",
+            description: "Recover profile-described Linux TCP, UDP, and raw-IP socket candidates together in one image pass.",
             state: ExtractorState::Implemented,
-            limitations: "Uses exact-release profile-described inet_sock layouts and optional TCP/UDP active-table validation, with process descriptor ownership when available. Covers IPv4/IPv6 endpoints on supported layouts; does not include AF_UNIX or packet sockets. Result caps apply independently to TCP and UDP, and image comparison with Volatility 2 linux_netscan is pending.",
+            limitations: "Uses exact-release profile-described inet_sock layouts and optional TCP/UDP active-table validation, with process descriptor ownership when available. Covers IPv4/IPv6 TCP, UDP, and non-TCP/UDP Internet socket candidates on supported layouts; does not include AF_UNIX or packet sockets. Result caps apply independently to each protocol group, and image comparison with Volatility 2 linux_netscan is pending.",
         },
         ExtractorDescriptor {
             id: "linux_netstat",

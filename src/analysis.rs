@@ -321,7 +321,7 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
         "single-pass Windows/Linux/macOS OS marker scan".to_string(),
     ];
     let mut limitations = vec![
-        "Linux IPv4/IPv6 TCP/UDP and profile-described Unix socket candidates, supported Windows TCP/UDP pool scanning, Windows process command-line extraction, and bounded ELF/PE/PDF/ZIP/GZIP/SQLite candidate scanning are supported; Linux TCP/UDP ownership is established only by exact descriptor pointer matches and otherwise is not established; active Unix socket-table membership is profile-dependent. Fragmented-file reconstruction remains unsupported.".to_string(),
+        "Linux IPv4/IPv6 TCP/UDP/raw-IP and profile-described Unix socket candidates, supported Windows TCP/UDP pool scanning, Windows process command-line extraction, and bounded ELF/PE/PDF/ZIP/GZIP/SQLite candidate scanning are supported; Linux socket ownership is established only by exact descriptor pointer matches and otherwise is not established; active Unix socket-table membership is profile-dependent. Fragmented-file reconstruction remains unsupported.".to_string(),
     ];
     match os_assessment.as_ref().map(|assessment| assessment.family.as_str()) {
         Some("linux") => {
@@ -1558,6 +1558,49 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                                 || "unknown".to_string(),
                                 |member| member.to_string()
                             ),
+                            socket.file_offset
+                        )
+                    })
+                    .collect(),
+                limitations: network
+                    .limitations
+                    .iter()
+                    .map(|limitation| (*limitation).to_string())
+                    .collect(),
+            });
+            artifact_summaries.push(ArtifactSummary {
+                extractor: "linux_ip_socket".to_string(),
+                status: if network.status == "blocked" {
+                    "blocked"
+                } else if network.ip_truncated || network.ip_sockets.is_empty() {
+                    "incomplete"
+                } else {
+                    "found"
+                }
+                .to_string(),
+                count: network.ip_sockets.len(),
+                partial_count: network
+                    .ip_sockets
+                    .iter()
+                    .filter(|socket| socket.validation != "structure_validated")
+                    .count(),
+                truncated: network.ip_truncated,
+                profile_source: network.profile_source.clone(),
+                examples: network
+                    .ip_sockets
+                    .iter()
+                    .take(10)
+                    .map(|socket| {
+                        format!(
+                            "protocol={} type={} local={}:{} remote={}:{} owners={} owner_status={} file_offset=0x{:x}",
+                            socket.protocol_number,
+                            socket.socket_type,
+                            socket.local_address,
+                            socket.local_port,
+                            socket.remote_address,
+                            socket.remote_port,
+                            socket.owners.iter().map(|owner| format!("{}:{}", owner.pid, owner.fd)).collect::<Vec<_>>().join(","),
+                            socket.owner_status,
                             socket.file_offset
                         )
                     })
