@@ -1076,7 +1076,7 @@ fn push_unix_microseconds_event(
     });
 }
 
-fn format_unix_microseconds(timestamp: i64) -> String {
+pub(crate) fn format_unix_microseconds(timestamp: i64) -> String {
     let seconds = timestamp.div_euclid(1_000_000);
     let micros = timestamp.rem_euclid(1_000_000);
     let days = seconds.div_euclid(86_400);

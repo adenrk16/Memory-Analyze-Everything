@@ -30,10 +30,13 @@ pub struct LinuxLsofEntry {
     pub size: Option<i64>,
     pub accessed_unix_seconds: Option<i64>,
     pub accessed_nanoseconds: Option<u32>,
+    pub accessed_utc: Option<String>,
     pub modified_unix_seconds: Option<i64>,
     pub modified_nanoseconds: Option<u32>,
+    pub modified_utc: Option<String>,
     pub changed_unix_seconds: Option<i64>,
     pub changed_nanoseconds: Option<u32>,
+    pub changed_utc: Option<String>,
     pub file_object: u64,
     pub inode_address: Option<u64>,
     pub diagnostic: Option<String>,
@@ -133,7 +136,7 @@ fn scan_linux_lsof_from_descriptors(
                     .and_then(|((_, direct_map), layout)| {
                         read_inode_metadata(image, descriptor, direct_map, layout)
                     });
-            let (inode_type, mode_number, mode, size, device, atime, mtime, ctime, diagnostic) =
+            let (inode_type, mode_number, mode, size, device, atime, mtime, ctime, mut diagnostic) =
                 match metadata {
                     Some(metadata) => metadata,
                     None => (
@@ -148,6 +151,13 @@ fn scan_linux_lsof_from_descriptors(
                         Some("inode metadata unavailable".to_string()),
                     ),
                 };
+            if diagnostic.is_none()
+                && [atime, mtime, ctime]
+                    .into_iter()
+                    .any(|(seconds, nanoseconds)| seconds.is_none() || nanoseconds.is_none())
+            {
+                diagnostic = Some("one or more inode timestamps are unavailable".into());
+            }
             if files_only {
                 match inode_type {
                     Some("regular") => {}
@@ -174,10 +184,13 @@ fn scan_linux_lsof_from_descriptors(
                 size,
                 accessed_unix_seconds: atime.0,
                 accessed_nanoseconds: atime.1,
+                accessed_utc: format_inode_time(atime.0, atime.1),
                 modified_unix_seconds: mtime.0,
                 modified_nanoseconds: mtime.1,
+                modified_utc: format_inode_time(mtime.0, mtime.1),
                 changed_unix_seconds: ctime.0,
                 changed_nanoseconds: ctime.1,
+                changed_utc: format_inode_time(ctime.0, ctime.1),
                 file_object: descriptor.file_object,
                 inode_address: descriptor.inode_kernel_address,
                 diagnostic,
@@ -206,8 +219,8 @@ fn scan_linux_lsof_from_descriptors(
         .collect::<Vec<_>>();
     limitations.extend([
         "Like the Volatility Lsof files_only option, MAE includes regular files only when that filter is enabled; unresolved inode types are retained and marked incomplete to avoid silently hiding possible files.".into(),
-        "Per-thread rows follow the recovered thread-group lists and can repeat descriptors shared with the process leader; Volatility-style UTC datetime rendering and image comparison remain pending.".into(),
-        "Device major/minor, inode type, mode, size, and inode timestamps require the exact-release profile to describe the corresponding inode and super_block fields. Timestamps are exposed as Unix seconds and nanoseconds.".into(),
+        "Per-thread rows follow the recovered thread-group lists and can repeat descriptors shared with the process leader; image comparison with Volatility remains pending.".into(),
+        "Device major/minor, inode type, mode, size, and inode timestamps require the exact-release profile to describe the corresponding inode and super_block fields. Timestamps include raw Unix seconds/nanoseconds and UTC text at microsecond precision.".into(),
     ]);
     if process_scan.thread_list_status != "complete" {
         limitations.push(format!(
@@ -411,6 +424,14 @@ fn read_timestamp(bytes: &[u8], layout: InodeTimestampLayout) -> (Option<i64>, O
             .and_then(|value| u32::try_from(value).ok())
     });
     (seconds, nanoseconds)
+}
+
+fn format_inode_time(seconds: Option<i64>, nanoseconds: Option<u32>) -> Option<String> {
+    let seconds = seconds?;
+    let micros = seconds
+        .checked_mul(1_000_000)?
+        .checked_add(i64::from(nanoseconds.unwrap_or(0)) / 1_000)?;
+    Some(crate::timeline::format_unix_microseconds(micros))
 }
 
 fn read_object(
