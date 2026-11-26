@@ -85,7 +85,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.strings.Strings` | Partial | `strings` (no process mapping) |
 | `windows.svcdiff.SvcDiff` | Partial (in-memory SCM versus active SYSTEM service registry; differs from Volatility's pool-scan versus active-list comparison) | `windows-svc-diff` |
 | `windows.svclist.SvcList` | Partial | `windows-services` |
-| `windows.svcscan.SvcScan` | Partial | `windows-services` |
+| `windows.svcscan.SvcScan` | Partial (Windows 7/XP fixed layouts and optional identity-matched AMD64 PDB-derived service process layouts; SCM field parity and image comparison pending) | `windows-services` |
 | `windows.symlinkscan.SymlinkScan` | Partial | `windows_symlinkscan` |
 | `windows.timers.Timers` | Partial (AMD64 per-CPU timer tables via matching PDB, validated KPCRs, and PID 4 page tables; x86 layouts and image comparison pending) | `windows-timers` |
 | `windows.truecrypt.Passphrase` | Partial (scans loaded AMD64/x86 `truecrypt.sys` `.data` section for printable cached Password structures with Volatility's three-zero-padding check; reports NUL termination and image comparison pending) | `windows-truecrypt-passphrase` |

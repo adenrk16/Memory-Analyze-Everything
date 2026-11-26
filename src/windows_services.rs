@@ -2,9 +2,12 @@ use anyhow::Result;
 use memchr::memmem;
 use serde::Serialize;
 use std::collections::HashSet;
+use std::path::Path;
 
 use crate::image::MemoryImage;
-use crate::windows_processes::{WindowsProcess, WindowsProcessResult, scan_windows_processes};
+use crate::windows_processes::{
+    WindowsProcess, WindowsProcessResult, scan_windows_processes, scan_windows_processes_with_pdb,
+};
 use crate::windows_registry::{WindowsRegistryValue, extract_windows_registry_from_hives};
 use crate::windows_registry_hives::{WindowsRegistryHiveResult, extract_windows_registry_hives};
 use crate::windows_x86_paging::{
@@ -202,7 +205,19 @@ pub fn scan_windows_services(
     image: &MemoryImage,
     max_results: usize,
 ) -> Result<WindowsServiceResult> {
-    let processes = scan_windows_processes(image, 100_000)?;
+    scan_windows_services_with_pdb(image, max_results, None)
+}
+
+pub fn scan_windows_services_with_pdb(
+    image: &MemoryImage,
+    max_results: usize,
+    pdb_path: Option<&Path>,
+) -> Result<WindowsServiceResult> {
+    let processes = if let Some(path) = pdb_path {
+        scan_windows_processes_with_pdb(image, 100_000, path)?
+    } else {
+        scan_windows_processes(image, 100_000)?
+    };
     extract_windows_services(image, &processes, max_results)
 }
 

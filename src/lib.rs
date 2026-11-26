@@ -596,6 +596,7 @@ pub use windows_service_sids::{
 };
 pub use windows_services::{
     WindowsService, WindowsServiceResult, extract_windows_services, scan_windows_services,
+    scan_windows_services_with_pdb,
 };
 pub use windows_shutdown_time::{
     WindowsShutdownTime, WindowsShutdownTimeResult, extract_windows_shutdown_time_from_hives,

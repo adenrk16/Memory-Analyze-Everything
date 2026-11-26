@@ -244,7 +244,7 @@ use crate::windows_registry_hives::scan_windows_registry_hives;
 use crate::windows_scheduled_tasks::scan_windows_scheduled_tasks;
 use crate::windows_screenshot::dump_windows_screenshots;
 use crate::windows_service_sids::scan_windows_service_sids;
-use crate::windows_services::scan_windows_services;
+use crate::windows_services::scan_windows_services_with_pdb;
 use crate::windows_sessions::scan_windows_sessions;
 use crate::windows_shellbags::scan_windows_shellbags;
 use crate::windows_shimcache::scan_windows_shimcache;
@@ -911,8 +911,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_services",
-            "Scan services.exe memory on Windows 7 SP1 x64, XP SP3 x86, or the validated PDB-derived Windows 10 build 19041 and Windows 11 24H2 build 26100 paths for service records, and read service settings from the SYSTEM hive's selected ControlSet when available. Returns SCM state/PID/binary paths plus registry DisplayName, ImagePath, ServiceDll, ObjectName, start/type values, active control set, and separate registry coverage status. Missing or unreadable SYSTEM hives do not remove SCM records.",
-            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
+            "Scan services.exe memory on Windows 7 SP1 x64, XP SP3 x86, or the validated PDB-derived Windows 10 build 19041 and Windows 11 24H2 build 26100 paths for service records, and read service settings from the SYSTEM hive's selected ControlSet when available. Returns SCM state/PID/binary paths plus registry DisplayName, ImagePath, ServiceDll, ObjectName, start/type values, active control set, and separate registry coverage status. Missing or unreadable SYSTEM hives do not remove SCM records. A supplied PDB is used only after CodeView identity verification.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pdb_path":{"type":"string","description":"Optional local AMD64 kernel PDB; used only after CodeView identity verification"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_service_sids",
@@ -3334,13 +3334,21 @@ fn call_tool(params: &Value) -> Result<Value> {
         }
         "mae_windows_services" => {
             let path = required_str(&args, "path")?;
+            let pdb_path = args
+                .get("pdb_path")
+                .and_then(Value::as_str)
+                .map(std::path::Path::new);
             let max_results = args
                 .get("max_results")
                 .and_then(Value::as_u64)
                 .unwrap_or(5000)
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_windows_services(&image, max_results)?)?
+            serde_json::to_value(scan_windows_services_with_pdb(
+                &image,
+                max_results,
+                pdb_path,
+            )?)?
         }
         "mae_windows_service_sids" => {
             let path = required_str(&args, "path")?;

@@ -1455,7 +1455,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_services",
             description: "Recover Windows service records from the Service Control Manager process.",
             state: ExtractorState::Implemented,
-            limitations: "Windows 7 SP1 x64 and XP SP3 x86 plus PDB-derived paths validated on Windows 10 build 19041 and Windows 11 24H2 build 26100. XP selects PAE or non-PAE only after validating the KPCR self pointer. Scanning depends on services.exe and resident service-record pages. Registry service configuration is reported separately after resolving SYSTEM\\Select\\Current; unreadable hives or missing cells leave its separate status incomplete, and ServiceDll is optional under Parameters. XP flat VMware page-frame reads without snapshot metadata are disclosed as a hypothesis.",
+            limitations: "Windows 7 SP1 x64 and XP SP3 x86 plus PDB-derived paths validated on Windows 10 build 19041 and Windows 11 24H2 build 26100; standalone CLI and MCP commands accept a PDB only after CodeView identity verification. XP selects PAE or non-PAE only after validating the KPCR self pointer. Scanning depends on services.exe and resident service-record pages. Registry service configuration is reported separately after resolving SYSTEM\\Select\\Current; unreadable hives or missing cells leave its separate status incomplete, and ServiceDll is optional under Parameters. XP flat VMware page-frame reads without snapshot metadata are disclosed as a hypothesis.",
         },
         ExtractorDescriptor {
             id: "windows_service_sids",

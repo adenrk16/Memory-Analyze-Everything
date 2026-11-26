@@ -240,7 +240,7 @@ use mae::windows_registry_hives::scan_windows_registry_hives;
 use mae::windows_scheduled_tasks::scan_windows_scheduled_tasks;
 use mae::windows_screenshot::dump_windows_screenshots;
 use mae::windows_service_sids::scan_windows_service_sids;
-use mae::windows_services::scan_windows_services;
+use mae::windows_services::scan_windows_services_with_pdb;
 use mae::windows_sessions::scan_windows_sessions;
 use mae::windows_shellbags::scan_windows_shellbags;
 use mae::windows_shimcache::scan_windows_shimcache;
@@ -2877,6 +2877,8 @@ enum Command {
     /// Scan Service Control Manager memory for service records.
     WindowsServices {
         image: PathBuf,
+        #[arg(long, value_name = "PDB")]
+        pdb: Option<PathBuf>,
         #[arg(long, default_value_t = 5000)]
         max_results: usize,
         #[arg(long)]
@@ -14232,11 +14234,12 @@ fn run_cli() -> Result<()> {
         }
         Command::WindowsServices {
             image,
+            pdb,
             max_results,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_windows_services(&image, max_results)?;
+            let report = scan_windows_services_with_pdb(&image, max_results, pdb.as_deref())?;
             if json {
                 emit(&report, true)?;
             } else {
