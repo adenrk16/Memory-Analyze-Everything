@@ -177,6 +177,7 @@ pub mod windows_envars;
 pub mod windows_etwpatch;
 pub mod windows_evtlogs;
 pub mod windows_files;
+pub mod windows_gahti;
 pub mod windows_getcellroutine;
 pub mod windows_gui_sessions;
 pub mod windows_handles;
@@ -487,6 +488,9 @@ pub use windows_evtlogs::{
 };
 pub use windows_files::{
     WindowsFileCandidate, WindowsFileResult, extract_windows_files, scan_windows_files,
+};
+pub use windows_gahti::{
+    WindowsGahtiEntry, WindowsGahtiResult, extract_windows_gahti, scan_windows_gahti,
 };
 pub use windows_handles::{
     WindowsHandle, WindowsHandleResult, WindowsProcessHandleScan, extract_windows_handles,

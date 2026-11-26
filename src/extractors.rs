@@ -1320,6 +1320,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Windows 7 SP1 x64 and XP SP3 x86. XP PAE or non-PAE mode is selected by validating the KPCR self pointer. Session and window-station associations are not recovered; XP process-to-session attribution is unavailable. Pool candidates may be stale or freed, and unmapped atom chains remain incomplete.",
         },
         ExtractorDescriptor {
+            id: "windows_gahti",
+            description: "Read USER handle type metadata from the Windows GAHTI table.",
+            state: ExtractorState::Implemented,
+            limitations: "Windows 7 SP1 x64 only. Requires the identity-matched win32k PDB to describe tagHANDLETYPEINFO and a PID 4 mapping of the session-zero GUI .rdata section. It validates the GAHTI candidate using the TYPE_FREE and TYPE_WINDOW allocation tags, then reports type names, allocation tags, destroy routines, and flags; it does not inspect individual USER handles, cover other sessions, or include image-comparison evidence.",
+        },
+        ExtractorDescriptor {
             id: "windows_bigpools",
             description: "Enumerate Windows big-page pool allocations from PoolBigPageTable.",
             state: ExtractorState::Implemented,

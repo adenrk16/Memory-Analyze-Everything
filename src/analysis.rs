@@ -67,6 +67,7 @@ use crate::windows_driver_irp::extract_windows_driver_irp_from_scans;
 use crate::windows_driver_objects::extract_windows_driver_objects;
 use crate::windows_envars::extract_windows_envars;
 use crate::windows_files::extract_windows_files;
+use crate::windows_gahti::extract_windows_gahti;
 use crate::windows_handles::extract_windows_handles;
 use crate::windows_iehistory::extract_windows_iehistory;
 use crate::windows_kernel_modules::extract_windows_kernel_modules;
@@ -2457,6 +2458,28 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                     .limitations
                     .iter()
                     .map(|limitation| (*limitation).to_string())
+                    .collect(),
+            });
+            let gahti = extract_windows_gahti(&image, &processes)?;
+            completed_checks.extend(gahti.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: gahti.extractor.to_string(),
+                status: gahti.status.to_string(),
+                count: gahti.entries.len(),
+                partial_count: 0,
+                truncated: false,
+                profile_source: gahti.selected_layout.map(str::to_string),
+                examples: gahti
+                    .entries
+                    .iter()
+                    .take(10)
+                    .map(|entry| format!("type={} tag={} destroy=0x{:016x} flags=0x{:02x}", entry.handle_type, entry.allocation_tag_text, entry.destroy_routine, entry.object_create_flags))
+                    .collect(),
+                limitations: gahti
+                    .limitations
+                    .iter()
+                    .map(|limitation| (*limitation).to_string())
+                    .chain(gahti.diagnostics.iter().cloned())
                     .collect(),
             });
             let userassist = extract_windows_userassist_from_hives(

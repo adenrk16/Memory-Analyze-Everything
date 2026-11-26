@@ -180,6 +180,7 @@ use mae::windows_envars::scan_windows_envars;
 use mae::windows_etwpatch::scan_windows_etwpatch;
 use mae::windows_evtlogs::scan_windows_evtlogs;
 use mae::windows_files::scan_windows_files;
+use mae::windows_gahti::scan_windows_gahti;
 use mae::windows_getcellroutine::scan_windows_getcellroutine;
 use mae::windows_gui_sessions::scan_windows_gui_sessions;
 use mae::windows_handles::scan_windows_handles;
@@ -2556,6 +2557,13 @@ enum Command {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Read Windows 7 x64 USER handle type information from the matched win32k image.
+    #[command(name = "windows-gahti")]
+    WindowsGahti {
+        image: PathBuf,
         #[arg(long)]
         json: bool,
     },
@@ -12600,6 +12608,43 @@ fn main() -> Result<()> {
                     println!(
                         "0x{:016x} session {} {}",
                         station.virtual_address, station.session_id, station.name
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsGahti { image, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_gahti(&image)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Layout: {}", report.selected_layout.unwrap_or("unknown"));
+                println!(
+                    "GAHTI: {}",
+                    report.table_virtual_address.map_or_else(
+                        || "unavailable".into(),
+                        |address| format!("0x{address:016x}")
+                    )
+                );
+                println!(
+                    "GUI PDB: {}",
+                    report.gui_symbol_source.as_deref().unwrap_or("unavailable")
+                );
+                for entry in &report.entries {
+                    println!(
+                        "{:02} {:<20} tag={} destroy=0x{:016x} flags=0x{:02x}",
+                        entry.type_index,
+                        entry.handle_type,
+                        entry.allocation_tag_text,
+                        entry.destroy_routine,
+                        entry.object_create_flags
                     );
                 }
                 for diagnostic in &report.diagnostics {

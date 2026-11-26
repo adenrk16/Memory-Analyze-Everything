@@ -184,6 +184,7 @@ use crate::windows_envars::scan_windows_envars;
 use crate::windows_etwpatch::scan_windows_etwpatch;
 use crate::windows_evtlogs::scan_windows_evtlogs;
 use crate::windows_files::scan_windows_files;
+use crate::windows_gahti::scan_windows_gahti;
 use crate::windows_getcellroutine::scan_windows_getcellroutine;
 use crate::windows_gui_sessions::scan_windows_gui_sessions;
 use crate::windows_handles::scan_windows_handles;
@@ -910,6 +911,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_atoms",
             "Scan Windows 7 SP1 x64 or XP SP3 x86 AtmT pool allocations for string atom tables. Returns table and entry addresses, atom IDs, names, reference counts, handle indexes, pinned state, pool-scan coverage, and limits. XP entries are read through process page tables that map session space; session/window-station names and process-to-session attribution are not recovered. Pool candidates may be stale or freed.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_gahti",
+            "Scan the Windows 7 SP1 x64 win32k.sys .rdata section through PID 4 page tables, using the image-matched win32k PDB for tagHANDLETYPEINFO offsets. Returns 22 USER handle-type entries with allocation tags, destroy-routine addresses, flags, candidate address, and explicit coverage diagnostics. This inventories handle-type metadata; it does not validate individual USER handles.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_atomscan",
@@ -3146,6 +3152,11 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 1_000_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_atoms(&image, max_results)?)?
+        }
+        "mae_windows_gahti" => {
+            let path = required_str(&args, "path")?;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_gahti(&image)?)?
         }
         "mae_windows_bigpools" | "mae_bigpagepools" => {
             let path = required_str(&args, "path")?;

@@ -256,7 +256,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `gui/desktops.DeskScan` | Partial (Windows 7 SP1 x64 `Desk` pool candidates with desktop/station names, session, and first recovered PtiList process owner; other sessions and image comparison pending) | `windows-deskscan` |
 | `gui/editbox.Editbox` | Missing | `—` |
 | `gui/eventhooks.EventHooks` | Missing | `—` |
-| `gui/gahti.Gahti` | Missing | `—` |
+| `gui/gahti.Gahti` | Partial (Windows 7 SP1 x64 GAHTI entries via identity-matched win32k PDB and PID 4; other sessions and image comparison pending) | `windows-gahti` |
 | `gui/gditimers.GDITimers` | Missing | `—` |
 | `gui/messagehooks.MessageHooks` | Missing | `—` |
 | `gui/screenshot.Screenshot` | Missing | `—` |
