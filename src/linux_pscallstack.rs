@@ -90,14 +90,24 @@ pub fn scan_linux_pscallstack(
     };
     let symbol_scan = scan_linux_kallsyms_with_tasks(image, &process_scan, 2_000_000)?;
     if symbol_scan.profile_source.is_none() || symbol_scan.symbols.is_empty() {
-        return Ok(empty_result(
+        let mut result = empty_result(
             &process_scan,
             pid_filter,
             include_unresolved,
             max_results,
             "blocked",
             "exact-profile core kallsyms could not be recovered",
-        ));
+        );
+        result
+            .diagnostics
+            .extend(symbol_scan.completed_checks.iter().cloned());
+        result
+            .diagnostics
+            .extend(symbol_scan.limitations.iter().cloned());
+        result
+            .limitations
+            .extend(symbol_scan.limitations.iter().cloned());
+        return Ok(result);
     }
     let Some(banner) = crate::linux_banner::extract_linux_banners(image, 100)?
         .banners

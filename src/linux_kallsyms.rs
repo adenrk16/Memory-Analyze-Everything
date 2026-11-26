@@ -700,7 +700,12 @@ fn scan_with_profile(
         );
     }
     let mut symbols = if sources.core {
-        let Some(symbols) = decode_symbols(&names, &token_table, &token_index, max_results) else {
+        let Some(symbols) = decode_symbols(
+            &names,
+            &token_table,
+            &token_index,
+            max_results.min(num_syms),
+        ) else {
             return incomplete(
                 release,
                 profile,
