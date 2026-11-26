@@ -1191,7 +1191,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_modscan",
             description: "Pool-scan MmLd allocations for validated AMD64 kernel loader entries.",
             state: ExtractorState::Implemented,
-            limitations: "Supports Windows 7 SP1 x64 and XP SP3 x86 fixed layouts plus AMD64 PDB-derived _POOL_HEADER/_KLDR_DATA_TABLE_ENTRY layouts. XP validates PAE/non-PAE mode through the KPCR self pointer. Reports candidate module metadata and PsLoadedModuleList membership; stale or freed allocations can remain, list absence alone is not proof of malicious activity, and image comparison is pending.",
+            limitations: "Supports Windows 7 SP1 x64 and XP SP2/SP3 x86 fixed layouts plus AMD64 PDB-derived _POOL_HEADER/_KLDR_DATA_TABLE_ENTRY layouts. XP validates PAE/non-PAE mode through the KPCR self pointer. Reports candidate module metadata and PsLoadedModuleList membership; stale or freed allocations can remain, list absence alone is not proof of malicious activity, and image comparison is pending.",
         },
         ExtractorDescriptor {
             id: "windows_kdbgscan",

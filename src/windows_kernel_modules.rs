@@ -23,6 +23,7 @@ use crate::x86_paging::{
 };
 
 const WINDOWS_7_X64: &str = "Windows 6.1.7601 x64";
+const WINDOWS_XP_SP2_X86: &str = "Windows XP SP2 x86";
 const WINDOWS_XP_SP3_X86: &str = "Windows XP SP3 x86";
 const KDBG_OWNER_TAG: u32 = u32::from_le_bytes(*b"KDBG");
 pub(crate) const KDBG_SIZE: usize = 0x340;
@@ -135,7 +136,10 @@ pub fn scan_windows_modscan(
         scan_windows_processes(image, 100_000)?
     };
     let max_results = max_results.clamp(1, MODULE_LIMIT);
-    if processes.selected_layout == Some(WINDOWS_XP_SP3_X86) {
+    if matches!(
+        processes.selected_layout,
+        Some(WINDOWS_XP_SP2_X86 | WINDOWS_XP_SP3_X86)
+    ) {
         let Some(system) = processes.processes.iter().find(|process| process.pid == 4) else {
             let mut report = incomplete_result(
                 max_results,
@@ -502,7 +506,7 @@ fn scan_xp_modscan(
         kdbg_scan_truncated: active.kdbg_scan_truncated,
         completed_checks,
         limitations: vec![
-            "XP SP3 x86 pool-scanned entries may be stale or freed; active-list membership is cross-checked by DllBase.",
+            "XP SP2/SP3 x86 pool-scanned entries may be stale or freed; active-list membership is cross-checked by DllBase.",
             "XP flat VMware page-frame reads are a disclosed hypothesis when snapshot metadata is unavailable.",
             "Other x86 builds and image comparison remain pending.",
         ],
