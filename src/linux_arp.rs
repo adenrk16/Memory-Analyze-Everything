@@ -5,7 +5,9 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
-use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_dmesg::{
+    read_kernel_virtual_range, resolve_kernel_symbol_runtime, resolve_kernel_symbol_runtime_x86,
+};
 use crate::linux_process_memory::{
     dwarf_member_offset, dwarf_structure_size, infer_direct_map_base, isf_member_offset,
     isf_structure_size, read_pointer,
@@ -14,6 +16,7 @@ use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, isf_pointer_width, linux_symbol_address,
     parse_task_layout_from_profile, scan_linux_processes, visit_linux_profiles_with,
 };
+use crate::x86_paging::read_virtual_range_x86_auto;
 
 const MAX_TABLES: usize = 64;
 const MAX_BUCKETS: usize = 50_000;
@@ -140,7 +143,7 @@ fn parse_layout(profile: &LinuxProfile) -> Option<ArpLayout> {
         .as_ref()
         .and_then(isf_pointer_width)
         .or_else(|| parse_task_layout_from_profile(profile).map(|layout| layout.pointer_width))?;
-    if pointer_width != 8 || linux_symbol_address(profile, "neigh_tables").is_none() {
+    if !matches!(pointer_width, 4 | 8) || linux_symbol_address(profile, "neigh_tables").is_none() {
         return None;
     }
     let get = |structure: &str, member: &str| {
@@ -217,13 +220,24 @@ fn scan_profile(
     direct_map: u64,
     result_limit: usize,
 ) -> LinuxArpResult {
-    let Some((root, tables_address)) = resolve_kernel_symbol_runtime(
-        image,
-        profile,
-        &tasks.tasks,
-        Some(direct_map),
-        "neigh_tables",
-    ) else {
+    let resolved = if layout.pointer_width == 4 {
+        resolve_kernel_symbol_runtime_x86(
+            image,
+            profile,
+            &tasks.tasks,
+            Some(direct_map),
+            "neigh_tables",
+        )
+    } else {
+        resolve_kernel_symbol_runtime(
+            image,
+            profile,
+            &tasks.tasks,
+            Some(direct_map),
+            "neigh_tables",
+        )
+    };
+    let Some((root, tables_address)) = resolved else {
         return empty(
             tasks,
             result_limit,
@@ -245,10 +259,11 @@ fn scan_profile(
             truncated = true;
             break;
         }
-        let Some(table) = read_kernel_virtual_range(
+        let Some(table) = read_kernel_virtual_range_for_arch(
             image,
             root,
             Some(direct_map),
+            layout.pointer_width,
             table_address,
             layout.table_size,
         ) else {
@@ -276,10 +291,11 @@ fn scan_profile(
             ));
             continue;
         };
-        let Some(buckets) = read_kernel_virtual_range(
+        let Some(buckets) = read_kernel_virtual_range_for_arch(
             image,
             root,
             Some(direct_map),
+            layout.pointer_width,
             buckets_address,
             bucket_bytes_len,
         ) else {
@@ -310,10 +326,11 @@ fn scan_profile(
                     break;
                 }
                 chain_steps += 1;
-                let Some(neighbor) = read_kernel_virtual_range(
+                let Some(neighbor) = read_kernel_virtual_range_for_arch(
                     image,
                     root,
                     Some(direct_map),
+                    layout.pointer_width,
                     neighbor_address,
                     layout.neighbor_size,
                 ) else {
@@ -373,14 +390,32 @@ fn scan_profile(
         completed_checks: vec![
             "matched neigh_tables and neighbour layouts from the exact-release profile".into(),
             "relocated neigh_tables through the captured kernel page tables".into(),
-            "walked supported IPv4 and IPv6 neighbour hash buckets".into(),
+            format!(
+                "walked supported IPv4 and IPv6 neighbour hash buckets using {} paging",
+                if layout.pointer_width == 4 { "x86" } else { "x86_64" }
+            ),
         ],
         limitations: vec![
-            "Currently supports x86_64 profiles with linked neigh_table lists or the legacy four-pointer table array.".into(),
+            "Currently supports x86 and x86_64 profiles with linked neigh_table lists or the legacy four-pointer table array.".into(),
             "Neighbor hash layouts are bounded to 50,000 buckets and 1,024 chain entries per bucket.".into(),
             "Only AF_INET and AF_INET6 entries with a readable net_device are returned; incomplete reads are reported.".into(),
             "Image comparison with Volatility remains pending.".into(),
         ],
+    }
+}
+
+fn read_kernel_virtual_range_for_arch(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: Option<u64>,
+    pointer_width: usize,
+    address: u64,
+    length: usize,
+) -> Option<Vec<u8>> {
+    if pointer_width == 4 {
+        read_virtual_range_x86_auto(image, root, address, length).ok()
+    } else {
+        read_kernel_virtual_range(image, root, direct_map, address, length)
     }
 }
 
@@ -392,10 +427,15 @@ fn read_table_addresses(
     layout: ArpLayout,
 ) -> (Vec<u64>, bool, Option<String>) {
     if let Some(next_offset) = layout.table_next {
-        let Some(first_pointer) =
-            read_kernel_virtual_range(image, root, Some(direct_map), address, layout.pointer_width)
-                .and_then(|bytes| read_pointer(&bytes, 0, layout.pointer_width))
-        else {
+        let Some(first_pointer) = read_kernel_virtual_range_for_arch(
+            image,
+            root,
+            Some(direct_map),
+            layout.pointer_width,
+            address,
+            layout.pointer_width,
+        )
+        .and_then(|bytes| read_pointer(&bytes, 0, layout.pointer_width)) else {
             return (
                 Vec::new(),
                 false,
@@ -421,10 +461,11 @@ fn read_table_addresses(
                     Some("neigh_table next address overflowed".into()),
                 );
             };
-            let Some(next) = read_kernel_virtual_range(
+            let Some(next) = read_kernel_virtual_range_for_arch(
                 image,
                 root,
                 Some(direct_map),
+                layout.pointer_width,
                 next_address,
                 layout.pointer_width,
             )
@@ -439,10 +480,11 @@ fn read_table_addresses(
         }
         return (tables, current == 0, None);
     }
-    let Some(bytes) = read_kernel_virtual_range(
+    let Some(bytes) = read_kernel_virtual_range_for_arch(
         image,
         root,
         Some(direct_map),
+        layout.pointer_width,
         address,
         4 * layout.pointer_width,
     ) else {
@@ -483,8 +525,14 @@ fn read_bucket_layout(
             return None;
         }
         let nht_size = layout.nht_size?;
-        let bytes =
-            read_kernel_virtual_range(image, root, Some(direct_map), nht_address, nht_size)?;
+        let bytes = read_kernel_virtual_range_for_arch(
+            image,
+            root,
+            Some(direct_map),
+            layout.pointer_width,
+            nht_address,
+            nht_size,
+        )?;
         (
             bytes,
             layout.nht_hash_mask,
@@ -521,10 +569,11 @@ fn read_entry(
     neighbor: &[u8],
     layout: ArpLayout,
 ) -> Option<LinuxArpEntry> {
-    let device = read_kernel_virtual_range(
+    let device = read_kernel_virtual_range_for_arch(
         image,
         root,
         Some(direct_map),
+        layout.pointer_width,
         device_address,
         layout.device_size,
     )?;
@@ -546,10 +595,11 @@ fn read_entry(
         .join(":");
     let (family_name, ip_address) = match family {
         2 => {
-            let key = read_kernel_virtual_range(
+            let key = read_kernel_virtual_range_for_arch(
                 image,
                 root,
                 Some(direct_map),
+                layout.pointer_width,
                 neighbor_address.checked_add(layout.neighbor_primary_key as u64)?,
                 4,
             )?;
@@ -557,10 +607,11 @@ fn read_entry(
             ("IPv4", Ipv4Addr::from(bytes).to_string())
         }
         10 => {
-            let key = read_kernel_virtual_range(
+            let key = read_kernel_virtual_range_for_arch(
                 image,
                 root,
                 Some(direct_map),
+                layout.pointer_width,
                 neighbor_address.checked_add(layout.neighbor_primary_key as u64)?,
                 16,
             )?;

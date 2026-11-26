@@ -105,7 +105,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_arp",
             description: "Recover Linux IPv4 and IPv6 neighbor-cache entries with their device and link-layer address.",
             state: ExtractorState::Implemented,
-            limitations: "Currently supports x86_64 exact profiles with linked neigh_table lists or the legacy four-pointer array and supported neighbor hash layouts. Traversal is bounded; only readable AF_INET/AF_INET6 neighbors with a readable device are returned. Image comparison with Volatility is pending.",
+            limitations: "Currently supports x86 and x86_64 exact profiles with linked neigh_table lists or the legacy four-pointer array and supported neighbor hash layouts. Traversal is bounded; only readable AF_INET/AF_INET6 neighbors with a readable device are returned. Image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
             id: "windows_psxview",
