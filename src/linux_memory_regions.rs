@@ -2450,7 +2450,14 @@ pub fn scan_linux_librarydump(
     pid_filter: Option<u32>,
     max_results: usize,
 ) -> Result<LinuxLibraryDumpResult> {
-    scan_linux_elfdump(image, output_directory, pid_filter, max_results, false)
+    scan_linux_elfdump(
+        image,
+        output_directory,
+        pid_filter,
+        None,
+        max_results,
+        false,
+    )
 }
 
 /// Rebuild each active process executable using `mm_struct.start_code`.
@@ -2460,13 +2467,24 @@ pub fn scan_linux_procdump(
     pid_filter: Option<u32>,
     max_results: usize,
 ) -> Result<LinuxLibraryDumpResult> {
-    scan_linux_elfdump(image, output_directory, pid_filter, max_results, true)
+    scan_linux_elfdump(image, output_directory, pid_filter, None, max_results, true)
+}
+
+/// Rebuild selected active process executables in one bounded scan.
+pub fn scan_linux_procdump_for_pids(
+    image: &MemoryImage,
+    output_directory: impl AsRef<Path>,
+    pids: &[u32],
+    max_results: usize,
+) -> Result<LinuxLibraryDumpResult> {
+    scan_linux_elfdump(image, output_directory, None, Some(pids), max_results, true)
 }
 
 fn scan_linux_elfdump(
     image: &MemoryImage,
     output_directory: impl AsRef<Path>,
     pid_filter: Option<u32>,
+    pid_filters: Option<&[u32]>,
     max_results: usize,
     main_executable_only: bool,
 ) -> Result<LinuxLibraryDumpResult> {
@@ -2538,6 +2556,9 @@ fn scan_linux_elfdump(
             }
             matched_profile = true;
             'processes: for process in &maps.processes {
+                if pid_filters.is_some_and(|filters| !filters.contains(&process.pid)) {
+                    continue;
+                }
                 let Some(task) = tasks
                     .tasks
                     .iter()

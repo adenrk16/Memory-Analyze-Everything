@@ -135,7 +135,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_pslist",
             description: "List verified active Linux tasks using Volatility-style PID, TID, PPID, comm, credential, and offset fields.",
             state: ExtractorState::Implemented,
-            limitations: "Uses entries individually verified in the profile-described init_task.tasks list and preserves active-list status. PID filtering, optional user threads, and comm decoration are supported when task_struct.flags is described. Creation-time reconstruction and executable dumping are not yet implemented; unavailable thread classification and incomplete active-list walks remain explicit.",
+            limitations: "Uses entries individually verified in the profile-described init_task.tasks list and preserves active-list status. PID filtering, optional user threads, comm decoration, and nanosecond-based creation times with recovered root boot time are supported when the required task fields are described. Optional executable reconstruction needs an existing output directory and reports zero-filled missing ranges; unavailable fields and incomplete walks remain explicit.",
         },
         ExtractorDescriptor {
             id: "linux_capabilities",

@@ -65,7 +65,7 @@ use mae::linux_process_memory::scan_linux_process_memory;
 use mae::linux_process_spoofing::scan_linux_process_spoofing;
 use mae::linux_processes::scan_linux_processes;
 use mae::linux_pscallstack::scan_linux_pscallstack;
-use mae::linux_pslist::scan_linux_pslist;
+use mae::linux_pslist::scan_linux_pslist_with_dump;
 use mae::linux_psxview::scan_linux_psxview;
 use mae::linux_ptrace::scan_linux_ptrace;
 use mae::linux_recover_fs::scan_linux_recover_fs;
@@ -448,6 +448,10 @@ enum Command {
         threads: bool,
         #[arg(long)]
         decorate_comm: bool,
+        #[arg(long, requires = "output_directory")]
+        dump: bool,
+        #[arg(long)]
+        output_directory: Option<PathBuf>,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -3767,11 +3771,21 @@ fn run_cli() -> Result<()> {
             pids,
             threads,
             decorate_comm,
+            dump,
+            output_directory,
             max_results,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_linux_pslist(&image, &pids, threads, decorate_comm, max_results)?;
+            let report = scan_linux_pslist_with_dump(
+                &image,
+                &pids,
+                threads,
+                decorate_comm,
+                max_results,
+                dump,
+                output_directory.as_deref(),
+            )?;
             if json {
                 emit(&report, true)?;
             } else {
@@ -3781,6 +3795,20 @@ fn run_cli() -> Result<()> {
                 }
                 println!("Active task list: {}", report.active_list_status);
                 println!("Tasks: {} / {}", report.task_count, report.candidate_count);
+                if let Some(dump) = report.executable_dump.as_ref() {
+                    println!("Executable dump status: {}", dump.status);
+                    println!("Executables written: {}", dump.file_count);
+                    println!("Dump bytes written: {}", dump.bytes_written);
+                    for file in &dump.files {
+                        println!(
+                            "  PID {} {} -> {} [{}]",
+                            file.pid,
+                            file.comm,
+                            file.destination.display(),
+                            file.status
+                        );
+                    }
+                }
                 println!(
                     "OFFSET (V)        PID      TID      PPID     UID      GID      EUID     EGID     CREATION TIME              COMM"
                 );

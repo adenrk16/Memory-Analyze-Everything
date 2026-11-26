@@ -372,7 +372,9 @@ pub use linux_process_spoofing::{
     LinuxProcessSpoofingFinding, LinuxProcessSpoofingResult, scan_linux_process_spoofing,
 };
 pub use linux_processes::{LinuxProcessResult, LinuxTask, scan_linux_processes};
-pub use linux_pslist::{LinuxPsListEntry, LinuxPsListResult, scan_linux_pslist};
+pub use linux_pslist::{
+    LinuxPsListEntry, LinuxPsListResult, scan_linux_pslist, scan_linux_pslist_with_dump,
+};
 pub use linux_psxview::{LinuxPsxViewResult, LinuxPsxViewRow, scan_linux_psxview};
 pub use linux_route_cache::{LinuxRouteCacheResult, scan_linux_route_cache};
 pub use linux_sk_buff_cache::{

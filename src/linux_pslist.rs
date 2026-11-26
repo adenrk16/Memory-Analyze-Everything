@@ -1,8 +1,10 @@
 use anyhow::Result;
 use serde::Serialize;
+use std::path::Path;
 
 use crate::image::MemoryImage;
 use crate::linux_boottime::{format_unix_nanoseconds, scan_linux_boottime_with_tasks};
+use crate::linux_memory_regions::{LinuxLibraryDumpResult, scan_linux_procdump_for_pids};
 use crate::linux_processes::{LinuxProcessResult, LinuxTask, scan_linux_processes};
 
 const PF_KTHREAD: u32 = 0x0020_0000;
@@ -37,6 +39,7 @@ pub struct LinuxPsListResult {
     pub candidate_count: usize,
     pub task_count: usize,
     pub tasks: Vec<LinuxPsListEntry>,
+    pub executable_dump: Option<LinuxLibraryDumpResult>,
     pub result_limit: usize,
     pub truncated: bool,
     pub completed_checks: Vec<String>,
@@ -51,10 +54,54 @@ pub fn scan_linux_pslist(
     decorate_comm: bool,
     max_results: usize,
 ) -> Result<LinuxPsListResult> {
+    scan_linux_pslist_with_dump(
+        image,
+        pids,
+        include_threads,
+        decorate_comm,
+        max_results,
+        false,
+        None,
+    )
+}
+
+/// Render the active Linux task list and optionally rebuild the selected executables.
+pub fn scan_linux_pslist_with_dump(
+    image: &MemoryImage,
+    pids: &[u32],
+    include_threads: bool,
+    decorate_comm: bool,
+    max_results: usize,
+    dump_executables: bool,
+    output_directory: Option<&Path>,
+) -> Result<LinuxPsListResult> {
     let source = scan_linux_processes(image, 100_000)?;
     let boot_time = scan_linux_boottime_with_tasks(image, &source)?
         .boot_time_unix_nanoseconds
         .map(|timestamp| timestamp.div_euclid(1_000_000_000) * 1_000_000_000);
+    let executable_dump = if dump_executables {
+        let output_directory = output_directory.ok_or_else(|| {
+            anyhow::anyhow!(
+                "an existing output directory is required when executable dumping is enabled"
+            )
+        })?;
+        let dump_pids = source
+            .tasks
+            .iter()
+            .filter(|task| task.active_list_member == Some(true) && task.pid == task.tgid)
+            .filter(|task| pids.is_empty() || pids.contains(&task.pid))
+            .map(|task| task.pid)
+            .take(max_results.clamp(1, 100_000))
+            .collect::<Vec<_>>();
+        Some(scan_linux_procdump_for_pids(
+            image,
+            output_directory,
+            &dump_pids,
+            max_results,
+        )?)
+    } else {
+        None
+    };
     Ok(pslist_from_tasks(
         &source,
         boot_time,
@@ -62,6 +109,7 @@ pub fn scan_linux_pslist(
         include_threads,
         decorate_comm,
         max_results,
+        executable_dump,
     ))
 }
 
@@ -72,6 +120,7 @@ fn pslist_from_tasks(
     include_threads: bool,
     decorate_comm: bool,
     max_results: usize,
+    executable_dump: Option<LinuxLibraryDumpResult>,
 ) -> LinuxPsListResult {
     let max_results = max_results.clamp(1, 100_000);
     let active = source
@@ -132,9 +181,13 @@ fn pslist_from_tasks(
             "task_struct.start_boottime, real_start_time, or start_time as an eight-byte nanosecond value was unavailable for {missing_start_times} active tasks; their creation_time remains null"
         ));
     }
-    limitations.push(
-        "Volatility's --dump executable extraction is not part of this list view; use the separate linux-procdump extractor.".into(),
-    );
+    if executable_dump.is_none() {
+        limitations.push(
+            "Volatility's --dump executable extraction was not requested; pass --dump with an existing output directory to enable it.".into(),
+        );
+    } else if let Some(dump) = executable_dump.as_ref() {
+        limitations.extend(dump.diagnostics.iter().cloned());
+    }
     if include_threads && missing_flags > 0 {
         limitations.push(format!(
             "task_struct.flags was unavailable for {missing_flags} active tasks; user-thread rows could not be classified completely"
@@ -151,7 +204,12 @@ fn pslist_from_tasks(
             "The active-task scan or returned rows reached a configured result bound.".into(),
         );
     }
-    let status = if source.active_list_status == "complete" && !truncated {
+    let dump_incomplete = executable_dump.as_ref().is_some_and(|dump| {
+        dump.truncated
+            || dump.files.iter().any(|file| file.status != "complete")
+            || dump.status == "incomplete"
+    });
+    let status = if source.active_list_status == "complete" && !truncated && !dump_incomplete {
         "partial"
     } else {
         "incomplete"
@@ -168,6 +226,7 @@ fn pslist_from_tasks(
         candidate_count,
         task_count: tasks.len(),
         tasks: std::mem::take(&mut tasks),
+        executable_dump,
         result_limit: max_results,
         truncated,
         completed_checks: vec![
