@@ -1,9 +1,14 @@
 use anyhow::{Result, bail};
 use memchr::memmem;
 use serde::Serialize;
+use std::path::Path;
 
 use crate::image::MemoryImage;
-use crate::windows_processes::scan_windows_processes;
+use crate::windows_files::read_pdb_bitfield;
+use crate::windows_processes::{
+    WindowsProcessResult, scan_windows_processes, scan_windows_processes_with_pdb,
+};
+use crate::windows_symbols::read_windows_pdb_type_layouts;
 
 const WIN7_X64: &str = "Windows 6.1.7601 x64";
 const XP_SP2_X86: &str = "Windows XP SP2 x86";
@@ -11,6 +16,25 @@ const XP_SP3_X86: &str = "Windows XP SP3 x86";
 const MAX_TAGS: usize = 256;
 const MAX_RESULTS: usize = 1_000_000;
 const TAG_OFFSET: usize = 4;
+const PDB_AMD64: &str = "PDB-derived AMD64 EPROCESS";
+
+#[derive(Clone, Copy)]
+struct PoolHeaderLayout {
+    size: usize,
+    tag_offset: usize,
+    alignment: usize,
+    fields: PoolHeaderFields,
+}
+
+#[derive(Clone, Copy)]
+enum PoolHeaderFields {
+    Fixed,
+    Pdb {
+        pool_index: (u64, u64, u64),
+        block_size: (u64, u64, u64),
+        pool_type: (u64, u64, u64),
+    },
+}
 
 #[derive(Clone, Debug, Serialize)]
 pub struct WindowsPoolCandidate {
@@ -55,6 +79,38 @@ pub fn scan_windows_pool(
     scan_windows_pool_filtered(image, tags, max_results, None, None, None)
 }
 
+/// Scan with an optional identity-verified AMD64 kernel PDB.
+pub fn scan_windows_pool_with_pdb(
+    image: &MemoryImage,
+    tags: &[String],
+    max_results: usize,
+    pdb_path: Option<&Path>,
+) -> Result<WindowsPoolScanResult> {
+    let processes = if let Some(path) = pdb_path {
+        scan_windows_processes_with_pdb(image, 100_000, path)?
+    } else {
+        scan_windows_processes(image, 100_000)?
+    };
+    scan_windows_pool_from_process_result(image, tags, max_results, &processes)
+}
+
+pub(crate) fn scan_windows_pool_from_process_result(
+    image: &MemoryImage,
+    tags: &[String],
+    max_results: usize,
+    processes: &WindowsProcessResult,
+) -> Result<WindowsPoolScanResult> {
+    scan_windows_pool_filtered_from_process_result(
+        image,
+        tags,
+        max_results,
+        None,
+        None,
+        None,
+        processes,
+    )
+}
+
 pub(crate) fn scan_windows_pool_filtered(
     image: &MemoryImage,
     tags: &[String],
@@ -64,6 +120,26 @@ pub(crate) fn scan_windows_pool_filtered(
     paged_pool: Option<bool>,
 ) -> Result<WindowsPoolScanResult> {
     let processes = scan_windows_processes(image, 100_000)?;
+    scan_windows_pool_filtered_from_process_result(
+        image,
+        tags,
+        max_results,
+        min_size,
+        max_size,
+        paged_pool,
+        &processes,
+    )
+}
+
+fn scan_windows_pool_filtered_from_process_result(
+    image: &MemoryImage,
+    tags: &[String],
+    max_results: usize,
+    min_size: Option<usize>,
+    max_size: Option<usize>,
+    paged_pool: Option<bool>,
+    processes: &WindowsProcessResult,
+) -> Result<WindowsPoolScanResult> {
     let Some(layout) = processes.selected_layout else {
         return Ok(blocked(
             None,
@@ -71,17 +147,19 @@ pub(crate) fn scan_windows_pool_filtered(
             "Windows build context could not be identified.",
         ));
     };
-    let (header_size, alignment) = match layout {
-        WIN7_X64 => (0x10usize, 16usize),
-        XP_SP2_X86 | XP_SP3_X86 => (8usize, 8usize),
-        _ => {
-            return Ok(blocked(
-                Some(layout),
-                tags,
-                "Generic pool-header parsing currently supports Windows 7 SP1 x64 and XP SP2/SP3 x86 layouts.",
-            ));
-        }
+    let Some(pool_layout) = resolve_pool_header_layout(processes)? else {
+        return Ok(blocked(
+            Some(layout),
+            tags,
+            "Pool-header fields are unavailable for this Windows layout; a matching PDB must describe _POOL_HEADER PoolTag, PoolIndex, BlockSize, and PoolType.",
+        ));
     };
+    let PoolHeaderLayout {
+        size: header_size,
+        tag_offset: tag_field_offset,
+        alignment,
+        fields,
+    } = pool_layout;
     let tag_bytes = normalize_tags(tags)?;
     let max_results = max_results.clamp(1, MAX_RESULTS);
     let mut candidates = Vec::new();
@@ -92,11 +170,11 @@ pub(crate) fn scan_windows_pool_filtered(
     image.scan_image_chunks_while(0x2000, |physical_start, file_start, owned_len, bytes| {
         for tag in &tag_bytes {
             for tag_offset in memmem::find_iter(bytes, tag) {
-                if tag_offset >= owned_len || tag_offset < TAG_OFFSET {
+                if tag_offset >= owned_len || tag_offset < tag_field_offset {
                     continue;
                 }
                 scanned_tags = scanned_tags.saturating_add(1);
-                let header_offset = tag_offset - TAG_OFFSET;
+                let header_offset = tag_offset - tag_field_offset;
                 let Some(header_end) = header_offset.checked_add(header_size) else {
                     rejected = rejected.saturating_add(1);
                     continue;
@@ -105,14 +183,41 @@ pub(crate) fn scan_windows_pool_filtered(
                     rejected = rejected.saturating_add(1);
                     continue;
                 };
-                let pool_index = header[1];
-                let block_size_units = header[2];
-                let pool_type = header[3];
-                let allocation_size = usize::from(block_size_units).saturating_mul(alignment);
+                let (pool_index, block_size_units, pool_type) = match fields {
+                    PoolHeaderFields::Fixed => (header[1], u64::from(header[2]), header[3]),
+                    PoolHeaderFields::Pdb {
+                        pool_index,
+                        block_size,
+                        pool_type,
+                    } => {
+                        let Some(index) = read_pdb_bitfield(header, pool_index)
+                            .and_then(|value| u8::try_from(value).ok())
+                        else {
+                            rejected = rejected.saturating_add(1);
+                            continue;
+                        };
+                        let Some(size) = read_pdb_bitfield(header, block_size) else {
+                            rejected = rejected.saturating_add(1);
+                            continue;
+                        };
+                        let Some(kind) = read_pdb_bitfield(header, pool_type)
+                            .and_then(|value| u8::try_from(value).ok())
+                        else {
+                            rejected = rejected.saturating_add(1);
+                            continue;
+                        };
+                        (index, size, kind)
+                    }
+                };
+                let allocation_size = usize::try_from(block_size_units)
+                    .unwrap_or(usize::MAX)
+                    .saturating_mul(alignment);
                 if block_size_units == 0
                     || allocation_size < header_size
-                    || allocation_size > 0x1000
-                    || (alignment == 16 && pool_index > 15)
+                    || allocation_size > 0x100000
+                    || (matches!(fields, PoolHeaderFields::Fixed)
+                        && alignment == 16
+                        && pool_index > 15)
                 {
                     rejected = rejected.saturating_add(1);
                     continue;
@@ -150,7 +255,7 @@ pub(crate) fn scan_windows_pool_filtered(
                     object_file_offset,
                     object_physical_address,
                     pool_index,
-                    block_size_units,
+                    block_size_units: u8::try_from(block_size_units).unwrap_or(u8::MAX),
                     allocation_size: allocation_size as u32,
                     pool_type,
                     status: "pool_header_candidate",
@@ -184,10 +289,96 @@ pub(crate) fn scan_windows_pool_filtered(
             image.page_frame_source()
         )],
         limitations: vec![
-            "Parses Windows 7 SP1 x64 and XP SP2/SP3 x86 fixed pool headers and validates nonzero bounded block sizes. It does not reproduce Volatility's PDB-selected pool header types, object-header type checks, free/paged/nonpaged classification, or virtual kernel-layer scan behavior.",
+            "Parses Windows 7 SP1 x64 and XP SP2/SP3 x86 fixed pool headers, or identity-matched AMD64 PDB-described _POOL_HEADER layouts when all required fields are available. It does not perform object-header type checks or reproduce Volatility's virtual kernel-layer scan behavior.",
             "A matching four-byte tag and plausible header are only a candidate. The target object may be stale, freed, or an unrelated byte sequence; image comparison is pending.",
         ],
     })
+}
+
+fn resolve_pool_header_layout(
+    processes: &WindowsProcessResult,
+) -> Result<Option<PoolHeaderLayout>> {
+    match processes.selected_layout {
+        Some(WIN7_X64) => Ok(Some(PoolHeaderLayout {
+            size: 0x10,
+            tag_offset: TAG_OFFSET,
+            alignment: 16,
+            fields: PoolHeaderFields::Fixed,
+        })),
+        Some(XP_SP2_X86 | XP_SP3_X86) => Ok(Some(PoolHeaderLayout {
+            size: 8,
+            tag_offset: TAG_OFFSET,
+            alignment: 8,
+            fields: PoolHeaderFields::Fixed,
+        })),
+        Some(PDB_AMD64) => {
+            let Some(path) = processes.symbol_source.as_deref() else {
+                return Ok(None);
+            };
+            let layouts = read_windows_pdb_type_layouts(Path::new(path), &["_POOL_HEADER"])?;
+            let Some(pool) = layouts.get("_POOL_HEADER") else {
+                return Ok(None);
+            };
+            let Some(size) = usize::try_from(pool.size).ok() else {
+                return Ok(None);
+            };
+            let Some(tag_offset) = pool
+                .members
+                .get("PoolTag")
+                .copied()
+                .and_then(|offset| usize::try_from(offset).ok())
+            else {
+                return Ok(None);
+            };
+            let (Some(pool_index), Some(block_size), Some(pool_type)) = (
+                pool.bitfields.get("PoolIndex").copied(),
+                pool.bitfields.get("BlockSize").copied(),
+                pool.bitfields.get("PoolType").copied(),
+            ) else {
+                return Ok(None);
+            };
+            if !(8..=0x1000).contains(&size)
+                || tag_offset.checked_add(4).is_none_or(|end| end > size)
+                || !pool_bitfield_fits(size, pool_index)
+                || !pool_bitfield_fits(size, block_size)
+                || !pool_bitfield_fits(size, pool_type)
+                || pool_index.2 == 0
+                || pool_index.2 > 8
+                || block_size.2 == 0
+                || block_size.2 > 8
+                || pool_type.2 == 0
+                || pool_type.2 > 8
+            {
+                return Ok(None);
+            }
+            Ok(Some(PoolHeaderLayout {
+                size,
+                tag_offset,
+                alignment: 16,
+                fields: PoolHeaderFields::Pdb {
+                    pool_index,
+                    block_size,
+                    pool_type,
+                },
+            }))
+        }
+        _ => Ok(None),
+    }
+}
+
+fn pool_bitfield_fits(size: usize, layout: (u64, u64, u64)) -> bool {
+    let (offset, position, width) = layout;
+    let Some(storage_bytes) = position
+        .checked_add(width)
+        .map(|end| end.div_ceil(8))
+        .and_then(|bytes| usize::try_from(bytes).ok())
+    else {
+        return false;
+    };
+    usize::try_from(offset)
+        .ok()
+        .and_then(|offset| offset.checked_add(storage_bytes))
+        .is_some_and(|end| end <= size)
 }
 
 fn normalize_tags(tags: &[String]) -> Result<Vec<[u8; 4]>> {
@@ -265,7 +456,7 @@ fn blocked(
         truncated: false,
         diagnostics: vec![diagnostic.to_string()],
         limitations: vec![
-            "Supports only Windows 7 SP1 x64 and XP SP2/SP3 x86 fixed pool headers; PDB-selected layouts and image comparison remain pending.",
+            "Supports fixed Windows 7 SP1 x64 and XP SP2/SP3 x86 pool headers and AMD64 PDB-described pool headers when their required fields are present; image comparison remains pending.",
         ],
     }
 }

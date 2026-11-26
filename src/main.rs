@@ -225,7 +225,7 @@ use mae::windows_pe_symbols::scan_windows_pe_symbols;
 use mae::windows_peb_masquerade::scan_windows_peb_masquerade;
 use mae::windows_pedump::scan_windows_pe_dump;
 use mae::windows_pool_peek::scan_windows_pool_peek;
-use mae::windows_pool_scan::scan_windows_pool;
+use mae::windows_pool_scan::scan_windows_pool_with_pdb;
 use mae::windows_pool_tracker::scan_windows_pool_tracker;
 use mae::windows_privileges::scan_windows_privileges;
 use mae::windows_procdump::scan_windows_procdump;
@@ -1962,6 +1962,8 @@ enum Command {
         image: PathBuf,
         #[arg(long = "pid")]
         pids: Vec<u64>,
+        #[arg(long, value_name = "PDB")]
+        pdb: Option<PathBuf>,
         #[arg(long)]
         physical: bool,
         #[arg(long, default_value_t = 10000)]
@@ -2113,6 +2115,8 @@ enum Command {
         image: PathBuf,
         #[arg(long = "tag")]
         tags: Vec<String>,
+        #[arg(long, value_name = "PDB")]
+        pdb: Option<PathBuf>,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -9894,12 +9898,13 @@ fn run_cli() -> Result<()> {
         Command::WindowsPsScan {
             image,
             pids,
+            pdb,
             physical,
             max_results,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_windows_psscan(&image, &pids, max_results, physical)?;
+            let report = scan_windows_psscan(&image, &pids, max_results, physical, pdb.as_deref())?;
             if json {
                 emit(&report, true)?;
             } else {
@@ -10654,11 +10659,12 @@ fn run_cli() -> Result<()> {
         Command::WindowsPoolScan {
             image,
             tags,
+            pdb,
             max_results,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_windows_pool(&image, &tags, max_results)?;
+            let report = scan_windows_pool_with_pdb(&image, &tags, max_results, pdb.as_deref())?;
             if json {
                 emit(&report, true)?;
             } else {

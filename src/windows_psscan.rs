@@ -1,11 +1,14 @@
 use anyhow::Result;
 use serde::Serialize;
 use std::collections::HashMap;
+use std::path::Path;
 
 use crate::image::MemoryImage;
 use crate::windows_handles::recover_windows_handle_counts_for_candidates;
-use crate::windows_pool_scan::{WindowsPoolScanResult, scan_windows_pool};
-use crate::windows_processes::{WindowsProcess, scan_windows_processes};
+use crate::windows_pool_scan::{WindowsPoolScanResult, scan_windows_pool_from_process_result};
+use crate::windows_processes::{
+    WindowsProcess, scan_windows_processes, scan_windows_processes_with_pdb,
+};
 use crate::windows_sessions::recover_windows_session_ids_for_candidates;
 use crate::windows_threads::format_filetime;
 
@@ -60,11 +63,16 @@ pub fn scan_windows_psscan(
     pids: &[u64],
     max_results: usize,
     physical_offsets: bool,
+    pdb_path: Option<&Path>,
 ) -> Result<WindowsPsScanResult> {
     let max_results = max_results.clamp(1, MAX_RESULTS);
-    let process_scan = scan_windows_processes(image, MAX_RESULTS)?;
+    let process_scan = if let Some(path) = pdb_path {
+        scan_windows_processes_with_pdb(image, MAX_RESULTS, path)?
+    } else {
+        scan_windows_processes(image, MAX_RESULTS)?
+    };
     let tags = vec!["Proc".to_string(), "Proã".to_string()];
-    let pool_scan = scan_windows_pool(image, &tags, 1_000_000)?;
+    let pool_scan = scan_windows_pool_from_process_result(image, &tags, 1_000_000, &process_scan)?;
     Ok(build_psscan(
         image,
         &process_scan,

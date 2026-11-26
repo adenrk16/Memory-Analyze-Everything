@@ -141,7 +141,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_psscan",
             description: "Find Windows processes through EPROCESS pool tags and structural validation.",
             state: ExtractorState::Implemented,
-            limitations: "Intersects Pro\\xe3/Proc pool-tag headers with MAE's fixed-layout validated EPROCESS candidates and reports thread count, cached handle count, session ID, WoW64 state, active-list membership, and process times when readable. File output is marked Disabled because process dumping is not implemented. Windows 7 SP1 x64 and XP SP2/SP3 x86 are supported; PDB-derived and modern pool headers and image comparison remain pending. Pool candidates can be stale or freed.",
+            limitations: "Intersects Pro\\xe3/Proc pool-tag headers with MAE's structurally validated EPROCESS candidates and reports thread count, cached handle count, session ID, WoW64 state, active-list membership, and process times when readable. Windows 7 SP1 x64 and XP SP2/SP3 x86 fixed pool headers and AMD64 PDB-described pool headers with all required fields are supported. File output is marked Disabled because process dumping is not implemented; modern layouts without a matching PDB and image comparison remain pending. Pool candidates can be stale or freed.",
         },
         ExtractorDescriptor {
             id: "linux_pslist",
@@ -1561,9 +1561,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "windows_pool_scan",
-            description: "Find Windows pool-tag headers with plausible fixed-layout allocation sizes.",
+            description: "Find Windows pool-tag headers with plausible fixed or PDB-described allocation sizes.",
             state: ExtractorState::Implemented,
-            limitations: "Scans mapped physical ranges for selected or Volatility-builtin pool tags and validates Windows 7 SP1 x64 or XP SP2/SP3 x86 fixed pool headers. PDB-selected headers, virtual kernel-layer scanning, object-header type checks, free/paged/nonpaged classification, broader layouts, and image comparison are pending. Results are candidates, not validated objects.",
+            limitations: "Scans mapped physical ranges for selected or Volatility-builtin pool tags and parses Windows 7 SP1 x64 or XP SP2/SP3 x86 fixed pool headers, or AMD64 _POOL_HEADER fields from an identity-matched PDB when all required fields are present. Virtual kernel-layer scanning, object-header type checks, pool-state classification, layouts without usable PDB fields, and image comparison are pending. Results are candidates, not validated objects.",
         },
         ExtractorDescriptor {
             id: "windows_multiscan",

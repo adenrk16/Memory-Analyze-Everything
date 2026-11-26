@@ -229,7 +229,7 @@ use crate::windows_pe_symbols::scan_windows_pe_symbols;
 use crate::windows_peb_masquerade::scan_windows_peb_masquerade;
 use crate::windows_pedump::scan_windows_pe_dump;
 use crate::windows_pool_peek::scan_windows_pool_peek;
-use crate::windows_pool_scan::scan_windows_pool;
+use crate::windows_pool_scan::scan_windows_pool_with_pdb;
 use crate::windows_pool_tracker::scan_windows_pool_tracker;
 use crate::windows_privileges::scan_windows_privileges;
 use crate::windows_procdump::scan_windows_procdump;
@@ -471,8 +471,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_psscan",
-            "Find Windows processes through the Pro\\xe3 and Proc EPROCESS pool tags, then require MAE's supported-layout EPROCESS field checks. Returns PID/PPID, image name, pool tag, offset, thread and cached handle counts, session ID, WoW64 state, active-list membership, process times, and file-output status when available. Supports Windows 7 SP1 x64 and XP SP2/SP3 x86 pool headers; PDB-derived and modern pool layouts remain unsupported. Process dumping is not implemented. Pool candidates may be stale or freed.",
-            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"array","items":{"type":"integer","minimum":0},"description":"Optional process ID filters"},"physical":{"type":"boolean","default":false,"description":"Return physical offsets in the offset field"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+            "Find Windows processes through the Pro\\xe3 and Proc EPROCESS pool tags, then require MAE's supported-layout EPROCESS field checks. Returns PID/PPID, image name, pool tag, offset, thread and cached handle counts, session ID, WoW64 state, active-list membership, process times, and file-output status when available. Supports Windows 7 SP1 x64 and XP SP2/SP3 x86 pool headers plus PDB-described AMD64 pool headers when the matching PDB has all required fields. Process dumping is not implemented. Pool candidates may be stale or freed.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"array","items":{"type":"integer","minimum":0},"description":"Optional process ID filters"},"pdb_path":{"type":"string","description":"Optional local AMD64 kernel PDB; used only after CodeView identity verification"},"physical":{"type":"boolean","default":false,"description":"Return physical offsets in the offset field"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_psxview",
@@ -561,8 +561,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_pool_scan",
-            "Scan mapped Windows memory for selected four-byte pool tags, defaulting to Volatility's builtin tags. Returns fixed-layout pool header candidates with offsets, block size, pool index/type, and known object-type labels. Supports Windows 7 SP1 x64 and XP SP2/SP3 x86. PDB headers, object-header type checks, pool-state classification, modern layouts, and image comparison are pending; candidates are not validated objects.",
-            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"tags":{"type":"array","items":{"type":"string","minLength":4,"maxLength":4},"maxItems":256,"description":"Optional four-byte tags; by default scans Volatility builtin tags"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000}},"required":["path"],"additionalProperties":false}),
+            "Scan mapped Windows memory for selected four-byte pool tags, defaulting to Volatility's builtin tags. Returns pool header candidates with offsets, block size, pool index/type, and known object-type labels. Supports fixed Windows 7 SP1 x64 and XP SP2/SP3 x86 layouts and identity-matched AMD64 PDB-described headers when required fields are present. Object-type checks, pool-state classification, virtual kernel-layer scanning, and image comparison are pending; candidates are not validated objects.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"tags":{"type":"array","items":{"type":"string","minLength":4,"maxLength":5},"maxItems":256,"description":"Optional pool tags; use Proã to select the legacy Pro-e3 tag; by default scans Volatility builtin tags"},"pdb_path":{"type":"string","description":"Optional local AMD64 kernel PDB; used only after CodeView identity verification"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_multiscan",
@@ -2243,13 +2243,23 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .get("physical")
                 .and_then(Value::as_bool)
                 .unwrap_or(false);
+            let pdb_path = args
+                .get("pdb_path")
+                .and_then(Value::as_str)
+                .map(std::path::Path::new);
             let max_results = args
                 .get("max_results")
                 .and_then(Value::as_u64)
                 .unwrap_or(10_000)
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_windows_psscan(&image, &pids, max_results, physical)?)?
+            serde_json::to_value(scan_windows_psscan(
+                &image,
+                &pids,
+                max_results,
+                physical,
+                pdb_path,
+            )?)?
         }
         "mae_windows_psxview" => {
             let path = required_str(&args, "path")?;
@@ -2455,13 +2465,22 @@ fn call_tool(params: &Value) -> Result<Value> {
                 })
                 .transpose()?
                 .unwrap_or_default();
+            let pdb_path = args
+                .get("pdb_path")
+                .and_then(Value::as_str)
+                .map(std::path::Path::new);
             let max_results = args
                 .get("max_results")
                 .and_then(Value::as_u64)
                 .unwrap_or(10_000)
                 .clamp(1, 1_000_000) as usize;
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_windows_pool(&image, &tags, max_results)?)?
+            serde_json::to_value(scan_windows_pool_with_pdb(
+                &image,
+                &tags,
+                max_results,
+                pdb_path,
+            )?)?
         }
         "mae_windows_multiscan" => {
             let path = required_str(&args, "path")?;
