@@ -10309,6 +10309,17 @@ fn run_cli() -> Result<()> {
                         println!("Module: {}", report.module_name);
                         println!("Core base: 0x{:016x}", report.base_address);
                         println!("Sections: {}", report.section_count);
+                        println!(
+                            "Reconstructed symbols: {}",
+                            report.reconstructed_symbol_count
+                        );
+                        println!("Module symbol scan: {}", report.module_symbol_scan_status);
+                        if report.module_symbol_scan_truncated {
+                            println!("Module symbol scan truncated: yes");
+                        }
+                        if let Some(diagnostic) = report.module_symbol_scan_diagnostic {
+                            println!("Module symbol diagnostic: {diagnostic}");
+                        }
                         println!("Bytes written: {}", report.bytes_written);
                         println!("Format: {}", report.output_format);
                         println!("Output: {}", report.output_path.display());

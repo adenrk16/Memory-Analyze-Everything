@@ -6,6 +6,7 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 use crate::image::MemoryImage;
+use crate::linux_kallsyms::{LinuxKallsymsSources, scan_linux_kallsyms_with_sources};
 use crate::linux_modules::{
     LinuxModule, LinuxModuleResult, read_module_virtual_range, scan_linux_modules,
 };
@@ -14,6 +15,7 @@ const MAX_MODULE_BYTES: u64 = 512 * 1024 * 1024;
 const READ_CHUNK_BYTES: usize = 1024 * 1024;
 const LAST_SECTION_SIZE_GUESS: u64 = 0x4000;
 const MAX_MODULE_SECTIONS: usize = 4096;
+const MAX_MODULE_SYMBOLS: usize = 262_144;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct LinuxModuleExtractResult {
@@ -39,6 +41,16 @@ pub struct LinuxModuleElfSection {
     pub size: u64,
 }
 
+#[derive(Clone, Debug)]
+struct ReconstructedSymbol {
+    name: String,
+    address: u64,
+    size: u64,
+    symbol_type: char,
+    exported: Option<bool>,
+    section_index: usize,
+}
+
 #[derive(Clone, Debug, Serialize)]
 pub struct LinuxModuleElfResult {
     pub extractor: &'static str,
@@ -49,6 +61,10 @@ pub struct LinuxModuleElfResult {
     pub active_list_member: Option<bool>,
     pub final_section_bound: &'static str,
     pub section_count: usize,
+    pub reconstructed_symbol_count: usize,
+    pub module_symbol_scan_status: String,
+    pub module_symbol_scan_truncated: bool,
+    pub module_symbol_scan_diagnostic: Option<String>,
     pub sections: Vec<LinuxModuleElfSection>,
     pub output_format: &'static str,
     pub output_path: PathBuf,
@@ -235,21 +251,90 @@ pub fn dump_linux_module_elf(
             .context("module ELF file offset overflowed")?;
     }
 
+    let (candidate_symbols, module_symbol_scan_status, module_symbol_scan_truncated, diagnostic) =
+        match scan_linux_kallsyms_with_sources(
+            image,
+            MAX_MODULE_SYMBOLS,
+            LinuxKallsymsSources {
+                core: false,
+                modules: true,
+                ftrace: false,
+                bpf: false,
+            },
+        ) {
+            Ok(result) => (
+                result.symbols,
+                result.module_symbol_status.to_string(),
+                result.truncated,
+                None,
+            ),
+            Err(error) => (
+                Vec::new(),
+                "scan_error".to_string(),
+                false,
+                Some(format!("{error:#}")),
+            ),
+        };
+    let mut module_symbols = candidate_symbols
+        .into_iter()
+        .filter(|symbol| symbol.subsystem == "module" && symbol.module_name == module.name)
+        .filter_map(|symbol| {
+            let name = symbol.name?;
+            let section = sections.iter().enumerate().find(|(_, section)| {
+                symbol.address >= section.virtual_address
+                    && symbol.address < section.virtual_address.saturating_add(section.size)
+            })?;
+            Some(ReconstructedSymbol {
+                name,
+                address: symbol.address - section.1.virtual_address,
+                size: symbol.size.unwrap_or(0),
+                symbol_type: symbol.symbol_type.unwrap_or('?'),
+                exported: symbol.exported,
+                section_index: section.0 + 1,
+            })
+        })
+        .collect::<Vec<_>>();
+    module_symbols.sort_by(|left, right| {
+        let left_binding = elf_symbol_binding_and_type(left.symbol_type, left.exported).0;
+        let right_binding = elf_symbol_binding_and_type(right.symbol_type, right.exported).0;
+        left_binding
+            .cmp(&right_binding)
+            .then_with(|| left.address.cmp(&right.address))
+            .then_with(|| left.name.cmp(&right.name))
+    });
+    let (symbol_table, string_table, local_symbol_count) =
+        build_symbol_tables(&module_symbols, pointer_width)?;
+
+    let string_table_index = sections.len() + 1;
+    let shstrtab_index = sections.len() + 3;
     let mut section_names = vec![0u8];
-    let mut name_offsets = Vec::with_capacity(sections.len() + 1);
+    let mut name_offsets = Vec::with_capacity(sections.len());
     for section in &sections {
         name_offsets
             .push(u32::try_from(section_names.len()).context("section name table is too large")?);
         section_names.extend_from_slice(section.name.as_bytes());
         section_names.push(0);
     }
+    let strtab_name_offset =
+        u32::try_from(section_names.len()).context("section name table is too large")?;
+    section_names.extend_from_slice(b".strtab\0");
+    let symtab_name_offset =
+        u32::try_from(section_names.len()).context("section name table is too large")?;
+    section_names.extend_from_slice(b".symtab\0");
     let shstrtab_name_offset =
         u32::try_from(section_names.len()).context("section name table is too large")?;
     section_names.extend_from_slice(b".shstrtab\0");
-    let section_header_offset = next_file_offset
+    let strtab_offset = next_file_offset;
+    let symtab_offset = strtab_offset
+        .checked_add(string_table.len() as u64)
+        .context("module ELF string-table offset overflowed")?;
+    let shstrtab_offset = symtab_offset
+        .checked_add(symbol_table.len() as u64)
+        .context("module ELF symbol-table offset overflowed")?;
+    let section_header_offset = shstrtab_offset
         .checked_add(section_names.len() as u64)
         .context("section header offset overflowed")?;
-    let section_count = sections.len() + 2; // null section and .shstrtab
+    let section_count = sections.len() + 4; // null section, .strtab, .symtab, and .shstrtab
     if section_count > u16::MAX as usize {
         bail!("module ELF has too many section headers");
     }
@@ -284,8 +369,11 @@ pub fn dump_linux_module_elf(
                 written += length as u64;
             }
         }
+        output.write_all(&string_table)?;
+        output.write_all(&symbol_table)?;
         output.write_all(&section_names)?;
-        written += section_names.len() as u64;
+        written +=
+            string_table.len() as u64 + symbol_table.len() as u64 + section_names.len() as u64;
         if written != section_header_offset {
             bail!("internal module ELF section header offset mismatch");
         }
@@ -298,6 +386,10 @@ pub fn dump_linux_module_elf(
                     section,
                     1,
                     section_flags_for_name(&section.name) as u32,
+                    0,
+                    0,
+                    1,
+                    0,
                 )?;
             } else {
                 write_elf64_section_header(
@@ -306,32 +398,92 @@ pub fn dump_linux_module_elf(
                     section,
                     1, // SHT_PROGBITS; original symbols and relocations are omitted.
                     section_flags_for_name(&section.name),
+                    0,
+                    0,
+                    1,
+                    0,
                 )?;
             }
         }
+        let strtab = LinuxModuleElfSection {
+            name: ".strtab".into(),
+            virtual_address: 0,
+            file_offset: strtab_offset,
+            size: string_table.len() as u64,
+        };
+        let symtab = LinuxModuleElfSection {
+            name: ".symtab".into(),
+            virtual_address: 0,
+            file_offset: symtab_offset,
+            size: symbol_table.len() as u64,
+        };
         let shstrtab = LinuxModuleElfSection {
             name: ".shstrtab".into(),
             virtual_address: 0,
-            file_offset: next_file_offset,
+            file_offset: shstrtab_offset,
             size: section_names.len() as u64,
         };
         if pointer_width == 4 {
-            write_elf32_section_header(&mut output, shstrtab_name_offset, &shstrtab, 3, 0)?;
+            write_elf32_section_header(&mut output, strtab_name_offset, &strtab, 3, 0, 0, 0, 1, 0)?;
+            write_elf32_section_header(
+                &mut output,
+                symtab_name_offset,
+                &symtab,
+                2,
+                0,
+                string_table_index as u32,
+                local_symbol_count as u32 + 1,
+                4,
+                16,
+            )?;
+            write_elf32_section_header(
+                &mut output,
+                shstrtab_name_offset,
+                &shstrtab,
+                3,
+                0,
+                0,
+                0,
+                1,
+                0,
+            )?;
         } else {
-            write_elf64_section_header(&mut output, shstrtab_name_offset, &shstrtab, 3, 0)?;
+            write_elf64_section_header(&mut output, strtab_name_offset, &strtab, 3, 0, 0, 0, 1, 0)?;
+            write_elf64_section_header(
+                &mut output,
+                symtab_name_offset,
+                &symtab,
+                2,
+                0,
+                string_table_index as u32,
+                local_symbol_count as u32 + 1,
+                8,
+                24,
+            )?;
+            write_elf64_section_header(
+                &mut output,
+                shstrtab_name_offset,
+                &shstrtab,
+                3,
+                0,
+                0,
+                0,
+                1,
+                0,
+            )?;
         }
         output.seek(SeekFrom::Start(0))?;
         if pointer_width == 4 {
             output.write_all(&elf32_header(
                 section_header_offset,
                 section_count as u16,
-                (section_count - 1) as u16,
+                shstrtab_index as u16,
             )?)?;
         } else {
             output.write_all(&elf64_header(
                 section_header_offset,
                 section_count as u16,
-                (section_count - 1) as u16,
+                shstrtab_index as u16,
             ))?;
         }
         output.flush()?;
@@ -370,17 +522,22 @@ pub fn dump_linux_module_elf(
         active_list_member: module.active_list_member,
         final_section_bound,
         section_count: sections.len(),
+        reconstructed_symbol_count: module_symbols.len(),
+        module_symbol_scan_status,
+        module_symbol_scan_truncated,
+        module_symbol_scan_diagnostic: diagnostic,
         sections,
         output_format: if pointer_width == 4 {
-            "elf32_reconstructed_without_symbols_or_relocations"
+            "elf32_reconstructed_with_symbols_without_relocations"
         } else {
-            "elf64_reconstructed_without_symbols_or_relocations"
+            "elf64_reconstructed_with_symbols_without_relocations"
         },
         output_path: destination.to_path_buf(),
         output_sha256,
         bytes_written,
         limitations: vec![
-            "The reconstruction contains recovered section bytes and a new ELF32 or ELF64 section table; symbol tables and relocation records are not rebuilt.",
+            "The .symtab and .strtab are synthesized from module kallsyms and include only named symbols mapped into recovered section ranges; local/global binding and ELF symbol type are inferred from the kallsyms type character.",
+            "Relocation records are not reconstructed.",
             "Section lengths are inferred from the next section address; the final section ends at the known core-allocation boundary when available, otherwise Volatility's 0x4000-byte estimate is used.",
             "Only supported x86 and x86_64 Linux profile mappings with complete section metadata are handled. The source module candidate may be stale; active-list membership is reported separately.",
         ],
@@ -435,6 +592,10 @@ fn write_elf32_section_header(
     section: &LinuxModuleElfSection,
     section_type: u32,
     flags: u32,
+    link: u32,
+    info: u32,
+    alignment: u32,
+    entry_size: u32,
 ) -> Result<()> {
     output.write_all(&name_offset.to_le_bytes())?;
     output.write_all(&section_type.to_le_bytes())?;
@@ -454,10 +615,10 @@ fn write_elf32_section_header(
             .context("ELF32 section size exceeds 32 bits")?
             .to_le_bytes(),
     )?;
-    output.write_all(&0u32.to_le_bytes())?; // sh_link
-    output.write_all(&0u32.to_le_bytes())?; // sh_info
-    output.write_all(&1u32.to_le_bytes())?; // sh_addralign
-    output.write_all(&0u32.to_le_bytes())?; // sh_entsize
+    output.write_all(&link.to_le_bytes())?;
+    output.write_all(&info.to_le_bytes())?;
+    output.write_all(&alignment.to_le_bytes())?;
+    output.write_all(&entry_size.to_le_bytes())?;
     Ok(())
 }
 
@@ -467,6 +628,10 @@ fn write_elf64_section_header(
     section: &LinuxModuleElfSection,
     section_type: u32,
     flags: u64,
+    link: u32,
+    info: u32,
+    alignment: u64,
+    entry_size: u64,
 ) -> Result<()> {
     output.write_all(&name_offset.to_le_bytes())?;
     output.write_all(&section_type.to_le_bytes())?;
@@ -474,10 +639,10 @@ fn write_elf64_section_header(
     output.write_all(&section.virtual_address.to_le_bytes())?;
     output.write_all(&section.file_offset.to_le_bytes())?;
     output.write_all(&section.size.to_le_bytes())?;
-    output.write_all(&0u32.to_le_bytes())?; // sh_link
-    output.write_all(&0u32.to_le_bytes())?; // sh_info
-    output.write_all(&1u64.to_le_bytes())?; // sh_addralign
-    output.write_all(&0u64.to_le_bytes())?; // sh_entsize
+    output.write_all(&link.to_le_bytes())?;
+    output.write_all(&info.to_le_bytes())?;
+    output.write_all(&alignment.to_le_bytes())?;
+    output.write_all(&entry_size.to_le_bytes())?;
     Ok(())
 }
 
@@ -490,6 +655,80 @@ fn section_flags_for_name(name: &str) -> u64 {
         flags |= 1; // SHF_WRITE
     }
     flags
+}
+
+fn build_symbol_tables(
+    symbols: &[ReconstructedSymbol],
+    pointer_width: usize,
+) -> Result<(Vec<u8>, Vec<u8>, usize)> {
+    let mut strings = vec![0u8];
+    let mut entries = vec![0u8; if pointer_width == 4 { 16 } else { 24 }];
+    let mut local_count = 0usize;
+    for symbol in symbols {
+        if symbol.name.len() > 4096 {
+            continue;
+        }
+        if strings.len().saturating_add(symbol.name.len() + 1) > MAX_MODULE_BYTES as usize
+            || entries
+                .len()
+                .saturating_add(if pointer_width == 4 { 16 } else { 24 })
+                > MAX_MODULE_BYTES as usize
+        {
+            bail!("reconstructed module symbol tables exceed the 512 MiB output bound");
+        }
+        let name_offset = u32::try_from(strings.len())
+            .context("module symbol names exceed ELF string-table bounds")?;
+        strings.extend_from_slice(symbol.name.as_bytes());
+        strings.push(0);
+
+        let (binding, kind) = elf_symbol_binding_and_type(symbol.symbol_type, symbol.exported);
+        if binding == 0 {
+            local_count += 1;
+        }
+        let info = (binding << 4) | kind;
+        let section_index = u16::try_from(symbol.section_index)
+            .context("module ELF section index exceeds symbol-table bounds")?;
+        if pointer_width == 4 {
+            entries.extend_from_slice(&name_offset.to_le_bytes());
+            entries.extend_from_slice(
+                &u32::try_from(symbol.address)
+                    .context("ELF32 symbol address exceeds 32 bits")?
+                    .to_le_bytes(),
+            );
+            entries.extend_from_slice(
+                &u32::try_from(symbol.size)
+                    .context("ELF32 symbol size exceeds 32 bits")?
+                    .to_le_bytes(),
+            );
+            entries.push(info);
+            entries.push(0);
+            entries.extend_from_slice(&section_index.to_le_bytes());
+        } else {
+            entries.extend_from_slice(&name_offset.to_le_bytes());
+            entries.push(info);
+            entries.push(0);
+            entries.extend_from_slice(&section_index.to_le_bytes());
+            entries.extend_from_slice(&symbol.address.to_le_bytes());
+            entries.extend_from_slice(&symbol.size.to_le_bytes());
+        }
+    }
+    Ok((entries, strings, local_count))
+}
+
+fn elf_symbol_binding_and_type(symbol_type: char, exported: Option<bool>) -> (u8, u8) {
+    let binding = match symbol_type {
+        'w' | 'W' | 'v' | 'V' => 2,             // STB_WEAK
+        _ if exported == Some(true) => 1,       // STB_GLOBAL
+        _ if exported == Some(false) => 0,      // STB_LOCAL
+        kind if kind.is_ascii_lowercase() => 0, // STB_LOCAL
+        _ => 1,                                 // STB_GLOBAL
+    };
+    let kind = match symbol_type.to_ascii_lowercase() {
+        't' => 2,                               // STT_FUNC
+        'd' | 'b' | 'r' | 'v' | 'g' | 's' => 1, // STT_OBJECT
+        _ => 0,                                 // STT_NOTYPE
+    };
+    (binding, kind)
 }
 
 fn select_module(result: &LinuxModuleResult, core_base: u64) -> Result<&LinuxModule> {

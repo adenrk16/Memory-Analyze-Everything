@@ -1963,12 +1963,12 @@ fn tool_definitions() -> Vec<Value> {
         ),
         write_tool(
             "mae_linux_module_extract",
-            "Reconstruct a validated Linux module as an ELF file by default, using profile-derived kernel mappings. Provide a core_base from mae_linux_modules. Set format to raw to export the loaded core allocation instead. ELF section boundaries are inferred; symbols and relocations are not rebuilt. Existing destination paths are rejected.",
+            "Reconstruct a validated Linux module as an ELF file by default, using profile-derived kernel mappings. Provide a core_base from mae_linux_modules. The ELF includes a bounded synthesized .symtab/.strtab from module kallsyms for named symbols that map into recovered sections; section boundaries and symbol binding/type are inferred. Relocations are not reconstructed. Symbol-scan status, truncation, count, and any diagnostic are returned. Set format to raw to export the loaded core allocation instead. Existing destination paths are rejected.",
             json!({"type":"object","properties":{"path":{"type":"string"},"core_base":{"type":"string","description":"Module core base address from mae_linux_modules (hex or decimal)"},"destination":{"type":"string","description":"New local ELF or raw output file path; existing paths are rejected"},"format":{"type":"string","enum":["elf","raw"],"default":"elf","description":"Output format; defaults to ELF reconstruction"}},"required":["path","core_base","destination"],"additionalProperties":false}),
         ),
         write_tool(
             "mae_linux_moddump",
-            "Reconstruct a supported loaded Linux module as an ELF64 file with recovered section bytes and a generated section table. Provide core_base from mae_linux_modules. Symbol tables, relocations, and normalized symbol values are not rebuilt; inferred section bounds and the final section bound are disclosed. Existing destination paths are rejected.",
+            "Compatibility alias for the ELF reconstruction path in mae_linux_module_extract. It writes an ELF32/ELF64 section image and synthesized module-kallsyms symbol table. Relocations are not reconstructed; inferred section bounds and symbol metadata are disclosed. Existing destination paths are rejected.",
             json!({"type":"object","properties":{"path":{"type":"string"},"core_base":{"type":"string","description":"Module core base address from mae_linux_modules (hex or decimal)"},"destination":{"type":"string","description":"New local ELF destination; existing paths are rejected"}},"required":["path","core_base","destination"],"additionalProperties":false}),
         ),
         tool(
