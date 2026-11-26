@@ -8463,6 +8463,14 @@ fn run_cli() -> Result<()> {
                 println!("Status: {}", report.status);
                 println!("Operations checked: {}", report.operations_checked);
                 println!("Unresolved handlers: {}", report.unresolved_handler_count);
+                println!(
+                    "Module-attributed handlers: {} ({})",
+                    report.module_attributed_handler_count, report.module_scan_status
+                );
+                println!(
+                    "Module symbols: {} ({})",
+                    report.module_symbol_handler_count, report.module_symbol_status
+                );
                 for operation in report.operations {
                     println!(
                         "{} at 0x{:x}: {}",
@@ -8474,11 +8482,17 @@ fn run_cli() -> Result<()> {
                 }
                 for finding in report.findings {
                     println!(
-                        "{} .{} handler=0x{:x} {}",
+                        "{} .{} handler=0x{:x} {} module={} offset={} symbol={}",
                         finding.operations_symbol,
                         finding.member,
                         finding.handler_address,
-                        finding.resolution
+                        finding.resolution,
+                        finding.module_name.as_deref().unwrap_or("unknown"),
+                        finding.module_offset.map_or_else(
+                            || "unknown".to_string(),
+                            |offset| format!("0x{offset:x}")
+                        ),
+                        finding.module_symbol.as_deref().unwrap_or("unknown")
                     );
                 }
                 for limitation in report.limitations {

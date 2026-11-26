@@ -709,9 +709,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "linux_check_afinfo",
-            description: "Check initialized Linux network seq_operations handlers against core kernel symbols.",
+            description: "Check initialized Linux network seq_operations handlers against core and module symbols.",
             state: ExtractorState::Implemented,
-            limitations: "Currently supports modern >=4.18 x86_64 seq_operations globals. Older afinfo/file_operations layouts, x86, module symbol resolution, and image comparison are not implemented; unresolved pointers do not by themselves prove hooking.",
+            limitations: "Currently supports modern >=4.18 x86_64 seq_operations globals. Older afinfo/file_operations layouts and x86 remain unsupported; exact module kallsyms are resolved when matching module data is readable, while non-exact core function addresses and image comparison remain pending. Unresolved pointers do not by themselves prove hooking.",
         },
         ExtractorDescriptor {
             id: "linux_check_fops",

@@ -1255,7 +1255,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_check_afinfo",
-            "Check initialized members of modern Linux network seq_operations globals against exact core kernel symbol addresses. Currently supports x86_64 and newer layouts; unresolved pointers are leads for review, not proof of hooking.",
+            "Check initialized members of modern Linux network seq_operations globals against exact core symbols, validated module ranges, and exact module kallsyms when available. Currently supports x86_64 and newer layouts; unresolved pointers are leads for review, not proof of hooking.",
             json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

@@ -5,6 +5,8 @@ use std::collections::HashMap;
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
 use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_kthreads::resolve_linux_module_symbol_names;
+use crate::linux_modules::scan_linux_modules;
 use crate::linux_process_memory::{infer_direct_map_base, isf_structure_size};
 use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, isf_pointer_width, linux_symbol_address,
@@ -31,6 +33,9 @@ pub struct LinuxAfInfoFinding {
     pub handler_address: u64,
     pub resolution: &'static str,
     pub kernel_symbol: Option<String>,
+    pub module_name: Option<String>,
+    pub module_offset: Option<u64>,
+    pub module_symbol: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -53,6 +58,10 @@ pub struct LinuxCheckAfInfoResult {
     pub operations_checked: usize,
     pub finding_count: usize,
     pub unresolved_handler_count: usize,
+    pub module_attributed_handler_count: usize,
+    pub module_symbol_handler_count: usize,
+    pub module_scan_status: &'static str,
+    pub module_symbol_status: &'static str,
     pub completed_checks: Vec<String>,
     pub limitations: Vec<String>,
 }
@@ -99,7 +108,7 @@ pub(crate) fn scan_linux_check_afinfo_with_tasks(
             {
                 return Ok(false);
             }
-            result = Some(scan_with_profile(image, tasks, &profile, &layout));
+            result = Some(scan_with_profile(image, tasks, &profile, &layout)?);
             Ok(true)
         },
     )?;
@@ -123,6 +132,10 @@ fn blocked(tasks: &LinuxProcessResult, diagnostic: &'static str) -> LinuxCheckAf
         operations_checked: 0,
         finding_count: 0,
         unresolved_handler_count: 0,
+        module_attributed_handler_count: 0,
+        module_symbol_handler_count: 0,
+        module_scan_status: "not_attempted",
+        module_symbol_status: "not_attempted",
         completed_checks: vec![diagnostic.into()],
         limitations: vec![
             "Network operation pointers are not checked when profile types are unavailable.".into(),
@@ -181,39 +194,39 @@ fn scan_with_profile(
     tasks: &LinuxProcessResult,
     profile: &LinuxProfile,
     layout: &AfInfoLayout,
-) -> LinuxCheckAfInfoResult {
+) -> Result<LinuxCheckAfInfoResult> {
     let Some(direct_map) = infer_direct_map_base(&tasks.tasks) else {
-        return unsupported(
+        return Ok(unsupported(
             tasks,
             profile,
             "kernel direct-map base could not be inferred",
-        );
+        ));
     };
     let anchor = SEQUENCE_OPS_GLOBALS
         .iter()
         .find_map(|symbol| linux_symbol_address(profile, symbol).map(|address| (*symbol, address)));
     let Some((anchor_name, anchor_address)) = anchor else {
-        return unsupported(
+        return Ok(unsupported(
             tasks,
             profile,
             "no modern seq_operations global symbols are available",
-        );
+        ));
     };
     let Some((root, anchor_runtime)) =
         resolve_kernel_symbol_runtime(image, profile, &tasks.tasks, Some(direct_map), anchor_name)
     else {
-        return unsupported(
+        return Ok(unsupported(
             tasks,
             profile,
             "seq_operations global could not be relocated through validated kernel page tables",
-        );
+        ));
     };
     let Some(slide) = anchor_runtime.checked_sub(anchor_address) else {
-        return unsupported(
+        return Ok(unsupported(
             tasks,
             profile,
             "seq_operations global relocation could not be calculated",
-        );
+        ));
     };
     let core_symbols = profile_symbols(profile, slide);
     let mut operations = Vec::new();
@@ -271,14 +284,117 @@ fn scan_with_profile(
                 handler_address: handler,
                 resolution: "not_an_exact_core_kernel_symbol",
                 kernel_symbol: None,
+                module_name: None,
+                module_offset: None,
+                module_symbol: None,
             });
+        }
+    }
+    let mut module_attributed_handler_count = 0usize;
+    let mut module_symbol_handler_count = 0usize;
+    let mut module_scan_status = "not_needed";
+    let mut module_symbol_status = "not_attempted";
+    if unresolved > 0 {
+        match scan_linux_modules(image, 100_000) {
+            Ok(modules) if modules.profile_source.as_deref() == Some(profile.source.as_str()) => {
+                module_scan_status = if modules.status == "found"
+                    && modules.active_list_status == "complete"
+                    && !modules.truncated
+                {
+                    "complete"
+                } else {
+                    "incomplete"
+                };
+                for finding in &mut findings {
+                    let matching_modules = modules
+                        .modules
+                        .iter()
+                        .filter(|module| {
+                            module.validation == "structure_validated"
+                                && module.active_list_member.is_some()
+                        })
+                        .filter_map(|module| {
+                            let base = module.core_base?;
+                            let end = base.checked_add(module.core_size?)?;
+                            (finding.handler_address >= base && finding.handler_address < end)
+                                .then(|| (module.name.clone(), base))
+                        })
+                        .collect::<Vec<_>>();
+                    if let [(name, base)] = matching_modules.as_slice() {
+                        finding.module_name = Some(name.clone());
+                        finding.module_offset = finding.handler_address.checked_sub(*base);
+                        finding.resolution = "module_core_range";
+                        module_attributed_handler_count += 1;
+                    }
+                }
+                let module_addresses = findings
+                    .iter()
+                    .filter(|finding| finding.module_name.is_some())
+                    .map(|finding| finding.handler_address)
+                    .collect::<Vec<_>>();
+                if !module_addresses.is_empty() {
+                    if let Some(symbols) = resolve_linux_module_symbol_names(
+                        image,
+                        root,
+                        direct_map,
+                        profile,
+                        &modules,
+                        &module_addresses,
+                    ) {
+                        module_symbol_status = "attempted";
+                        for finding in &mut findings {
+                            if let Some(symbol) = symbols.get(&finding.handler_address) {
+                                finding.module_symbol = Some(symbol.clone());
+                                finding.resolution = "module_symbol";
+                                unresolved = unresolved.saturating_sub(1);
+                                module_symbol_handler_count += 1;
+                            }
+                        }
+                    } else {
+                        module_symbol_status = "unsupported_layout";
+                    }
+                }
+            }
+            Ok(_) => module_scan_status = "incompatible_profile",
+            Err(_) => module_scan_status = "unavailable",
         }
     }
     let operations_checked = operations
         .iter()
         .filter(|item| item.status == "complete")
         .count();
-    LinuxCheckAfInfoResult {
+    let mut completed_checks = vec![
+        "relocated the available modern TCP/UDP/raw/ARP/UNIX/packet seq_operations globals".into(),
+        "checked initialized seq_operations members against exact core kernel symbol addresses"
+            .into(),
+    ];
+    if module_scan_status != "not_needed" {
+        completed_checks.push(format!(
+            "module core-range scan status is {module_scan_status}; attributed {module_attributed_handler_count} handlers"
+        ));
+    }
+    if module_symbol_status != "not_attempted" {
+        completed_checks.push(format!(
+            "module kallsyms status is {module_symbol_status}; resolved {module_symbol_handler_count} handlers"
+        ));
+    }
+    let mut limitations = vec![
+        "This path handles the modern >=4.18 seq_operations globals on x86_64. Pre-4.18 afinfo/file_operations layouts and x86 are not yet supported.".into(),
+        "Exact core symbols and exact module kallsyms names are resolved when available; non-exact core function addresses may remain unresolved. An unresolved pointer does not by itself prove hooking.".into(),
+        "Image comparison with Volatility is pending.".into(),
+    ];
+    if matches!(
+        module_scan_status,
+        "incomplete" | "incompatible_profile" | "unavailable"
+    ) {
+        limitations.push(format!(
+            "Module attribution status is {module_scan_status}; module ranges may be unavailable or incomplete."
+        ));
+    }
+    if module_symbol_status == "unsupported_layout" {
+        limitations.push("The matched profile does not describe the module kallsyms layout needed to resolve handler names.".into());
+    }
+    Ok(LinuxCheckAfInfoResult {
         extractor: "linux_check_afinfo",
         status: if operations_checked == operations.len() && operations_checked > 0 {
             "partial"
@@ -293,16 +409,13 @@ fn scan_with_profile(
         findings,
         operations_checked,
         unresolved_handler_count: unresolved,
-        completed_checks: vec![
-            "relocated the available modern TCP/UDP/raw/ARP/UNIX/packet seq_operations globals".into(),
-            "checked initialized seq_operations members against exact core kernel symbol addresses".into(),
-        ],
-        limitations: vec![
-            "This path handles the modern >=4.18 seq_operations globals on x86_64. Pre-4.18 afinfo/file_operations layouts and x86 are not yet supported.".into(),
-            "Handlers inside kernel functions or in loadable modules are reported unresolved, following the core-kernel-only membership check; an unresolved pointer does not by itself prove hooking.".into(),
-            "Image comparison with Volatility is pending.".into(),
-        ],
-    }
+        module_attributed_handler_count,
+        module_symbol_handler_count,
+        module_scan_status,
+        module_symbol_status,
+        completed_checks,
+        limitations,
+    })
 }
 
 fn unsupported(
@@ -321,6 +434,10 @@ fn unsupported(
         operations_checked: 0,
         finding_count: 0,
         unresolved_handler_count: 0,
+        module_attributed_handler_count: 0,
+        module_symbol_handler_count: 0,
+        module_scan_status: "not_attempted",
+        module_symbol_status: "not_attempted",
         completed_checks: vec![diagnostic.into()],
         limitations: vec!["Network operation pointers are not reported checked unless kernel page-table reads succeed.".into()],
     }
