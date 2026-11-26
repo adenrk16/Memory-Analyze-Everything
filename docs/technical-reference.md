@@ -330,7 +330,7 @@ Linux TTY callback inspection walks `tty_drivers`, examines each active `tty_str
 
 Linux tracepoint inspection reads the exact-profile `__start___tracepoints_ptrs` to `__stop___tracepoints_ptrs` section, resolves native pointer or PREL32 entries, and walks each tracepoint's attached `tracepoint_func` list. Use `mae linux-tracepoints IMAGE`. Results include tracepoint names, callback addresses, priorities, and module core-range attribution. Callback symbol names, non-x86_64 layouts, and image comparison remain pending.
 
-Linux ftrace inspection walks `ftrace_ops_list` to `ftrace_list_end`, decodes operation callbacks and flags, then walks each operation's `ftrace_func_entry` filter hash. Use `mae linux-ftrace IMAGE`. Hooked addresses are resolved against exact profile core symbols; callbacks can be attributed to recovered module core ranges. Module symbol resolution, other architectures, and image comparison remain pending.
+Linux ftrace inspection walks `ftrace_ops_list` to `ftrace_list_end`, decodes operation callbacks and flags, then walks each operation's `ftrace_func_entry` filter hash. Use `mae linux-ftrace IMAGE`. Hooked addresses are resolved against exact profile core symbols; callbacks can be attributed to recovered module core ranges. Module symbol resolution is x86_64-only, and image comparison remains pending.
 
 Linux perf-event inspection walks each validated task's `perf_event_list` using the exact kernel profile. Use `mae linux-perf-events IMAGE`. It reports PMU names and, when present and readable, the attached BPF program address and names. The implementation supports x86 and x86_64 profiles; per-task image comparison with Volatility remains pending.
 
@@ -408,7 +408,7 @@ Linux syscall-table inspection reads the native x86 `sys_call_table`, or x86_64 
 
 `mae linux-check-afinfo IMAGE` checks initialized members of modern network `seq_operations` globals. It compares exact core symbols, attributes unresolved addresses to unique validated module ranges, and resolves exact module kallsyms when available. The current path covers modern x86_64 layouts; older afinfo/file_operations layouts and image comparison remain pending.
 
-`mae linux-ftrace IMAGE` reads the registered `ftrace_ops_list`, decodes operation flags, and walks bounded function-filter hashes. Callback and filtered-hook addresses are matched against exact core symbols and, when profile-compatible module data is available, exact module kallsyms. It currently supports x86_64 ISF layouts; operations without function filters do not have targeted-address rows, and image comparison with Volatility is pending.
+`mae linux-ftrace IMAGE` reads the registered `ftrace_ops_list`, decodes operation flags, and walks bounded function-filter hashes. Callback and filtered-hook addresses are matched against exact core symbols and, when profile-compatible module data is available, exact module kallsyms. It supports x86 and x86_64 ISF layouts; exact module kallsyms names are available on x86_64 only. Operations without function filters do not have targeted-address rows, and image comparison with Volatility is pending.
 
 `mae linux-tracepoints IMAGE` reads the profile-described tracepoint section and enumerates attached callbacks. It attributes callbacks to a unique, profile-matched module range and resolves exact module kallsyms names when readable. It currently supports x86_64 ISF layouts; core function symbol lookup and image comparison with Volatility remain pending.
 

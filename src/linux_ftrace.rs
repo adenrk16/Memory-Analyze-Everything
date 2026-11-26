@@ -4,7 +4,9 @@ use std::collections::{HashMap, HashSet};
 
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
-use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_dmesg::{
+    read_kernel_virtual_range, resolve_kernel_symbol_runtime, resolve_kernel_symbol_runtime_x86,
+};
 use crate::linux_kthreads::resolve_linux_module_symbol_names;
 use crate::linux_modules::{LinuxModuleResult, scan_linux_modules};
 use crate::linux_process_memory::{infer_direct_map_base, isf_member_offset, isf_structure_size};
@@ -12,6 +14,7 @@ use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, isf_pointer_width, linux_symbol_address,
     scan_linux_processes, visit_linux_profiles_with,
 };
+use crate::x86_paging::read_virtual_range_x86_auto;
 
 const MAX_OPS: usize = 100_000;
 const MAX_BUCKETS: usize = 1 << 20;
@@ -107,6 +110,7 @@ pub(crate) fn enumerate_linux_ftrace_symbols(
             layout.list_head_size,
             layout.list_next,
             layout.list_prev,
+            layout.pointer_width,
             max_results.min(MAX_FTRACE_SYMBOLS),
         );
         result.incomplete |= !complete;
@@ -123,15 +127,16 @@ pub(crate) fn enumerate_linux_ftrace_symbols(
                 continue;
             };
             let Some(module_address) = read_word(&map, layout.map_module, layout.pointer_width)
-                .filter(|value| is_kernel_pointer(*value))
+                .filter(|value| is_kernel_pointer(*value, layout.pointer_width))
             else {
                 result.incomplete = true;
                 continue;
             };
-            let Some(module) = read_kernel_virtual_range(
+            let Some(module) = read_kernel_range_for_arch(
                 image,
                 root,
                 direct_map,
+                layout.pointer_width,
                 module_address,
                 layout.module_size,
             ) else {
@@ -158,6 +163,7 @@ pub(crate) fn enumerate_linux_ftrace_symbols(
                 layout.list_head_size,
                 layout.list_next,
                 layout.list_prev,
+                layout.pointer_width,
                 max_results.saturating_sub(result.symbols.len()),
             );
             result.incomplete |= !complete;
@@ -179,14 +185,19 @@ pub(crate) fn enumerate_linux_ftrace_symbols(
                 };
                 let Some(name_pointer) =
                     read_word(&function, layout.func_name, layout.pointer_width)
-                        .filter(|value| is_kernel_pointer(*value))
+                        .filter(|value| is_kernel_pointer(*value, layout.pointer_width))
                 else {
                     result.incomplete = true;
                     continue;
                 };
-                let Some(name) =
-                    read_kernel_name(image, root, direct_map, name_pointer, MAX_FTRACE_NAME_BYTES)
-                else {
+                let Some(name) = read_kernel_name(
+                    image,
+                    root,
+                    direct_map,
+                    layout.pointer_width,
+                    name_pointer,
+                    MAX_FTRACE_NAME_BYTES,
+                ) else {
                     result.incomplete = true;
                     continue;
                 };
@@ -200,7 +211,7 @@ pub(crate) fn enumerate_linux_ftrace_symbols(
                     result.incomplete = true;
                     continue;
                 };
-                if !is_kernel_pointer(address) || size > 1024 * 1024 * 1024 {
+                if !is_kernel_pointer(address, layout.pointer_width) || size > 1024 * 1024 * 1024 {
                     result.incomplete = true;
                     continue;
                 }
@@ -240,6 +251,7 @@ pub(crate) fn enumerate_linux_ftrace_symbols(
             layout.list_head_size,
             layout.list_next,
             layout.list_prev,
+            layout.pointer_width,
             max_results.saturating_sub(result.symbols.len()),
         );
         result.incomplete |= !complete;
@@ -269,7 +281,7 @@ pub(crate) fn enumerate_linux_ftrace_symbols(
                 result.incomplete = true;
                 continue;
             };
-            if !is_kernel_pointer(address) || size > 1024 * 1024 * 1024 {
+            if !is_kernel_pointer(address, layout.pointer_width) || size > 1024 * 1024 * 1024 {
                 result.incomplete = true;
                 continue;
             }
@@ -393,22 +405,28 @@ fn walk_list_head(
     list_head_size: usize,
     next_offset: usize,
     previous_offset: usize,
+    pointer_width: usize,
     max_objects: usize,
 ) -> (Vec<u64>, bool, bool) {
     let mut objects = Vec::new();
-    let Some(head) =
-        read_kernel_virtual_range(image, root, direct_map, head_address, list_head_size)
-    else {
+    let Some(head) = read_kernel_range_for_arch(
+        image,
+        root,
+        direct_map,
+        pointer_width,
+        head_address,
+        list_head_size,
+    ) else {
         return (objects, false, false);
     };
     let sentinel = head_address;
     let (Some(mut current), Some(tail)) = (
-        read_word(&head, next_offset, 8),
-        read_word(&head, previous_offset, 8),
+        read_word(&head, next_offset, pointer_width),
+        read_word(&head, previous_offset, pointer_width),
     ) else {
         return (objects, false, false);
     };
-    if !is_kernel_pointer(current) || !is_kernel_pointer(tail) {
+    if !is_kernel_pointer(current, pointer_width) || !is_kernel_pointer(tail, pointer_width) {
         return (objects, false, false);
     }
     if current == sentinel && tail == sentinel {
@@ -420,35 +438,53 @@ fn walk_list_head(
         if objects.len() >= max_objects || visited.len() >= MAX_FTRACE_SYMBOLS {
             return (objects, false, true);
         }
-        if !is_kernel_pointer(current) || !visited.insert(current) {
+        if !is_kernel_pointer(current, pointer_width) || !visited.insert(current) {
             return (objects, false, false);
         }
-        let Some(node) =
-            read_kernel_virtual_range(image, root, direct_map, current, list_head_size)
-        else {
-            return (objects, false, false);
-        };
-        let (Some(next), Some(back)) = (
-            read_word(&node, next_offset, 8),
-            read_word(&node, previous_offset, 8),
+        let Some(node) = read_kernel_range_for_arch(
+            image,
+            root,
+            direct_map,
+            pointer_width,
+            current,
+            list_head_size,
         ) else {
             return (objects, false, false);
         };
-        if back != previous || !is_kernel_pointer(next) {
-            return (objects, false, false);
-        }
-        let Some(next_node) =
-            read_kernel_virtual_range(image, root, direct_map, next, list_head_size)
-        else {
+        let (Some(next), Some(back)) = (
+            read_word(&node, next_offset, pointer_width),
+            read_word(&node, previous_offset, pointer_width),
+        ) else {
             return (objects, false, false);
         };
-        if read_word(&next_node, previous_offset, 8) != Some(current) {
+        if back != previous || !is_kernel_pointer(next, pointer_width) {
+            return (objects, false, false);
+        }
+        let Some(next_node) = read_kernel_range_for_arch(
+            image,
+            root,
+            direct_map,
+            pointer_width,
+            next,
+            list_head_size,
+        ) else {
+            return (objects, false, false);
+        };
+        if read_word(&next_node, previous_offset, pointer_width) != Some(current) {
             return (objects, false, false);
         }
         let Some(object_address) = current.checked_sub(list_member as u64) else {
             return (objects, false, false);
         };
-        if read_kernel_virtual_range(image, root, direct_map, object_address, object_size).is_none()
+        if read_kernel_range_for_arch(
+            image,
+            root,
+            direct_map,
+            pointer_width,
+            object_address,
+            object_size,
+        )
+        .is_none()
         {
             return (objects, false, false);
         }
@@ -474,6 +510,7 @@ fn read_kernel_name(
     image: &MemoryImage,
     root: u64,
     direct_map: Option<u64>,
+    pointer_width: usize,
     address: u64,
     max_bytes: usize,
 ) -> Option<String> {
@@ -482,7 +519,8 @@ fn read_kernel_name(
         let current = address.checked_add(bytes.len() as u64)?;
         let page_remaining = 4096 - (current as usize & 0xfff);
         let length = (max_bytes - bytes.len()).min(page_remaining);
-        let chunk = read_kernel_virtual_range(image, root, direct_map, current, length)?;
+        let chunk =
+            read_kernel_range_for_arch(image, root, direct_map, pointer_width, current, length)?;
         if let Some(end) = chunk.iter().position(|byte| *byte == 0) {
             bytes.extend_from_slice(&chunk[..end]);
             return (!bytes.is_empty() && bytes.iter().all(u8::is_ascii_graphic))
@@ -613,14 +651,14 @@ pub(crate) fn scan_linux_ftrace_with_tasks(
         tasks,
         max_results,
         "unsupported",
-        "no exact-compatible x86_64 ISF describes the active ftrace operations and filter hashes",
+        "no exact-compatible x86 or x86_64 ISF describes the active ftrace operations and filter hashes",
     )))
 }
 
 fn parse_layout(profile: &LinuxProfile) -> Option<FtraceLayout> {
     let isf = profile.isf.as_ref()?;
     let pointer_width = isf_pointer_width(isf)?;
-    if pointer_width != 8
+    if !matches!(pointer_width, 4 | 8)
         || linux_symbol_address(profile, "ftrace_ops_list").is_none()
         || linux_symbol_address(profile, "ftrace_list_end").is_none()
     {
@@ -700,12 +738,22 @@ fn scan_profile(
     result_limit: usize,
 ) -> LinuxFtraceResult {
     let direct_map = infer_direct_map_base(&tasks.tasks);
-    let Some((root, list_address)) =
+    let resolved = if layout.pointer_width == 4 {
+        resolve_kernel_symbol_runtime_x86(
+            image,
+            profile,
+            &tasks.tasks,
+            direct_map,
+            "ftrace_ops_list",
+        )
+    } else {
         resolve_kernel_symbol_runtime(image, profile, &tasks.tasks, direct_map, "ftrace_ops_list")
-    else {
+    };
+    let Some((root, list_address)) = resolved else {
         return unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             result_limit,
             "ftrace_ops_list could not be relocated through validated kernel mappings",
         );
@@ -714,6 +762,7 @@ fn scan_profile(
         return unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             result_limit,
             "ftrace_ops_list symbol is unavailable",
         );
@@ -722,31 +771,41 @@ fn scan_profile(
         return unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             result_limit,
             "ftrace_list_end symbol is unavailable",
         );
     };
-    let Some(slide) = list_address.checked_sub(symbol_list) else {
+    let Some(slide) = signed_delta(list_address, symbol_list) else {
         return unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             result_limit,
             "ftrace symbol relocation could not be calculated",
         );
     };
-    let Some(list_end) = symbol_end.checked_add(slide) else {
+    let Some(list_end) = apply_delta(symbol_end, slide) else {
         return unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             result_limit,
             "ftrace_list_end runtime address overflowed",
         );
     };
-    let Some(list_bytes) = read_kernel_virtual_range(image, root, direct_map, list_address, 8)
-    else {
+    let Some(list_bytes) = read_kernel_range_for_arch(
+        image,
+        root,
+        direct_map,
+        layout.pointer_width,
+        list_address,
+        layout.pointer_width,
+    ) else {
         return unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             result_limit,
             "ftrace_ops_list pointer is unreadable",
         );
@@ -755,14 +814,16 @@ fn scan_profile(
         return unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             result_limit,
             "ftrace_ops_list pointer could not be decoded",
         );
     };
-    if !is_kernel_pointer(current) && current != list_end {
+    if !is_kernel_pointer(current, layout.pointer_width) && current != list_end {
         return unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             result_limit,
             "ftrace_ops_list does not point to a canonical ftrace_ops object",
         );
@@ -788,9 +849,14 @@ fn scan_profile(
             truncated = true;
             break;
         }
-        let Some(bytes) =
-            read_kernel_virtual_range(image, root, direct_map, current, layout.ops_size)
-        else {
+        let Some(bytes) = read_kernel_range_for_arch(
+            image,
+            root,
+            direct_map,
+            layout.pointer_width,
+            current,
+            layout.ops_size,
+        ) else {
             diagnostics.push(format!("ftrace_ops object 0x{current:x} is unreadable"));
             break;
         };
@@ -849,7 +915,7 @@ fn scan_profile(
             operation.module_name = Some(name.clone());
             operation.module_address = Some(*base);
         }
-        if callback != 0 && !is_kernel_pointer(callback) {
+        if callback != 0 && !is_kernel_pointer(callback, layout.pointer_width) {
             operation.diagnostic = Some("callback is not a canonical kernel address".into());
         }
         read_filter_hash(
@@ -865,7 +931,7 @@ fn scan_profile(
         );
         hook_count = hook_count.saturating_add(operation.hooked_addresses.len());
         operations.push(operation);
-        if next == current || (!is_kernel_pointer(next) && next != list_end) {
+        if next == current || (!is_kernel_pointer(next, layout.pointer_width) && next != list_end) {
             diagnostics.push(format!(
                 "ftrace_ops object 0x{current:x} has an invalid next link"
             ));
@@ -899,7 +965,9 @@ fn scan_profile(
         );
         symbol_addresses.sort_unstable();
         symbol_addresses.dedup();
-        if !symbol_addresses.is_empty() {
+        if !symbol_addresses.is_empty() && layout.pointer_width == 4 {
+            module_symbol_status = "unsupported_architecture";
+        } else if !symbol_addresses.is_empty() {
             if let Some(direct_map) = direct_map {
                 if let Some(symbols) = resolve_linux_module_symbol_names(
                     image,
@@ -954,7 +1022,7 @@ fn scan_profile(
         status,
         kernel_release: tasks.kernel_release.clone(),
         profile_source: Some(profile.source.clone()),
-        architecture: Some("x86_64"),
+        architecture: Some(if layout.pointer_width == 4 { "x86" } else { "x86_64" }),
         operation_count: operations.len(),
         hook_count,
         module_symbol_count,
@@ -972,7 +1040,7 @@ fn scan_profile(
         limitations: vec![
             "Only function-filtered ftrace hooks are listed; unfiltered operations have no hooked-address rows.".into(),
             "Exact callback and filtered-hook module symbols are resolved when matching module kallsyms are readable; non-exact core function addresses remain unresolved.".into(),
-            "Currently supports x86_64 ISF layouts; image comparison with Volatility is pending. An unrecognized callback is a review lead, not proof of malicious hooking.".into(),
+            "Supports profile-described x86 and x86_64 layouts; exact module kallsyms name resolution is currently x86_64-only, and image comparison with Volatility is pending. An unrecognized callback is a review lead, not proof of malicious hooking.".into(),
         ],
     }
 }
@@ -1006,10 +1074,11 @@ fn read_filter_hash(
                 operation.diagnostic = Some("filter_hash address overflowed".into());
                 return;
             };
-            let Some(bytes) = read_kernel_virtual_range(
+            let Some(bytes) = read_kernel_range_for_arch(
                 image,
                 root,
                 direct_map,
+                layout.pointer_width,
                 field_address,
                 layout.pointer_width,
             ) else {
@@ -1040,9 +1109,14 @@ fn read_filter_hash(
         operation.filter_status = "empty";
         return;
     }
-    let Some(hash) =
-        read_kernel_virtual_range(image, root, direct_map, hash_pointer, layout.hash_size)
-    else {
+    let Some(hash) = read_kernel_range_for_arch(
+        image,
+        root,
+        direct_map,
+        layout.pointer_width,
+        hash_pointer,
+        layout.hash_size,
+    ) else {
         operation.filter_status = "incomplete";
         operation.diagnostic = Some("filter hash object is unreadable".into());
         return;
@@ -1063,7 +1137,9 @@ fn read_filter_hash(
         return;
     }
     let bucket_count = 1usize << size_bits;
-    if bucket_count > MAX_BUCKETS || (buckets != 0 && !is_kernel_pointer(buckets)) {
+    if bucket_count > MAX_BUCKETS
+        || (buckets != 0 && !is_kernel_pointer(buckets, layout.pointer_width))
+    {
         operation.filter_status = "incomplete";
         operation.diagnostic = Some("filter hash bucket range is invalid".into());
         return;
@@ -1077,9 +1153,14 @@ fn read_filter_hash(
         operation.diagnostic = Some("filter hash bucket byte size overflowed".into());
         return;
     };
-    let Some(bucket_table) =
-        read_kernel_virtual_range(image, root, direct_map, buckets, bucket_table_size)
-    else {
+    let Some(bucket_table) = read_kernel_range_for_arch(
+        image,
+        root,
+        direct_map,
+        layout.pointer_width,
+        buckets,
+        bucket_table_size,
+    ) else {
         operation.filter_status = "incomplete";
         operation.diagnostic = Some("filter hash bucket table is unreadable".into());
         return;
@@ -1098,16 +1179,21 @@ fn read_filter_hash(
         let mut count = 0usize;
         while node != 0 {
             if count >= MAX_ENTRIES_PER_BUCKET
-                || !is_kernel_pointer(node)
+                || !is_kernel_pointer(node, layout.pointer_width)
                 || !visited_nodes.insert(node)
             {
                 complete = false;
                 break 'buckets;
             }
             count += 1;
-            let Some(node_bytes) =
-                read_kernel_virtual_range(image, root, direct_map, node, layout.node_size)
-            else {
+            let Some(node_bytes) = read_kernel_range_for_arch(
+                image,
+                root,
+                direct_map,
+                layout.pointer_width,
+                node,
+                layout.node_size,
+            ) else {
                 complete = false;
                 break 'buckets;
             };
@@ -1119,10 +1205,11 @@ fn read_filter_hash(
                 complete = false;
                 break 'buckets;
             };
-            let Some(entry) = read_kernel_virtual_range(
+            let Some(entry) = read_kernel_range_for_arch(
                 image,
                 root,
                 direct_map,
+                layout.pointer_width,
                 entry_address,
                 layout.entry_size,
             ) else {
@@ -1143,7 +1230,7 @@ fn read_filter_hash(
                     operation.hooked_symbols.push(name.clone());
                 }
             }
-            if next != 0 && !is_kernel_pointer(next) {
+            if next != 0 && !is_kernel_pointer(next, layout.pointer_width) {
                 complete = false;
                 break 'buckets;
             }
@@ -1162,7 +1249,7 @@ fn read_filter_hash(
     }
 }
 
-fn collect_core_symbols(profile: &LinuxProfile, slide: u64) -> HashMap<u64, String> {
+fn collect_core_symbols(profile: &LinuxProfile, slide: i64) -> HashMap<u64, String> {
     let mut symbols = HashMap::new();
     if let Some(system_map) = &profile.system_map {
         for line in system_map.lines() {
@@ -1175,7 +1262,7 @@ fn collect_core_symbols(profile: &LinuxProfile, slide: u64) -> HashMap<u64, Stri
             let Ok(address) = u64::from_str_radix(address, 16) else {
                 continue;
             };
-            if let Some(runtime) = address.checked_add(slide) {
+            if let Some(runtime) = apply_delta(address, slide) {
                 symbols.entry(runtime).or_insert_with(|| name.into());
             }
         }
@@ -1190,7 +1277,7 @@ fn collect_core_symbols(profile: &LinuxProfile, slide: u64) -> HashMap<u64, Stri
             let Some(address) = symbol.get("address").and_then(serde_json::Value::as_u64) else {
                 continue;
             };
-            if let Some(runtime) = address.checked_add(slide) {
+            if let Some(runtime) = apply_delta(address, slide) {
                 symbols.entry(runtime).or_insert_with(|| name.clone());
             }
         }
@@ -1244,19 +1331,55 @@ fn read_u32(bytes: &[u8], offset: usize) -> Option<u32> {
     ))
 }
 
-fn is_kernel_pointer(value: u64) -> bool {
-    value >= 0xffff_8000_0000_0000
+fn is_kernel_pointer(value: u64, pointer_width: usize) -> bool {
+    match pointer_width {
+        4 => (0x8000_0000..=u32::MAX as u64).contains(&value),
+        8 => value >= 0xffff_8000_0000_0000,
+        _ => false,
+    }
+}
+
+fn read_kernel_range_for_arch(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: Option<u64>,
+    pointer_width: usize,
+    address: u64,
+    length: usize,
+) -> Option<Vec<u8>> {
+    if pointer_width == 4 {
+        read_virtual_range_x86_auto(image, root, address, length).ok()
+    } else {
+        read_kernel_virtual_range(image, root, direct_map, address, length)
+    }
+}
+
+fn signed_delta(left: u64, right: u64) -> Option<i64> {
+    if left >= right {
+        i64::try_from(left.checked_sub(right)?).ok()
+    } else {
+        i64::try_from(right.checked_sub(left)?).ok()?.checked_neg()
+    }
+}
+
+fn apply_delta(address: u64, delta: i64) -> Option<u64> {
+    if delta >= 0 {
+        address.checked_add(delta as u64)
+    } else {
+        address.checked_sub(delta.unsigned_abs())
+    }
 }
 
 fn unsupported(
     tasks: &LinuxProcessResult,
     profile: &LinuxProfile,
+    pointer_width: usize,
     limit: usize,
     reason: &str,
 ) -> LinuxFtraceResult {
     LinuxFtraceResult {
         extractor: "linux_ftrace", status: "unsupported", kernel_release: tasks.kernel_release.clone(),
-        profile_source: Some(profile.source.clone()), architecture: Some("x86_64"), operation_count: 0,
+        profile_source: Some(profile.source.clone()), architecture: Some(if pointer_width == 4 { "x86" } else { "x86_64" }), operation_count: 0,
         hook_count: 0, module_symbol_count: 0, module_symbol_status: "not_attempted",
         operations: Vec::new(), result_limit: limit, truncated: false,
         diagnostics: vec![reason.into()], completed_checks: Vec::new(),

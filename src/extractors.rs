@@ -855,7 +855,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_ftrace",
             description: "Inspect active Linux ftrace operations, callbacks, flags, and function filters.",
             state: ExtractorState::Implemented,
-            limitations: "Currently supports x86_64 ISFs describing ftrace_ops_list, ftrace_ops, ftrace hash tables, and function entries. Walks are bounded and require valid mappings; exact callback and filtered-hook module symbols are resolved when matching module kallsyms are readable. Unfiltered hooks, non-exact core function addresses, alternate architectures, and image comparison remain pending. Unrecognized callbacks are leads for review, not proof of malicious hooking.",
+            limitations: "Supports x86 and x86_64 ISFs describing ftrace_ops_list, ftrace_ops, ftrace hash tables, and function entries. Walks are bounded and require valid mappings; exact callback and filtered-hook module symbols are resolved on x86_64 when matching module kallsyms are readable. Unfiltered hooks, non-exact core function addresses, and image comparison remain pending. Unrecognized callbacks are leads for review, not proof of malicious hooking.",
         },
         ExtractorDescriptor {
             id: "linux_perf_events",
