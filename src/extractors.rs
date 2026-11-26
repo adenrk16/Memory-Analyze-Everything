@@ -1464,6 +1464,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Runs nine existing MAE scanners with individual status, diagnostics, and per-scanner result bounds. The full Volatility 2 MultiScan set, shared single-pass pool traversal, and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "windows_raw2dmp",
+            description: "Convert PDB-profiled AMD64 Windows physical memory to a full DMP container.",
+            state: ExtractorState::Implemented,
+            limitations: "Preserves mapped physical runs and emits the DMP header from KDBG, identity-matched PDB globals, KUSER_SHARED_DATA, and recovered processor KPCRs. CPU CONTEXT/exception data are unavailable; x86, bitmap/small dump formats, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_objtypescan",
             description: "Validate Windows object-type pool allocations against the kernel object-type pointer.",
             state: ExtractorState::Implemented,

@@ -215,6 +215,7 @@ pub mod windows_procdump;
 pub mod windows_processes;
 pub mod windows_processghosting;
 pub mod windows_psxview;
+pub mod windows_raw2dmp;
 pub mod windows_registry;
 pub mod windows_registry_hives;
 pub mod windows_scheduled_tasks;
@@ -546,6 +547,7 @@ pub use windows_procdump::{
     WindowsProcDumpResult, extract_windows_procdump, scan_windows_procdump,
 };
 pub use windows_processes::{WindowsProcess, WindowsProcessResult, scan_windows_processes};
+pub use windows_raw2dmp::{WindowsRaw2DmpResult, convert_windows_raw_to_dmp};
 pub use windows_registry::{
     WindowsRegistryDumpResult, WindowsRegistryHiveDump, WindowsRegistryKey, WindowsRegistryResult,
     WindowsRegistryValue, dump_windows_registry_hives, extract_windows_registry,

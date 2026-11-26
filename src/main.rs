@@ -218,6 +218,7 @@ use mae::windows_procdump::scan_windows_procdump;
 use mae::windows_processes::{scan_windows_processes, scan_windows_processes_with_pdb};
 use mae::windows_processghosting::scan_windows_processghosting;
 use mae::windows_psxview::scan_windows_psxview;
+use mae::windows_raw2dmp::convert_windows_raw_to_dmp;
 use mae::windows_registry::{dump_windows_registry_hives, scan_windows_registry};
 use mae::windows_registry_hives::scan_windows_registry_hives;
 use mae::windows_scheduled_tasks::scan_windows_scheduled_tasks;
@@ -1980,6 +1981,15 @@ enum Command {
         image: PathBuf,
         #[arg(long, default_value_t = 1000)]
         max_results_per_scanner: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Convert a PDB-profiled Windows AMD64 physical-memory image into a DMP file.
+    #[command(name = "windows-raw2dmp", alias = "raw2dmp")]
+    WindowsRaw2Dmp {
+        image: PathBuf,
+        #[arg(long, required = true)]
+        output: PathBuf,
         #[arg(long)]
         json: bool,
     },
@@ -9899,6 +9909,37 @@ fn main() -> Result<()> {
                 println!("Scanners run: {}", report.scanners_run);
                 println!("Complete: {}", report.complete_scanners.join(", "));
                 println!("Incomplete: {}", report.incomplete_scanners.join(", "));
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsRaw2Dmp {
+            image,
+            output,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = convert_windows_raw_to_dmp(&image, &output)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Debugger version: {}.{} {}",
+                    report.debugger_major_version,
+                    report.debugger_minor_version,
+                    report.architecture
+                );
+                println!(
+                    "Physical runs: {}  pages: {}",
+                    report.physical_runs, report.physical_pages
+                );
+                println!(
+                    "Bytes written: {}  SHA-256: {}",
+                    report.bytes_written, report.sha256
+                );
+                println!("Output: {}", report.destination.display());
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
                 }

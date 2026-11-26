@@ -222,6 +222,7 @@ use crate::windows_procdump::scan_windows_procdump;
 use crate::windows_processes::{scan_windows_processes, scan_windows_processes_with_pdb};
 use crate::windows_processghosting::scan_windows_processghosting;
 use crate::windows_psxview::scan_windows_psxview;
+use crate::windows_raw2dmp::convert_windows_raw_to_dmp;
 use crate::windows_registry::{dump_windows_registry_hives, scan_windows_registry};
 use crate::windows_registry_hives::scan_windows_registry_hives;
 use crate::windows_scheduled_tasks::scan_windows_scheduled_tasks;
@@ -539,6 +540,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_multiscan",
             "Run MAE's available Windows file, mutant, symbolic-link, kernel-module, thread, atom, window-station, network, and callback scanners as one result bundle. Each scan retains its own status and diagnostics. This does not yet include all Volatility 2 MultiScan scanners or image-comparison parity.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"max_results_per_scanner":{"type":"integer","minimum":1,"maximum":10000,"default":1000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_raw2dmp",
+            "Convert a Windows AMD64 physical-memory image with an identity-matched kernel PDB into a create-only full DMP file. The header includes validated KDBG, process DTB, PDB globals, the matching KPCR debugger version block, KUSER system time, and processor count, and preserves mapped physical runs. Raw captures do not contain general CPU/exception state; x86, bitmap/small dumps, and image comparison are unsupported.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to the source physical-memory image"},"output":{"type":"string","description":"New DMP output path; existing files are never overwritten"}},"required":["path","output"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_objtypescan",
@@ -2300,6 +2306,12 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 10_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_multiscan(&image, max_results)?)?
+        }
+        "mae_windows_raw2dmp" => {
+            let path = required_str(&args, "path")?;
+            let output = required_str(&args, "output")?;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(convert_windows_raw_to_dmp(&image, output)?)?
         }
         "mae_windows_objtypescan" => {
             let path = required_str(&args, "path")?;
