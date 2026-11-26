@@ -370,7 +370,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/cpuinfo.linux_cpuinfo` | Partial (x86_64 exact-profile online CPU bitmap and cpuinfo_x86 vendor/model fields; per-CPU path or boot_cpu_data fallback; image comparison pending) | `linux-cpuinfo` |
 | `linux/dentry_cache.linux_dentry_cache` | Partial (walks allocated objects in legacy full/partial dentry SLAB lists; optional `--unallocated` recovers objects on partial/free lists and reconstructs parent paths plus available inode fields; SLUB, 32-bit image validation, bodyfile formatting, and image comparison pending) | `linux-dentry-cache` |
 | `linux/dmesg.linux_dmesg` | Partial | `linux-dmesg` |
-| `linux/dump_map.linux_dump_map` | Partial (exports one selected, fully readable VMA up to 256 MiB; incomplete maps, zero-filled missing pages, automatic per-process dump sets, and image comparison are not implemented) | `linux-dump-map` |
+| `linux/dump_map.linux_dump_map` | Partial (exports one selected VMA up to 256 MiB and zero-fills/reports unavailable page ranges; automatic per-process dump sets and image comparison pending) | `linux-dump-map` |
 | `linux/elfs.linux_elfs` | Partial (valid ELF identification headers at per-process VMA starts; no program-header validation, mapped-file dump, or image comparison) | `linux-elfs` |
 | `linux/enumerate_files.linux_enumerate_files` | Partial | `linux-find-files` |
 | `linux/find_file.linux_find_file` | Partial | `linux-find-files` |

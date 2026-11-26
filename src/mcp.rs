@@ -1791,7 +1791,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_dump_map",
-            "Export one complete Linux process VMA to a new local file. Supply a PID, decimal or 0x-prefixed VMA start address from mae_linux_memory_regions, and destination path. The VMA must fit within 256 MiB and every byte must be readable; existing files are never overwritten. Returns byte count, profile source, and SHA-256.",
+            "Export one Linux process VMA to a new local file. Supply a PID, decimal or 0x-prefixed VMA start address from mae_linux_memory_regions, and destination path. The VMA must fit within 256 MiB; unavailable pages are zero-filled and reported in missing_ranges. Existing files are never overwritten. Returns byte count, profile source, and SHA-256.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":1},"start":{"type":"string","description":"Decimal or 0x-prefixed hexadecimal VMA start address"},"destination":{"type":"string","description":"New output file path; existing files are rejected"}},"required":["path","pid","start","destination"],"additionalProperties":false}),
         ),
         tool(

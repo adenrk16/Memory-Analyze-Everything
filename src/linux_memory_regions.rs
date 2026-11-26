@@ -46,6 +46,7 @@ pub struct LinuxMemoryMapDumpResult {
     pub start: u64,
     pub end: Option<u64>,
     pub bytes_written: u64,
+    pub missing_ranges: Vec<[u64; 2]>,
     pub destination: PathBuf,
     pub sha256: Option<String>,
     pub profile_source: Option<String>,
@@ -1098,20 +1099,6 @@ fn dump_map_with_profile(
         return fail("incomplete", "VMA byte range is invalid");
     };
     let known_kernel_mapping = task.kernel_virtual_address.zip(Some(task_physical));
-    let Some(bytes) = read_user_range(
-        image,
-        root,
-        layout.pointer_width,
-        start,
-        end,
-        length,
-        known_kernel_mapping,
-    ) else {
-        return fail(
-            "incomplete",
-            "one or more VMA pages are unavailable or page-table translation failed",
-        );
-    };
     let mut output = match OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -1125,33 +1112,77 @@ fn dump_map_with_profile(
             );
         }
     };
-    if let Err(error) = output.write_all(&bytes).and_then(|_| output.flush()) {
+    let mut hasher = Sha256::new();
+    let mut missing_ranges: Vec<[u64; 2]> = Vec::new();
+    let mut current = start;
+    while current < end {
+        let page_remaining = 0x1000 - (current & 0xfff);
+        let chunk_end = end.min(current.saturating_add(page_remaining));
+        let chunk_length = (chunk_end - current) as usize;
+        let bytes = read_user_range(
+            image,
+            root,
+            layout.pointer_width,
+            current,
+            chunk_end,
+            chunk_length,
+            known_kernel_mapping,
+        )
+        .filter(|bytes| bytes.len() == chunk_length);
+        let chunk = if let Some(bytes) = bytes {
+            bytes
+        } else {
+            if let Some(last) = missing_ranges.last_mut()
+                && last[1] == current
+            {
+                last[1] = chunk_end;
+            } else {
+                missing_ranges.push([current, chunk_end]);
+            }
+            vec![0; chunk_length]
+        };
+        if let Err(error) = output.write_all(&chunk) {
+            drop(output);
+            let _ = std::fs::remove_file(&destination);
+            return fail("incomplete", &format!("could not write VMA bytes: {error}"));
+        }
+        hasher.update(&chunk);
+        current = chunk_end;
+    }
+    if let Err(error) = output.flush() {
+        drop(output);
         let _ = std::fs::remove_file(&destination);
         return fail(
             "incomplete",
-            &format!("could not write the complete VMA: {error}"),
+            &format!("could not flush VMA output: {error}"),
         );
     }
-    let sha256 = format!("{:x}", Sha256::digest(&bytes));
+    let sha256 = format!("{:x}", hasher.finalize());
+    let status = if missing_ranges.is_empty() {
+        "complete"
+    } else {
+        "partial"
+    };
     LinuxMemoryMapDumpResult {
         extractor: "linux_dump_map",
-        status: "complete",
+        status,
         pid: task.pid,
         comm: Some(task.comm.clone()),
         start,
         end: Some(end),
-        bytes_written: bytes.len() as u64,
+        bytes_written: length as u64,
+        missing_ranges,
         destination,
         sha256: Some(sha256),
         profile_source: Some(profile_source.to_string()),
         diagnostic: None,
         completed_checks: vec![
             "selected VMA from the exact-profile process memory map".into(),
-            "translated and read the complete VMA through the process page tables".into(),
-            "created a new output file and calculated its SHA-256 digest".into(),
+            "translated captured VMA pages and zero-filled unavailable pages".into(),
+            "created a new output file and calculated its SHA-256 digest over the exported bytes".into(),
         ],
         limitations: vec![
-            "A VMA is dumped only when every requested byte is readable; missing pages do not get zero-filled.".into(),
+            "Unavailable pages are zero-filled and listed in missing_ranges; zero bytes in the dump may represent missing capture data.".into(),
             "Mappings larger than 256 MiB are not dumped.".into(),
             "The output contains the selected mapped bytes and is not a reconstructed executable or proof that the mapping was executed.".into(),
             "Image comparison with Volatility is pending.".into(),
@@ -1177,13 +1208,14 @@ fn map_dump_result(
         start,
         end,
         bytes_written: 0,
+        missing_ranges: Vec::new(),
         destination,
         sha256: None,
         profile_source,
         diagnostic: Some(diagnostic.to_string()),
         completed_checks: Vec::new(),
         limitations: vec![
-            "No output file is written unless the complete selected VMA has been read.".into(),
+            "No output file is written unless its address range and process page-table context are valid.".into(),
             "Mappings larger than 256 MiB are not dumped.".into(),
         ],
     }

@@ -8112,6 +8112,10 @@ fn run_cli() -> Result<()> {
                         .map_or_else(|| "unknown".into(), |end| format!("0x{end:x}"))
                 );
                 println!("Bytes written: {}", report.bytes_written);
+                println!(
+                    "Missing ranges zero-filled: {}",
+                    report.missing_ranges.len()
+                );
                 println!("Destination: {}", report.destination.display());
                 if let Some(sha256) = report.sha256 {
                     println!("SHA-256: {sha256}");

@@ -979,9 +979,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "linux_dump_map",
-            description: "Export one fully readable Linux process VMA to a new file.",
+            description: "Export one bounded Linux process VMA and record unavailable page ranges.",
             state: ExtractorState::Implemented,
-            limitations: "Requires a recovered process map, exact-profile process page-table metadata, and every byte of the selected VMA to be readable. Maps above 256 MiB are unsupported and destination paths are never overwritten. The output is mapped bytes, not a reconstructed executable; image comparison with Volatility is pending.",
+            limitations: "Requires a recovered process map and exact-profile process page-table metadata. Unavailable pages are zero-filled and reported in missing_ranges; maps above 256 MiB are unsupported and destination paths are never overwritten. The output is mapped bytes, not a reconstructed executable; image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
             id: "linux_memmap",
