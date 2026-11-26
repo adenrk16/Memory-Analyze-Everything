@@ -376,7 +376,7 @@ pub use linux_module_extract::{
     LinuxModuleElfResult, LinuxModuleElfSection, LinuxModuleExtractResult, dump_linux_module_elf,
     export_linux_module_core,
 };
-pub use linux_modules::{LinuxModule, LinuxModuleResult, scan_linux_modules};
+pub use linux_modules::{LinuxModule, LinuxModuleResult, scan_linux_lsmod, scan_linux_modules};
 pub use linux_modxview::{LinuxModxviewResult, LinuxModxviewRow, scan_linux_modxview};
 pub use linux_mount_cache::{LinuxMountCacheEntry, LinuxMountCacheResult, scan_linux_mount_cache};
 pub use linux_netfilter::{LinuxNetfilterHook, LinuxNetfilterResult, scan_linux_netfilter};

@@ -55,7 +55,7 @@ use mae::linux_memory_regions::{
     scan_linux_proc_maps, scan_linux_proc_maps_rb, scan_linux_procdump, scan_linux_vma_regex,
 };
 use mae::linux_module_extract::{dump_linux_module_elf, export_linux_module_core};
-use mae::linux_modules::scan_linux_modules;
+use mae::linux_modules::scan_linux_lsmod;
 use mae::linux_modxview::scan_linux_modxview;
 use mae::linux_mount_cache::scan_linux_mount_cache;
 use mae::linux_netfilter::scan_linux_netfilter;
@@ -10379,7 +10379,7 @@ fn run_cli() -> Result<()> {
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_linux_modules(&image, max_results)?;
+            let report = scan_linux_lsmod(&image, max_results)?;
             if json {
                 emit(&report, true)?;
             } else {

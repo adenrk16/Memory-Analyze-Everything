@@ -58,7 +58,7 @@ use crate::linux_memory_regions::{
     scan_linux_proc_maps, scan_linux_proc_maps_rb, scan_linux_procdump, scan_linux_vma_regex,
 };
 use crate::linux_module_extract::{dump_linux_module_elf, export_linux_module_core};
-use crate::linux_modules::scan_linux_modules;
+use crate::linux_modules::scan_linux_lsmod;
 use crate::linux_modxview::scan_linux_modxview;
 use crate::linux_mount_cache::scan_linux_mount_cache;
 use crate::linux_netfilter::scan_linux_netfilter;
@@ -6498,7 +6498,7 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .unwrap_or(1000)
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_linux_modules(&image, max_results)?)?
+            serde_json::to_value(scan_linux_lsmod(&image, max_results)?)?
         }
         "mae_linux_modxview" => {
             let path = required_str(&args, "path")?;

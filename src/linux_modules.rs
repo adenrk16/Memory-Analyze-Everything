@@ -155,7 +155,7 @@ pub fn scan_linux_modules(image: &MemoryImage, max_results: usize) -> Result<Lin
                     .map(|init_task_symbol| (task_layout, init_task_symbol))
             });
             let mut init_task_anchors = Vec::new();
-            let mut truncated = false;
+            let mut scan_truncated = false;
             image.scan_image_chunks_while(
                 layout.size.max(
                     task_context
@@ -176,8 +176,8 @@ pub fn scan_linux_modules(image: &MemoryImage, max_results: usize) -> Result<Lin
                             physical_start.map(|start| start + relative),
                             &layout,
                         ) {
-                            if modules.len() == max_results {
-                                truncated = true;
+                            if modules.len() == MAX_MODULES {
+                                scan_truncated = true;
                                 return Ok(false);
                             }
                             modules.push(module);
@@ -249,7 +249,7 @@ pub fn scan_linux_modules(image: &MemoryImage, max_results: usize) -> Result<Lin
                 &profile,
                 &layout,
                 &mut modules,
-                truncated,
+                scan_truncated,
                 &init_task_anchors,
             );
             if layout.pointer_width == 4 && active_list.kernel_page_table_root.is_none() {
@@ -295,6 +295,11 @@ pub fn scan_linux_modules(image: &MemoryImage, max_results: usize) -> Result<Lin
                     module.file_offset,
                 )
             });
+            let output_truncated = modules.len() > max_results;
+            if output_truncated {
+                modules.truncate(max_results);
+            }
+            let truncated = scan_truncated || output_truncated;
             let found = truncated || !modules.is_empty();
             attempt_history.push(format!(
                 "module profile scan source={} candidates={} truncated={}",
@@ -383,6 +388,47 @@ pub fn scan_linux_modules(image: &MemoryImage, max_results: usize) -> Result<Lin
         max_results,
         vec!["no exact-release local profile or exact-banner ISF provided the required module fields".to_string()],
     ))
+}
+
+/// Produce the Volatility `linux.lsmod` view when the exact-profile active
+/// module list can be validated. Retain scan candidates if list validation is
+/// unavailable so callers still receive the extractor's best available data.
+pub fn scan_linux_lsmod(image: &MemoryImage, max_results: usize) -> Result<LinuxModuleResult> {
+    let mut result = scan_linux_modules(image, max_results)?;
+    if result.active_list_status != "complete" {
+        result.completed_checks.push(
+            "active module list could not be validated; returned structure-scan candidates with membership marked unknown".into(),
+        );
+        return Ok(result);
+    }
+
+    result
+        .modules
+        .retain(|module| module.active_list_member == Some(true));
+    result.completed_checks.push(
+        "Volatility lsmod view restricted to candidates validated as members of the complete global modules list".into(),
+    );
+    let active_count = result.active_list_count.unwrap_or(usize::MAX);
+    if active_count <= result.result_limit && result.modules.len() == active_count {
+        result.truncated = false;
+    } else {
+        result.truncated = true;
+    }
+    result.status = if result.truncated
+        || result.modules.iter().any(|module| {
+            module.validation != "structure_validated"
+                || matches!(
+                    module.section_status,
+                    "unsupported_layout" | "unavailable_translation" | "incomplete"
+                )
+        }) {
+        "incomplete"
+    } else if result.modules.is_empty() {
+        "not_found_after_completed_checks"
+    } else {
+        "found"
+    };
+    Ok(result)
 }
 
 fn result_without_scan(
