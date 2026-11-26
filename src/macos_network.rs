@@ -1,11 +1,12 @@
 use anyhow::{Context, Result};
 use serde::Serialize;
 use serde_json::Value;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::net::{Ipv4Addr, Ipv6Addr};
 use std::path::Path;
 
 use crate::image::MemoryImage;
+use crate::macos_list_raw::{MacosSocketDescriptorOwner, scan_macos_socket_descriptors};
 use crate::macos_processes::{
     load_isf, read_virtual_bytes, read_virtual_u32, read_virtual_u64, scan_macos_processes,
 };
@@ -28,7 +29,10 @@ const TCP_STATES: [&str; 11] = [
 
 #[derive(Clone, Debug, Serialize, PartialEq, Eq, Hash)]
 pub struct MacosNetworkConnection {
+    /// Socket address shown by Volatility's `mac.netstat` Offset column.
     pub kernel_virtual_address: u64,
+    /// Profile-described protocol-control-block address, when present.
+    pub pcb_kernel_virtual_address: Option<u64>,
     pub protocol: String,
     pub address_family: i32,
     pub local_address: String,
@@ -36,6 +40,24 @@ pub struct MacosNetworkConnection {
     pub remote_address: String,
     pub remote_port: u16,
     pub state: String,
+    pub owners: Vec<MacosNetworkOwner>,
+}
+
+#[derive(Clone, Debug, Serialize, PartialEq, Eq, Hash)]
+pub struct MacosNetworkOwner {
+    pub process_id: i32,
+    pub process_name: String,
+    pub file_descriptor: usize,
+}
+
+impl From<MacosSocketDescriptorOwner> for MacosNetworkOwner {
+    fn from(owner: MacosSocketDescriptorOwner) -> Self {
+        Self {
+            process_id: owner.process_id,
+            process_name: owner.process_name,
+            file_descriptor: owner.file_descriptor,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -49,6 +71,10 @@ pub struct MacosNetworkResult {
     pub tcp_count: usize,
     pub udp_count: usize,
     pub raw_count: usize,
+    pub unix_count: usize,
+    pub pid_filter: Option<i32>,
+    pub task_count: usize,
+    pub socket_descriptor_count: usize,
     pub pcb_table_counts: Vec<MacosPcbTableCount>,
     pub result_limit: usize,
     pub truncated: bool,
@@ -82,16 +108,30 @@ pub(crate) struct Layout {
     inpcb_foreign_v4_address: u64,
     inpcb_local_v6_address: u64,
     inpcb_foreign_v6_address: u64,
+    socket_size: usize,
     socket_protocol: u64,
     socket_domain: u64,
+    socket_pcb: u64,
     protocol_number: u64,
     domain_family: u64,
     tcp_state: u64,
+    unpcb_address: Option<u64>,
+    unix_path: Option<u64>,
+    unix_path_length: Option<usize>,
 }
 
 /// Recover TCP, UDP, and raw Internet PCB records from the profile-described kernel tables.
 pub fn scan_macos_network(
     image: &MemoryImage,
+    max_results: usize,
+    symbols_path: Option<&Path>,
+) -> Result<MacosNetworkResult> {
+    scan_macos_network_filtered(image, None, max_results, symbols_path)
+}
+
+pub fn scan_macos_network_filtered(
+    image: &MemoryImage,
+    pid_filter: Option<i32>,
     max_results: usize,
     symbols_path: Option<&Path>,
 ) -> Result<MacosNetworkResult> {
@@ -106,14 +146,27 @@ pub fn scan_macos_network(
             process_scan.status,
             process_scan.kernel_banner,
             max_results,
+            pid_filter,
             process_scan.limitations,
         ));
     };
     let isf = load_isf(Path::new(&symbol_source))?;
     let layout = derive_layout(&isf)?;
+    let descriptor_scan = scan_macos_socket_descriptors(image, &process_scan, pid_filter)?;
+    let mut owners_by_socket = HashMap::<u64, Vec<MacosSocketDescriptorOwner>>::new();
+    for owner in &descriptor_scan.owners {
+        owners_by_socket
+            .entry(owner.socket_address)
+            .or_default()
+            .push(owner.clone());
+    }
+    for owners in owners_by_socket.values_mut() {
+        owners.sort_by_key(|owner| (owner.process_id, owner.file_descriptor));
+    }
     let mut connections = Vec::new();
     let mut diagnostics = Vec::new();
     let mut seen = HashSet::new();
+    let mut seen_socket_owners = HashSet::new();
     let mut pcb_table_counts = Vec::new();
     let mut truncated = false;
     for (symbol, fallback_protocol) in
@@ -158,7 +211,32 @@ pub fn scan_macos_network(
                 break;
             }
             match read_connection(image, kernel_root, pcb, fallback_protocol, layout) {
-                Ok(connection) => connections.push(connection),
+                Ok(connection) => {
+                    let owners = owners_by_socket
+                        .get(&connection.kernel_virtual_address)
+                        .cloned()
+                        .unwrap_or_default();
+                    if owners.is_empty() {
+                        if pid_filter.is_none() {
+                            connections.push(connection);
+                        }
+                    } else {
+                        for owner in owners {
+                            if connections.len() >= max_results {
+                                truncated = true;
+                                break;
+                            }
+                            seen_socket_owners.insert((
+                                connection.kernel_virtual_address,
+                                owner.process_id,
+                                owner.file_descriptor,
+                            ));
+                            let mut owned = connection.clone();
+                            owned.owners.push(owner.into());
+                            connections.push(owned);
+                        }
+                    }
+                }
                 Err(error) => diagnostics.push(format!(
                     "unreadable {fallback_protocol} PCB 0x{pcb:x}: {error:#}"
                 )),
@@ -166,6 +244,40 @@ pub fn scan_macos_network(
         }
         if truncated {
             break;
+        }
+    }
+    let mut descriptor_owners = descriptor_scan.owners.clone();
+    descriptor_owners.sort_by_key(|owner| {
+        (
+            owner.socket_address,
+            owner.process_id,
+            owner.file_descriptor,
+        )
+    });
+    for owner in descriptor_owners {
+        let identity = (
+            owner.socket_address,
+            owner.process_id,
+            owner.file_descriptor,
+        );
+        if seen_socket_owners.contains(&identity) {
+            continue;
+        }
+        if connections.len() >= max_results {
+            truncated = true;
+            break;
+        }
+        match read_descriptor_connection(image, kernel_root, &owner, layout) {
+            Ok(Some(mut connection)) => {
+                connection.owners.push(owner.into());
+                seen_socket_owners.insert(identity);
+                connections.push(connection);
+            }
+            Ok(None) => {}
+            Err(error) => diagnostics.push(format!(
+                "PID {} fd {} socket 0x{:x} could not be decoded: {error:#}",
+                owner.process_id, owner.file_descriptor, owner.socket_address
+            )),
         }
     }
     let tcp_count = connections
@@ -180,7 +292,15 @@ pub fn scan_macos_network(
         .iter()
         .filter(|connection| connection.protocol == "RAW")
         .count();
+    let unix_count = connections
+        .iter()
+        .filter(|connection| connection.protocol == "UNIX")
+        .count();
     let mut limitations = process_scan.limitations;
+    limitations.extend(descriptor_scan.diagnostics.iter().take(64).cloned());
+    if descriptor_scan.truncated {
+        limitations.push("process socket-descriptor scan was truncated or incomplete".into());
+    }
     if !diagnostics.is_empty() {
         limitations.extend(diagnostics.iter().take(64).cloned());
         limitations.push(format!(
@@ -188,13 +308,19 @@ pub fn scan_macos_network(
             diagnostics.len()
         ));
     }
-    if truncated {
+    let pcb_truncated = truncated;
+    truncated |= descriptor_scan.truncated;
+    if pcb_truncated {
         limitations.push(format!(
             "connection result limit {max_results} truncated the PCB records"
         ));
     }
-    limitations.push("Kernel PCB records do not identify the owning process; pool, list, and hash entries can be stale or incomplete in a damaged capture.".into());
-    let status = if process_scan.status == "complete" && diagnostics.is_empty() && !truncated {
+    limitations.push("Process owners are recovered from active task file descriptors; global PCB records without an open descriptor have no owner. PCB and descriptor records can be stale or incomplete in a damaged capture.".into());
+    let status = if process_scan.status == "complete"
+        && diagnostics.is_empty()
+        && !descriptor_scan.truncated
+        && !truncated
+    {
         "complete"
     } else {
         "incomplete"
@@ -208,6 +334,10 @@ pub fn scan_macos_network(
         tcp_count,
         udp_count,
         raw_count,
+        unix_count,
+        pid_filter,
+        task_count: descriptor_scan.task_count,
+        socket_descriptor_count: descriptor_scan.scanned_descriptors,
         pcb_table_counts,
         connections,
         result_limit: max_results,
@@ -216,6 +346,7 @@ pub fn scan_macos_network(
             "selected the exact-banner kernel ISF and captured kernel page-table root".into(),
             "resolved TCP, UDP, and raw inpcbinfo globals through the image KASLR slide".into(),
             "walked profile-described PCB lists and hash buckets with cycle detection and cross-view deduplication".into(),
+            "walked active task file descriptors to associate socket owners and recover UNIX-domain socket paths".into(),
             "decoded endpoint addresses, ports, protocol, and TCP state using ISF field offsets".into(),
         ],
         limitations,
@@ -257,6 +388,19 @@ pub(crate) fn derive_layout(isf: &Value) -> Result<Layout> {
     let protocol_fields = fields(isf, "protosw")?;
     let domain_fields = fields(isf, "domain")?;
     let tcp_fields = fields(isf, "tcpcb")?;
+    let unix_path_layout = fields(isf, "unpcb")
+        .ok()
+        .and_then(|unpcb| field_offset(unpcb, "unp_addr").ok())
+        .zip(
+            fields(isf, "sockaddr_un")
+                .ok()
+                .and_then(|sun| field_offset(sun, "sun_path").ok())
+                .zip(fields(isf, "sockaddr_un").ok().and_then(|sun| {
+                    sun.pointer("/sun_path/type/count")
+                        .and_then(Value::as_u64)
+                        .and_then(|count| usize::try_from(count).ok())
+                })),
+        );
     Ok(Layout {
         info_list_head,
         info_count,
@@ -275,11 +419,20 @@ pub(crate) fn derive_layout(isf: &Value) -> Result<Layout> {
         inpcb_foreign_v4_address: foreign_v4,
         inpcb_local_v6_address: local_v6,
         inpcb_foreign_v6_address: foreign_v6,
+        socket_size: isf
+            .pointer("/user_types/socket/size")
+            .and_then(Value::as_u64)
+            .and_then(|size| usize::try_from(size).ok())
+            .context("ISF socket structure size is unavailable")?,
         socket_protocol: field_offset(socket_fields, "so_proto")?,
         socket_domain: field_offset(protocol_fields, "pr_domain")?,
+        socket_pcb: field_offset(socket_fields, "so_pcb")?,
         protocol_number: field_offset(protocol_fields, "pr_protocol")?,
         domain_family: field_offset(domain_fields, "dom_family")?,
         tcp_state: field_offset(tcp_fields, "t_state")?,
+        unpcb_address: unix_path_layout.map(|(address, _)| address),
+        unix_path: unix_path_layout.map(|(_, (path, _))| path),
+        unix_path_length: unix_path_layout.map(|(_, (_, length))| length),
     })
 }
 
@@ -426,7 +579,8 @@ pub(crate) fn read_connection(
         String::new()
     };
     Ok(MacosNetworkConnection {
-        kernel_virtual_address: pcb,
+        kernel_virtual_address: socket,
+        pcb_kernel_virtual_address: Some(pcb),
         protocol: protocol.to_string(),
         address_family: family,
         local_address: format_address(family, &local)?,
@@ -434,7 +588,86 @@ pub(crate) fn read_connection(
         remote_address: format_address(family, &remote)?,
         remote_port: u16::from_be_bytes(remote_port.try_into().expect("two-byte remote port")),
         state,
+        owners: Vec::new(),
     })
+}
+
+fn read_descriptor_connection(
+    image: &MemoryImage,
+    root: u64,
+    owner: &MacosSocketDescriptorOwner,
+    layout: Layout,
+) -> Result<Option<MacosNetworkConnection>> {
+    let socket = owner.socket_address;
+    anyhow::ensure!(
+        is_kernel_pointer(socket),
+        "socket address is not a kernel pointer"
+    );
+    let socket_bytes = read_virtual_bytes(image, root, socket, layout.socket_size)
+        .context("cannot read socket structure")?;
+    let protosw = read_virtual_u64(image, root, socket + layout.socket_protocol)
+        .context("cannot read socket.so_proto")?;
+    anyhow::ensure!(is_kernel_pointer(protosw), "socket.so_proto is invalid");
+    let domain = read_virtual_u64(image, root, protosw + layout.socket_domain)
+        .context("cannot read protosw.pr_domain")?;
+    anyhow::ensure!(is_kernel_pointer(domain), "protosw.pr_domain is invalid");
+    let family = read_virtual_u32(image, root, domain + layout.domain_family)
+        .context("cannot read domain.dom_family")? as i32;
+    let pcb = read_virtual_u64(image, root, socket + layout.socket_pcb)
+        .context("cannot read socket.so_pcb")?;
+    if family == 1 {
+        let (Some(unpcb_address), Some(path_offset), Some(path_len)) = (
+            layout.unpcb_address,
+            layout.unix_path,
+            layout.unix_path_length,
+        ) else {
+            anyhow::bail!("matched ISF does not describe unpcb.unp_addr and sockaddr_un.sun_path");
+        };
+        anyhow::ensure!(is_kernel_pointer(pcb), "UNIX socket so_pcb is invalid");
+        let sockaddr = read_virtual_u64(image, root, pcb + unpcb_address)
+            .context("cannot read unpcb.unp_addr")?;
+        anyhow::ensure!(is_kernel_pointer(sockaddr), "unpcb.unp_addr is invalid");
+        let path = read_virtual_bytes(image, root, sockaddr + path_offset, path_len)
+            .context("cannot read sockaddr_un.sun_path")?;
+        let end = path
+            .iter()
+            .position(|byte| *byte == 0)
+            .unwrap_or(path.len());
+        return Ok(Some(MacosNetworkConnection {
+            kernel_virtual_address: socket,
+            pcb_kernel_virtual_address: Some(pcb),
+            protocol: "UNIX".into(),
+            address_family: family,
+            local_address: String::from_utf8_lossy(&path[..end]).into_owned(),
+            local_port: 0,
+            remote_address: String::new(),
+            remote_port: 0,
+            state: String::new(),
+            owners: Vec::new(),
+        }));
+    }
+    if !matches!(family, 2 | 30) || !is_kernel_pointer(pcb) {
+        return Ok(None);
+    }
+    let protocol_bytes = read_virtual_bytes(image, root, protosw + layout.protocol_number, 2)
+        .context("cannot read protosw.pr_protocol")?;
+    let protocol_number = u16::from_le_bytes(protocol_bytes.try_into().expect("two-byte protocol"));
+    let fallback_protocol = match protocol_number {
+        6 => "TCP",
+        17 => "UDP",
+        _ => "RAW",
+    };
+    let connection = read_connection(image, root, pcb, fallback_protocol, layout)?;
+    anyhow::ensure!(
+        connection.kernel_virtual_address == socket,
+        "inpcb points to a different socket object"
+    );
+    let _ = socket_bytes;
+    Ok(Some(connection))
+}
+
+fn is_kernel_pointer(address: u64) -> bool {
+    address >= 0xffff_ff80_0000_0000 && address != u64::MAX
 }
 
 fn format_address(family: i32, bytes: &[u8]) -> Result<String> {
@@ -455,6 +688,7 @@ fn empty_result(
     status: &'static str,
     kernel_banner: Option<String>,
     result_limit: usize,
+    pid_filter: Option<i32>,
     limitations: Vec<String>,
 ) -> MacosNetworkResult {
     MacosNetworkResult {
@@ -467,6 +701,10 @@ fn empty_result(
         tcp_count: 0,
         udp_count: 0,
         raw_count: 0,
+        unix_count: 0,
+        pid_filter,
+        task_count: 0,
+        socket_descriptor_count: 0,
         pcb_table_counts: Vec::new(),
         result_limit,
         truncated: false,

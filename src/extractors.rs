@@ -631,9 +631,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "macos_network",
-            description: "Recover global TCP, UDP, and raw PCB endpoint records from profile-described macOS kernel tables.",
+            description: "Recover macOS TCP, UDP, raw-IP, and UNIX sockets with active-process owner and descriptor information.",
             state: ExtractorState::Implemented,
-            limitations: "Validated on Mavericks 10.9.3 x64 against Volatility 2 mac_network_conns. It follows kernel PCB lists and hash buckets and does not identify the owning process; stale records and damaged buckets remain possible and are reported incomplete.",
+            limitations: "The initial path supports the exact Mavericks 10.9.3 x64 profile and combines global PCB lists/hash buckets with active process descriptor ownership and UNIX-domain paths. PID filtering applies to process-owned sockets; global records without an owner are included only without a PID filter. Stale records, incomplete descriptor tables, and other releases remain limitations.",
         },
         ExtractorDescriptor {
             id: "macos_routes",

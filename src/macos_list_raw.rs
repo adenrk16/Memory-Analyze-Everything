@@ -45,6 +45,22 @@ pub struct MacosListRawResult {
     pub limitations: Vec<&'static str>,
 }
 
+#[derive(Clone, Debug, Serialize, PartialEq, Eq, Hash)]
+pub(crate) struct MacosSocketDescriptorOwner {
+    pub socket_address: u64,
+    pub process_id: i32,
+    pub process_name: String,
+    pub file_descriptor: usize,
+}
+
+pub(crate) struct MacosSocketDescriptorScan {
+    pub owners: Vec<MacosSocketDescriptorOwner>,
+    pub task_count: usize,
+    pub scanned_descriptors: usize,
+    pub truncated: bool,
+    pub diagnostics: Vec<String>,
+}
+
 #[derive(Clone, Copy)]
 struct Layout {
     pointer_width: usize,
@@ -225,6 +241,92 @@ pub fn scan_macos_list_raw(
             "Matches rawcb_list_head sockets to DTYPE_SOCKET file descriptors in the global task queue, following Volatility 2 mac_list_raw semantics.",
             "Only active task-queue processes and their bounded current descriptor tables are considered; unowned sockets, exited tasks, other releases, and image comparison remain pending.",
         ],
+    })
+}
+
+pub(crate) fn scan_macos_socket_descriptors(
+    image: &MemoryImage,
+    process_scan: &crate::macos_processes::MacosProcessResult,
+    pid_filter: Option<i32>,
+) -> Result<MacosSocketDescriptorScan> {
+    let (Some(symbol_source), Some(kernel_root)) = (
+        process_scan.symbol_source.as_deref(),
+        process_scan.kernel_page_table_root,
+    ) else {
+        return Ok(MacosSocketDescriptorScan {
+            owners: Vec::new(),
+            task_count: 0,
+            scanned_descriptors: 0,
+            truncated: process_scan.truncated,
+            diagnostics: process_scan
+                .limitations
+                .iter()
+                .map(|item| (*item).to_string())
+                .collect(),
+        });
+    };
+    let isf = load_isf(Path::new(symbol_source))?;
+    let layout = derive_layout(&isf)?;
+    let mut owner_map = HashMap::<u64, Vec<(i32, String, usize)>>::new();
+    let mut diagnostics = Vec::new();
+    let mut scanned_descriptors = 0usize;
+    let mut truncated = process_scan.truncated;
+    for process in &process_scan.processes {
+        if pid_filter.is_some_and(|pid| pid != process.pid) {
+            continue;
+        }
+        let task = MacosTaskProcess {
+            task_address: 0,
+            process_address: process.kernel_virtual_address,
+            process_id: process.pid,
+            parent_process_id: process.parent_pid,
+            user_id: process.user_id,
+            group_id: process.group_id,
+            name: process.name.clone(),
+        };
+        if scan_process_descriptors(
+            image,
+            kernel_root,
+            &task,
+            &layout,
+            &mut owner_map,
+            &mut scanned_descriptors,
+            &mut diagnostics,
+        )? {
+            truncated = true;
+        }
+        if scanned_descriptors >= MAX_TOTAL_FDS {
+            truncated = true;
+            add_diagnostic(
+                &mut diagnostics,
+                format!(
+                    "socket ownership scan reached the {MAX_TOTAL_FDS} descriptor safety bound"
+                ),
+            );
+            break;
+        }
+    }
+    let owners = owner_map
+        .into_iter()
+        .flat_map(|(socket_address, entries)| {
+            entries
+                .into_iter()
+                .map(move |(process_id, process_name, file_descriptor)| {
+                    MacosSocketDescriptorOwner {
+                        socket_address,
+                        process_id,
+                        process_name,
+                        file_descriptor,
+                    }
+                })
+        })
+        .collect();
+    Ok(MacosSocketDescriptorScan {
+        owners,
+        task_count: process_scan.processes.len(),
+        scanned_descriptors,
+        truncated: truncated || !diagnostics.is_empty(),
+        diagnostics,
     })
 }
 

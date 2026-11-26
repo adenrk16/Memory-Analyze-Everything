@@ -142,7 +142,7 @@ use crate::macos_memdump::dump_macos_process_memory;
 use crate::macos_memory_regions::scan_macos_memory_regions;
 use crate::macos_moddump::dump_macos_modules;
 use crate::macos_mounts::scan_macos_mounts;
-use crate::macos_network::scan_macos_network;
+use crate::macos_network::scan_macos_network_filtered;
 use crate::macos_notes::dump_macos_notes;
 use crate::macos_notifiers::scan_macos_notifiers;
 use crate::macos_orphan_threads::scan_macos_orphan_threads;
@@ -1727,8 +1727,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_macos_network",
-            "Recover global TCP, UDP, and raw IPv4/IPv6 PCB records from the exact-banner macOS kernel ISF. Returns endpoints, ports, TCP states, and bounded diagnostics. Kernel PCB records do not identify owning processes and may be stale; validated on Mavericks 10.9.3 x64.",
-            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+            "Recover macOS TCP, UDP, raw-IP, and UNIX sockets from profile-described PCB tables and active process file descriptors. Returns endpoints, ports, TCP states, UNIX paths, process owners, file descriptors, and bounded diagnostics. Global PCB records without an open descriptor have no owner; stale records and unsupported layouts remain possible.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","description":"Optional active process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_list_raw",
@@ -5764,13 +5764,22 @@ fn call_tool(params: &Value) -> Result<Value> {
         }
         "mae_macos_network" => {
             let path = required_str(&args, "path")?;
+            let pid_filter = args
+                .get("pid")
+                .and_then(Value::as_i64)
+                .and_then(|pid| i32::try_from(pid).ok());
             let max_results = args
                 .get("max_results")
                 .and_then(Value::as_u64)
                 .unwrap_or(10_000)
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_macos_network(&image, max_results, None)?)?
+            serde_json::to_value(scan_macos_network_filtered(
+                &image,
+                pid_filter,
+                max_results,
+                None,
+            )?)?
         }
         "mae_macos_list_raw" => {
             let path = required_str(&args, "path")?;

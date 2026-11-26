@@ -215,7 +215,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `mac.lsof.Lsof` | Partial (ISF-described descriptor table and vnode path traversal; image comparison pending) | `macos-lsof` |
 | `mac.malfind.Malfind` | Partial (ISF-described executable mappings, vnode-pager backing paths, 64-byte process-page samples, bounded x86_64 disassembly, and optional bounded candidate dumps; non-vnode pager attribution and image comparison pending) | `macos-malfind` |
 | `mac.mount.Mount` | Partial (ISF-described mountlist TAILQ; no image comparison) | `macos-mounts` |
-| `mac.netstat.Netstat` | Partial | `macos-network` |
+| `mac.netstat.Netstat` | Partial (global TCP/UDP/raw PCB lists and hashes are joined to active allproc socket descriptors; Unix-domain paths, owners, file descriptors, and `--pid` filtering are now exposed; Mavericks 10.9.3 MacDump yielded 4 TCP, 23 UDP, and 48 owned UNIX rows, with unbound UNIX sockets reported unreadable; image comparison with pinned Volatility 3 and other releases remain pending) | `macos-network` |
 | `mac.proc_maps.Maps` | Partial | `macos-memory-regions` |
 | `mac.psaux.Psaux` | Partial | `macos-process-arguments; macos-process-environment` |
 | `mac.pslist.PsList` | Partial | `macos-processes` |

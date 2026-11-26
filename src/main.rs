@@ -139,7 +139,7 @@ use mae::macos_memdump::dump_macos_process_memory;
 use mae::macos_memory_regions::scan_macos_memory_regions;
 use mae::macos_moddump::dump_macos_modules;
 use mae::macos_mounts::scan_macos_mounts;
-use mae::macos_network::scan_macos_network;
+use mae::macos_network::scan_macos_network_filtered;
 use mae::macos_notes::dump_macos_notes;
 use mae::macos_notifiers::scan_macos_notifiers;
 use mae::macos_orphan_threads::scan_macos_orphan_threads;
@@ -1279,9 +1279,11 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Recover global TCP, UDP, and raw PCB records from a macOS memory image.
+    /// Recover macOS TCP, UDP, raw-IP, and UNIX sockets with process owners.
     MacosNetwork {
         image: PathBuf,
+        #[arg(long)]
+        pid: Option<i32>,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -7350,11 +7352,12 @@ fn run_cli() -> Result<()> {
         }
         Command::MacosNetwork {
             image,
+            pid,
             max_results,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_macos_network(&image, max_results, None)?;
+            let report = scan_macos_network_filtered(&image, pid, max_results, None)?;
             if json {
                 emit(&report, true)?;
             } else {
@@ -7363,18 +7366,32 @@ fn run_cli() -> Result<()> {
                     println!("Kernel: {banner}");
                 }
                 println!(
-                    "Connections: {} (TCP {}, UDP {}, RAW {})",
-                    report.connection_count, report.tcp_count, report.udp_count, report.raw_count
+                    "Connections: {} (TCP {}, UDP {}, RAW {}, UNIX {}); socket descriptors: {}",
+                    report.connection_count,
+                    report.tcp_count,
+                    report.udp_count,
+                    report.raw_count,
+                    report.unix_count,
+                    report.socket_descriptor_count
                 );
                 for connection in report.connections {
                     println!(
-                        "{} {}:{} -> {}:{} {}",
+                        "0x{:x} {} {}:{} -> {}:{} {}{}",
+                        connection.kernel_virtual_address,
                         connection.protocol,
                         connection.local_address,
                         connection.local_port,
                         connection.remote_address,
                         connection.remote_port,
-                        connection.state
+                        connection.state,
+                        connection
+                            .owners
+                            .first()
+                            .map(|owner| format!(
+                                " {}:{} fd {}",
+                                owner.process_name, owner.process_id, owner.file_descriptor
+                            ))
+                            .unwrap_or_default()
                     );
                 }
                 for limitation in report.limitations {
