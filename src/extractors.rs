@@ -117,7 +117,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_psxview",
             description: "Compare Windows EPROCESS candidates with ActiveProcessLinks, PspCidTable, CSRSS process handles, and pool-scanned ETHREAD owner PIDs.",
             state: ExtractorState::Implemented,
-            limitations: "Exposes the physical EPROCESS candidate scan, validated active process list, candidate membership in PspCidTable, CSRSS process handles, and pool-scanned ETHREAD owner PIDs on fixed Windows 7/XP layouts. CSRSS negative membership requires all recovered CSRSS handle tables to close; the thread-owner view is PID-based and pool records may be stale. PspCidTable and CSRSS do not independently recover objects. The candidate scan is not Volatility's pool-tag PsScan; session and desktop views remain pending. Divergence can reflect smear or termination as well as hiding; image comparison is pending.",
+            limitations: "Exposes the physical EPROCESS candidate scan, validated active process list, candidate membership in PspCidTable, CSRSS process handles, and pool-scanned ETHREAD owner PIDs on fixed Windows 7/XP layouts. Each row assessment summarizes all five memberships and preserves unavailable views as unknown. CSRSS negative membership requires all recovered CSRSS handle tables to close; the thread-owner view is PID-based and pool records may be stale. PspCidTable and CSRSS do not independently recover objects. The candidate scan is not Volatility's pool-tag PsScan; session and desktop views remain pending. Divergence can reflect smear or termination as well as hiding; image comparison is pending.",
         },
         ExtractorDescriptor {
             id: "windows_vad_dump",

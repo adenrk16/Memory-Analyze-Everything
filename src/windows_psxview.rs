@@ -147,6 +147,7 @@ fn extract_windows_psxview_with_views(
             "PspCidTable membership was compared with candidate EPROCESS virtual addresses when the matching PDB and table layout were available".into(),
             "process objects referenced by recovered CSRSS handle tables were compared with candidate EPROCESS virtual addresses".into(),
             "pool-scanned ETHREAD owner PIDs were compared with candidate process IDs on supported fixed layouts".into(),
+            "row assessments summarize every known view, including CSRSS handles and thread-owner PIDs; unavailable views remain unknown".into(),
         ],
         limitations: vec![
             "The physical view is MAE's validated EPROCESS candidate scan, not Volatility's pool-tag PsScan implementation.",
@@ -166,20 +167,27 @@ fn process_row(
 ) -> WindowsPsxviewRow {
     let physical_candidate_scan = process.physical_candidate_scan_member;
     let active_process_list = process.active_list_member;
-    let assessment = match (physical_candidate_scan, active_process_list, psp_cid_table) {
-        (Some(true), Some(true), None) => "candidate_and_active",
-        (Some(true), Some(false), None) => "candidate_scan_only",
-        (Some(false), Some(true), None) => "active_list_only",
-        (Some(false), Some(false), None) => "no_view",
-        (Some(true), Some(true), Some(true)) => "all_views",
-        (Some(true), Some(false), Some(false)) => "candidate_scan_only",
-        (Some(false), Some(true), Some(false)) => "active_list_only",
-        (Some(false), Some(false), Some(true)) => "psp_cid_table_only",
-        (Some(true), Some(true), Some(false)) => "candidate_and_active",
-        (Some(true), Some(false), Some(true)) => "candidate_and_cid_table",
-        (Some(false), Some(true), Some(true)) => "active_and_cid_table",
-        (Some(false), Some(false), Some(false)) => "no_view",
-        _ => "membership_unknown",
+    let memberships = [
+        physical_candidate_scan,
+        active_process_list,
+        psp_cid_table,
+        csrss_process_handle,
+        thread_owner_pid,
+    ];
+    let known_present = memberships
+        .iter()
+        .any(|membership| *membership == Some(true));
+    let known_absent = memberships
+        .iter()
+        .any(|membership| *membership == Some(false));
+    let has_unknown = memberships.iter().any(Option::is_none);
+    let assessment = match (known_present, known_absent, has_unknown) {
+        (true, true, _) => "view_disagreement",
+        (true, false, false) => "all_available_views",
+        (true, false, true) => "present_in_available_views",
+        (false, true, false) => "no_view",
+        (false, true, true) => "absent_from_available_views",
+        (false, false, _) => "membership_unknown",
     };
     WindowsPsxviewRow {
         pid: process.pid,
