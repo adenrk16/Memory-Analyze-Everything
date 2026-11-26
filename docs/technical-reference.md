@@ -332,7 +332,7 @@ Linux tracepoint inspection reads the exact-profile `__start___tracepoints_ptrs`
 
 Linux ftrace inspection walks `ftrace_ops_list` to `ftrace_list_end`, decodes operation callbacks and flags, then walks each operation's `ftrace_func_entry` filter hash. Use `mae linux-ftrace IMAGE`. Hooked addresses are resolved against exact profile core symbols; callbacks can be attributed to recovered module core ranges. Module symbol resolution, other architectures, and image comparison remain pending.
 
-Linux perf-event inspection walks each validated task's `perf_event_list` using the exact kernel profile. Use `mae linux-perf-events IMAGE`. It reports PMU names and, when present and readable, the attached BPF program address and names. The current implementation supports x86_64 profiles; per-task image comparison with Volatility remains pending.
+Linux perf-event inspection walks each validated task's `perf_event_list` using the exact kernel profile. Use `mae linux-perf-events IMAGE`. It reports PMU names and, when present and readable, the attached BPF program address and names. The implementation supports x86 and x86_64 profiles; per-task image comparison with Volatility remains pending.
 
 Linux eBPF inspection resolves `prog_idr`, walks its profile-described XArray, and reports resident `bpf_prog` objects with names, tags, and types. Use `mae linux-ebpf IMAGE`. The current implementation supports x86_64 XArray-backed profiles; legacy IDR layouts, unindexed programs, and image comparison remain pending.
 

@@ -4,12 +4,15 @@ use std::collections::HashSet;
 
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
-use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_dmesg::{
+    read_kernel_virtual_range, resolve_kernel_symbol_runtime, resolve_kernel_symbol_runtime_x86,
+};
 use crate::linux_process_memory::{infer_direct_map_base, isf_member_offset, isf_structure_size};
 use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, isf_pointer_width, linux_symbol_address,
     scan_linux_processes, visit_linux_profiles_with,
 };
+use crate::x86_paging::read_virtual_range_x86_auto;
 
 const MAX_EVENTS_PER_TASK: usize = 65_536;
 const MAX_EVENTS: usize = 500_000;
@@ -126,7 +129,7 @@ pub(crate) fn scan_linux_perf_events_with_tasks(
             tasks,
             max_results,
             "unsupported",
-            "no exact-compatible x86_64 ISF describes task_struct.perf_event_list and perf_event",
+            "no exact-compatible x86 or x86_64 ISF describes task_struct.perf_event_list and perf_event",
         )
     }))
 }
@@ -134,7 +137,7 @@ pub(crate) fn scan_linux_perf_events_with_tasks(
 fn parse_layout(profile: &LinuxProfile) -> Option<PerfLayout> {
     let isf = profile.isf.as_ref()?;
     let pointer_width = isf_pointer_width(isf)?;
-    if pointer_width != 8 || linux_symbol_address(profile, "init_task").is_none() {
+    if !matches!(pointer_width, 4 | 8) || linux_symbol_address(profile, "init_task").is_none() {
         return None;
     }
     let member = |ty: &str, field: &str| isf_member_offset(isf, ty, field);
@@ -236,12 +239,16 @@ fn scan_profile(
     result_limit: usize,
 ) -> LinuxPerfEventsResult {
     let direct_map = infer_direct_map_base(&tasks.tasks);
-    let Some((root, _)) =
+    let resolved = if layout.pointer_width == 4 {
+        resolve_kernel_symbol_runtime_x86(image, profile, &tasks.tasks, direct_map, "init_task")
+    } else {
         resolve_kernel_symbol_runtime(image, profile, &tasks.tasks, direct_map, "init_task")
-    else {
+    };
+    let Some((root, _)) = resolved else {
         return unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             result_limit,
             "kernel page-table mapping could not be validated from init_task",
         );
@@ -259,9 +266,14 @@ fn scan_profile(
             continue;
         }
         tasks_checked += 1;
-        let Some(task_bytes) =
-            read_kernel_virtual_range(image, root, direct_map, task_address, layout.task_size)
-        else {
+        let Some(task_bytes) = read_kernel_range_for_arch(
+            image,
+            root,
+            direct_map,
+            layout.pointer_width,
+            task_address,
+            layout.task_size,
+        ) else {
             diagnostics.push(format!("task {} ({}) is unreadable", task.pid, task.comm));
             continue;
         };
@@ -275,9 +287,14 @@ fn scan_profile(
                 continue;
             }
         };
-        let Some(head) =
-            read_kernel_virtual_range(image, root, direct_map, head_address, layout.list_head_size)
-        else {
+        let Some(head) = read_kernel_range_for_arch(
+            image,
+            root,
+            direct_map,
+            layout.pointer_width,
+            head_address,
+            layout.list_head_size,
+        ) else {
             diagnostics.push(format!(
                 "task {} perf_event_list head is unreadable",
                 task.pid
@@ -293,7 +310,9 @@ fn scan_profile(
         if first == head_address && tail == head_address {
             continue;
         }
-        if !is_kernel_pointer(first) || !is_kernel_pointer(tail) {
+        if !is_kernel_pointer(first, layout.pointer_width)
+            || !is_kernel_pointer(tail, layout.pointer_width)
+        {
             diagnostics.push(format!(
                 "task {} perf_event_list contains invalid links",
                 task.pid
@@ -312,16 +331,21 @@ fn scan_profile(
                 }
                 break;
             }
-            if !is_kernel_pointer(current) || !task_seen.insert(current) {
+            if !is_kernel_pointer(current, layout.pointer_width) || !task_seen.insert(current) {
                 diagnostics.push(format!(
                     "task {} perf_event_list is invalid or cyclic",
                     task.pid
                 ));
                 break;
             }
-            let Some(node) =
-                read_kernel_virtual_range(image, root, direct_map, current, layout.list_head_size)
-            else {
+            let Some(node) = read_kernel_range_for_arch(
+                image,
+                root,
+                direct_map,
+                layout.pointer_width,
+                current,
+                layout.list_head_size,
+            ) else {
                 diagnostics.push(format!(
                     "task {} perf_event_list node 0x{current:x} is unreadable",
                     task.pid
@@ -334,16 +358,21 @@ fn scan_profile(
             let Some(back) = read_word(&node, layout.list_prev, layout.pointer_width) else {
                 break;
             };
-            if back != previous || !is_kernel_pointer(next) {
+            if back != previous || !is_kernel_pointer(next, layout.pointer_width) {
                 diagnostics.push(format!(
                     "task {} perf_event_list reciprocity failed",
                     task.pid
                 ));
                 break;
             }
-            let Some(next_node) =
-                read_kernel_virtual_range(image, root, direct_map, next, layout.list_head_size)
-            else {
+            let Some(next_node) = read_kernel_range_for_arch(
+                image,
+                root,
+                direct_map,
+                layout.pointer_width,
+                next,
+                layout.list_head_size,
+            ) else {
                 diagnostics.push(format!(
                     "task {} perf_event_list next node is unreadable",
                     task.pid
@@ -369,10 +398,11 @@ fn scan_profile(
                 current = next;
                 continue;
             }
-            let Some(event_bytes) = read_kernel_virtual_range(
+            let Some(event_bytes) = read_kernel_range_for_arch(
                 image,
                 root,
                 direct_map,
+                layout.pointer_width,
                 event_address,
                 layout.event_size,
             ) else {
@@ -386,14 +416,28 @@ fn scan_profile(
                 break;
             }
             let event_name = read_word(&event_bytes, layout.event_pmu, layout.pointer_width)
-                .filter(|pointer| is_kernel_pointer(*pointer))
+                .filter(|pointer| is_kernel_pointer(*pointer, layout.pointer_width))
                 .and_then(|pmu| {
-                    read_kernel_virtual_range(image, root, direct_map, pmu, layout.pmu_size)
+                    read_kernel_range_for_arch(
+                        image,
+                        root,
+                        direct_map,
+                        layout.pointer_width,
+                        pmu,
+                        layout.pmu_size,
+                    )
                 })
                 .and_then(|pmu| read_word(&pmu, layout.pmu_name, layout.pointer_width))
-                .filter(|pointer| is_kernel_pointer(*pointer))
+                .filter(|pointer| is_kernel_pointer(*pointer, layout.pointer_width))
                 .and_then(|pointer| {
-                    read_c_string(image, root, direct_map, pointer, MAX_EVENT_NAME)
+                    read_c_string(
+                        image,
+                        root,
+                        direct_map,
+                        layout.pointer_width,
+                        pointer,
+                        MAX_EVENT_NAME,
+                    )
                 });
             let (program_address, program_name, full_program_name) =
                 read_bpf_program(image, root, direct_map, &event_bytes, layout);
@@ -427,9 +471,6 @@ fn scan_profile(
             previous = current;
             current = next;
         }
-        if !complete && current == head_address {
-            complete = true;
-        }
         if !complete {
             diagnostics.push(format!(
                 "task {} perf_event_list traversal was incomplete",
@@ -459,7 +500,7 @@ fn scan_profile(
         status,
         kernel_release: tasks.kernel_release.clone(),
         profile_source: Some(profile.source.clone()),
-        architecture: Some("x86_64"),
+        architecture: Some(if layout.pointer_width == 4 { "x86" } else { "x86_64" }),
         event_count: events.len(),
         task_count: tasks_checked,
         events,
@@ -467,11 +508,11 @@ fn scan_profile(
         truncated,
         diagnostics,
         completed_checks: vec![
-            "used exact-profile task_struct.perf_event_list and perf_event.owner_entry layouts".into(),
+            format!("used exact-profile {} task_struct.perf_event_list and perf_event.owner_entry layouts", if layout.pointer_width == 4 { "x86" } else { "x86_64" }),
             "validated per-task list links and decoded PMU and attached BPF program metadata".into(),
         ],
         limitations: vec![
-            "Currently supports x86_64 ISFs and exact profile-described perf_event, PMU, and BPF auxiliary layouts; image comparison is pending.".into(),
+            "Supports x86 and x86_64 ISFs with exact profile-described perf_event, PMU, and BPF auxiliary layouts; image comparison is pending.".into(),
             "Only recovered validated tasks and resident event/program structures are checked; events without a BPF program are omitted when the profile has perf_event.prog.".into(),
         ],
     }
@@ -488,7 +529,7 @@ fn read_bpf_program(
         return (None, None, None);
     };
     let Some(program_address) = read_word(event, prog_offset, layout.pointer_width)
-        .filter(|value| is_kernel_pointer(*value))
+        .filter(|value| is_kernel_pointer(*value, layout.pointer_width))
     else {
         return (None, None, None);
     };
@@ -497,18 +538,29 @@ fn read_bpf_program(
     else {
         return (Some(program_address), None, None);
     };
-    let Some(program) =
-        read_kernel_virtual_range(image, root, direct_map, program_address, program_size)
-    else {
+    let Some(program) = read_kernel_range_for_arch(
+        image,
+        root,
+        direct_map,
+        layout.pointer_width,
+        program_address,
+        program_size,
+    ) else {
         return (Some(program_address), None, None);
     };
     let Some(aux_address) = read_word(&program, aux_offset, layout.pointer_width)
-        .filter(|value| is_kernel_pointer(*value))
+        .filter(|value| is_kernel_pointer(*value, layout.pointer_width))
     else {
         return (Some(program_address), None, None);
     };
-    let Some(aux) = read_kernel_virtual_range(image, root, direct_map, aux_address, aux_size)
-    else {
+    let Some(aux) = read_kernel_range_for_arch(
+        image,
+        root,
+        direct_map,
+        layout.pointer_width,
+        aux_address,
+        aux_size,
+    ) else {
         return (Some(program_address), None, None);
     };
     let program_name = layout
@@ -524,6 +576,7 @@ fn read_c_string(
     image: &MemoryImage,
     root: u64,
     direct_map: Option<u64>,
+    pointer_width: usize,
     address: u64,
     limit: usize,
 ) -> Option<String> {
@@ -531,7 +584,8 @@ fn read_c_string(
     while bytes.len() < limit {
         let current = address.checked_add(bytes.len() as u64)?;
         let amount = (4096 - (current as usize % 4096)).min(limit - bytes.len());
-        let chunk = read_kernel_virtual_range(image, root, direct_map, current, amount)?;
+        let chunk =
+            read_kernel_range_for_arch(image, root, direct_map, pointer_width, current, amount)?;
         if let Some(end) = chunk.iter().position(|byte| *byte == 0) {
             bytes.extend_from_slice(&chunk[..end]);
             break;
@@ -568,19 +622,39 @@ fn read_u32(bytes: &[u8], offset: usize) -> Option<u32> {
     ))
 }
 
-fn is_kernel_pointer(value: u64) -> bool {
-    value >= 0xffff_8000_0000_0000
+fn is_kernel_pointer(value: u64, pointer_width: usize) -> bool {
+    match pointer_width {
+        4 => (0x8000_0000..=u32::MAX as u64).contains(&value),
+        8 => value >= 0xffff_8000_0000_0000,
+        _ => false,
+    }
+}
+
+fn read_kernel_range_for_arch(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: Option<u64>,
+    pointer_width: usize,
+    address: u64,
+    length: usize,
+) -> Option<Vec<u8>> {
+    if pointer_width == 4 {
+        read_virtual_range_x86_auto(image, root, address, length).ok()
+    } else {
+        read_kernel_virtual_range(image, root, direct_map, address, length)
+    }
 }
 
 fn unsupported(
     tasks: &LinuxProcessResult,
     profile: &LinuxProfile,
+    pointer_width: usize,
     limit: usize,
     diagnostic: &str,
 ) -> LinuxPerfEventsResult {
     LinuxPerfEventsResult {
         extractor: "linux_perf_events", status: "unsupported", kernel_release: tasks.kernel_release.clone(),
-        profile_source: Some(profile.source.clone()), architecture: Some("x86_64"), event_count: 0,
+        profile_source: Some(profile.source.clone()), architecture: Some(if pointer_width == 4 { "x86" } else { "x86_64" }), event_count: 0,
         task_count: 0, events: Vec::new(), result_limit: limit, truncated: false,
         diagnostics: vec![diagnostic.into()], completed_checks: Vec::new(),
         limitations: vec!["Perf events are not reported without exact profile layouts and validated kernel mappings.".into()],

@@ -861,7 +861,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_perf_events",
             description: "Enumerate per-task Linux perf events and attached BPF program metadata.",
             state: ExtractorState::Implemented,
-            limitations: "Currently supports x86_64 ISFs describing task_struct.perf_event_list, perf_event, PMU, and BPF program auxiliary layouts. Walks require validated task mappings and reciprocal list links; only validated recovered tasks are checked, and image comparison with Volatility is pending.",
+            limitations: "Supports x86 and x86_64 ISFs describing task_struct.perf_event_list, perf_event, PMU, and BPF program auxiliary layouts. Walks require validated task mappings and reciprocal list links; only validated recovered tasks are checked, and image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
             id: "linux_ebpf",
