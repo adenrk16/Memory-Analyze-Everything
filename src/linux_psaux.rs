@@ -6,6 +6,7 @@ use crate::linux_process_memory::{LinuxProcessMemoryResult, scan_linux_process_m
 use crate::linux_processes::{LinuxProcessResult, scan_linux_processes};
 
 const MAX_RESULTS: usize = 100_000;
+const MAX_PSAUX_ARGUMENT_BYTES: u64 = 4096;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct LinuxPsAuxEntry {
@@ -102,12 +103,18 @@ fn scan_linux_psaux_from_memory(
                 )
             }
             Some(process) => {
-                let arguments_available = process.command_line.is_some()
-                    || (process.argument_range.is_some()
-                        && process.status == "incomplete"
-                        && process.diagnostic.as_deref().is_some_and(|diagnostic| {
-                            diagnostic.contains("environment range could not be read")
-                        }));
+                let argument_size = process
+                    .argument_range
+                    .and_then(|[start, end]| end.checked_sub(start));
+                let argument_size_supported = argument_size
+                    .is_some_and(|size| (1..=MAX_PSAUX_ARGUMENT_BYTES).contains(&size));
+                let arguments_available = argument_size_supported
+                    && (process.command_line.is_some()
+                        || (process.argument_range.is_some()
+                            && process.status == "incomplete"
+                            && process.diagnostic.as_deref().is_some_and(|diagnostic| {
+                                diagnostic.contains("environment range could not be read")
+                            })));
                 if process.status == "not_applicable" {
                     (
                         Some(format!("[{}]", process.comm)),
@@ -128,10 +135,16 @@ fn scan_linux_psaux_from_memory(
                         None,
                         "incomplete",
                         process.argument_range,
-                        process
-                            .diagnostic
-                            .clone()
-                            .or_else(|| Some("process arguments are unavailable".into())),
+                        Some(if !argument_size_supported {
+                            format!(
+                                "argument range is unavailable or outside Volatility PsAux's 1..={MAX_PSAUX_ARGUMENT_BYTES}-byte read bound"
+                            )
+                        } else {
+                            process
+                                .diagnostic
+                                .clone()
+                                .unwrap_or_else(|| "process arguments are unavailable".into())
+                        }),
                     )
                 }
             }
@@ -174,7 +187,7 @@ fn scan_linux_psaux_from_memory(
     };
     let mut limitations = vec![
         "Only recovered active process leaders are included; secondary thread rows are not emitted by this MAE view.".into(),
-        "Argument bytes are limited to 1 MiB per process; missing user pages and unsupported paging modes remain incomplete.".into(),
+        "PsAux returns command lines only when the argument range is between 1 and 4096 bytes, matching Volatility 3; missing user pages and unsupported paging modes remain incomplete.".into(),
         "Kernel threads are rendered as [comm]. Their task_struct.mm is null by design.".into(),
         "Volatility image comparison remains pending.".into(),
     ];
