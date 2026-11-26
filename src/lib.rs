@@ -180,6 +180,7 @@ pub mod windows_etwpatch;
 pub mod windows_evtlogs;
 pub mod windows_files;
 pub mod windows_gahti;
+pub mod windows_gdi_timers;
 pub mod windows_getcellroutine;
 pub mod windows_gui_sessions;
 pub mod windows_handles;

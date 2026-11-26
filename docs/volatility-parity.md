@@ -257,7 +257,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `gui/editbox.Editbox` | Missing | `—` |
 | `gui/eventhooks.EventHooks` | Missing | `—` |
 | `gui/gahti.Gahti` | Partial (Windows 7 SP1 x64 GAHTI entries via identity-matched win32k PDB and PID 4; other sessions and image comparison pending) | `windows-gahti` |
-| `gui/gditimers.GDITimers` | Missing | `—` |
+| `gui/gditimers.GDITimers` | Partial (Windows 7 SP1 x64 session-zero `TYPE_TIMER` USER objects with PDB-described timer fields, callbacks, and recovered process owners; thread IDs, other sessions, and image comparison pending) | `windows-gditimers` |
 | `gui/messagehooks.MessageHooks` | Missing | `—` |
 | `gui/screenshot.Screenshot` | Missing | `—` |
 | `gui/sessions.Sessions` | Partial (Windows 7 SP1 x64 GUI stations, desktops, and recovered desktop-thread owners grouped by session ID; `_MM_SESSION_SPACE` fields, paged-pool ranges, session images, all session processes, and image comparison pending) | `windows-gui-sessions` |

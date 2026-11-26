@@ -187,6 +187,7 @@ use crate::windows_etwpatch::scan_windows_etwpatch;
 use crate::windows_evtlogs::scan_windows_evtlogs;
 use crate::windows_files::scan_windows_files;
 use crate::windows_gahti::scan_windows_gahti;
+use crate::windows_gdi_timers::scan_windows_gdi_timers;
 use crate::windows_getcellroutine::scan_windows_getcellroutine;
 use crate::windows_gui_sessions::scan_windows_gui_sessions;
 use crate::windows_handles::scan_windows_handles;
@@ -929,6 +930,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_clipboard",
             "Recover Windows 7 SP1 x64 clipboard formats and bounded data by linking window-station tagCLIP entries to identity-matched tagCLIPDATA USER handles. Returns format IDs, station names, data length, SHA-256, Base64 bytes, and decoded text for supported text formats. Session-zero GUI mappings only; larger, unreadable, or unmatched data is labeled explicitly.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_gditimers",
+            "Enumerate Windows 7 SP1 x64 session-zero TYPE_TIMER USER handles and decode tagTIMER IDs, rates, countdowns, callback addresses, GUI-thread pointers, and recovered process owners using identity-matched win32k PDB layouts. Other sessions, thread-ID resolution, freed timers, and image comparison remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_atomscan",
@@ -3205,6 +3211,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 10_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_clipboard(&image, max_results)?)?
+        }
+        "mae_windows_gditimers" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_gdi_timers(&image, max_results)?)?
         }
         "mae_windows_bigpools" | "mae_bigpagepools" => {
             let path = required_str(&args, "path")?;

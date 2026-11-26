@@ -1344,6 +1344,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Windows 7 SP1 x64 session-zero GUI mapping only. Joins window-station tagCLIP formats with matched TYPE_CLIPDATA USER handles using identity-matched win32k PDB layouts. Exports at most 16 MiB per object and 64 MiB total; other sessions, delayed-rendered data, owner attribution, and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "windows_gditimers",
+            description: "Enumerate GUI timer handles, intervals, callbacks, and recovered owners.",
+            state: ExtractorState::Implemented,
+            limitations: "Windows 7 SP1 x64 session-zero USER handle table only. Reads TYPE_TIMER objects using the identity-matched tagTIMER, tagTHREADINFO, and tagPROCESSINFO layouts. Reports GUI-thread pointers but not thread IDs; process ownership is limited to recovered EPROCESS objects. Other sessions, freed timer recovery, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_bigpools",
             description: "Enumerate Windows big-page pool allocations from PoolBigPageTable.",
             state: ExtractorState::Implemented,

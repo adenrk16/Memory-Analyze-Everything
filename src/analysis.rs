@@ -69,6 +69,7 @@ use crate::windows_driver_objects::extract_windows_driver_objects;
 use crate::windows_envars::extract_windows_envars;
 use crate::windows_files::extract_windows_files;
 use crate::windows_gahti::extract_windows_gahti;
+use crate::windows_gdi_timers::scan_windows_gdi_timers;
 use crate::windows_handles::extract_windows_handles;
 use crate::windows_iehistory::extract_windows_iehistory;
 use crate::windows_kernel_modules::extract_windows_kernel_modules;
@@ -2537,6 +2538,32 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                     .iter()
                     .map(|limitation| (*limitation).to_string())
                     .chain(clipboard.diagnostics.iter().cloned())
+                    .collect(),
+            });
+            let gdi_timers = scan_windows_gdi_timers(&image, 10_000)?;
+            completed_checks.extend(gdi_timers.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: gdi_timers.extractor.to_string(),
+                status: gdi_timers.status.to_string(),
+                count: gdi_timers.entries.len(),
+                partial_count: gdi_timers
+                    .entries
+                    .iter()
+                    .filter(|timer| timer.status != "complete")
+                    .count(),
+                truncated: gdi_timers.truncated,
+                profile_source: gdi_timers.selected_layout.map(str::to_string),
+                examples: gdi_timers
+                    .entries
+                    .iter()
+                    .take(10)
+                    .map(|timer| format!("handle=0x{:x} process={} pid={} id={} rate_ms={} callback=0x{:x}", timer.handle_value, timer.process_name.as_deref().unwrap_or("unknown"), timer.process_id.map_or_else(|| "unknown".into(), |pid| pid.to_string()), timer.timer_id.map_or_else(|| "unknown".into(), |id| format!("0x{id:x}")), timer.rate_ms.map_or_else(|| "unknown".into(), |rate| rate.to_string()), timer.callback_address.unwrap_or(0)))
+                    .collect(),
+                limitations: gdi_timers
+                    .limitations
+                    .iter()
+                    .map(|limitation| (*limitation).to_string())
+                    .chain(gdi_timers.diagnostics.iter().cloned())
                     .collect(),
             });
             let userassist = extract_windows_userassist_from_hives(

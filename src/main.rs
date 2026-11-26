@@ -183,6 +183,7 @@ use mae::windows_etwpatch::scan_windows_etwpatch;
 use mae::windows_evtlogs::scan_windows_evtlogs;
 use mae::windows_files::scan_windows_files;
 use mae::windows_gahti::scan_windows_gahti;
+use mae::windows_gdi_timers::scan_windows_gdi_timers;
 use mae::windows_getcellroutine::scan_windows_getcellroutine;
 use mae::windows_gui_sessions::scan_windows_gui_sessions;
 use mae::windows_handles::scan_windows_handles;
@@ -2596,6 +2597,15 @@ enum Command {
     /// Recover clipboard formats and bounded clipboard data from Windows 7 x64 GUI state.
     #[command(name = "windows-clipboard")]
     WindowsClipboard {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Enumerate Windows 7 x64 GDI timer objects and callback addresses.
+    #[command(name = "windows-gditimers")]
+    WindowsGdiTimers {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -12790,6 +12800,15 @@ fn main() -> Result<()> {
         } => {
             let image = MemoryImage::open(image)?;
             let report = scan_windows_clipboard(&image, max_results)?;
+            emit(&report, json)?;
+        }
+        Command::WindowsGdiTimers {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_gdi_timers(&image, max_results)?;
             emit(&report, json)?;
         }
         Command::WindowsDesktops {
