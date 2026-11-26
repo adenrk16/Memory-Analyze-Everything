@@ -454,6 +454,7 @@ target/release/mae linux-process-memory /path/to/linux-memory.raw --max-results 
 target/release/mae linux-bash-history /path/to/linux-memory.raw --pid 2042
 target/release/mae read-process-memory /path/to/linux-memory.raw --pid 1687 --address 0xbfbff000 --length 64 --json
 target/release/mae linux-memory-regions /path/to/linux-memory.raw --pid 1234
+target/release/mae linux-proc-maps /path/to/linux-memory.raw --pid 1234
 target/release/mae linux-proc-maps-rb /path/to/linux-memory.raw --pid 1234
 target/release/mae linux-files /path/to/linux-memory.raw --pid 1234
 target/release/mae linux-page-cache /path/to/linux-memory.raw --inode-address 0xffff888012345678
@@ -509,6 +510,8 @@ target/release/mae windows-cachedump /path/to/windows-memory.raw
 `linux-pslist` reports the process page-table root as a physical DTB when the task's profile-described `mm_struct.pgd` is readable through the inferred kernel direct map. Kernel threads and unresolved roots show `N/A` in text output and `null` in JSON with a diagnostic.
 
 `linux-proc-maps-rb` forces the profile-described `mm_struct.mm_rb` VMA tree traversal for the Volatility 2 `linux_proc_maps_rb` view. It reports an incomplete per-process result when the profile or capture does not provide a usable red-black tree, rather than switching to `mm_struct.mmap` or maple trees.
+
+`linux-proc-maps` forces the legacy `mm_struct.mmap` linked-list traversal for the Volatility 2 `linux_proc_maps` view. If that list is absent or unreadable, the result is incomplete rather than switching to a tree layout.
 
 General analysis JSON includes a top-level `schema_version`. Use `mae analyze --save PATH` to preserve the bounded report as a versioned JSON snapshot; MAE creates a new file and refuses to overwrite an existing path. The snapshot contains summaries and examples, not every extracted record, so focused follow-up queries still read the source image.
 

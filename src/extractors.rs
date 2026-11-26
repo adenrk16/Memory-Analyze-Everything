@@ -912,6 +912,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses the exact-release profile's mm_struct.mm_rb and vm_area_struct.vm_rb layouts and reports missing/unsupported trees per process. It never falls back to legacy mmap lists or maple trees; results include VMA metadata only, not page residency or content. Image comparison with Volatility 2 linux_proc_maps_rb is pending.",
         },
         ExtractorDescriptor {
+            id: "linux_proc_maps",
+            description: "Force traversal of profile-described legacy Linux mm_struct.mmap linked lists.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses exact-release profile offsets for mm_struct.mmap and vm_area_struct.vm_next and reports missing/unsupported lists per process. It never falls back to red-black or maple trees; results include VMA metadata only, not page residency or content. Image comparison with Volatility 2 linux_proc_maps is pending.",
+        },
+        ExtractorDescriptor {
             id: "linux_vma_cache",
             description: "Enumerate allocated or SLAB-marked unallocated vm_area_struct cache objects.",
             state: ExtractorState::Implemented,

@@ -433,6 +433,7 @@ pub fn scan_linux_memory_regions(
         None,
         None,
         false,
+        false,
     )
 }
 
@@ -454,6 +455,30 @@ pub fn scan_linux_proc_maps_rb(
         false,
         None,
         None,
+        true,
+        false,
+    )
+}
+
+/// Traverse the profile-described legacy `mm_struct.mmap` linked list only.
+pub fn scan_linux_proc_maps(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    pid_filter: Option<u32>,
+    max_results: usize,
+) -> Result<LinuxMemoryRegionResult> {
+    scan_linux_memory_regions_inner(
+        image,
+        tasks,
+        pid_filter,
+        max_results,
+        false,
+        false,
+        None,
+        false,
+        None,
+        None,
+        false,
         true,
     )
 }
@@ -1182,6 +1207,7 @@ pub(crate) fn scan_linux_memory_regions_for_malfind(
         None,
         None,
         false,
+        false,
     )
 }
 
@@ -1202,6 +1228,7 @@ pub(crate) fn scan_linux_memory_regions_for_elfs(
         false,
         None,
         None,
+        false,
         false,
     )
 }
@@ -1235,6 +1262,7 @@ pub(crate) fn scan_linux_memory_regions_for_yara_filtered(
         Some(&scan_vma),
         scan_filter,
         false,
+        false,
     )
 }
 
@@ -1256,6 +1284,7 @@ pub(crate) fn scan_linux_loader_views(
         None,
         None,
         false,
+        false,
     )
 }
 
@@ -1269,7 +1298,7 @@ pub fn scan_linux_library_list(
 ) -> Result<LinuxLibraryListResult> {
     let max_results = max_results.clamp(1, 100_000);
     let mut regions = scan_linux_memory_regions_inner(
-        image, tasks, pid_filter, 100_000, false, true, None, false, None, None, false,
+        image, tasks, pid_filter, 100_000, false, true, None, false, None, None, false, false,
     )?;
     let mut remaining = max_results;
     let mut truncated = false;
@@ -2676,7 +2705,7 @@ fn scan_linux_elfdump(
     }
     let tasks = scan_linux_processes(image, 100_000)?;
     let maps = scan_linux_memory_regions_inner(
-        image, &tasks, pid_filter, 100_000, true, false, None, false, None, None, false,
+        image, &tasks, pid_filter, 100_000, true, false, None, false, None, None, false, false,
     )?;
     let Some(release) = tasks.kernel_release.as_deref() else {
         let mut empty = librarydump_empty(
@@ -2962,6 +2991,7 @@ pub fn scan_linux_vma_regex(
         None,
         None,
         false,
+        false,
     )?;
     let mut remaining = max_results;
     let mut truncated = false;
@@ -3033,6 +3063,7 @@ fn scan_linux_memory_regions_inner(
     scan_vma: Option<&RefCell<&mut dyn FnMut(u32, u32, &str, u64, &[u8]) -> bool>>,
     scan_vma_filter: Option<&dyn Fn(u32, u64, u64) -> bool>,
     force_rb_tree: bool,
+    force_legacy_list: bool,
 ) -> Result<LinuxMemoryRegionResult> {
     let max_results = max_results.clamp(1, 100_000);
     let Some(release) = tasks.kernel_release.as_deref() else {
@@ -3107,6 +3138,7 @@ fn scan_linux_memory_regions_inner(
                     scan_vma,
                     scan_vma_filter,
                     force_rb_tree,
+                    force_legacy_list,
                 );
                 total_regions = total_regions.saturating_add(scan.regions.len());
                 if total_regions >= max_results {
@@ -3135,6 +3167,8 @@ fn scan_linux_memory_regions_inner(
             last_result = Some(LinuxMemoryRegionResult {
                 extractor: if force_rb_tree {
                     "linux_proc_maps_rb"
+                } else if force_legacy_list {
+                    "linux_proc_maps"
                 } else {
                     "linux_memory_regions"
                 },
@@ -3152,6 +3186,8 @@ fn scan_linux_memory_regions_inner(
                     "Linux task_struct.mm and mm_struct offsets loaded from an exact-release DWARF profile or exact-banner ISF".into(),
                     if force_rb_tree {
                         "forced profile-described VMA red-black tree traversal and checked map_count where available".into()
+                    } else if force_legacy_list {
+                        "forced profile-described mm_struct.mmap linked-list traversal and checked map_count where available".into()
                     } else {
                         "walked legacy VMA lists, bounded VMA red-black trees, or bounded x86_64 maple trees and checked map_count where available".into()
                     },
@@ -3456,6 +3492,7 @@ fn scan_process_regions(
     scan_vma: Option<&RefCell<&mut dyn FnMut(u32, u32, &str, u64, &[u8]) -> bool>>,
     scan_vma_filter: Option<&dyn Fn(u32, u64, u64) -> bool>,
     force_rb_tree: bool,
+    force_legacy_list: bool,
 ) -> LinuxProcessRegionScan {
     let empty = |status, expected_region_count, diagnostic| LinuxProcessRegionScan {
         pid: task.pid,
@@ -3550,6 +3587,23 @@ fn scan_process_regions(
                 "incomplete",
                 expected_count,
                 Some("profile has no supported VMA red-black tree layout".into()),
+            );
+        }
+    } else if force_legacy_list {
+        if let (Some(mmap_offset), Some(next_offset)) = (layout.mm_mmap, layout.vm_next) {
+            let Some(head) = read_pointer(&mm_bytes, mmap_offset, layout.pointer_width) else {
+                return empty(
+                    "incomplete",
+                    expected_count,
+                    Some("mm_struct.mmap is unreadable".into()),
+                );
+            };
+            collect_legacy_vma_addresses(image, head, next_offset, layout, direct_map_base)
+        } else {
+            return empty(
+                "incomplete",
+                expected_count,
+                Some("profile has no supported legacy mmap linked-list layout".into()),
             );
         }
     } else if let (Some(mmap_offset), Some(next_offset)) = (layout.mm_mmap, layout.vm_next) {

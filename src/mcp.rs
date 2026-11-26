@@ -50,8 +50,8 @@ use crate::linux_list_raw::scan_linux_list_raw;
 use crate::linux_malfind::scan_linux_malfind_with_dump;
 use crate::linux_memory_regions::{
     dump_linux_memory_map, scan_linux_apihooks, scan_linux_library_list, scan_linux_librarydump,
-    scan_linux_memmap, scan_linux_memory_regions, scan_linux_plthook, scan_linux_proc_maps_rb,
-    scan_linux_procdump, scan_linux_vma_regex,
+    scan_linux_memmap, scan_linux_memory_regions, scan_linux_plthook, scan_linux_proc_maps,
+    scan_linux_proc_maps_rb, scan_linux_procdump, scan_linux_vma_regex,
 };
 use crate::linux_module_extract::{dump_linux_module_elf, export_linux_module_core};
 use crate::linux_modules::scan_linux_modules;
@@ -1782,6 +1782,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_linux_proc_maps_rb",
             "Force the profile-described Linux VMA red-black tree traversal for the Volatility 2 linux_proc_maps_rb view. Returns process mappings and explicit per-process diagnostics when a supported tree layout or captured nodes are unavailable; does not fall back to mmap lists or maple trees.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_proc_maps",
+            "Force the profile-described legacy mm_struct.mmap linked-list traversal for the Volatility 2 linux_proc_maps view. Returns process mappings and explicit per-process diagnostics when a supported list layout or captured nodes are unavailable; does not fall back to red-black or maple trees.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -5854,6 +5859,22 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             let tasks = scan_linux_processes(&image, 100_000)?;
             serde_json::to_value(scan_linux_proc_maps_rb(&image, &tasks, pid, max_results)?)?
+        }
+        "mae_linux_proc_maps" => {
+            let path = required_str(&args, "path")?;
+            let pid = args
+                .get("pid")
+                .and_then(Value::as_u64)
+                .map(|pid| u32::try_from(pid).context("pid must be an unsigned 32-bit integer"))
+                .transpose()?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            serde_json::to_value(scan_linux_proc_maps(&image, &tasks, pid, max_results)?)?
         }
         "mae_linux_dump_map" => {
             let path = required_str(&args, "path")?;
