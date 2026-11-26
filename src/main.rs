@@ -490,7 +490,7 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Enumerate bounded core, loaded-module, and BPF Linux kallsyms symbols.
+    /// Enumerate bounded core, loaded-module, ftrace, and BPF Linux kallsyms symbols.
     LinuxKallsyms {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
@@ -4022,6 +4022,10 @@ fn run_cli() -> Result<()> {
                 println!(
                     "BPF symbols: {} (scan {})",
                     report.bpf_symbol_count, report.bpf_symbol_status
+                );
+                println!(
+                    "Ftrace symbols: {} (scan {})",
+                    report.ftrace_symbol_count, report.ftrace_symbol_status
                 );
                 for symbol in report.symbols {
                     println!(

@@ -150,7 +150,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.iomem.IOMem` | Partial (x86_64 only; i386 layout is unsupported) | `linux-iomem` |
 | `linux.ip.Addr` | Partial (x86_64 ISF path; no image comparison yet) | `linux-network-interfaces` |
 | `linux.ip.Link` | Partial (x86_64 ISF path; no image comparison yet) | `linux-network-interfaces` |
-| `linux.kallsyms.Kallsyms` | Partial (core symbols, loaded-module names/addresses/sizes, and modern `bpf_ksym` entries; module type/export flags, legacy BPF layouts, ftrace symbols, and image comparison pending) | `linux-kallsyms` |
+| `linux.kallsyms.Kallsyms` | Partial (core symbols, loaded-module names/addresses/sizes, ftrace module-map/trampoline symbols, and modern `bpf_ksym` entries; module type/export flags, legacy BPF layouts, and image comparison pending) | `linux-kallsyms` |
 | `linux.keyboard_notifiers.Keyboard_notifiers` | Partial (x86_64 atomic notifier chain walk, exact core symbols, and exact module kallsyms when readable; image comparison pending) | `linux-keyboard-notifiers` |
 | `linux.kmsg.Kmsg` | Partial | `linux-dmesg` |
 | `linux.kthreads.Kthreads` | Partial (x86_64 exact core/module symbol matches and validated module-range attribution; symbol scans capped at 4,096 entries, function-interior resolution and image comparison pending) | `linux-kthreads` |

@@ -17,6 +17,484 @@ const MAX_OPS: usize = 100_000;
 const MAX_BUCKETS: usize = 1 << 20;
 const MAX_ENTRIES_PER_BUCKET: usize = 65_536;
 const MAX_HOOKS: usize = 1_000_000;
+const MAX_FTRACE_SYMBOLS: usize = 100_000;
+const MAX_FTRACE_NAME_BYTES: usize = 256;
+
+#[derive(Clone, Debug)]
+pub(crate) struct LinuxFtraceSymbol {
+    pub address: u64,
+    pub size: u64,
+    pub module_name: String,
+    pub name: String,
+    pub symbol_type: char,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct LinuxFtraceSymbolScan {
+    pub symbols: Vec<LinuxFtraceSymbol>,
+    pub incomplete: bool,
+    pub truncated: bool,
+    pub supported_sources: usize,
+}
+
+#[derive(Clone, Copy)]
+struct FtraceModuleSymbolLayout {
+    pointer_width: usize,
+    map_size: usize,
+    map_list: usize,
+    map_funcs: usize,
+    map_module: usize,
+    module_size: usize,
+    module_name: usize,
+    module_name_size: usize,
+    func_size: usize,
+    func_list: usize,
+    func_name: usize,
+    func_ip: usize,
+    func_size_field: usize,
+    list_head_size: usize,
+    list_next: usize,
+    list_prev: usize,
+}
+
+#[derive(Clone, Copy)]
+struct FtraceTrampolineLayout {
+    pointer_width: usize,
+    ops_size: usize,
+    ops_list: usize,
+    trampoline: usize,
+    trampoline_size: usize,
+    list_head_size: usize,
+    list_next: usize,
+    list_prev: usize,
+}
+
+/// Enumerate the ftrace symbols Volatility exposes from module ftrace maps and
+/// trampoline registrations. This is separate from active ftrace hook checks.
+pub(crate) fn enumerate_linux_ftrace_symbols(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: Option<u64>,
+    profile: &LinuxProfile,
+    tasks: &[crate::linux_processes::LinuxTask],
+    max_results: usize,
+) -> Option<LinuxFtraceSymbolScan> {
+    let mut result = LinuxFtraceSymbolScan {
+        symbols: Vec::new(),
+        incomplete: false,
+        truncated: false,
+        supported_sources: 0,
+    };
+    if let Some(layout) = parse_ftrace_module_symbol_layout(profile) {
+        result.supported_sources += 1;
+        let Some((resolved_root, head)) =
+            resolve_kernel_symbol_runtime(image, profile, tasks, direct_map, "ftrace_mod_maps")
+        else {
+            result.incomplete = true;
+            return Some(result);
+        };
+        if resolved_root != root {
+            result.incomplete = true;
+            return Some(result);
+        }
+        let (maps, complete, truncated) = walk_list_head(
+            image,
+            root,
+            direct_map,
+            head,
+            layout.map_list,
+            layout.map_size,
+            layout.list_head_size,
+            layout.list_next,
+            layout.list_prev,
+            max_results.min(MAX_FTRACE_SYMBOLS),
+        );
+        result.incomplete |= !complete;
+        result.truncated |= truncated;
+        for map_address in maps {
+            if result.symbols.len() >= max_results {
+                result.truncated = true;
+                break;
+            }
+            let Some(map) =
+                read_kernel_virtual_range(image, root, direct_map, map_address, layout.map_size)
+            else {
+                result.incomplete = true;
+                continue;
+            };
+            let Some(module_address) = read_word(&map, layout.map_module, layout.pointer_width)
+                .filter(|value| is_kernel_pointer(*value))
+            else {
+                result.incomplete = true;
+                continue;
+            };
+            let Some(module) = read_kernel_virtual_range(
+                image,
+                root,
+                direct_map,
+                module_address,
+                layout.module_size,
+            ) else {
+                result.incomplete = true;
+                continue;
+            };
+            let Some(module_name) =
+                read_fixed_array_name(&module, layout.module_name, layout.module_name_size)
+            else {
+                result.incomplete = true;
+                continue;
+            };
+            let Some(funcs_head) = map_address.checked_add(layout.map_funcs as u64) else {
+                result.incomplete = true;
+                continue;
+            };
+            let (functions, complete, truncated) = walk_list_head(
+                image,
+                root,
+                direct_map,
+                funcs_head,
+                layout.func_list,
+                layout.func_size,
+                layout.list_head_size,
+                layout.list_next,
+                layout.list_prev,
+                max_results.saturating_sub(result.symbols.len()),
+            );
+            result.incomplete |= !complete;
+            result.truncated |= truncated;
+            for function_address in functions {
+                if result.symbols.len() >= max_results {
+                    result.truncated = true;
+                    break;
+                }
+                let Some(function) = read_kernel_virtual_range(
+                    image,
+                    root,
+                    direct_map,
+                    function_address,
+                    layout.func_size,
+                ) else {
+                    result.incomplete = true;
+                    continue;
+                };
+                let Some(name_pointer) =
+                    read_word(&function, layout.func_name, layout.pointer_width)
+                        .filter(|value| is_kernel_pointer(*value))
+                else {
+                    result.incomplete = true;
+                    continue;
+                };
+                let Some(name) =
+                    read_kernel_name(image, root, direct_map, name_pointer, MAX_FTRACE_NAME_BYTES)
+                else {
+                    result.incomplete = true;
+                    continue;
+                };
+                let Some(address) = read_word(&function, layout.func_ip, layout.pointer_width)
+                else {
+                    result.incomplete = true;
+                    continue;
+                };
+                let Some(size) = read_word(&function, layout.func_size_field, layout.pointer_width)
+                else {
+                    result.incomplete = true;
+                    continue;
+                };
+                if !is_kernel_pointer(address) || size > 1024 * 1024 * 1024 {
+                    result.incomplete = true;
+                    continue;
+                }
+                result.symbols.push(LinuxFtraceSymbol {
+                    address,
+                    size,
+                    module_name: module_name.clone(),
+                    name,
+                    symbol_type: 'T',
+                });
+            }
+        }
+    }
+    if let Some(layout) = parse_ftrace_trampoline_symbol_layout(profile) {
+        result.supported_sources += 1;
+        let Some((resolved_root, head)) = resolve_kernel_symbol_runtime(
+            image,
+            profile,
+            tasks,
+            direct_map,
+            "ftrace_ops_trampoline_list",
+        ) else {
+            result.incomplete = true;
+            return Some(result);
+        };
+        if resolved_root != root {
+            result.incomplete = true;
+            return Some(result);
+        }
+        let (operations, complete, truncated) = walk_list_head(
+            image,
+            root,
+            direct_map,
+            head,
+            layout.ops_list,
+            layout.ops_size,
+            layout.list_head_size,
+            layout.list_next,
+            layout.list_prev,
+            max_results.saturating_sub(result.symbols.len()),
+        );
+        result.incomplete |= !complete;
+        result.truncated |= truncated;
+        for operation_address in operations {
+            if result.symbols.len() >= max_results {
+                result.truncated = true;
+                break;
+            }
+            let Some(operation) = read_kernel_virtual_range(
+                image,
+                root,
+                direct_map,
+                operation_address,
+                layout.ops_size,
+            ) else {
+                result.incomplete = true;
+                continue;
+            };
+            let Some(address) = read_word(&operation, layout.trampoline, layout.pointer_width)
+            else {
+                result.incomplete = true;
+                continue;
+            };
+            let Some(size) = read_word(&operation, layout.trampoline_size, layout.pointer_width)
+            else {
+                result.incomplete = true;
+                continue;
+            };
+            if !is_kernel_pointer(address) || size > 1024 * 1024 * 1024 {
+                result.incomplete = true;
+                continue;
+            }
+            result.symbols.push(LinuxFtraceSymbol {
+                address,
+                size,
+                module_name: "__builtin__ftrace".into(),
+                name: "ftrace_trampoline".into(),
+                symbol_type: 't',
+            });
+        }
+    }
+    if result.supported_sources == 0 {
+        None
+    } else {
+        result.symbols.sort_by(|left, right| {
+            left.address
+                .cmp(&right.address)
+                .then_with(|| left.name.cmp(&right.name))
+                .then_with(|| left.module_name.cmp(&right.module_name))
+        });
+        result.symbols.dedup_by(|left, right| {
+            left.address == right.address
+                && left.name == right.name
+                && left.module_name == right.module_name
+        });
+        Some(result)
+    }
+}
+
+fn parse_ftrace_module_symbol_layout(profile: &LinuxProfile) -> Option<FtraceModuleSymbolLayout> {
+    let isf = profile.isf.as_ref()?;
+    let pointer_width = isf_pointer_width(isf)?;
+    if pointer_width != 8 || linux_symbol_address(profile, "ftrace_mod_maps").is_none() {
+        return None;
+    }
+    let member = |ty: &str, field: &str| isf_member_offset(isf, ty, field);
+    let size = |ty: &str| isf_structure_size(isf, ty);
+    let module_name = member("module", "name")?;
+    let module_name_size = isf
+        .pointer("/user_types/module/fields/name/type/count")
+        .and_then(serde_json::Value::as_u64)
+        .and_then(|value| usize::try_from(value).ok())?;
+    let layout = FtraceModuleSymbolLayout {
+        pointer_width,
+        map_size: size("ftrace_mod_map")?,
+        map_list: member("ftrace_mod_map", "list")?,
+        map_funcs: member("ftrace_mod_map", "funcs")?,
+        map_module: member("ftrace_mod_map", "mod")?,
+        module_size: size("module")?,
+        module_name,
+        module_name_size,
+        func_size: size("ftrace_mod_func")?,
+        func_list: member("ftrace_mod_func", "list")?,
+        func_name: member("ftrace_mod_func", "name")?,
+        func_ip: member("ftrace_mod_func", "ip")?,
+        func_size_field: member("ftrace_mod_func", "size")?,
+        list_head_size: size("list_head")?,
+        list_next: member("list_head", "next")?,
+        list_prev: member("list_head", "prev")?,
+    };
+    if !(pointer_width..=1024 * 1024).contains(&layout.map_size)
+        || !(pointer_width..=1024 * 1024).contains(&layout.module_size)
+        || !(pointer_width..=1024 * 1024).contains(&layout.func_size)
+        || !(pointer_width..=4096).contains(&layout.list_head_size)
+        || !(1..=MAX_FTRACE_NAME_BYTES).contains(&layout.module_name_size)
+        || layout.map_list.checked_add(layout.list_head_size)? > layout.map_size
+        || layout.map_funcs.checked_add(layout.list_head_size)? > layout.map_size
+        || layout.map_module.checked_add(pointer_width)? > layout.map_size
+        || layout.module_name.checked_add(layout.module_name_size)? > layout.module_size
+        || layout.func_list.checked_add(layout.list_head_size)? > layout.func_size
+        || layout.func_name.checked_add(pointer_width)? > layout.func_size
+        || layout.func_ip.checked_add(pointer_width)? > layout.func_size
+        || layout.func_size_field.checked_add(pointer_width)? > layout.func_size
+        || layout.list_next.checked_add(pointer_width)? > layout.list_head_size
+        || layout.list_prev.checked_add(pointer_width)? > layout.list_head_size
+    {
+        return None;
+    }
+    Some(layout)
+}
+
+fn parse_ftrace_trampoline_symbol_layout(profile: &LinuxProfile) -> Option<FtraceTrampolineLayout> {
+    let isf = profile.isf.as_ref()?;
+    let pointer_width = isf_pointer_width(isf)?;
+    if pointer_width != 8 || linux_symbol_address(profile, "ftrace_ops_trampoline_list").is_none() {
+        return None;
+    }
+    let member = |ty: &str, field: &str| isf_member_offset(isf, ty, field);
+    let size = |ty: &str| isf_structure_size(isf, ty);
+    let layout = FtraceTrampolineLayout {
+        pointer_width,
+        ops_size: size("ftrace_ops")?,
+        ops_list: member("ftrace_ops", "list")?,
+        trampoline: member("ftrace_ops", "trampoline")?,
+        trampoline_size: member("ftrace_ops", "trampoline_size")?,
+        list_head_size: size("list_head")?,
+        list_next: member("list_head", "next")?,
+        list_prev: member("list_head", "prev")?,
+    };
+    if !(pointer_width..=1024 * 1024).contains(&layout.ops_size)
+        || !(pointer_width..=4096).contains(&layout.list_head_size)
+        || layout.ops_list.checked_add(layout.list_head_size)? > layout.ops_size
+        || layout.trampoline.checked_add(pointer_width)? > layout.ops_size
+        || layout.trampoline_size.checked_add(pointer_width)? > layout.ops_size
+        || layout.list_next.checked_add(pointer_width)? > layout.list_head_size
+        || layout.list_prev.checked_add(pointer_width)? > layout.list_head_size
+    {
+        return None;
+    }
+    Some(layout)
+}
+
+fn walk_list_head(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: Option<u64>,
+    head_address: u64,
+    list_member: usize,
+    object_size: usize,
+    list_head_size: usize,
+    next_offset: usize,
+    previous_offset: usize,
+    max_objects: usize,
+) -> (Vec<u64>, bool, bool) {
+    let mut objects = Vec::new();
+    let Some(head) =
+        read_kernel_virtual_range(image, root, direct_map, head_address, list_head_size)
+    else {
+        return (objects, false, false);
+    };
+    let sentinel = head_address;
+    let (Some(mut current), Some(tail)) = (
+        read_word(&head, next_offset, 8),
+        read_word(&head, previous_offset, 8),
+    ) else {
+        return (objects, false, false);
+    };
+    if !is_kernel_pointer(current) || !is_kernel_pointer(tail) {
+        return (objects, false, false);
+    }
+    if current == sentinel && tail == sentinel {
+        return (objects, true, false);
+    }
+    let mut previous = sentinel;
+    let mut visited = HashSet::new();
+    while current != sentinel {
+        if objects.len() >= max_objects || visited.len() >= MAX_FTRACE_SYMBOLS {
+            return (objects, false, true);
+        }
+        if !is_kernel_pointer(current) || !visited.insert(current) {
+            return (objects, false, false);
+        }
+        let Some(node) =
+            read_kernel_virtual_range(image, root, direct_map, current, list_head_size)
+        else {
+            return (objects, false, false);
+        };
+        let (Some(next), Some(back)) = (
+            read_word(&node, next_offset, 8),
+            read_word(&node, previous_offset, 8),
+        ) else {
+            return (objects, false, false);
+        };
+        if back != previous || !is_kernel_pointer(next) {
+            return (objects, false, false);
+        }
+        let Some(next_node) =
+            read_kernel_virtual_range(image, root, direct_map, next, list_head_size)
+        else {
+            return (objects, false, false);
+        };
+        if read_word(&next_node, previous_offset, 8) != Some(current) {
+            return (objects, false, false);
+        }
+        let Some(object_address) = current.checked_sub(list_member as u64) else {
+            return (objects, false, false);
+        };
+        if read_kernel_virtual_range(image, root, direct_map, object_address, object_size).is_none()
+        {
+            return (objects, false, false);
+        }
+        objects.push(object_address);
+        previous = current;
+        current = next;
+    }
+    (objects, previous == tail, false)
+}
+
+fn read_fixed_array_name(bytes: &[u8], offset: usize, length: usize) -> Option<String> {
+    let field = bytes.get(offset..offset.checked_add(length)?)?;
+    let end = field
+        .iter()
+        .position(|byte| *byte == 0)
+        .unwrap_or(field.len());
+    let name = &field[..end];
+    (!name.is_empty() && name.iter().all(u8::is_ascii_graphic))
+        .then(|| String::from_utf8_lossy(name).into_owned())
+}
+
+fn read_kernel_name(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: Option<u64>,
+    address: u64,
+    max_bytes: usize,
+) -> Option<String> {
+    let mut bytes = Vec::with_capacity(max_bytes.min(128));
+    while bytes.len() < max_bytes {
+        let current = address.checked_add(bytes.len() as u64)?;
+        let page_remaining = 4096 - (current as usize & 0xfff);
+        let length = (max_bytes - bytes.len()).min(page_remaining);
+        let chunk = read_kernel_virtual_range(image, root, direct_map, current, length)?;
+        if let Some(end) = chunk.iter().position(|byte| *byte == 0) {
+            bytes.extend_from_slice(&chunk[..end]);
+            return (!bytes.is_empty() && bytes.iter().all(u8::is_ascii_graphic))
+                .then(|| String::from_utf8_lossy(&bytes).into_owned());
+        }
+        if chunk.iter().any(|byte| !byte.is_ascii_graphic()) {
+            return None;
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    None
+}
 
 #[derive(Clone, Debug, Serialize)]
 pub struct LinuxFtraceOperation {
