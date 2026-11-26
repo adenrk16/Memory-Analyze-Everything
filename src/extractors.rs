@@ -669,7 +669,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_boottime",
             description: "Recover Linux system boot time from profile-described timekeeper offsets.",
             state: ExtractorState::Implemented,
-            limitations: "Currently supports x86_64 exact-release ISFs with a relocated tk_core symbol and signed 64-bit offs_real/offs_boot fields. It reports distinct time namespaces only when the task and time_namespace layouts are available; image comparison with Volatility is pending.",
+            limitations: "Supports x86 and x86_64 exact-release ISFs with a relocated tk_core symbol and signed 64-bit offs_real/offs_boot fields. It reports distinct time namespaces only when the task and time_namespace layouts are available; image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
             id: "linux_kthreads",

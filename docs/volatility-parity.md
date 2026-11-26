@@ -135,7 +135,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | Volatility 3 plugin | MAE status | MAE path |
 |---|---|---|
 | `linux.bash.Bash` | Partial | `linux-bash-history` |
-| `linux.boottime.Boottime` | Partial (x86_64 ISF only; namespace rows when exact task/time_namespace layouts are present; no image comparison) | `linux-boottime` |
+| `linux.boottime.Boottime` | Partial (x86 and x86_64 ISFs; namespace rows when exact task/time_namespace layouts are present; no image comparison) | `linux-boottime` |
 | `linux.capabilities.Capabilities` | Partial (dedicated per-task view with TID/TGID/PPID/EUID and five capability sets; unavailable sets remain null, credential namespace translation and image comparison pending) | `linux-capabilities` |
 | `linux.check_afinfo.Check_afinfo` | Partial (modern x86_64 seq_operations globals; exact module kallsyms when readable; older afinfo layouts and image comparison pending) | `linux-check-afinfo` |
 | `linux.check_creds.Check_creds` | Partial (active-task shared credential pointers; no image comparison) | `linux-check-creds` |

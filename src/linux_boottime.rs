@@ -3,7 +3,9 @@ use serde::Serialize;
 
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
-use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_dmesg::{
+    read_kernel_virtual_range, resolve_kernel_symbol_runtime, resolve_kernel_symbol_runtime_x86,
+};
 use crate::linux_process_memory::{
     infer_direct_map_base, isf_member_offset, isf_structure_size, read_pointer,
 };
@@ -11,6 +13,7 @@ use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, isf_pointer_width, linux_symbol_address,
     scan_linux_processes, visit_linux_profiles_with,
 };
+use crate::x86_paging::read_virtual_range_x86_auto;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct LinuxBootTimeResult {
@@ -35,8 +38,8 @@ pub struct LinuxBootTimeEntry {
 }
 
 /// Recover the boot timestamp from the exact profile's relocated timekeeper.
-/// The current implementation supports x86_64 ISFs exposing `tk_core` and
-/// signed 64-bit `offs_real`/`offs_boot` members.
+/// Supports x86 and x86_64 ISFs exposing `tk_core` and signed 64-bit
+/// `offs_real`/`offs_boot` members.
 pub fn scan_linux_boottime(image: &MemoryImage) -> Result<LinuxBootTimeResult> {
     let tasks = scan_linux_processes(image, 100_000)?;
     scan_linux_boottime_with_tasks(image, &tasks)
@@ -123,7 +126,7 @@ struct TimeNamespaceLayout {
 fn parse_profile(profile: &LinuxProfile) -> Option<BootTimeLayout> {
     let isf = profile.isf.as_ref()?;
     let pointer_width = isf_pointer_width(isf)?;
-    if pointer_width != 8 {
+    if !matches!(pointer_width, 4 | 8) {
         return None;
     }
     let symbol_type = isf
@@ -137,7 +140,8 @@ fn parse_profile(profile: &LinuxProfile) -> Option<BootTimeLayout> {
     let offs_boot = isf_member_offset(isf, "timekeeper", "offs_boot")?;
     let real_type = isf_member_type(isf, "timekeeper", "offs_real")?;
     let boot_type = isf_member_type(isf, "timekeeper", "offs_boot")?;
-    let integer_offsets = is_signed_64_type(&real_type) && is_signed_64_type(&boot_type);
+    let integer_offsets = is_signed_64_type(&real_type, pointer_width)
+        && is_signed_64_type(&boot_type, pointer_width);
     if !integer_offsets
         || timekeeper_offset.checked_add(timekeeper_size)? > symbol_size
         || offs_real.checked_add(8)? > timekeeper_size
@@ -211,8 +215,8 @@ fn isf_member_type(isf: &serde_json::Value, structure: &str, member: &str) -> Op
     }
 }
 
-fn is_signed_64_type(name: &str) -> bool {
-    matches!(name, "long long int" | "long int" | "s64" | "__s64")
+fn is_signed_64_type(name: &str, pointer_width: usize) -> bool {
+    matches!(name, "long long int" | "s64" | "__s64") || (pointer_width == 8 && name == "long int")
 }
 
 fn extract_with_profile(
@@ -233,18 +237,26 @@ fn extract_with_profile(
             "timekeeper offsets are not signed 64-bit nanosecond values",
         );
     }
-    let Some((root, runtime_symbol)) =
+    let resolved = if layout.pointer_width == 4 {
+        resolve_kernel_symbol_runtime_x86(image, profile, &tasks.tasks, direct_map, "tk_core")
+    } else {
         resolve_kernel_symbol_runtime(image, profile, &tasks.tasks, direct_map, "tk_core")
-    else {
+    };
+    let Some((root, runtime_symbol)) = resolved else {
         return blocked(
             Some(release.into()),
             Some(profile.source.clone()),
             "tk_core relocation or kernel page-table mapping could not be validated",
         );
     };
-    let Some(symbol_bytes) =
-        read_kernel_virtual_range(image, root, direct_map, runtime_symbol, layout.symbol_size)
-    else {
+    let Some(symbol_bytes) = read_kernel_range_for_arch(
+        image,
+        root,
+        direct_map,
+        layout.pointer_width,
+        runtime_symbol,
+        layout.symbol_size,
+    ) else {
         return blocked(
             Some(release.into()),
             Some(profile.source.clone()),
@@ -323,13 +335,13 @@ fn extract_with_profile(
         time_namespace_status,
         boot_times,
         completed_checks: vec![
-            "exact-release ISF describes tk_core and signed 64-bit timekeeper offsets".into(),
+            "exact-release ISF describes tk_core and signed 64-bit timekeeper offsets on x86 or x86_64".into(),
             "tk_core relocation was resolved through captured kernel page tables".into(),
             "boot timestamp computed as timekeeper.offs_real minus timekeeper.offs_boot".into(),
             format!("time-namespace enumeration status: {time_namespace_status}"),
         ],
         limitations: vec![
-            "Only x86_64 ISFs with signed 64-bit nanosecond offs_real and offs_boot members are supported.",
+            "Supports x86 and x86_64 ISFs with signed 64-bit nanosecond offs_real and offs_boot members.",
             "The result has not yet been image-compared with pinned Volatility output.",
         ].into_iter().chain(namespace_limitations).collect(),
     }
@@ -372,9 +384,14 @@ fn collect_time_namespace_boot_times(
             }
             continue;
         }
-        let Some(nsproxy_bytes) =
-            read_kernel_virtual_range(image, root, direct_map, nsproxy, layout.nsproxy_size)
-        else {
+        let Some(nsproxy_bytes) = read_kernel_range_for_arch(
+            image,
+            root,
+            direct_map,
+            layout.pointer_width,
+            nsproxy,
+            layout.nsproxy_size,
+        ) else {
             incomplete = true;
             continue;
         };
@@ -392,10 +409,11 @@ fn collect_time_namespace_boot_times(
             }
             continue;
         }
-        let Some(namespace_bytes) = read_kernel_virtual_range(
+        let Some(namespace_bytes) = read_kernel_range_for_arch(
             image,
             root,
             direct_map,
+            layout.pointer_width,
             time_namespace,
             layout.time_namespace_size,
         ) else {
@@ -470,6 +488,21 @@ fn collect_time_namespace_boot_times(
     }
     let status = if incomplete { "incomplete" } else { "complete" };
     (entries, status, limitations)
+}
+
+fn read_kernel_range_for_arch(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: Option<u64>,
+    pointer_width: usize,
+    address: u64,
+    length: usize,
+) -> Option<Vec<u8>> {
+    if pointer_width == 4 {
+        read_virtual_range_x86_auto(image, root, address, length).ok()
+    } else {
+        read_kernel_virtual_range(image, root, direct_map, address, length)
+    }
 }
 
 fn boot_time_entry(
