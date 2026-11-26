@@ -466,6 +466,7 @@ pub use windows_auditpol::{
 };
 pub use windows_bigpools::{
     WindowsBigPoolEntry, WindowsBigPoolsResult, extract_windows_bigpools, scan_windows_bigpools,
+    scan_windows_bigpools_with_pdb,
 };
 pub use windows_bioskbd::{WindowsBiosKey, WindowsBiosKeyboardResult, scan_windows_bios_keyboard};
 pub use windows_cachedump::{

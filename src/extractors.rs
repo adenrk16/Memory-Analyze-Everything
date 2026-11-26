@@ -1431,7 +1431,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_bigpools",
             description: "Enumerate Windows big-page pool allocations from PoolBigPageTable.",
             state: ExtractorState::Implemented,
-            limitations: "Currently requires an identity-matched AMD64 kernel PDB describing PoolBigPageTable, PoolBigPageTableSize, and _POOL_TRACKER_BIG_PAGES, plus validated PID 4 page tables. The table is capped at one million entries and 64 MiB; x86 layouts and image comparison are pending. Entries can be freed or stale.",
+            limitations: "Currently requires an identity-matched AMD64 kernel PDB describing PoolBigPageTable, PoolBigPageTableSize, and _POOL_TRACKER_BIG_PAGES, plus validated PID 4 page tables. The standalone CLI and MCP accept a PDB only after CodeView identity verification. The table is capped at one million entries and 64 MiB; x86 layouts and image comparison are pending. Entries can be freed or stale.",
         },
         ExtractorDescriptor {
             id: "windows_bioskbd",

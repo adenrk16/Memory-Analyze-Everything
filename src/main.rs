@@ -168,7 +168,7 @@ use mae::windows_amcache::scan_windows_amcache;
 use mae::windows_api_hooks::scan_windows_api_hooks;
 use mae::windows_atoms::scan_windows_atoms;
 use mae::windows_auditpol::scan_windows_auditpol;
-use mae::windows_bigpools::scan_windows_bigpools;
+use mae::windows_bigpools::scan_windows_bigpools_with_pdb;
 use mae::windows_bioskbd::scan_windows_bios_keyboard;
 use mae::windows_cachedump::scan_windows_cachedump;
 use mae::windows_callbacks::scan_windows_callbacks;
@@ -2945,6 +2945,8 @@ enum Command {
         image: PathBuf,
         #[arg(short = 't', long, value_delimiter = ',')]
         tags: Vec<String>,
+        #[arg(long, value_name = "PDB")]
+        pdb: Option<PathBuf>,
         #[arg(long)]
         include_free: bool,
         #[arg(long, default_value_t = 10000)]
@@ -2958,6 +2960,8 @@ enum Command {
         image: PathBuf,
         #[arg(short = 't', long, value_delimiter = ',')]
         tags: Vec<String>,
+        #[arg(long, value_name = "PDB")]
+        pdb: Option<PathBuf>,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -14003,12 +14007,19 @@ fn run_cli() -> Result<()> {
         Command::WindowsBigPools {
             image,
             tags,
+            pdb,
             include_free,
             max_results,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_windows_bigpools(&image, &tags, include_free, max_results)?;
+            let report = scan_windows_bigpools_with_pdb(
+                &image,
+                &tags,
+                include_free,
+                max_results,
+                pdb.as_deref(),
+            )?;
             if json {
                 emit(&report, true)?;
             } else {
@@ -14043,11 +14054,13 @@ fn run_cli() -> Result<()> {
         Command::BigPagePools {
             image,
             tags,
+            pdb,
             max_results,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_windows_bigpools(&image, &tags, true, max_results)?;
+            let report =
+                scan_windows_bigpools_with_pdb(&image, &tags, true, max_results, pdb.as_deref())?;
             if json {
                 emit(&report, true)?;
             } else {

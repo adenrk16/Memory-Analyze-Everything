@@ -170,7 +170,7 @@ use crate::windows_amcache::scan_windows_amcache;
 use crate::windows_api_hooks::scan_windows_api_hooks;
 use crate::windows_atoms::scan_windows_atoms;
 use crate::windows_auditpol::scan_windows_auditpol;
-use crate::windows_bigpools::scan_windows_bigpools;
+use crate::windows_bigpools::scan_windows_bigpools_with_pdb;
 use crate::windows_bioskbd::scan_windows_bios_keyboard;
 use crate::windows_cachedump::scan_windows_cachedump;
 use crate::windows_callbacks::scan_windows_callbacks;
@@ -991,13 +991,13 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_bigpools",
-            "Enumerate Windows big-page pool allocations from PoolBigPageTable using an image-matched AMD64 PDB and PID 4 page tables. Returns allocation address, four-byte tag, pool type when described, allocation size, free/allocated status, and table bounds. Optionally filter by comma-separated tags or include freed entries. Counts are capped at one million entries and 64 MiB of table data.",
-            json!({"type":"object","properties":{"path":{"type":"string"},"tags":{"type":"array","items":{"type":"string","minLength":4,"maxLength":4},"description":"Optional four-byte pool tags"},"include_free":{"type":"boolean","default":false},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+            "Enumerate Windows big-page pool allocations from PoolBigPageTable using an image-matched AMD64 PDB and PID 4 page tables. Returns allocation address, four-byte tag, pool type when described, allocation size, free/allocated status, and table bounds. Optionally filter by comma-separated tags or include freed entries. Counts are capped at one million entries and 64 MiB of table data. A supplied PDB is used only after CodeView identity verification.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"tags":{"type":"array","items":{"type":"string","minLength":4,"maxLength":4},"description":"Optional four-byte pool tags"},"pdb_path":{"type":"string","description":"Optional local AMD64 kernel PDB; used only after CodeView identity verification"},"include_free":{"type":"boolean","default":false},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_bigpagepools",
-            "Volatility 2 compatible name for Windows big-page pool enumeration. Enumerates allocated and freed entries from PoolBigPageTable using an image-matched AMD64 PDB and PID 4 page tables. Optionally filter by comma-separated pool tags. x86 and legacy profile-based table discovery are not implemented.",
-            json!({"type":"object","properties":{"path":{"type":"string"},"tags":{"type":"array","items":{"type":"string","minLength":4,"maxLength":4},"description":"Optional four-byte pool tags"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+            "Volatility 2 compatible name for Windows big-page pool enumeration. Enumerates allocated and freed entries from PoolBigPageTable using an image-matched AMD64 PDB and PID 4 page tables. Optionally filter by comma-separated pool tags. x86 and legacy profile-based table discovery are not implemented. A supplied PDB is used only after CodeView identity verification.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"tags":{"type":"array","items":{"type":"string","minLength":4,"maxLength":4},"description":"Optional four-byte pool tags"},"pdb_path":{"type":"string","description":"Optional local AMD64 kernel PDB; used only after CodeView identity verification"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_bioskbd",
@@ -3473,6 +3473,10 @@ fn call_tool(params: &Value) -> Result<Value> {
         }
         "mae_windows_bigpools" | "mae_bigpagepools" => {
             let path = required_str(&args, "path")?;
+            let pdb_path = args
+                .get("pdb_path")
+                .and_then(Value::as_str)
+                .map(std::path::Path::new);
             let tags = match args.get("tags") {
                 None => Vec::new(),
                 Some(value) => value
@@ -3499,11 +3503,12 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .unwrap_or(10_000)
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_windows_bigpools(
+            serde_json::to_value(scan_windows_bigpools_with_pdb(
                 &image,
                 &tags,
                 include_free,
                 max_results,
+                pdb_path,
             )?)?
         }
         "mae_windows_bioskbd" => {

@@ -3,7 +3,9 @@ use serde::Serialize;
 use std::path::Path;
 
 use crate::image::MemoryImage;
-use crate::windows_processes::{WindowsProcessResult, scan_windows_processes};
+use crate::windows_processes::{
+    WindowsProcessResult, scan_windows_processes, scan_windows_processes_with_pdb,
+};
 use crate::windows_symbols::{read_windows_pdb_symbol_rva, read_windows_pdb_type_layouts};
 use crate::x86_paging::read_virtual_range_windows_x86_64;
 
@@ -47,7 +49,21 @@ pub fn scan_windows_bigpools(
     include_free: bool,
     max_results: usize,
 ) -> Result<WindowsBigPoolsResult> {
-    let processes = scan_windows_processes(image, 100_000)?;
+    scan_windows_bigpools_with_pdb(image, tags, include_free, max_results, None)
+}
+
+pub fn scan_windows_bigpools_with_pdb(
+    image: &MemoryImage,
+    tags: &[String],
+    include_free: bool,
+    max_results: usize,
+    pdb_path: Option<&Path>,
+) -> Result<WindowsBigPoolsResult> {
+    let processes = if let Some(path) = pdb_path {
+        scan_windows_processes_with_pdb(image, 100_000, path)?
+    } else {
+        scan_windows_processes(image, 100_000)?
+    };
     extract_windows_bigpools(image, &processes, tags, include_free, max_results)
 }
 

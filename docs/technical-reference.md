@@ -36,6 +36,8 @@
 
 `mae windows-threads <image> [--pdb kernel.pdb]` recovers process threads through supported Windows layouts and scans thread pool candidates where supported. A supplied AMD64 kernel PDB is used only after CodeView identity verification. The MCP equivalent is `mae_windows_threads`.
 
+`mae windows-bigpools <image> [--tag TAG] [--include-free] [--pdb kernel.pdb]` enumerates big-page pool records through the kernel's `PoolBigPageTable`. A supplied AMD64 kernel PDB is used only after CodeView identity verification. The MCP equivalent is `mae_windows_bigpools`.
+
 `mae windows-objtypescan <image> [--max-results N]` scans Windows 7 SP1 x64 memory for protected `Obj\xd4` pool tags, places `_OBJECT_TYPE` records using the identity-matched kernel PDB, then checks `_OBJECT_HEADER.Type` against the canonical `ObpTypeObjectType` pointer. It reports validated type names, object/handle counters, keys, pool types, and offsets. XP/modern Windows, free versus active allocation state, and image comparison remain pending. The MCP equivalent is `mae_windows_objtypescan`.
 
 `mae macos-version <image>` scans mapped image bytes for printable Darwin kernel version banners and reports file offsets and physical addresses when available. It does not require symbols or page tables. Repeated banners can be copied or stale data; the extractor does not establish which banner belongs to the active kernel.

@@ -27,7 +27,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | Volatility 3 plugin | MAE status | MAE path |
 |---|---|---|
 | `windows.amcache.Amcache` | Partial (bounded Amcache hive traversal for File/Programs and InventoryApplication/InventoryApplicationFile/InventoryDriverBinary branches; not all fields/schemas or image comparison) | `windows-amcache` |
-| `windows.bigpools.BigPools` | Partial (AMD64 PDB-backed `PoolBigPageTable`; one-million-entry/64 MiB bounds, x86 layouts and image comparison pending) | `windows-big-pools` |
+| `windows.bigpools.BigPools` | Partial (AMD64 PDB-backed `PoolBigPageTable`, with optional identity-matched PDB input; one-million-entry/64 MiB bounds, x86 layouts and image comparison pending) | `windows-big-pools` |
 | `windows.callbacks.Callbacks` | Partial (PDB-backed image/thread/process notifications, bugcheck and registry callbacks, plus bounded IoFs/IoSh/Cbrb/DbCb/Pnp pool scans; pool rows may be stale/freed, x86 and image comparison pending) | `windows-callbacks` |
 | `windows.cmdline.CmdLine` | Partial (Windows 7/XP fixed layouts and optional identity-matched AMD64 PDB-described process/PEB layouts; unmapped PEB data and image comparison pending) | `windows-command-lines` |
 | `windows.crashinfo.Crashinfo` | Partial (full/bitmap dump header signature, versions, bugcheck, processor count, key kernel pointers, physical runs, formatted uptime/UTC time, comment, and bitmap summary; kernel/small dumps and image comparison pending) | `inspect` |
