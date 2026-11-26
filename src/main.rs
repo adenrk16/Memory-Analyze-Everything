@@ -10358,10 +10358,12 @@ fn run_cli() -> Result<()> {
                     report.sysfs_list_status, report.sysfs_module_count
                 );
                 println!("Cross-view discrepancies: {}", report.discrepancy_count);
-                println!("Name                 Scan Candidates Active Sysfs Taints State");
+                println!(
+                    "Name                 Scan Candidates Active Sysfs Mask Taints Labels State"
+                );
                 for row in report.rows {
                     println!(
-                        "{:<20} {:<4} {:<10} {:<6} {:<5} {:<18} {}",
+                        "{:<20} {:<4} {:<10} {:<6} {:<5} {:<18} {:<8} {:<32} {}",
                         row.name,
                         row.memory_scan_candidate,
                         row.memory_candidate_count,
@@ -10374,6 +10376,10 @@ fn run_cli() -> Result<()> {
                             .map_or("?", |member| if member { "yes" } else { "no" }),
                         row.taint_mask
                             .map_or_else(|| "unknown".into(), |mask| format!("0x{mask:x}")),
+                        row.taint_string.as_deref().unwrap_or("?"),
+                        row.taint_labels
+                            .as_ref()
+                            .map_or_else(|| "?".into(), |labels| labels.join(",")),
                         row.view_state
                     );
                 }

@@ -25,6 +25,8 @@ pub struct LinuxModule {
     pub core_size: Option<u64>,
     pub reference_count: Option<u32>,
     pub taints: Option<u64>,
+    pub taint_string: Option<String>,
+    pub taint_labels: Option<Vec<String>>,
     pub validation: &'static str,
     pub list_links: [u64; 2],
     pub active_list_member: Option<bool>,
@@ -88,6 +90,23 @@ struct ModuleSectionLayout {
     name_pointer: usize,
     address: usize,
     name_limit: usize,
+}
+
+#[derive(Clone, Copy)]
+struct TaintFlagTableLayout {
+    address: u64,
+    count: usize,
+    entry_size: usize,
+    c_true: usize,
+    c_false: usize,
+    module: usize,
+}
+
+#[derive(Clone, Copy)]
+struct LinuxTaintFlag {
+    c_true: u8,
+    c_false: u8,
+    module: bool,
 }
 
 /// Find Linux kernel module structures using the matched kernel's DWARF layout.
@@ -253,6 +272,21 @@ pub fn scan_linux_modules(image: &MemoryImage, max_results: usize) -> Result<Lin
             }
             for module in &mut modules {
                 read_module_sections(image, module, layout.pointer_width, &layout, &active_list);
+            }
+            if let Some(flags) = read_taint_flag_table(
+                image,
+                &profile,
+                layout.pointer_width,
+                &init_task_anchors,
+                &active_list,
+            ) {
+                for module in &mut modules {
+                    if let Some(mask) = module.taints {
+                        let (taint_string, taint_labels) = decode_module_taints(mask, &flags);
+                        module.taint_string = Some(taint_string);
+                        module.taint_labels = Some(taint_labels);
+                    }
+                }
             }
             modules.sort_unstable_by_key(|module| {
                 (
@@ -679,6 +713,158 @@ fn parse_module_layout_isf(isf: &serde_json::Value) -> Option<ModuleLayout> {
     Some(layout)
 }
 
+fn parse_taint_flag_table_layout(profile: &LinuxProfile) -> Option<TaintFlagTableLayout> {
+    let isf = profile.isf.as_ref()?;
+    let symbol = isf.pointer("/symbols/taint_flags")?;
+    let address = symbol.get("address")?.as_u64()?;
+    let flag_type = symbol.pointer("/type")?;
+    if flag_type.get("kind")?.as_str()? != "array" {
+        return None;
+    }
+    let count = json_usize(flag_type.get("count")?)?;
+    let subtype = flag_type.get("subtype")?;
+    if subtype.get("kind")?.as_str()? != "struct" {
+        return None;
+    }
+    let type_name = subtype.get("name")?.as_str()?;
+    let structure = isf.pointer(&format!("/user_types/{type_name}"))?;
+    let entry_size = json_usize(structure.get("size")?)?;
+    let c_true = isf_field_offset(structure, "c_true")?;
+    let c_false = isf_field_offset(structure, "c_false")?;
+    let module = isf_field_offset(structure, "module")?;
+    let byte_field = |field_name| {
+        isf_field_type(structure, field_name).and_then(|field_type| isf_type_width(isf, field_type))
+            == Some(1)
+    };
+    if !(1..=64).contains(&count)
+        || entry_size == 0
+        || entry_size > 64
+        || !byte_field("c_true")
+        || !byte_field("c_false")
+        || !byte_field("module")
+        || [c_true, c_false, module]
+            .into_iter()
+            .any(|offset| offset >= entry_size)
+    {
+        return None;
+    }
+    Some(TaintFlagTableLayout {
+        address,
+        count,
+        entry_size,
+        c_true,
+        c_false,
+        module,
+    })
+}
+
+fn read_taint_flag_table(
+    image: &MemoryImage,
+    profile: &LinuxProfile,
+    pointer_width: usize,
+    init_task_anchors: &[(u64, u64)],
+    active_list: &ActiveModuleListCheck,
+) -> Option<Vec<LinuxTaintFlag>> {
+    let layout = parse_taint_flag_table_layout(profile)?;
+    let (init_task_runtime, init_task_physical) = init_task_anchors.first().copied()?;
+    let (root, runtime, direct_map) = if pointer_width == 4 {
+        let direct_map = active_list.direct_map_base?;
+        let (root, runtime) = resolve_kernel_symbol_runtime_x86_at_anchor(
+            image,
+            profile,
+            init_task_runtime,
+            init_task_physical,
+            Some(direct_map),
+            "taint_flags",
+        )?;
+        (Some(root), runtime, Some(direct_map))
+    } else if pointer_width == 8 {
+        let init_task_symbol = linux_symbol_address(profile, "init_task")?;
+        if !linux_symbol_runtime_matches(init_task_symbol, init_task_runtime) {
+            return None;
+        }
+        let slide = init_task_runtime.checked_sub(init_task_symbol)?;
+        let runtime = layout.address.checked_add(slide)?;
+        let direct_map = active_list
+            .direct_map_base
+            .or_else(|| init_task_runtime.checked_sub(init_task_physical));
+        (active_list.kernel_page_table_root, runtime, direct_map)
+    } else {
+        return None;
+    };
+    let byte_count = layout.count.checked_mul(layout.entry_size)?;
+    let bytes =
+        read_kernel_virtual_range(image, pointer_width, root, direct_map, runtime, byte_count)
+            .ok()?;
+    let mut flags = Vec::with_capacity(layout.count);
+    for index in 0..layout.count {
+        let entry = index.checked_mul(layout.entry_size)?;
+        let c_true = *bytes.get(entry.checked_add(layout.c_true)?)?;
+        let c_false = *bytes.get(entry.checked_add(layout.c_false)?)?;
+        let module = *bytes.get(entry.checked_add(layout.module)?)?;
+        if !(c_true.is_ascii_graphic() || c_true == b' ')
+            || !(c_false.is_ascii_graphic() || c_false == b' ')
+            || module > 1
+        {
+            return None;
+        }
+        flags.push(LinuxTaintFlag {
+            c_true,
+            c_false,
+            module: module == 1,
+        });
+    }
+    Some(flags)
+}
+
+fn decode_module_taints(mask: u64, flags: &[LinuxTaintFlag]) -> (String, Vec<String>) {
+    let mut characters = String::new();
+    let mut labels = Vec::new();
+    for (index, flag) in flags.iter().enumerate() {
+        if !flag.module {
+            continue;
+        }
+        if mask & (1u64 << index) != 0 {
+            characters.push(char::from(flag.c_true));
+            match taint_description(flag.c_true) {
+                Some((description, true)) => labels.push(description.to_string()),
+                Some((_, false)) => {}
+                None => labels.push(format!("<UNKNOWN_TAINT_CHAR_{}>", char::from(flag.c_true))),
+            }
+        } else if flag.c_false != b' ' {
+            characters.push(char::from(flag.c_false));
+        }
+    }
+    (characters, labels)
+}
+
+fn taint_description(character: u8) -> Option<(&'static str, bool)> {
+    Some(match character {
+        b'A' => ("OVERRIDDEN_ACPI_TABLE", true),
+        b'B' => ("BAD_PAGE", true),
+        b'C' => ("CRAP", true),
+        b'D' => ("DIE", true),
+        b'E' => ("UNSIGNED_MODULE", true),
+        b'F' => ("FORCED_MODULE", true),
+        b'G' => ("PROPRIETARY_MODULE", false),
+        b'I' => ("FIRMWARE_WORKAROUND", true),
+        b'J' => ("FWCTL", true),
+        b'K' => ("LIVEPATCH", true),
+        b'L' => ("SOFTLOCKUP", true),
+        b'M' => ("MACHINE_CHECK", true),
+        b'N' => ("TEST", true),
+        b'O' => ("OOT_MODULE", true),
+        b'P' => ("PROPRIETARY_MODULE", true),
+        b'R' => ("FORCED_RMMOD", true),
+        b'S' => ("CPU_OUT_OF_SPEC", true),
+        b'T' => ("RANDSTRUCT", true),
+        b'U' => ("USER", true),
+        b'W' => ("WARN", true),
+        b'X' => ("AUX", true),
+        _ => return None,
+    })
+}
+
 fn isf_type_width(isf: &serde_json::Value, field_type: &serde_json::Value) -> Option<usize> {
     if field_type.get("kind")?.as_str()? == "pointer" {
         return isf_pointer_width(isf);
@@ -987,6 +1173,8 @@ fn parse_module_candidate(
         taints: layout
             .taints
             .and_then(|(offset, width)| read_uint(bytes, base + offset, width)),
+        taint_string: None,
+        taint_labels: None,
         validation: match (core_memory.is_some(), reference_count) {
             (true, Some(count)) if count <= 100_000 => "structure_validated",
             (false, Some(count)) if count <= 100_000 => "partial_core_memory_missing",
@@ -1814,6 +2002,8 @@ mod tests {
             core_size: Some(0x10000),
             reference_count: Some(1),
             taints: None,
+            taint_string: None,
+            taint_labels: None,
             validation: "structure_validated",
             list_links,
             active_list_member: None,
@@ -2006,6 +2196,8 @@ mod tests {
             core_size: None,
             reference_count: None,
             taints: None,
+            taint_string: None,
+            taint_labels: None,
             validation: "partial_refcount_unavailable",
             list_links: [next, previous],
             active_list_member: None,

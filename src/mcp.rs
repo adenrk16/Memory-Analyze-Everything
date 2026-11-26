@@ -1958,7 +1958,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_modxview",
-            "Compare Linux module candidates across the memory scan, active module list, and sysfs. Returns per-view status, name-correlated membership, candidate counts, raw module taint masks when the profile exposes them, and cross-view disagreements. Incomplete view membership remains unknown; Volatility-style taint decoding and object-address correlation are not included.",
+            "Compare Linux module candidates across the memory scan, active module list, and sysfs. Returns per-view status, name-correlated membership, candidate counts, raw module taint masks, and decoded taint characters/descriptions when a readable ISF taint_flags table is available. Incomplete view membership remains unknown; static taint fallback and object-address correlation are not included.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         write_tool(

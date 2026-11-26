@@ -20,6 +20,8 @@ pub struct LinuxModxviewRow {
     pub core_base: Option<u64>,
     pub core_size: Option<u64>,
     pub taint_mask: Option<u64>,
+    pub taint_string: Option<String>,
+    pub taint_labels: Option<Vec<String>>,
     pub validation: Option<&'static str>,
     pub view_state: &'static str,
 }
@@ -54,6 +56,8 @@ struct ModuleViews {
     core_base: Option<u64>,
     core_size: Option<u64>,
     taint_mask: Option<u64>,
+    taint_string: Option<String>,
+    taint_labels: Option<Vec<String>>,
     validation: Option<&'static str>,
 }
 
@@ -91,6 +95,8 @@ fn compare_module_views(
             row.core_base = module.core_base;
             row.core_size = module.core_size;
             row.taint_mask = module.taints;
+            row.taint_string = module.taint_string.clone();
+            row.taint_labels = module.taint_labels.clone();
             row.validation = Some(module.validation);
         } else {
             if row.core_base != module.core_base {
@@ -101,6 +107,12 @@ fn compare_module_views(
             }
             if row.taint_mask != module.taints {
                 row.taint_mask = None;
+            }
+            if row.taint_string != module.taint_string {
+                row.taint_string = None;
+            }
+            if row.taint_labels != module.taint_labels {
+                row.taint_labels = None;
             }
             if row.validation != Some(module.validation) {
                 row.validation = None;
@@ -159,6 +171,8 @@ fn compare_module_views(
                 core_base: row.core_base,
                 core_size: row.core_size,
                 taint_mask: row.taint_mask,
+                taint_string: row.taint_string,
+                taint_labels: row.taint_labels,
                 validation: row.validation,
                 view_state,
             }
@@ -238,7 +252,7 @@ fn compare_module_views(
         ],
         limitations: vec![
             "Cross-view correlation uses module names because the sysfs traversal currently returns names rather than module object addresses.",
-            "The raw module taint mask is reported when profile metadata exposes it; Volatility's kernel-version-aware character and description decoding and image comparison remain pending.",
+            "The raw module taint mask is reported when profile metadata exposes it. Character decoding requires the matched ISF's runtime taint_flags table; static fallback decoding and image comparison remain pending.",
             "A scan candidate or view disagreement is a review lead, not proof of a hidden or malicious module; stale or freed module structures may remain.",
         ],
     }
