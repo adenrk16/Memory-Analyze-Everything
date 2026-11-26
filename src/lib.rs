@@ -151,6 +151,7 @@ pub mod timeline;
 pub mod vmcore_info;
 pub mod vmscan;
 pub mod vmware_info;
+pub mod volshell;
 pub mod windows_amcache;
 pub mod windows_api_hooks;
 pub mod windows_atoms;

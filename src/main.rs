@@ -291,6 +291,9 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Open an interactive, bounded shell for inspecting an image's physical layer.
+    #[command(aliases = ["linux-volshell", "linux_volshell", "mac-volshell", "mac_volshell"])]
+    Volshell { image: PathBuf },
     /// List or export the primary memory layer as a flat file.
     #[command(name = "layerwriter")]
     LayerWriter {
@@ -3015,6 +3018,10 @@ fn main() -> Result<()> {
                     }
                 }
             }
+        }
+        Command::Volshell { image } => {
+            let image = MemoryImage::open(image)?;
+            mae::volshell::run_volshell(&image)?;
         }
         Command::MachOInfo { image, json } => {
             let image = MemoryImage::open(image)?;

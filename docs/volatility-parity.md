@@ -345,7 +345,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `vboxinfo.VBoxInfo` | Partial (validates supported ELF64 VBCORE descriptor and lists fully file-backed PT_LOAD physical ranges; CPU-state notes, other core versions, profile discovery, and image comparison pending) | `vboxinfo` |
 | `verinfo.VerInfo` | Partial (reads fixed file/product versions, flags, OS/type/date fields, and RT_VERSION string tables from loaded process/kernel PE images; Volatility's physical OriginalFilename scan and image comparison remain pending) | `windows-verinfo` |
 | `vmwareinfo.VMwareInfo` | Partial (enumerates bounded VMSS/VMSN groups and tags, decodes scalar tag values, and validates memory runs for associated backing data; CPU-state and screenshot decoding plus image comparison pending) | `vmwareinfo` |
-| `volshell.volshell` | Missing | `—` |
+| `volshell.volshell` | Partial (interactive bounded file/physical reads, x86_64 four-level virtual reads, search and string inspection; Python expressions, LA57, and OS object layers pending) | `volshell` |
 | `win10cookie.Win10Cookie` | Partial (reads the PDB-identified ObHeaderCookie through validated AMD64 kernel mappings; other architectures/layouts and image comparison remain pending) | `windows-ob-header-cookie` |
 
 ### Linux (72 command classes)
@@ -389,7 +389,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/lime.LiMEInfo` | Implemented, parity pending | `linux-lime-info; mae_linux_lime_info` |
 | `linux/linux_strings.linux_strings` | Partial (maps captured physical strings to profile-derived process user virtual mappings; kernel/module mappings and image comparison pending) | `linux-strings` |
 | `linux/linux_truecrypt.linux_truecrypt_passphrase` | Partial (scans truecrypt process heaps for bounded PASSPHRASE structures; unsupported versions and image comparison pending) | `linux-truecrypt-passphrase` |
-| `linux/linux_volshell.linux_volshell` | Missing | `—` |
+| `linux/linux_volshell.linux_volshell` | Partial (shared interactive raw shell with x86_64 four-level virtual reads; Linux profile object access, LA57, and ARM paging pending) | `linux-volshell` alias |
 | `linux/linux_yarascan.linux_yarascan` | Partial (YARA-X scan over mapped image chunks; process-VMA semantics and image comparison pending) | `yara-scan` |
 | `linux/list_raw.linux_list_raw` | Partial (walks legacy `packet_sklist` and matches socket inode numbers to process descriptors; per-network-namespace lists and image comparison pending) | `linux-list-raw` |
 | `linux/lsmod.linux_lsmod` | Partial | `linux-modules` |
@@ -473,7 +473,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/lsmod_iokit.mac_lsmod_iokit` | Partial (walks the Mavericks 10.9.3 x64 loaded-kext OSArray and returns OSKext paths, raw version values, and kmod links; other releases, version decoding, and image comparison pending) | `macos-lsmod-iokit` |
 | `mac/lsof.mac_lsof` | Partial (ISF-described descriptor table and vnode path traversal; image comparison pending) | `macos-lsof` |
 | `mac/mac_strings.mac_strings` | Partial (physical strings attributed to captured x86_64 process user VMAs, recovered loaded-kext ranges, and validated kernel core text; kernel data, other architectures, and image comparison pending) | `macos-strings` |
-| `mac/mac_volshell.mac_volshell` | Missing | `—` |
+| `mac/mac_volshell.mac_volshell` | Partial (shared interactive raw shell with x86_64 four-level virtual reads; macOS profile object access pending) | `mac-volshell` alias |
 | `mac/mac_yarascan.mac_yarascan` | Partial (YARA-X scan over mapped image chunks; process-VMA semantics and image comparison pending) | `yara-scan` |
 | `mac/machine_info.mac_machine_info` | Partial (kernel version, RAM size, and CPU counts from exact-banner ISF-described `machine_info`; initial Mavericks x64 path only, image comparison pending) | `macos-machine-info` |
 | `mac/malfind.mac_malfind` | Partial (ISF-described executable mappings, vnode-pager backing paths, and process-page samples; disassembly and image comparison pending) | `macos-malfind` |
