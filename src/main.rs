@@ -7834,8 +7834,12 @@ fn run_cli() -> Result<()> {
                 if let Some(source) = report.profile_source {
                     println!("Profile: {source}");
                 }
-                if let Some(text) = report.text {
-                    print!("{text}");
+                for record in report.records {
+                    let caller = record.caller.as_deref().unwrap_or("N/A");
+                    println!(
+                        "{} {} {} {} {}",
+                        record.facility, record.level, record.timestamp, caller, record.line
+                    );
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

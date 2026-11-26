@@ -31,8 +31,22 @@ pub struct LinuxDmesgResult {
     pub buffer_length: Option<usize>,
     pub message_count: Option<usize>,
     pub text: Option<String>,
+    pub records: Vec<LinuxKernelMessage>,
     pub completed_checks: Vec<String>,
     pub limitations: Vec<&'static str>,
+}
+
+/// One decoded printk entry in the field layout returned by Volatility's
+/// `linux.kmsg` plugin. A ring-buffer sequence is unavailable for legacy
+/// formats that do not store one.
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxKernelMessage {
+    pub sequence: Option<u64>,
+    pub facility: String,
+    pub level: String,
+    pub timestamp: String,
+    pub caller: Option<String>,
+    pub line: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -47,7 +61,11 @@ struct LogRecordLayout {
     size: usize,
     len: usize,
     text_len: usize,
+    dict_len: Option<usize>,
     timestamp: usize,
+    facility: usize,
+    level: usize,
+    caller_id: Option<usize>,
 }
 
 /// Recover the kernel printk buffer through an exact-release Linux profile.
@@ -130,35 +148,57 @@ fn parse_layout(profile: &LinuxProfile) -> Option<DmesgLayout> {
         return None;
     }
 
-    let member_offset = |member| {
+    let record_type = ["log", "printk_log"].into_iter().find(|name| {
         profile
             .isf
             .as_ref()
-            .and_then(|isf| isf_member_offset(isf, "log", member))
-            .or_else(|| dwarf_member_offset(&profile.dwarf, "log", member))
+            .is_some_and(|isf| isf.pointer(&format!("/user_types/{name}")).is_some())
+            || dwarf_structure_size(&profile.dwarf, name).is_some()
+    });
+    let member_offset = |member| {
+        let record_type = record_type?;
+        profile
+            .isf
+            .as_ref()
+            .and_then(|isf| isf_member_offset(isf, record_type, member))
+            .or_else(|| dwarf_member_offset(&profile.dwarf, record_type, member))
     };
     let log_record = match (
         member_offset("len"),
         member_offset("text_len"),
         member_offset("ts_nsec"),
+        member_offset("facility"),
+        member_offset("level"),
         profile
             .isf
             .as_ref()
-            .and_then(|isf| crate::linux_network::isf_structure_size(isf, "log"))
-            .or_else(|| crate::linux_network::dwarf_structure_size(&profile.dwarf, "log")),
+            .and_then(|isf| {
+                record_type.and_then(|name| crate::linux_network::isf_structure_size(isf, name))
+            })
+            .or_else(|| {
+                record_type.and_then(|name| {
+                    crate::linux_network::dwarf_structure_size(&profile.dwarf, name)
+                })
+            }),
     ) {
-        (Some(len), Some(text_len), Some(timestamp), Some(size))
+        (Some(len), Some(text_len), Some(timestamp), Some(facility), Some(level), Some(size))
             if size > 0
                 && size <= 4096
                 && len + 2 <= size
                 && text_len + 2 <= size
-                && timestamp + 8 <= size =>
+                && timestamp + 8 <= size
+                && facility < size
+                && level < size =>
         {
             Some(LogRecordLayout {
                 size,
                 len,
                 text_len,
+                dict_len: member_offset("dict_len"),
                 timestamp,
+                facility,
+                level,
+                caller_id: member_offset("caller_id"),
             })
         }
         _ => None,
@@ -191,6 +231,7 @@ fn extract_with_profile(
                 buffer_length: None,
                 message_count: None,
                 text: None,
+                records: Vec::new(),
                 completed_checks: vec![
                     "exact-release profile identifies the modern printk ring-buffer layout".into(),
                 ],
@@ -276,7 +317,12 @@ fn extract_with_profile(
         );
     };
     if let Some(record) = &layout.log_record {
-        let (text, count, complete) = decode_legacy_records(&bytes, record);
+        let (records, complete) = decode_legacy_records(&bytes, record);
+        let count = records.len();
+        let text = records
+            .iter()
+            .map(|record| format!("{}\n", record.line))
+            .collect();
         LinuxDmesgResult {
             extractor: "linux_dmesg",
             status: if complete { "complete" } else { "incomplete" },
@@ -288,6 +334,7 @@ fn extract_with_profile(
             buffer_length: Some(length as usize),
             message_count: Some(count),
             text: Some(text),
+            records,
             completed_checks: vec![
                 "exact-release profile supplied log_buf symbols and struct log layout".into(),
                 "log_buf and log_buf_len were mapped through the validated kernel mapping".into(),
@@ -304,10 +351,15 @@ fn extract_with_profile(
             },
         }
     } else {
-        let text = String::from_utf8_lossy(&bytes)
+        let raw_text = String::from_utf8_lossy(&bytes)
             .trim_matches(char::from(0))
             .to_string();
-        let count = text.lines().count();
+        let records = decode_legacy_char_buffer(&raw_text);
+        let count = records.len();
+        let text = records
+            .iter()
+            .map(|record| format!("{}\n", record.line))
+            .collect();
         LinuxDmesgResult {
             extractor: "linux_dmesg",
             status: "complete",
@@ -319,6 +371,7 @@ fn extract_with_profile(
             buffer_length: Some(length as usize),
             message_count: Some(count),
             text: Some(text),
+            records,
             completed_checks: vec![
                 "exact-release profile supplied log_buf and log_buf_len symbols".into(),
                 "symbol addresses and buffer pointer were mapped through validated kernel evidence"
@@ -793,10 +846,6 @@ fn extract_modern_printk(
         let offset = base.checked_add(member_offset(structure, field)?)?;
         read_pointer(&ring_bytes, offset, layout.pointer_width)
     };
-    let field_u64 = |base: usize, structure: &str, field: &str| {
-        let offset = base.checked_add(member_offset(structure, field)?)?;
-        read_u64(&ring_bytes, offset)
-    };
     let desc_bits = field_u32(desc_ring_offset, "prb_desc_ring", "count_bits")
         .and_then(|value| usize::try_from(value).ok());
     let data_bits = field_u32(data_ring_offset, "prb_data_ring", "size_bits")
@@ -818,23 +867,32 @@ fn extract_modern_printk(
     let data_size = 1usize << data_bits;
     let data_index_mask = data_size - 1;
     let atomic_counter = member_offset("atomic64_t", "counter").unwrap_or(0);
-    let Some(head_id) = field_u64(desc_ring_offset, "prb_desc_ring", "head_id") else {
+    let (Some(head_id_offset), Some(tail_id_offset)) = (
+        member_offset("prb_desc_ring", "head_id"),
+        member_offset("prb_desc_ring", "tail_id"),
+    ) else {
+        return fail("modern printk head/tail descriptor ID offsets are absent");
+    };
+    let Some(head_id) = read_word(
+        &ring_bytes,
+        desc_ring_offset + head_id_offset + atomic_counter,
+        word_size,
+    ) else {
         return fail("modern printk head descriptor ID is unreadable");
     };
-    let Some(tail_raw) = field_u64(desc_ring_offset, "prb_desc_ring", "tail_id") else {
-        return fail("modern printk tail descriptor ID is unreadable");
-    };
-    let Some(tail_id) = read_u64(
+    let Some(tail_id) = read_word(
         &ring_bytes,
-        desc_ring_offset + member_offset("prb_desc_ring", "tail_id").unwrap_or(0) + atomic_counter,
+        desc_ring_offset + tail_id_offset + atomic_counter,
+        word_size,
     ) else {
         return fail("modern printk tail descriptor counter is truncated");
     };
-    let _ = tail_raw;
     let head_id = head_id & id_mask;
     let tail_id = tail_id & id_mask;
-    let record_count = (head_id.wrapping_sub(tail_id) & id_mask).saturating_add(1);
-    if record_count == 0 || record_count > desc_count as u64 {
+    // Volatility walks `[tail_id, head_id)`: head_id is the next descriptor
+    // position, while tail_id is the oldest entry still in the ring.
+    let descriptor_count = head_id.wrapping_sub(tail_id) & id_mask;
+    if descriptor_count > desc_count as u64 {
         return fail("modern printk head/tail range exceeds the descriptor ring");
     }
     let (Some(descs_virtual), Some(infos_virtual), Some(data_virtual)) = (
@@ -892,27 +950,41 @@ fn extract_modern_printk(
     ) else {
         return fail("modern printk message metadata layout is absent");
     };
+    let (facility_offset, level_offset, caller_id_offset) = (
+        member_offset("printk_info", "facility"),
+        member_offset("printk_info", "level"),
+        member_offset("printk_info", "caller_id"),
+    );
+    if facility_offset.is_none() || level_offset.is_none() {
+        return fail("modern printk facility or level metadata is absent from the profile");
+    }
     let mut records = Vec::new();
     let mut total_data = 0usize;
-    for i in 0..record_count as usize {
+    let mut walk_complete = true;
+    for i in 0..descriptor_count as usize {
         let id = tail_id.wrapping_add(i as u64) & id_mask;
         let index = id as usize & (desc_count - 1);
         let Some(desc_address) = descs_physical.checked_add((index * desc_stride) as u64) else {
+            walk_complete = false;
             break;
         };
         let Some(info_address) = infos_physical.checked_add((index * info_stride) as u64) else {
+            walk_complete = false;
             break;
         };
         let (Some(desc), Some(info)) = (
             read_bytes(image, desc_address, desc_size),
             read_bytes(image, info_address, info_size),
         ) else {
+            walk_complete = false;
             break;
         };
-        let Some(state_value) = read_u64(&desc, state_offset + atomic_counter) else {
+        let Some(state_value) = read_word(&desc, state_offset + atomic_counter, word_size) else {
+            walk_complete = false;
             break;
         };
-        if state_value & id_mask != id || state_value >> (word_size * 8 - 2) != 2 {
+        let descriptor_state = state_value >> (word_size * 8 - 2);
+        if state_value & id_mask != id || !matches!(descriptor_state, 1 | 2) {
             continue;
         }
         let (Some(sequence), Some(timestamp), Some(text_length)) = (
@@ -920,12 +992,14 @@ fn extract_modern_printk(
             read_u64(&info, timestamp_offset),
             read_u16(&info, text_len_offset).map(usize::from),
         ) else {
+            walk_complete = false;
             break;
         };
         let (Some(begin), Some(next)) = (
             read_u64(&desc, block_offset + begin_offset),
             read_u64(&desc, block_offset + next_offset),
         ) else {
+            walk_complete = false;
             break;
         };
         let block_size = next.wrapping_sub(begin) & ulong_mask;
@@ -953,35 +1027,58 @@ fn extract_modern_printk(
         }
         total_data = total_data.saturating_add(word_size + text_length);
         if total_data > MAX_LOG_BYTES {
+            walk_complete = false;
             break;
         }
         let Some(block_address) = data_physical.checked_add(block_index as u64) else {
+            walk_complete = false;
             break;
         };
         let Some(block) = read_bytes(image, block_address, word_size + text_length) else {
+            walk_complete = false;
             break;
         };
         let Some(stored_id) = read_word(&block, 0, word_size) else {
+            walk_complete = false;
             break;
         };
         if stored_id != id {
             continue;
         }
+        let (Some(facility), Some(level)) = (
+            read_u8(&info, facility_offset.unwrap_or(0)),
+            read_u8(&info, level_offset.unwrap_or(0)),
+        ) else {
+            continue;
+        };
+        let caller_id = caller_id_offset.and_then(|offset| read_u32(&info, offset));
+        let caller = caller_id.map(format_caller);
+        let timestamp = format_timestamp(timestamp);
         let message = String::from_utf8_lossy(&block[word_size..]);
-        records.push((sequence, timestamp, message.into_owned()));
+        let facility = format_facility(facility);
+        let level = format_level(level);
+        for line in message.lines() {
+            records.push(LinuxKernelMessage {
+                sequence: Some(sequence),
+                facility: facility.clone(),
+                level: level.clone(),
+                timestamp: timestamp.clone(),
+                caller: caller.clone(),
+                line: line.to_string(),
+            });
+        }
     }
-    records.sort_by_key(|record| record.0);
+    records.sort_by_key(|record| record.sequence);
     let text = records
         .iter()
-        .map(|(_, timestamp, message)| {
-            format!("[{timestamp}.{}] {message}\n", timestamp / 1_000_000_000)
-        })
+        .map(|record| format!("{}\n", record.line))
         .collect::<String>();
-    let status = if records.is_empty() {
-        "incomplete"
-    } else {
+    let status = if walk_complete {
         "complete"
+    } else {
+        "incomplete"
     };
+    let message_line_count = records.len();
     LinuxDmesgResult {
         extractor: "linux_dmesg",
         status,
@@ -991,8 +1088,9 @@ fn extract_modern_printk(
         buffer_virtual_address: Some(ring_virtual),
         buffer_physical_address: Some(ring_physical),
         buffer_length: Some(total_data),
-        message_count: Some(records.len()),
+        message_count: Some(message_line_count),
         text: Some(text),
+        records,
         completed_checks: vec![
             "exact-release profile supplied modern printk ring layouts".into(),
             if slide_from_tables.is_some() {
@@ -1000,11 +1098,15 @@ fn extract_modern_printk(
             } else {
                 "kernel relocation inferred from the printk ring pointer; page-table relocation evidence was unavailable".into()
             },
-            format!("decoded {} finalized printk descriptors", records.len()),
+            format!(
+                "walked {descriptor_count} descriptors and decoded {message_line_count} committed/finalized message lines"
+            ),
         ],
-        limitations: vec![
-            "Only finalized records in the captured descriptor tail-to-head window are returned.",
-        ],
+        limitations: vec![if walk_complete {
+            "Only committed or finalized records in the captured descriptor tail-to-head window are returned."
+        } else {
+            "The descriptor walk stopped at unreadable data or the 16 MiB extraction bound; decoded rows are a validated prefix."
+        }],
     }
 }
 
@@ -1037,41 +1139,162 @@ fn profile_has_modern_printk_layout(profile: &LinuxProfile) -> bool {
     has("printk_ringbuffer") && has("prb_desc") && has("printk_info")
 }
 
-fn decode_legacy_records(bytes: &[u8], layout: &LogRecordLayout) -> (String, usize, bool) {
+fn decode_legacy_records(
+    bytes: &[u8],
+    layout: &LogRecordLayout,
+) -> (Vec<LinuxKernelMessage>, bool) {
     let mut position = 0usize;
-    let mut count = 0usize;
-    let mut output = String::new();
+    let mut output = Vec::new();
     while position + layout.size <= bytes.len() {
         let Some(record_len) = read_u16(bytes, position + layout.len).map(usize::from) else {
-            return (output, count, false);
+            return (output, false);
         };
         if record_len == 0 {
-            return (output, count, true);
+            return (output, true);
         }
         let Some(text_len) = read_u16(bytes, position + layout.text_len).map(usize::from) else {
-            return (output, count, false);
+            return (output, false);
         };
-        if record_len < layout.size || record_len > 4096 || text_len > record_len - layout.size {
-            return (output, count, false);
+        let dict_len = layout
+            .dict_len
+            .and_then(|offset| read_u16(bytes, position + offset))
+            .map(usize::from)
+            .unwrap_or(0);
+        if record_len < layout.size
+            || record_len > 4096
+            || text_len > record_len - layout.size
+            || dict_len > record_len.saturating_sub(layout.size + text_len)
+        {
+            return (output, false);
         }
         let Some(end) = position.checked_add(record_len) else {
-            return (output, count, false);
+            return (output, false);
         };
         let Some(record) = bytes.get(position..end) else {
-            return (output, count, false);
+            return (output, false);
         };
         let Some(timestamp) = read_u64(record, layout.timestamp) else {
-            return (output, count, false);
+            return (output, false);
         };
+        let (Some(facility), Some(level)) = (
+            read_u8(record, layout.facility),
+            read_u8(record, layout.level),
+        ) else {
+            return (output, false);
+        };
+        let caller = layout
+            .caller_id
+            .and_then(|offset| read_u32(record, offset))
+            .map(format_caller);
         let message = String::from_utf8_lossy(&record[layout.size..layout.size + text_len]);
-        output.push_str(&format!(
-            "[{timestamp}.{}] {message}\n",
-            timestamp / 1_000_000_000
-        ));
-        count += 1;
+        let facility = format_facility(facility);
+        let level = format_level(level);
+        let timestamp = format_timestamp(timestamp);
+        for line in message.lines() {
+            output.push(LinuxKernelMessage {
+                sequence: None,
+                facility: facility.clone(),
+                level: level.clone(),
+                timestamp: timestamp.clone(),
+                caller: caller.clone(),
+                line: line.to_string(),
+            });
+        }
+        if dict_len > 0 {
+            let dict_start = layout.size + text_len;
+            for value in record[dict_start..dict_start + dict_len]
+                .split(|byte| *byte == 0)
+                .filter(|value| !value.is_empty())
+            {
+                output.push(LinuxKernelMessage {
+                    sequence: None,
+                    facility: facility.clone(),
+                    level: level.clone(),
+                    timestamp: timestamp.clone(),
+                    caller: caller.clone(),
+                    line: format!(" {}", String::from_utf8_lossy(value)),
+                });
+            }
+        }
         position = end;
     }
-    (output, count, position == bytes.len())
+    (output, position == bytes.len())
+}
+
+fn decode_legacy_char_buffer(buffer: &str) -> Vec<LinuxKernelMessage> {
+    let mut records = Vec::new();
+    for entry in buffer.lines() {
+        let Some(rest) = entry.strip_prefix('<') else {
+            continue;
+        };
+        let Some((priority, after_priority)) = rest.split_once('>') else {
+            continue;
+        };
+        let Ok(priority) = priority.parse::<u8>() else {
+            continue;
+        };
+        let Some(timestamp_start) = after_priority.find('[') else {
+            continue;
+        };
+        let Some(timestamp_end_rel) = after_priority[timestamp_start + 1..].find(']') else {
+            continue;
+        };
+        let timestamp_end = timestamp_start + 1 + timestamp_end_rel;
+        let timestamp = after_priority[timestamp_start + 1..timestamp_end]
+            .trim()
+            .to_string();
+        let line = after_priority[timestamp_end + 1..]
+            .strip_prefix(' ')
+            .unwrap_or(&after_priority[timestamp_end + 1..])
+            .to_string();
+        records.push(LinuxKernelMessage {
+            sequence: None,
+            facility: format_facility(priority >> 3),
+            level: format_level(priority & 7),
+            timestamp,
+            caller: None,
+            line,
+        });
+    }
+    records
+}
+
+fn format_timestamp(nanoseconds: u64) -> String {
+    format!(
+        "{}.{:06}",
+        nanoseconds / 1_000_000_000,
+        (nanoseconds % 1_000_000_000) / 1000
+    )
+}
+
+fn format_caller(caller_id: u32) -> String {
+    let caller_type = if caller_id & 0x8000_0000 != 0 {
+        "CPU"
+    } else {
+        "Task"
+    };
+    format!("{caller_type}({})", caller_id & 0x7fff_ffff)
+}
+
+fn format_level(level: u8) -> String {
+    [
+        "emerg", "alert", "crit", "err", "warn", "notice", "info", "debug",
+    ]
+    .get(level as usize)
+    .map_or_else(|| level.to_string(), |text| (*text).to_string())
+}
+
+fn format_facility(facility: u8) -> String {
+    [
+        "kern", "user", "mail", "daemon", "auth", "syslog", "lpr", "news", "uucp", "cron",
+        "authpriv", "ftp",
+    ]
+    .get(facility as usize)
+    .map_or_else(|| facility.to_string(), |text| (*text).to_string())
+}
+
+fn read_u8(bytes: &[u8], offset: usize) -> Option<u8> {
+    bytes.get(offset).copied()
 }
 
 fn read_u16(bytes: &[u8], offset: usize) -> Option<u16> {
@@ -1109,6 +1332,7 @@ fn incomplete(
         buffer_length: None,
         message_count: None,
         text: None,
+        records: Vec::new(),
         completed_checks: vec![format!(
             "exact-release profile selected: {}",
             profile.source
@@ -1133,6 +1357,7 @@ fn blocked(
         buffer_length: None,
         message_count: None,
         text: None,
+        records: Vec::new(),
         completed_checks: Vec::new(),
         limitations: vec![reason],
     }
@@ -1148,7 +1373,11 @@ mod tests {
             size: 16,
             len: 0,
             text_len: 2,
+            dict_len: None,
             timestamp: 8,
+            facility: 4,
+            level: 5,
+            caller_id: None,
         };
         let mut bytes = Vec::new();
         for (timestamp, text) in [
@@ -1157,14 +1386,17 @@ mod tests {
         ] {
             bytes.extend_from_slice(&((16 + text.len()) as u16).to_le_bytes());
             bytes.extend_from_slice(&(text.len() as u16).to_le_bytes());
-            bytes.extend_from_slice(&[0; 4]);
+            bytes.extend_from_slice(&[0, 0, 0, 0]);
             bytes.extend_from_slice(&timestamp.to_le_bytes());
             bytes.extend_from_slice(text);
         }
-        let (text, count, complete) = decode_legacy_records(&bytes, &layout);
-        assert_eq!(count, 2);
+        let (records, complete) = decode_legacy_records(&bytes, &layout);
+        assert_eq!(records.len(), 2);
         assert!(complete);
-        assert_eq!(text, "[1500000000.1] one\n[2500000000.2] two\n");
+        assert_eq!(records[0].timestamp, "1.500000");
+        assert_eq!(records[0].line, "one");
+        assert_eq!(records[1].timestamp, "2.500000");
+        assert_eq!(records[1].line, "two");
     }
 
     #[test]
@@ -1173,10 +1405,14 @@ mod tests {
             size: 16,
             len: 0,
             text_len: 2,
+            dict_len: None,
             timestamp: 8,
+            facility: 4,
+            level: 5,
+            caller_id: None,
         };
         let mut bytes = vec![0; 16];
         bytes[0..2].copy_from_slice(&u16::MAX.to_le_bytes());
-        assert!(!decode_legacy_records(&bytes, &layout).2);
+        assert!(!decode_legacy_records(&bytes, &layout).1);
     }
 }

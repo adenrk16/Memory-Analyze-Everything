@@ -324,7 +324,7 @@ pub use linux_check_syscall::{
 pub use linux_check_tty::{LinuxCheckTtyResult, LinuxTtyCallback, scan_linux_check_tty};
 pub use linux_cpuinfo::{LinuxCpuInfoResult, scan_linux_cpuinfo};
 pub use linux_credentials::LinuxCredentials;
-pub use linux_dmesg::{LinuxDmesgResult, scan_linux_dmesg};
+pub use linux_dmesg::{LinuxDmesgResult, LinuxKernelMessage, scan_linux_dmesg};
 pub use linux_dynamic_env::{
     LinuxDynamicEnvironmentProcess, LinuxDynamicEnvironmentResult, LinuxDynamicEnvironmentVariable,
     scan_linux_bash_environment, scan_linux_dynamic_environment,
