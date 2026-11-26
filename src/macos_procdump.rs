@@ -342,7 +342,10 @@ pub(crate) fn user_root_offsets(isf: &Value) -> Result<(u64, u64, u64, u64, u64,
         .pointer("/user_types/proc/fields")
         .context("ISF has no proc fields")?;
     let task_off = field(proc, "task")?;
-    let task_name = ptr(proc, "task")?;
+    let task_name = ptr(proc, "task")
+        .ok()
+        .filter(|name| isf.pointer(&format!("/user_types/{name}/fields")).is_some())
+        .unwrap_or_else(|| "task".to_string());
     let task = isf
         .pointer(&format!("/user_types/{task_name}/fields"))
         .context("ISF has no task fields")?;

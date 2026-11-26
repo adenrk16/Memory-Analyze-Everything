@@ -668,8 +668,12 @@ fn parse_bind_stream(
                     segment_offset,
                     &mut record_count,
                 )?;
+                let skip = read_uleb(&bytes, &mut cursor)?;
+                let increment = 8u64
+                    .checked_add(skip)
+                    .context("bind skip increment overflows")?;
                 segment_offset = segment_offset
-                    .checked_add(8 + read_uleb(&bytes, &mut cursor)?)
+                    .checked_add(increment)
                     .context("bind segment offset overflows")?;
             }
             0xb0 => {
@@ -689,6 +693,9 @@ fn parse_bind_stream(
             0xc0 => {
                 let count = read_uleb(&bytes, &mut cursor)? as usize;
                 let skip = read_uleb(&bytes, &mut cursor)?;
+                let increment = 8u64
+                    .checked_add(skip)
+                    .context("bind repeat increment overflows")?;
                 anyhow::ensure!(count <= MAX_BIND_RECORDS, "bind repeat count exceeds bound");
                 for _ in 0..count {
                     emit_bind(
@@ -701,7 +708,7 @@ fn parse_bind_stream(
                         &mut record_count,
                     )?;
                     segment_offset = segment_offset
-                        .checked_add(8 + skip)
+                        .checked_add(increment)
                         .context("bind segment offset overflows")?;
                 }
             }

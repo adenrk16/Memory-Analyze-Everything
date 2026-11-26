@@ -3055,7 +3055,13 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                 partial_count: usize::from(network.status != "complete"),
                 truncated: network.truncated,
                 profile_source: network.symbol_source.clone(),
-                examples: network.connections.iter().take(10).map(|connection| format!("{} {}:{} -> {}:{} {}", connection.protocol, connection.local_address, connection.local_port, connection.remote_address, connection.remote_port, connection.state)).collect(),
+                examples: network.connections.iter().take(10).map(|connection| {
+                    let owner = connection.owners.first().map_or_else(
+                        || "owner=unavailable".to_string(),
+                        |owner| format!("pid={} process={} fd={}", owner.process_id, owner.process_name, owner.file_descriptor),
+                    );
+                    format!("offset=0x{:x} {} {}:{} -> {}:{} {} {}", connection.kernel_virtual_address, connection.protocol, connection.local_address, connection.local_port, connection.remote_address, connection.remote_port, connection.state, owner)
+                }).collect(),
                 limitations: network.limitations.clone(),
             });
             let interfaces = scan_macos_ifconfig(&image, 10_000, None)?;
@@ -3071,7 +3077,7 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                 limitations: interfaces.limitations.clone(),
             });
             limitations.push(
-                "Native macOS coverage currently validates the exact Mavericks 10.9.3 x64 ISF, walks allproc, the XNU kernel message ring, vm_map, dyld image metadata, network interface queues, and global TCP/UDP/raw PCB lists, and recovers process arguments and initial-stack environment strings; runtime environment changes, mapped-file paths, PCB process ownership, and other kernel artifacts remain unsupported.".to_string(),
+                "Native macOS coverage currently validates the exact Mavericks 10.9.3 x64 ISF, walks allproc, the XNU kernel message ring, vm_map, dyld image metadata, network interface queues, and global TCP/UDP/raw PCB lists, and recovers process arguments and initial-stack environment strings. Socket owners come from active process file descriptors; global PCB rows without an open descriptor have no owner, and unreadable or unbound UNIX socket paths remain incomplete. Runtime environment changes, mapped-file paths, and other kernel artifacts remain unsupported.".to_string(),
             );
         }
         None => limitations.push(
