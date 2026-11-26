@@ -189,7 +189,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.sockstat.Sockstat` | Partial | `linux-tcp; linux-udp; linux-unix-sockets` |
 | `linux.tracing.ftrace.CheckFtrace` | Partial (x86_64 ftrace operations and function-filter hashes; exact callback and filtered-hook module kallsyms when readable; unfiltered hooks, non-exact core function addresses, and image comparison pending) | `linux-ftrace` |
 | `linux.tracing.perf_events.PerfEvents` | Partial (x86_64 profile-described per-task perf-event lists and BPF program names; image comparison pending) | `linux-perf-events` |
-| `linux.tracing.tracepoints.CheckTracepoints` | Partial (x86_64 exact-profile tracepoint section and attached probe callbacks; callback symbol names and image comparison pending) | `linux-tracepoints` |
+| `linux.tracing.tracepoints.CheckTracepoints` | Partial (x86_64 exact-profile tracepoint section and attached probe callbacks; exact module kallsyms names when readable; core function symbol lookup and image comparison pending) | `linux-tracepoints` |
 | `linux.tty_check.tty_check` | Partial (deprecated alias of the malware plugin; MAE reports configured TTY callbacks and exact core/module symbol matches, with x86 layouts and image comparison pending) | `linux-check-tty` |
 | `linux.vmaregexscan.VmaRegExScan` | Partial (Rust regex syntax; 64 MiB per-VMA scan cap; no image comparison) | `linux-vma-regex-scan` |
 | `linux.vmcoreinfo.VMCoreInfo` | Partial (validated ELF-note scan; file offsets, no image comparison) | `linux-vmcoreinfo` |

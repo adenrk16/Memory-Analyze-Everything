@@ -5,6 +5,7 @@ use std::collections::HashSet;
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
 use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_kthreads::resolve_linux_module_symbol_names;
 use crate::linux_modules::{LinuxModuleResult, scan_linux_modules};
 use crate::linux_process_memory::{infer_direct_map_base, isf_member_offset, isf_structure_size};
 use crate::linux_processes::{
@@ -22,6 +23,8 @@ pub struct LinuxTracepointProbe {
     pub tracepoint_name: String,
     pub tracepoint_address: u64,
     pub probe_address: u64,
+    pub probe_symbol: Option<String>,
+    pub probe_symbol_source: Option<&'static str>,
     pub probe_priority: Option<i32>,
     pub module_name: Option<String>,
     pub module_address: Option<u64>,
@@ -36,6 +39,8 @@ pub struct LinuxTracepointsResult {
     pub architecture: Option<&'static str>,
     pub tracepoint_count: usize,
     pub probe_count: usize,
+    pub module_symbol_count: usize,
+    pub module_symbol_status: &'static str,
     pub probes: Vec<LinuxTracepointProbe>,
     pub result_limit: usize,
     pub truncated: bool,
@@ -259,6 +264,13 @@ fn scan_profile(
     };
     let mut probes = Vec::new();
     let mut diagnostics = Vec::new();
+    let modules_compatible = modules.profile_source.as_deref() == Some(profile.source.as_str());
+    if !modules_compatible {
+        diagnostics.push(format!(
+            "module profile {:?} differs from tracepoint profile {}",
+            modules.profile_source, profile.source
+        ));
+    }
     let mut tracepoints_seen = HashSet::new();
     let tracepoint_count = section_size / slot_width;
     let mut truncated = modules.truncated || tracepoint_count > MAX_TRACEPOINTS;
@@ -359,15 +371,33 @@ fn scan_profile(
                 continue;
             }
             let probe_priority = layout.prio.and_then(|offset| read_i32(&func, offset));
-            let owner = modules.modules.iter().find_map(|module| {
-                let start = module.core_base?;
-                let end = start.checked_add(module.core_size?)?;
-                (callback >= start && callback < end).then(|| (module.name.clone(), start))
-            });
+            let matching_modules = if modules_compatible {
+                modules
+                    .modules
+                    .iter()
+                    .filter(|module| {
+                        module.validation == "structure_validated"
+                            && module.active_list_member.is_some()
+                    })
+                    .filter_map(|module| {
+                        let start = module.core_base?;
+                        let end = start.checked_add(module.core_size?)?;
+                        (callback >= start && callback < end).then(|| (module.name.clone(), start))
+                    })
+                    .collect::<Vec<_>>()
+            } else {
+                Vec::new()
+            };
+            let owner = match matching_modules.as_slice() {
+                [(name, address)] => Some((name.clone(), *address)),
+                _ => None,
+            };
             probes.push(LinuxTracepointProbe {
                 tracepoint_name: name.clone(),
                 tracepoint_address,
                 probe_address: callback,
+                probe_symbol: None,
+                probe_symbol_source: None,
                 probe_priority,
                 module_name: owner.as_ref().map(|(name, _)| name.clone()),
                 module_address: owner.map(|(_, address)| address),
@@ -376,6 +406,42 @@ fn scan_profile(
         if !found_terminator {
             diagnostics.push(format!("tracepoint {name} did not terminate within {MAX_PROBES_PER_TRACEPOINT} probe entries"));
             truncated = true;
+        }
+    }
+    let mut module_symbol_count = 0usize;
+    let mut module_symbol_status = "not_attempted";
+    let probe_addresses = probes
+        .iter()
+        .filter(|probe| probe.module_name.is_some())
+        .map(|probe| probe.probe_address)
+        .collect::<Vec<_>>();
+    if !probe_addresses.is_empty() {
+        if modules_compatible {
+            if let Some(direct_map) = direct_map {
+                if let Some(symbols) = resolve_linux_module_symbol_names(
+                    image,
+                    root,
+                    direct_map,
+                    profile,
+                    modules,
+                    &probe_addresses,
+                ) {
+                    module_symbol_status = "attempted";
+                    for probe in &mut probes {
+                        if let Some(symbol) = symbols.get(&probe.probe_address) {
+                            probe.probe_symbol = Some(symbol.clone());
+                            probe.probe_symbol_source = Some("module_kallsyms");
+                            module_symbol_count = module_symbol_count.saturating_add(1);
+                        }
+                    }
+                } else {
+                    module_symbol_status = "unsupported_layout";
+                }
+            } else {
+                module_symbol_status = "unavailable_mapping";
+            }
+        } else {
+            module_symbol_status = "profile_mismatch";
         }
     }
     let status = if truncated || !diagnostics.is_empty() || modules.status != "found" {
@@ -393,6 +459,8 @@ fn scan_profile(
         architecture: Some("x86_64"),
         tracepoint_count,
         probe_count: probes.len(),
+        module_symbol_count,
+        module_symbol_status,
         probes,
         result_limit,
         truncated,
@@ -401,9 +469,10 @@ fn scan_profile(
             "matched an exact kernel ISF profile and relocated the tracepoint linker section through validated kernel mappings".into(),
             "decoded native pointer or PREL32 tracepoint slots, names, and attached probe callbacks".into(),
             "compared callback addresses with recovered module core ranges".into(),
+            format!("module kallsyms resolution status is {module_symbol_status}; resolved {module_symbol_count} probe symbols"),
         ],
         limitations: vec![
-            "Callback symbol names are not resolved; callbacks outside recovered module core ranges have no module attribution.".into(),
+            "Exact callback names are resolved from matching module kallsyms when readable; callbacks outside recovered module core ranges have no module attribution.".into(),
             "Only x86_64 kernels with ISF-described tracepoint and tracepoint_func structures are supported; image comparison is pending.".into(),
             "Probe arrays are bounded at 4,096 entries each and the total result is bounded by max_results.".into(),
         ],
@@ -489,6 +558,8 @@ fn unsupported(
         architecture: Some("x86_64"),
         tracepoint_count: 0,
         probe_count: 0,
+        module_symbol_count: 0,
+        module_symbol_status: "not_attempted",
         probes: Vec::new(),
         result_limit: limit,
         truncated: false,
@@ -512,6 +583,8 @@ fn empty(
         architecture: None,
         tracepoint_count: 0,
         probe_count: 0,
+        module_symbol_count: 0,
+        module_symbol_status: "not_attempted",
         probes: Vec::new(),
         result_limit: limit,
         truncated: false,

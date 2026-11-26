@@ -8281,12 +8281,18 @@ fn run_cli() -> Result<()> {
                 );
                 println!("Tracepoints: {}", report.tracepoint_count);
                 println!("Attached probes: {}", report.probe_count);
+                println!(
+                    "Module symbols: {} ({})",
+                    report.module_symbol_count, report.module_symbol_status
+                );
                 for probe in &report.probes {
                     println!(
-                        "{} at 0x{:016x}: callback=0x{:016x} priority={} module={} module_base={}",
+                        "{} at 0x{:016x}: callback=0x{:016x} symbol={} symbol_source={} priority={} module={} module_base={}",
                         probe.tracepoint_name,
                         probe.tracepoint_address,
                         probe.probe_address,
+                        probe.probe_symbol.as_deref().unwrap_or("unknown"),
+                        probe.probe_symbol_source.unwrap_or("unresolved"),
                         probe
                             .probe_priority
                             .map_or_else(|| "unknown".to_string(), |value| value.to_string()),

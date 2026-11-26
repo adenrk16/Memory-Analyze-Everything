@@ -1235,7 +1235,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_tracepoints",
-            "Inspect the exact-profile Linux tracepoint linker section, decode native pointer or PREL32 entries, and report attached probe callback addresses and module core-range attribution. Currently supports x86_64 ISFs with tracepoint structure layouts; unresolved callback symbols and image comparison remain pending.",
+            "Inspect the exact-profile Linux tracepoint linker section, decode native pointer or PREL32 entries, and report attached probe callback addresses, module core-range attribution, and exact module kallsyms names when readable. Currently supports x86_64 ISFs with tracepoint structure layouts; core function symbol lookup and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":250000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
