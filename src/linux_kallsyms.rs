@@ -4,6 +4,8 @@ use serde::Serialize;
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
 use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_kthreads::enumerate_linux_module_symbols;
+use crate::linux_modules::scan_linux_modules;
 use crate::linux_process_memory::infer_direct_map_base;
 use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, isf_pointer_width, linux_symbol_address,
@@ -20,8 +22,8 @@ pub struct LinuxKernelSymbol {
     pub symbol_type: Option<char>,
     pub size: Option<u64>,
     pub exported: Option<bool>,
-    pub subsystem: &'static str,
-    pub module_name: &'static str,
+    pub subsystem: String,
+    pub module_name: String,
     pub name: String,
 }
 
@@ -31,6 +33,10 @@ pub struct LinuxKallsymsResult {
     pub status: &'static str,
     pub kernel_release: Option<String>,
     pub profile_source: Option<String>,
+    pub core_symbol_count: usize,
+    pub module_symbol_count: usize,
+    pub module_scan_status: &'static str,
+    pub module_symbol_status: &'static str,
     pub symbol_count: usize,
     pub symbols: Vec<LinuxKernelSymbol>,
     pub result_limit: usize,
@@ -50,8 +56,8 @@ struct KallsymsLayout {
     has_offsets: bool,
 }
 
-/// Enumerate core Linux kernel symbols from the exact profile's compressed
-/// kallsyms tables. Module, BPF, and ftrace symbol sets are not included yet.
+/// Enumerate core and loaded-module Linux kernel symbols from captured kallsyms.
+/// BPF and ftrace symbol sets are not included yet.
 pub fn scan_linux_kallsyms(image: &MemoryImage, max_results: usize) -> Result<LinuxKallsymsResult> {
     let tasks = scan_linux_processes(image, 100_000)?;
     scan_linux_kallsyms_with_tasks(image, &tasks, max_results)
@@ -499,14 +505,83 @@ fn scan_with_profile(
             .symbol_type
             .map(|kind| kind.is_ascii_uppercase() || matches!(kind, 'u' | 'v' | 'w'));
     }
-    let truncated = num_syms > max_results;
+    let core_symbol_count = symbols.len();
+    let mut module_symbol_count = 0usize;
+    let mut module_scan_status = "not_attempted";
+    let module_symbol_status;
+    let mut truncated = num_syms > max_results;
+    let remaining = max_results.saturating_sub(symbols.len());
+    if remaining == 0 {
+        if !truncated {
+            truncated = true;
+        }
+        module_symbol_status = "skipped_result_limit";
+    } else {
+        match scan_linux_modules(image, 100_000) {
+            Ok(modules) if modules.profile_source.as_deref() == Some(profile.source.as_str()) => {
+                module_scan_status = if modules.active_list_status == "complete" {
+                    "complete"
+                } else {
+                    "incomplete"
+                };
+                if let Some(direct_map) = direct_map {
+                    match enumerate_linux_module_symbols(
+                        image, root, direct_map, profile, &modules, remaining,
+                    ) {
+                        Some(module_scan) => {
+                            module_symbol_count = module_scan.symbols.len();
+                            truncated |= module_scan.truncated;
+                            module_symbol_status = if module_scan.incomplete {
+                                "incomplete"
+                            } else if module_scan.symbols.is_empty() {
+                                "not_found"
+                            } else {
+                                "found"
+                            };
+                            symbols.extend(module_scan.symbols.into_iter().map(|symbol| {
+                                LinuxKernelSymbol {
+                                    address: symbol.address,
+                                    symbol_type: None,
+                                    size: Some(symbol.size),
+                                    exported: None,
+                                    subsystem: "module".into(),
+                                    module_name: symbol.module_name,
+                                    name: symbol.name,
+                                }
+                            }));
+                            if module_scan.incomplete || module_scan.truncated {
+                                module_scan_status = "incomplete";
+                            }
+                        }
+                        None => module_symbol_status = "unsupported_layout",
+                    }
+                } else {
+                    module_scan_status = "unavailable_mapping";
+                    module_symbol_status = "unavailable_mapping";
+                }
+            }
+            Ok(_) => {
+                module_scan_status = "incompatible_profile";
+                module_symbol_status = "profile_mismatch";
+            }
+            Err(_) => {
+                module_scan_status = "unavailable";
+                module_symbol_status = "unavailable";
+            }
+        }
+    }
+    let symbol_count = symbols.len();
     let status = "partial";
     LinuxKallsymsResult {
         extractor: "linux_kallsyms",
         status,
         kernel_release: Some(release.into()),
         profile_source: Some(profile.source.clone()),
-        symbol_count: num_syms,
+        core_symbol_count,
+        module_symbol_count,
+        module_scan_status,
+        module_symbol_status,
+        symbol_count,
         symbols,
         result_limit: max_results,
         truncated,
@@ -515,15 +590,17 @@ fn scan_with_profile(
             "kernel relocation and captured page tables were validated before reading tables".into(),
             "compressed names were expanded through the 256-entry token index and token table".into(),
             "symbol addresses were verified as monotonically ordered".into(),
+            format!("module scan status is {module_scan_status}; module kallsyms status is {module_symbol_status}"),
         ],
         limitations: vec![
-            "Only core kernel symbols are returned; module, BPF, and ftrace symbols are not included.".into(),
+            "Core symbols include addresses, types, sizes, and export flags. Module symbols currently include names and addresses; type, size, and export metadata are unavailable.".into(),
+            "BPF and ftrace kallsyms sources are not yet included.".into(),
             "Only x86_64 exact-release ISFs are currently supported.".into(),
             "The result has not yet been image-compared with pinned Volatility output.".into(),
             if truncated {
-                "The core symbol list was truncated at the configured result bound.".into()
+                "The combined core/module symbol list was truncated at the configured result bound.".into()
             } else {
-                "The status remains partial because Volatility's default view also includes module, BPF, and ftrace symbols.".into()
+                "The status remains partial because Volatility's default view also includes BPF and ftrace symbols.".into()
             },
         ],
     }
@@ -567,8 +644,8 @@ fn decode_symbols(
             symbol_type,
             size: None,
             exported: None,
-            subsystem: "core",
-            module_name: "kernel",
+            subsystem: "core".into(),
+            module_name: "kernel".into(),
             name,
         });
     }
@@ -620,6 +697,10 @@ fn incomplete(
         status: "incomplete",
         kernel_release: Some(release.to_string()),
         profile_source: Some(profile.source.clone()),
+        core_symbol_count: 0,
+        module_symbol_count: 0,
+        module_scan_status: "not_attempted",
+        module_symbol_status: "not_attempted",
         symbol_count: 0,
         symbols: Vec::new(),
         result_limit: max_results,
@@ -640,6 +721,10 @@ fn blocked(
         status: "unsupported",
         kernel_release: release,
         profile_source: source,
+        core_symbol_count: 0,
+        module_symbol_count: 0,
+        module_scan_status: "not_attempted",
+        module_symbol_status: "not_attempted",
         symbol_count: 0,
         symbols: Vec::new(),
         result_limit: max_results,

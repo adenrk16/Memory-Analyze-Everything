@@ -15,6 +15,10 @@ use crate::linux_processes::{
 const MAX_KTHREAD_NAME_BYTES: usize = 256;
 const MAX_KTHREADS: usize = 100_000;
 const MAX_MODULE_SYMBOLS: usize = 4096;
+const MAX_ENUMERATED_MODULE_SYMBOLS: usize = 100_000;
+const MAX_MODULE_SYMBOL_BYTES_TOTAL: usize = 256 * 1024 * 1024;
+const MAX_MODULE_SYMBOL_NAME_BYTES: usize = 4096;
+const MAX_MODULE_SYMBOL_NAMES_BYTES_TOTAL: usize = 256 * 1024 * 1024;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct LinuxKernelThread {
@@ -70,6 +74,23 @@ struct ModuleSymbolLayout {
     elf_symbol_size: usize,
     elf_symbol_name: usize,
     elf_symbol_value: usize,
+    elf_symbol_size_offset: usize,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct LinuxModuleKallsymsSymbol {
+    pub address: u64,
+    pub size: u64,
+    pub module_name: String,
+    pub name: String,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct LinuxModuleKallsymsScan {
+    pub symbols: Vec<LinuxModuleKallsymsSymbol>,
+    pub scanned_module_count: usize,
+    pub incomplete: bool,
+    pub truncated: bool,
 }
 
 /// Enumerate task candidates whose `task_struct.mm` is null and recover the
@@ -408,6 +429,187 @@ pub(crate) fn resolve_linux_module_symbol_names(
     )
 }
 
+/// Enumerate bounded kallsyms entries from validated active module structures.
+/// `None` means the matched profile does not describe the module ELF symbol table.
+pub(crate) fn enumerate_linux_module_symbols(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: u64,
+    profile: &LinuxProfile,
+    modules: &LinuxModuleResult,
+    max_results: usize,
+) -> Option<LinuxModuleKallsymsScan> {
+    let layout = parse_module_symbol_layout(profile)?;
+    let mut result = LinuxModuleKallsymsScan {
+        symbols: Vec::new(),
+        scanned_module_count: 0,
+        incomplete: modules.profile_source.as_deref() != Some(profile.source.as_str())
+            || modules.status != "found"
+            || modules.active_list_status != "complete"
+            || modules.truncated,
+        truncated: false,
+    };
+    if modules.profile_source.as_deref() != Some(profile.source.as_str()) {
+        return Some(result);
+    }
+    let mut bytes_read = 0usize;
+    let mut name_bytes_read = 0usize;
+    for module in modules.modules.iter().filter(|module| {
+        module.validation == "structure_validated" && module.active_list_member == Some(true)
+    }) {
+        if result.symbols.len() >= max_results {
+            result.truncated = true;
+            break;
+        }
+        let Some(physical) = module.physical_address else {
+            result.incomplete = true;
+            continue;
+        };
+        let Ok(module_bytes) = image.read_page_frame_range(physical, layout.module_size) else {
+            result.incomplete = true;
+            continue;
+        };
+        let Some(kallsyms_address) = read_pointer(&module_bytes, layout.module_kallsyms, 8)
+            .filter(|address| is_kernel_pointer(*address, 8))
+        else {
+            result.incomplete = true;
+            continue;
+        };
+        let Some(kallsyms) = read_kernel_virtual_range(
+            image,
+            root,
+            Some(direct_map),
+            kallsyms_address,
+            layout.mod_kallsyms_size,
+        ) else {
+            result.incomplete = true;
+            continue;
+        };
+        let Some(symtab) = read_pointer(&kallsyms, layout.symtab, 8)
+            .filter(|address| is_kernel_pointer(*address, 8))
+        else {
+            result.incomplete = true;
+            continue;
+        };
+        let Some(strtab) = read_pointer(&kallsyms, layout.strtab, 8)
+            .filter(|address| is_kernel_pointer(*address, 8))
+        else {
+            result.incomplete = true;
+            continue;
+        };
+        let Some(reported_count) =
+            read_u32(&kallsyms, layout.num_symtab).map(|value| value as usize)
+        else {
+            result.incomplete = true;
+            continue;
+        };
+        if reported_count == 0 || reported_count > 1_000_000 {
+            result.incomplete = true;
+            continue;
+        }
+        let remaining = max_results.saturating_sub(result.symbols.len());
+        let count = reported_count
+            .min(MAX_ENUMERATED_MODULE_SYMBOLS)
+            .min(remaining);
+        let Some(symbol_bytes_len) = count.checked_mul(layout.elf_symbol_size) else {
+            result.incomplete = true;
+            continue;
+        };
+        if bytes_read.saturating_add(symbol_bytes_len) > MAX_MODULE_SYMBOL_BYTES_TOTAL {
+            result.truncated = true;
+            break;
+        }
+        let Some(symbol_bytes) =
+            read_kernel_virtual_range(image, root, Some(direct_map), symtab, symbol_bytes_len)
+        else {
+            result.incomplete = true;
+            continue;
+        };
+        result.scanned_module_count += 1;
+        bytes_read += symbol_bytes_len;
+        for index in 0..count {
+            let offset = index * layout.elf_symbol_size;
+            let Some(name_offset) = read_u32(&symbol_bytes, offset + layout.elf_symbol_name) else {
+                result.incomplete = true;
+                break;
+            };
+            if name_offset == 0 || name_offset > 16 * 1024 * 1024 {
+                continue;
+            }
+            let Some(address) = read_pointer(&symbol_bytes, offset + layout.elf_symbol_value, 8)
+            else {
+                result.incomplete = true;
+                break;
+            };
+            let Some(size) = read_pointer(&symbol_bytes, offset + layout.elf_symbol_size_offset, 8)
+            else {
+                result.incomplete = true;
+                break;
+            };
+            let Some(name_address) = strtab.checked_add(name_offset as u64) else {
+                result.incomplete = true;
+                continue;
+            };
+            let Some(name) = read_module_symbol_name(
+                image,
+                root,
+                direct_map,
+                name_address,
+                MAX_MODULE_SYMBOL_NAME_BYTES,
+            ) else {
+                result.incomplete = true;
+                continue;
+            };
+            if name_bytes_read.saturating_add(name.len()) > MAX_MODULE_SYMBOL_NAMES_BYTES_TOTAL {
+                result.truncated = true;
+                break;
+            }
+            name_bytes_read += name.len();
+            result.symbols.push(LinuxModuleKallsymsSymbol {
+                address,
+                size,
+                module_name: module.name.clone(),
+                name,
+            });
+            if result.symbols.len() >= max_results {
+                result.truncated = true;
+                break;
+            }
+        }
+        if count < reported_count {
+            result.truncated = true;
+            break;
+        }
+    }
+    Some(result)
+}
+
+fn read_module_symbol_name(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: u64,
+    address: u64,
+    limit: usize,
+) -> Option<String> {
+    let mut bytes = Vec::with_capacity(limit.min(256));
+    while bytes.len() < limit {
+        let current = address.checked_add(bytes.len() as u64)?;
+        let page_remaining = 4096 - (current as usize & 0xfff);
+        let length = (limit - bytes.len()).min(page_remaining);
+        let chunk = read_kernel_virtual_range(image, root, Some(direct_map), current, length)?;
+        if let Some(end) = chunk.iter().position(|byte| *byte == 0) {
+            bytes.extend_from_slice(&chunk[..end]);
+            return (!bytes.is_empty() && bytes.iter().all(u8::is_ascii_graphic))
+                .then(|| String::from_utf8_lossy(&bytes).into_owned());
+        }
+        if chunk.iter().any(|byte| !byte.is_ascii_graphic()) {
+            return None;
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    None
+}
+
 fn read_kernel_c_string(
     image: &MemoryImage,
     root: u64,
@@ -508,6 +710,7 @@ fn parse_module_symbol_layout(profile: &LinuxProfile) -> Option<ModuleSymbolLayo
         elf_symbol_size: size("Elf64_Sym")?,
         elf_symbol_name: member("Elf64_Sym", "st_name")?,
         elf_symbol_value: member("Elf64_Sym", "st_value")?,
+        elf_symbol_size_offset: member("Elf64_Sym", "st_size")?,
     };
     if layout.module_size == 0
         || layout.module_size > 1024 * 1024
@@ -544,6 +747,10 @@ fn parse_module_symbol_layout(profile: &LinuxProfile) -> Option<ModuleSymbolLayo
             .is_none_or(|end| end > layout.elf_symbol_size)
         || layout
             .elf_symbol_value
+            .checked_add(8)
+            .is_none_or(|end| end > layout.elf_symbol_size)
+        || layout
+            .elf_symbol_size_offset
             .checked_add(8)
             .is_none_or(|end| end > layout.elf_symbol_size)
     {

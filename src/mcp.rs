@@ -1115,7 +1115,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_kallsyms",
-            "Enumerate Linux core kernel symbols by expanding the exact-release kallsyms compressed names and address tables. Returns bounded symbol names, types, addresses, sizes, and export flags. Module, BPF, and ftrace symbols are not yet included; x86_64 ISFs only, with image comparison pending.",
+            "Enumerate Linux core symbols plus loaded-module symbol names, addresses, and sizes from the exact-release profile and module ELF symbol tables. Core entries include types and export flags; module type/export metadata and BPF/ftrace symbols remain unavailable. Output is bounded and currently supports x86_64 ISFs.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

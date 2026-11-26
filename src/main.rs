@@ -490,7 +490,7 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Enumerate bounded core Linux kallsyms symbols.
+    /// Enumerate bounded core and loaded-module Linux kallsyms symbols.
     LinuxKallsyms {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
@@ -4012,11 +4012,19 @@ fn run_cli() -> Result<()> {
                     println!("Kernel release: {release}");
                 }
                 println!("Symbols recovered: {}", report.symbols.len());
-                println!("Total core symbols: {}", report.symbol_count);
+                println!("Core symbols: {}", report.core_symbol_count);
+                println!(
+                    "Module symbols: {} (module scan {}, symbol scan {})",
+                    report.module_symbol_count,
+                    report.module_scan_status,
+                    report.module_symbol_status
+                );
                 for symbol in report.symbols {
                     println!(
-                        "0x{:016x} {} size={} exported={:?} {}",
+                        "0x{:016x} {}/{} {} size={} exported={:?} {}",
                         symbol.address,
+                        symbol.subsystem,
+                        symbol.module_name,
                         symbol.symbol_type.unwrap_or('?'),
                         symbol
                             .size
