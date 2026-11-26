@@ -25,6 +25,7 @@ const TOKEN_INDEX_ENTRIES: usize = 256;
 pub struct LinuxKernelSymbol {
     pub address: u64,
     pub symbol_type: Option<char>,
+    pub type_description: Option<&'static str>,
     pub size: Option<u64>,
     pub exported: Option<bool>,
     pub subsystem: String,
@@ -655,6 +656,9 @@ fn scan_with_profile(
                                 LinuxKernelSymbol {
                                     address: symbol.address,
                                     symbol_type: symbol.symbol_type,
+                                    type_description: symbol
+                                        .symbol_type
+                                        .and_then(symbol_type_description),
                                     size: Some(symbol.size),
                                     exported: symbol.exported,
                                     subsystem: "module".into(),
@@ -707,6 +711,7 @@ fn scan_with_profile(
                     LinuxKernelSymbol {
                         address: symbol.address,
                         symbol_type: Some(symbol.symbol_type),
+                        type_description: symbol_type_description(symbol.symbol_type),
                         size: Some(symbol.size),
                         exported: Some(exported),
                         subsystem: "ftrace".into(),
@@ -745,6 +750,7 @@ fn scan_with_profile(
                             .map(|symbol| LinuxKernelSymbol {
                                 address: symbol.address,
                                 symbol_type: Some('t'),
+                                type_description: symbol_type_description('t'),
                                 size: Some(symbol.size),
                                 exported: Some(false),
                                 subsystem: "bpf".into(),
@@ -843,6 +849,7 @@ fn decode_symbols(
         symbols.push(LinuxKernelSymbol {
             address: 0,
             symbol_type,
+            type_description: symbol_type.and_then(symbol_type_description),
             size: None,
             exported: None,
             subsystem: "core".into(),
@@ -862,6 +869,39 @@ fn read_uint(bytes: &[u8], offset: usize, width: usize) -> Option<u64> {
         8 => Some(u64::from_le_bytes(data.try_into().ok()?)),
         _ => None,
     }
+}
+
+fn symbol_type_description(symbol_type: char) -> Option<&'static str> {
+    let description = match symbol_type {
+        'a' => "Symbol is absolute and doesn't change during linking",
+        'b' => {
+            "Symbol in the BSS section, typically holding zero-initialized or uninitialized data"
+        }
+        'c' => "Symbol is common, typically holding uninitialized data",
+        'd' => "Symbol is in the initialized data section",
+        'g' => "Symbol is in an initialized data section for small objects",
+        'i' => "Symbol is an indirect reference to another symbol",
+        'N' => "Symbol is a debugging symbol",
+        'n' => "Symbol is in a non-data, non-code, non-debug read-only section",
+        'p' => "Symbol is in a stack unwind section",
+        'r' => "Symbol is in a read only data section",
+        's' => "Symbol is in an uninitialized or zero-initialized data section for small objects",
+        't' => "Symbol is in the text (code) section",
+        'U' => "Symbol is undefined",
+        'u' => "Symbol is a unique global symbol",
+        'V' => "Symbol is a weak object, with a default value",
+        'v' => "Symbol is a weak object",
+        'W' => {
+            "Symbol is a weak symbol but not marked as a weak object symbol, with a default value"
+        }
+        'w' => "Symbol is a weak symbol but not marked as a weak object symbol",
+        '?' => "Symbol type is unknown",
+        upper if upper.is_ascii_uppercase() => {
+            return symbol_type_description(upper.to_ascii_lowercase());
+        }
+        _ => return None,
+    };
+    Some(description)
 }
 
 fn read_int(bytes: &[u8], offset: usize, width: usize) -> Option<i64> {

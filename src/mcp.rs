@@ -1167,7 +1167,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_kallsyms",
-            "Enumerate Linux core, loaded-module, ftrace, and BPF symbols from x86 or x86_64 exact-release ISFs. Select sources with core, modules, ftrace, and bpf; if all are omitted or false, all four are included. max_results is applied independently to each selected source. Module type/export fields may be null when profile tables are unavailable, and older BPF entries may lack a name.",
+            "Enumerate Linux core, loaded-module, ftrace, and BPF symbols from x86 or x86_64 exact-release ISFs. Returns symbol type descriptions when the type is recognized. Select sources with core, modules, ftrace, and bpf; if all are omitted or false, all four are included. max_results is applied independently to each selected source. Module type/export fields may be null when profile tables are unavailable, and older BPF entries may lack a name.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000},"core":{"type":"boolean","default":false},"modules":{"type":"boolean","default":false},"ftrace":{"type":"boolean","default":false},"bpf":{"type":"boolean","default":false}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
