@@ -201,6 +201,7 @@ pub mod windows_malfind;
 pub mod windows_mbrscan;
 pub mod windows_memmap;
 pub mod windows_memory_regions;
+pub mod windows_message_hooks;
 pub mod windows_mftscan;
 pub mod windows_modules;
 pub mod windows_multiscan;

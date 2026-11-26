@@ -1356,6 +1356,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Windows 7 SP1 x64 session-zero USER handle table only. Reads TYPE_WINEVENTHOOK objects and their tagTHREADINFO owners from identity-matched PDB layouts; owner IDs require the matching kernel PDB and recovered process list. Global atom module names, other sessions, freed handle recovery, and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "windows_messagehooks",
+            description: "Traverse desktop and GUI-thread message-hook chains.",
+            state: ExtractorState::Implemented,
+            limitations: "Windows 7 SP1 x64 session-zero desktop/thread hook arrays only. Walks PDB-described fsHooks and aphkStart arrays and follows tagHOOK.phkNext; callback offsets and module indexes are reported, but ihmod-to-DLL translation and other sessions remain pending. Image comparison remains pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_bigpools",
             description: "Enumerate Windows big-page pool allocations from PoolBigPageTable.",
             state: ExtractorState::Implemented,

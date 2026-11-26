@@ -204,6 +204,7 @@ use mae::windows_malfind::scan_windows_malfind;
 use mae::windows_mbrscan::scan_windows_mbrs;
 use mae::windows_memmap::scan_windows_memmap;
 use mae::windows_memory_regions::scan_windows_memory_regions_filtered;
+use mae::windows_message_hooks::scan_windows_message_hooks;
 use mae::windows_mftscan::scan_windows_mft_with_options;
 use mae::windows_modules::scan_windows_modules;
 use mae::windows_multiscan::scan_windows_multiscan;
@@ -2616,6 +2617,15 @@ enum Command {
     /// Enumerate Windows 7 x64 WinEvent hooks and their target ranges.
     #[command(name = "windows-eventhooks")]
     WindowsEventHooks {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Traverse Windows 7 x64 desktop and thread message hook chains.
+    #[command(name = "windows-messagehooks", alias = "windows-message-hooks")]
+    WindowsMessageHooks {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -12828,6 +12838,15 @@ fn main() -> Result<()> {
         } => {
             let image = MemoryImage::open(image)?;
             let report = scan_windows_event_hooks(&image, max_results)?;
+            emit(&report, json)?;
+        }
+        Command::WindowsMessageHooks {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_message_hooks(&image, max_results)?;
             emit(&report, json)?;
         }
         Command::WindowsDesktops {

@@ -208,6 +208,7 @@ use crate::windows_malfind::scan_windows_malfind;
 use crate::windows_mbrscan::scan_windows_mbrs;
 use crate::windows_memmap::scan_windows_memmap;
 use crate::windows_memory_regions::scan_windows_memory_regions_filtered;
+use crate::windows_message_hooks::scan_windows_message_hooks;
 use crate::windows_mftscan::scan_windows_mft_with_options;
 use crate::windows_modules::scan_windows_modules;
 use crate::windows_multiscan::scan_windows_multiscan;
@@ -940,6 +941,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_windows_eventhooks",
             "Enumerate Windows 7 SP1 x64 session-zero TYPE_WINEVENTHOOK handles. Decodes target event ranges, flags, offPfn callback offsets, target process/thread IDs, module indexes, and recovered owner thread/process IDs through identity-matched win32k and kernel PDB layouts. Other sessions and global atom module names remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_messagehooks",
+            "Traverse Windows 7 SP1 x64 desktop and thread fsHooks/aphkStart arrays using the identity-matched win32k PDB. Returns hook types, object addresses, flags, offPfn callback offsets, module indexes, desktop/session context, and recovered thread/process owners. Session-zero mappings only; ihmod-to-DLL translation and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -3237,6 +3243,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_event_hooks(&image, max_results)?)?
+        }
+        "mae_windows_messagehooks" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_message_hooks(&image, max_results)?)?
         }
         "mae_windows_bigpools" | "mae_bigpagepools" => {
             let path = required_str(&args, "path")?;

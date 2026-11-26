@@ -78,6 +78,7 @@ use crate::windows_kpcrs::extract_windows_kpcrs;
 use crate::windows_malfind::extract_windows_malfind_from_regions;
 use crate::windows_mbrscan::scan_windows_mbrs;
 use crate::windows_memory_regions::extract_windows_memory_regions;
+use crate::windows_message_hooks::scan_windows_message_hooks;
 use crate::windows_modules::extract_windows_modules;
 use crate::windows_mutants::extract_windows_mutants;
 use crate::windows_network::extract_windows_network;
@@ -2578,6 +2579,18 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                 profile_source: event_hooks.selected_layout.map(str::to_string),
                 examples: event_hooks.entries.iter().take(10).map(|hook| format!("handle=0x{:x} owner={} pid={} events=0x{:x}-0x{:x} offPfn=0x{:x}", hook.handle_value, hook.owner_process_name.as_deref().unwrap_or("unknown"), hook.owner_process_id.map_or_else(|| "unknown".into(), |pid| pid.to_string()), hook.event_min.unwrap_or(0), hook.event_max.unwrap_or(0), hook.callback_offset.unwrap_or(0))).collect(),
                 limitations: event_hooks.limitations.iter().map(|limitation| (*limitation).to_string()).chain(event_hooks.diagnostics.iter().cloned()).collect(),
+            });
+            let message_hooks = scan_windows_message_hooks(&image, 10_000)?;
+            completed_checks.extend(message_hooks.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: message_hooks.extractor.to_string(),
+                status: message_hooks.status.to_string(),
+                count: message_hooks.entries.len(),
+                partial_count: message_hooks.entries.iter().filter(|hook| hook.status != "complete").count(),
+                truncated: message_hooks.truncated,
+                profile_source: message_hooks.selected_layout.map(str::to_string),
+                examples: message_hooks.entries.iter().take(10).map(|hook| format!("station={} desktop=0x{:x} scope={} type={} pid={} offPfn=0x{:x}", hook.window_station, hook.desktop_address, hook.scope, hook.hook_type, hook.owner_process_id.map_or_else(|| "unknown".into(), |pid| pid.to_string()), hook.callback_offset.unwrap_or(0))).collect(),
+                limitations: message_hooks.limitations.iter().map(|limitation| (*limitation).to_string()).chain(message_hooks.diagnostics.iter().cloned()).collect(),
             });
             let userassist = extract_windows_userassist_from_hives(
                 &image,
