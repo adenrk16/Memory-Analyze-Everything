@@ -1803,7 +1803,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_vad_regex_scan",
             description: "Search readable Windows process VADs with a byte regular expression.",
             state: ExtractorState::Implemented,
-            limitations: "Supports Windows 7 SP1 x64, XP SP2/SP3 x86, and supported PDB-derived AMD64 VAD layouts. A VAD larger than 64 MiB by default or containing unreadable pages is skipped; scanning is capped at 1 GiB per image, matches do not cross VAD boundaries, and image comparison is pending.",
+            limitations: "Supports Windows 7 SP1 x64, XP SP2/SP3 x86, and supported PDB-derived AMD64 VAD layouts. VADs larger than the configured per-region bound are skipped; readable runs in partially unreadable VADs are scanned separately and the result is marked incomplete. Scanning is capped at 1 GiB per image, matches do not cross unreadable gaps or VAD boundaries, and image comparison is pending.",
         },
         ExtractorDescriptor {
             id: "windows_vad_yara_scan",

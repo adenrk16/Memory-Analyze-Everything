@@ -187,7 +187,7 @@ pub fn extract_windows_vad_regex(
                 break;
             }
             remaining_bytes -= region_len;
-            let bytes = match read_process_range(
+            let (runs, unreadable_pages) = match read_process_range(
                 image,
                 process,
                 x64,
@@ -195,26 +195,51 @@ pub fn extract_windows_vad_regex(
                 region_len,
                 xp_mode,
             ) {
-                Ok(bytes) => bytes,
-                Err(error) => {
-                    process_diagnostics.push(format!(
-                        "VAD 0x{:x}-0x{:x} is not fully readable: {error:#}",
-                        region.start_address, region.end_address
-                    ));
-                    continue;
-                }
+                Ok(bytes) => (vec![(region.start_address, bytes)], 0),
+                Err(_) => read_process_region_runs(
+                    image,
+                    process,
+                    x64,
+                    region.start_address,
+                    region_len,
+                    xp_mode,
+                ),
             };
-            scanned_regions += 1;
-            for found in regex.find_iter(&bytes) {
-                if remaining_hits == 0 {
-                    truncated = true;
-                    break;
+            if !runs.is_empty() {
+                scanned_regions += 1;
+            }
+            if unreadable_pages > 0 {
+                process_diagnostics.push(format!(
+                    "VAD 0x{:x}-0x{:x} has {unreadable_pages} unreadable pages; readable runs were scanned separately",
+                    region.start_address, region.end_address
+                ));
+            }
+            for (run_start, bytes) in runs {
+                let Some(run_offset) = run_start
+                    .checked_sub(region.start_address)
+                    .and_then(|offset| usize::try_from(offset).ok())
+                else {
+                    continue;
+                };
+                for found in regex.find_iter(&bytes) {
+                    if remaining_hits == 0 {
+                        truncated = true;
+                        break;
+                    }
+                    let matched = &bytes[found.start()..found.end()];
+                    hits.push(make_hit(
+                        region,
+                        run_offset.saturating_add(found.start()),
+                        matched,
+                        context_limit,
+                    )?);
+                    remaining_hits -= 1;
+                    if remaining_hits == 0 {
+                        truncated = true;
+                    }
                 }
-                let matched = &bytes[found.start()..found.end()];
-                hits.push(make_hit(region, found.start(), matched, context_limit)?);
-                remaining_hits -= 1;
                 if remaining_hits == 0 {
-                    truncated = true;
+                    break;
                 }
             }
             if remaining_hits == 0 {
@@ -269,16 +294,59 @@ pub fn extract_windows_vad_regex(
         truncated,
         diagnostics,
         completed_checks: vec![
-            "walked supported process VADs and read fully captured regions through process page tables".into(),
-            "scanned each readable VAD independently with a Rust byte regular expression".into(),
+            "walked supported process VADs and translated captured pages through process page tables".into(),
+            "scanned each readable contiguous VAD run independently with a Rust byte regular expression".into(),
         ],
         limitations: vec![
             "Supports Windows 7 SP1 x64, XP SP2/SP3 x86, and AMD64 layouts derived from an identity-matched kernel PDB.".into(),
-            "VADs larger than the configured per-region bound or containing unreadable pages are skipped and reported incomplete.".into(),
+            "VADs larger than the configured per-region bound are skipped; unreadable pages split a VAD into independently scanned readable runs and leave coverage incomplete.".into(),
             "Scanning is capped at 1 GiB of VAD data per image; matches do not cross VAD boundaries and returned context is clipped.".into(),
             "Image comparison with Volatility is pending.".into(),
         ],
     })
+}
+
+fn read_process_region_runs(
+    image: &MemoryImage,
+    process: &crate::windows_processes::WindowsProcess,
+    x64: bool,
+    start: u64,
+    length: usize,
+    paging_mode: Option<crate::windows_x86_paging::WindowsX86PagingMode>,
+) -> (Vec<(u64, Vec<u8>)>, usize) {
+    const PAGE_BYTES: usize = 4096;
+    let mut runs = Vec::new();
+    let mut run_start = None;
+    let mut run_bytes = Vec::new();
+    let mut unreadable_pages = 0usize;
+    let mut offset = 0usize;
+    while offset < length {
+        let amount = (length - offset).min(PAGE_BYTES);
+        let Some(address) = start.checked_add(offset as u64) else {
+            unreadable_pages += 1;
+            offset += amount;
+            continue;
+        };
+        match read_process_range(image, process, x64, address, amount, paging_mode) {
+            Ok(bytes) => {
+                if run_start.is_none() {
+                    run_start = Some(address);
+                }
+                run_bytes.extend_from_slice(&bytes);
+            }
+            Err(_) => {
+                unreadable_pages += 1;
+                if let Some(start) = run_start.take() {
+                    runs.push((start, std::mem::take(&mut run_bytes)));
+                }
+            }
+        }
+        offset += amount;
+    }
+    if let Some(start) = run_start {
+        runs.push((start, run_bytes));
+    }
+    (runs, unreadable_pages)
 }
 
 fn make_hit(

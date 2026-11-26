@@ -1093,7 +1093,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_vadregexscan",
-            "Search readable Windows process VADs with a Rust byte regular expression. Returns process IDs, virtual match addresses, region bounds, clipped context, per-process scan coverage, and unreadable or oversized-range diagnostics. Uses a per-VAD byte bound and a 1 GiB image-wide scan bound; matches do not cross VADs.",
+            "Search readable Windows process VADs with a Rust byte regular expression. Returns process IDs, virtual match addresses, region bounds, clipped context, per-process scan coverage, and unreadable or oversized-range diagnostics. Scans readable runs in partially unreadable VADs; ranges beyond the per-VAD byte bound are skipped, and total work is capped at 1 GiB per image.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"pattern":{"type":"string","description":"Rust byte-regex pattern"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_region_bytes":{"type":"integer","minimum":4096,"maximum":67108864,"default":67108864},"context_limit":{"type":"integer","minimum":1,"maximum":1048576,"default":128},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path","pattern"],"additionalProperties":false}),
         ),
         tool(
