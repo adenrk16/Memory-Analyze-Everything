@@ -4,7 +4,9 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use crate::image::MemoryImage;
-use crate::windows_processes::{WindowsProcess, WindowsProcessResult, scan_windows_processes};
+use crate::windows_processes::{
+    WindowsProcess, WindowsProcessResult, scan_windows_processes, scan_windows_processes_with_pdb,
+};
 use crate::windows_symbols::{read_windows_pdb_type_layouts, resolve_windows_kernel_pdb};
 use crate::x86_paging::read_virtual_range_windows_x86_64;
 
@@ -88,7 +90,20 @@ pub fn scan_windows_joblinks(
     pid_filter: Option<u64>,
     max_results: usize,
 ) -> Result<WindowsJobLinksResult> {
-    let processes = scan_windows_processes(image, 100_000)?;
+    scan_windows_joblinks_with_pdb(image, pid_filter, max_results, None)
+}
+
+pub fn scan_windows_joblinks_with_pdb(
+    image: &MemoryImage,
+    pid_filter: Option<u64>,
+    max_results: usize,
+    pdb_path: Option<&Path>,
+) -> Result<WindowsJobLinksResult> {
+    let processes = if let Some(path) = pdb_path {
+        scan_windows_processes_with_pdb(image, 100_000, path)?
+    } else {
+        scan_windows_processes(image, 100_000)?
+    };
     extract_windows_joblinks(image, &processes, pid_filter, max_results)
 }
 

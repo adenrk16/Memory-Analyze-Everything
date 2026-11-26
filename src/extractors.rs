@@ -1353,7 +1353,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_joblinks",
             description: "Enumerate Windows job objects and their linked processes.",
             state: ExtractorState::Implemented,
-            limitations: "Requires an identity-matched AMD64 kernel PDB with complete _EPROCESS/_EJOB layouts and readable PID 4 page tables. Validates ProcessListHead links, owning-job pointers, PIDs, cycles, and member bounds. Process session IDs, image paths, x86/fixed-layout fallbacks, and image comparison are pending; process/job membership does not establish behavior.",
+            limitations: "Requires an identity-matched AMD64 kernel PDB with complete _EPROCESS/_EJOB layouts and readable PID 4 page tables; standalone CLI and MCP commands accept a PDB only after CodeView identity verification. Validates ProcessListHead links, owning-job pointers, PIDs, cycles, and member bounds. Process session IDs, image paths, x86/fixed-layout fallbacks, and image comparison are pending; process/job membership does not establish behavior.",
         },
         ExtractorDescriptor {
             id: "windows_auditpol",

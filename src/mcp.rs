@@ -207,7 +207,7 @@ use crate::windows_iat::scan_windows_iat;
 use crate::windows_idt_gdt::scan_windows_idt_gdt;
 use crate::windows_iehistory::scan_windows_iehistory_with_options;
 use crate::windows_impscan::scan_windows_impscan;
-use crate::windows_joblinks::scan_windows_joblinks;
+use crate::windows_joblinks::scan_windows_joblinks_with_pdb;
 use crate::windows_kdbgscan::scan_windows_kdbgscan;
 use crate::windows_kernel_modules::{dump_windows_kernel_module, scan_windows_kernel_modules};
 use crate::windows_kpcrs::scan_windows_kpcrs;
@@ -901,8 +901,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_joblinks",
-            "Enumerate Windows EJOB objects referenced by active processes and traverse each EJOB ProcessListHead using identity-matched AMD64 PDB layouts. Returns job session/count fields when readable, member rows, list validation status, and diagnostics. Requires PID 4 page tables and complete _EPROCESS/_EJOB layouts; process session IDs, image paths, and image comparison are not included.",
-            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+            "Enumerate Windows EJOB objects referenced by active processes and traverse each EJOB ProcessListHead using identity-matched AMD64 PDB layouts. Returns job session/count fields when readable, member rows, list validation status, and diagnostics. Requires PID 4 page tables and complete _EPROCESS/_EJOB layouts; process session IDs, image paths, and image comparison are not included. A supplied PDB is used only after CodeView identity verification.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0},"pdb_path":{"type":"string","description":"Optional local AMD64 kernel PDB; used only after CodeView identity verification"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_callbacks",
@@ -3306,13 +3306,22 @@ fn call_tool(params: &Value) -> Result<Value> {
         "mae_windows_joblinks" => {
             let path = required_str(&args, "path")?;
             let pid = args.get("pid").and_then(Value::as_u64);
+            let pdb_path = args
+                .get("pdb_path")
+                .and_then(Value::as_str)
+                .map(std::path::Path::new);
             let max_results = args
                 .get("max_results")
                 .and_then(Value::as_u64)
                 .unwrap_or(10_000)
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_windows_joblinks(&image, pid, max_results)?)?
+            serde_json::to_value(scan_windows_joblinks_with_pdb(
+                &image,
+                pid,
+                max_results,
+                pdb_path,
+            )?)?
         }
         "mae_windows_callbacks" => {
             let path = required_str(&args, "path")?;

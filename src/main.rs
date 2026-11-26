@@ -203,7 +203,7 @@ use mae::windows_iat::scan_windows_iat;
 use mae::windows_idt_gdt::scan_windows_idt_gdt;
 use mae::windows_iehistory::scan_windows_iehistory_with_options;
 use mae::windows_impscan::scan_windows_impscan;
-use mae::windows_joblinks::scan_windows_joblinks;
+use mae::windows_joblinks::scan_windows_joblinks_with_pdb;
 use mae::windows_kdbgscan::scan_windows_kdbgscan;
 use mae::windows_kernel_modules::{dump_windows_kernel_module, scan_windows_kernel_modules};
 use mae::windows_kpcrs::scan_windows_kpcrs;
@@ -2858,6 +2858,8 @@ enum Command {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u64>,
+        #[arg(long, value_name = "PDB")]
+        pdb: Option<PathBuf>,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -13821,11 +13823,12 @@ fn run_cli() -> Result<()> {
         Command::WindowsJoblinks {
             image,
             pid,
+            pdb,
             max_results,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_windows_joblinks(&image, pid, max_results)?;
+            let report = scan_windows_joblinks_with_pdb(&image, pid, max_results, pdb.as_deref())?;
             if json {
                 emit(&report, true)?;
             } else {
