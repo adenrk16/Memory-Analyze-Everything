@@ -257,7 +257,7 @@ use crate::windows_skeleton_key_check::scan_windows_skeleton_key_check;
 use crate::windows_sockscan::scan_windows_sockscan;
 use crate::windows_ssdt::scan_windows_ssdt;
 use crate::windows_statistics::scan_windows_statistics;
-use crate::windows_strings::scan_windows_strings;
+use crate::windows_strings::{scan_windows_strings, scan_windows_strings_file};
 use crate::windows_suspended_threads::scan_windows_suspended_threads;
 use crate::windows_suspicious_threads::scan_windows_suspicious_threads;
 use crate::windows_svc_diff::scan_windows_svc_diff;
@@ -1035,8 +1035,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_strings",
-            "Extract printable strings from captured Windows memory and attribute captured physical pages to process VAD virtual addresses. Supports ASCII, UTF-16LE, PID filters, and bounded results. Kernel/module virtual aliases and uncaptured pages are not attributed.",
-            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"min_chars":{"type":"integer","minimum":2,"maximum":1024,"default":8},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000},"ascii":{"type":"boolean","default":true},"utf16le":{"type":"boolean","default":true}},"required":["path"],"additionalProperties":false}),
+            "Extract printable strings from captured Windows memory and attribute captured physical pages to process VAD virtual addresses. Optionally accept decimal offsets from a strings -t d output file. Supports ASCII, UTF-16LE, PID filters, and bounded results. Kernel/module virtual aliases and uncaptured pages are not attributed.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"strings_file":{"type":"string","description":"Optional strings -t d output file; when set, map its decimal offsets instead of scanning image bytes"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"min_chars":{"type":"integer","minimum":2,"maximum":1024,"default":8},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000},"ascii":{"type":"boolean","default":true},"utf16le":{"type":"boolean","default":true}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_vad_dump",
@@ -3621,6 +3621,7 @@ fn call_tool(params: &Value) -> Result<Value> {
         }
         "mae_windows_strings" => {
             let path = required_str(&args, "path")?;
+            let strings_file = args.get("strings_file").and_then(Value::as_str);
             let pid = args.get("pid").and_then(Value::as_u64);
             let min_chars = args
                 .get("min_chars")
@@ -3635,14 +3636,17 @@ fn call_tool(params: &Value) -> Result<Value> {
             let ascii = args.get("ascii").and_then(Value::as_bool).unwrap_or(true);
             let utf16le = args.get("utf16le").and_then(Value::as_bool).unwrap_or(true);
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_windows_strings(
-                &image,
-                pid,
-                min_chars,
-                max_results,
-                ascii,
-                utf16le,
-            )?)?
+            let report = if let Some(strings_file) = strings_file {
+                scan_windows_strings_file(
+                    &image,
+                    std::path::Path::new(strings_file),
+                    pid,
+                    max_results,
+                )?
+            } else {
+                scan_windows_strings(&image, pid, min_chars, max_results, ascii, utf16le)?
+            };
+            serde_json::to_value(report)?
         }
         "mae_windows_vad_dump" => {
             let path = required_str(&args, "path")?;

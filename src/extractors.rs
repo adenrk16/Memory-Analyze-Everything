@@ -1683,7 +1683,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_strings",
             description: "Extract printable Windows image strings and attribute captured process VAD pages to virtual addresses.",
             state: ExtractorState::Implemented,
-            limitations: "Extracts strings directly from captured image bytes rather than consuming a separate strings file. Attribution covers captured process VAD pages only, not kernel/module virtual aliases; uncaptured strings remain unattributed and image comparison is pending.",
+            limitations: "Can scan captured image bytes or consume decimal offsets from a `strings -t d` output file. Attribution covers captured process VAD pages only, not kernel/module virtual aliases; uncaptured strings remain unattributed and image comparison is pending.",
         },
         ExtractorDescriptor {
             id: "windows_vad_regex_scan",

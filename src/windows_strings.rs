@@ -1,6 +1,9 @@
 use anyhow::Result;
 use serde::Serialize;
 use std::collections::HashMap;
+use std::fs::File;
+use std::io::{BufRead, BufReader};
+use std::path::Path;
 
 use crate::image::MemoryImage;
 use crate::strings::{MemoryString, StringEncoding, extract_image_strings};
@@ -49,11 +52,95 @@ pub fn scan_windows_strings(
 ) -> Result<WindowsStringsResult> {
     let max_results = max_results.clamp(1, MAX_RESULTS);
     let processes = scan_windows_processes(image, 100_000)?;
-    let memmap = extract_windows_memmap(image, &processes, pid_filter, 100_000)?;
     let strings =
         extract_image_strings(image, min_chars.clamp(2, 1024), max_results, ascii, utf16le)?;
     let input_truncated = strings.len() == max_results;
+    attribute_strings(
+        image,
+        &processes,
+        pid_filter,
+        strings,
+        max_results,
+        input_truncated,
+    )
+}
 
+/// Attribute decimal offsets from a standard `strings -t d` output file.
+pub fn scan_windows_strings_file(
+    image: &MemoryImage,
+    strings_file: &Path,
+    pid_filter: Option<u64>,
+    max_results: usize,
+) -> Result<WindowsStringsResult> {
+    let max_results = max_results.clamp(1, MAX_RESULTS);
+    let mut strings = Vec::new();
+    let mut parse_diagnostics = Vec::new();
+    let mut input_truncated = false;
+    for (line_index, line) in BufReader::new(File::open(strings_file)?)
+        .lines()
+        .enumerate()
+    {
+        let line = line?;
+        let line = line.trim_start();
+        if line.is_empty() {
+            continue;
+        }
+        let Some((offset, text)) = line.split_once(char::is_whitespace) else {
+            parse_diagnostics.push(format!("line {} has no offset and string", line_index + 1));
+            continue;
+        };
+        let Ok(offset) = offset.parse::<u64>() else {
+            parse_diagnostics.push(format!(
+                "line {} has an invalid decimal offset",
+                line_index + 1
+            ));
+            continue;
+        };
+        let text = text.trim_start();
+        if text.is_empty() {
+            parse_diagnostics.push(format!("line {} has an empty string", line_index + 1));
+            continue;
+        }
+        if strings.len() == max_results {
+            input_truncated = true;
+            break;
+        }
+        strings.push(MemoryString {
+            offset,
+            physical_address: image.file_offset_to_physical(offset),
+            encoding: StringEncoding::Ascii,
+            text: text.to_string(),
+        });
+    }
+    let processes = scan_windows_processes(image, 100_000)?;
+    let mut result = attribute_strings(
+        image,
+        &processes,
+        pid_filter,
+        strings,
+        max_results,
+        input_truncated,
+    )?;
+    if !parse_diagnostics.is_empty() && result.status != "blocked" {
+        result.status = "incomplete";
+    }
+    result.completed_checks.insert(
+        0,
+        "parsed decimal offsets and strings from a supplied strings output file".into(),
+    );
+    result.diagnostics.splice(0..0, parse_diagnostics);
+    Ok(result)
+}
+
+fn attribute_strings(
+    image: &MemoryImage,
+    processes: &crate::windows_processes::WindowsProcessResult,
+    pid_filter: Option<u64>,
+    strings: Vec<MemoryString>,
+    max_results: usize,
+    input_truncated: bool,
+) -> Result<WindowsStringsResult> {
+    let memmap = extract_windows_memmap(image, processes, pid_filter, 100_000)?;
     let mut reverse_map: HashMap<u64, Vec<_>> = HashMap::new();
     for mapping in &memmap.mappings {
         if mapping.captured != Some(true) {

@@ -609,7 +609,9 @@ pub use windows_sids::{WindowsSid, WindowsSidProcess, WindowsSidsResult, scan_wi
 pub use windows_sockscan::{WindowsSockScanEntry, WindowsSockScanResult, scan_windows_sockscan};
 pub use windows_ssdt::{WindowsSsdtEntry, WindowsSsdtResult, scan_windows_ssdt};
 pub use windows_statistics::{WindowsStatisticsResult, scan_windows_statistics};
-pub use windows_strings::{WindowsStringRow, WindowsStringsResult, scan_windows_strings};
+pub use windows_strings::{
+    WindowsStringRow, WindowsStringsResult, scan_windows_strings, scan_windows_strings_file,
+};
 pub use windows_svc_diff::{
     WindowsServiceMismatch, WindowsSvcDiffResult, diff_windows_services, extract_windows_svc_diff,
     scan_windows_svc_diff,

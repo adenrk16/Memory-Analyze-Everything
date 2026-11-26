@@ -253,7 +253,7 @@ use mae::windows_skeleton_key_check::scan_windows_skeleton_key_check;
 use mae::windows_sockscan::scan_windows_sockscan;
 use mae::windows_ssdt::scan_windows_ssdt;
 use mae::windows_statistics::scan_windows_statistics;
-use mae::windows_strings::scan_windows_strings;
+use mae::windows_strings::{scan_windows_strings, scan_windows_strings_file};
 use mae::windows_suspended_threads::scan_windows_suspended_threads;
 use mae::windows_suspicious_threads::scan_windows_suspicious_threads;
 use mae::windows_svc_diff::scan_windows_svc_diff;
@@ -3041,6 +3041,8 @@ enum Command {
     /// Extract image strings and attribute captured pages to Windows processes.
     WindowsStrings {
         image: PathBuf,
+        #[arg(long, value_name = "FILE")]
+        strings_file: Option<PathBuf>,
         #[arg(long)]
         pid: Option<u64>,
         #[arg(long, default_value_t = 8)]
@@ -11842,6 +11844,7 @@ fn run_cli() -> Result<()> {
         }
         Command::WindowsStrings {
             image,
+            strings_file,
             pid,
             min_chars,
             max_results,
@@ -11849,8 +11852,12 @@ fn run_cli() -> Result<()> {
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let (ascii, utf16le) = encoding.string_flags();
-            let report = scan_windows_strings(&image, pid, min_chars, max_results, ascii, utf16le)?;
+            let report = if let Some(strings_file) = strings_file {
+                scan_windows_strings_file(&image, &strings_file, pid, max_results)?
+            } else {
+                let (ascii, utf16le) = encoding.string_flags();
+                scan_windows_strings(&image, pid, min_chars, max_results, ascii, utf16le)?
+            };
             if json {
                 emit(&report, true)?;
             } else {
