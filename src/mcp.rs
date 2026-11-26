@@ -194,7 +194,7 @@ use crate::windows_envars::scan_windows_envars_with_pdb;
 use crate::windows_etwpatch::scan_windows_etwpatch;
 use crate::windows_event_hooks::scan_windows_event_hooks;
 use crate::windows_evtlogs::scan_windows_evtlogs;
-use crate::windows_files::scan_windows_files;
+use crate::windows_files::scan_windows_files_with_pdb;
 use crate::windows_gahti::scan_windows_gahti;
 use crate::windows_gdi_timers::scan_windows_gdi_timers;
 use crate::windows_getcellroutine::scan_windows_getcellroutine;
@@ -781,8 +781,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_files",
-            "Scan Windows 7 SP1 x64, XP SP3 x86, or PDB-derived AMD64 paths validated on Windows 10 builds 17134 and 19041 and Windows 11 build 26100 for protected File-tag allocations containing FILE_OBJECT candidates. Returns source offsets, pointer/handle counts, access flags, file names when readable, pool metadata, page-frame source, and explicit limits; pool candidates may be stale or freed.",
-            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
+            "Scan Windows 7 SP1 x64, XP SP3 x86, or PDB-derived AMD64 paths validated on Windows 10 builds 17134 and 19041 and Windows 11 build 26100 for protected File-tag allocations containing FILE_OBJECT candidates. Returns source offsets, pointer/handle counts, access flags, file names when readable, pool metadata, page-frame source, and explicit limits; pool candidates may be stale or freed. A supplied PDB is used only after CodeView identity verification.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pdb_path":{"type":"string","description":"Optional local AMD64 kernel PDB; used only after CodeView identity verification"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_mftscan",
@@ -3008,13 +3008,17 @@ fn call_tool(params: &Value) -> Result<Value> {
         }
         "mae_windows_files" => {
             let path = required_str(&args, "path")?;
+            let pdb_path = args
+                .get("pdb_path")
+                .and_then(Value::as_str)
+                .map(std::path::Path::new);
             let max_results = args
                 .get("max_results")
                 .and_then(Value::as_u64)
                 .unwrap_or(5000)
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_windows_files(&image, max_results)?)?
+            serde_json::to_value(scan_windows_files_with_pdb(&image, max_results, pdb_path)?)?
         }
         "mae_windows_mftscan" => {
             let path = required_str(&args, "path")?;

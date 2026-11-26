@@ -514,6 +514,7 @@ pub use windows_evtlogs::{
 };
 pub use windows_files::{
     WindowsFileCandidate, WindowsFileResult, extract_windows_files, scan_windows_files,
+    scan_windows_files_with_pdb,
 };
 pub use windows_gahti::{
     WindowsGahtiEntry, WindowsGahtiResult, extract_windows_gahti, scan_windows_gahti,

@@ -1155,7 +1155,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_files",
             description: "Scan protected Windows kernel pools for FILE_OBJECT candidates and names.",
             state: ExtractorState::Implemented,
-            limitations: "Windows 7 SP1 x64 and XP SP3 x86 fixed layouts plus PDB-derived AMD64 paths validated on Windows 10 builds 17134 and 19041 and Windows 11 24H2 build 26100. XP selects PAE or non-PAE only after validating the KPCR self pointer. Pool objects can be stale or freed and do not prove a file is currently open; device and file names may be unavailable when their kernel pages are absent. XP flat VMware page-frame reads without snapshot metadata are disclosed as a hypothesis.",
+            limitations: "Windows 7 SP1 x64 and XP SP3 x86 fixed layouts plus PDB-derived AMD64 paths validated on Windows 10 builds 17134 and 19041 and Windows 11 24H2 build 26100; standalone CLI and MCP commands accept a PDB only after CodeView identity verification. XP selects PAE or non-PAE only after validating the KPCR self pointer. Pool objects can be stale or freed and do not prove a file is currently open; device and file names may be unavailable when their kernel pages are absent. XP flat VMware page-frame reads without snapshot metadata are disclosed as a hypothesis.",
         },
         ExtractorDescriptor {
             id: "windows_mftscan",

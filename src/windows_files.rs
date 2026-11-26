@@ -2,10 +2,12 @@ use anyhow::Result;
 use memchr::memmem;
 use serde::Serialize;
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::image::MemoryImage;
-use crate::windows_processes::{WindowsProcessResult, scan_windows_processes};
+use crate::windows_processes::{
+    WindowsProcessResult, scan_windows_processes, scan_windows_processes_with_pdb,
+};
 use crate::windows_symbols::read_windows_pdb_type_layouts;
 use crate::windows_x86_paging::{WindowsX86PagingMode, detect_xp_paging_mode, read_xp_range};
 use crate::x86_paging::{map_kernel_physical_pages_x86_64, read_virtual_range_windows_x86_64};
@@ -98,7 +100,19 @@ const XP_LAYOUT: FileLayout = FileLayout {
 };
 
 pub fn scan_windows_files(image: &MemoryImage, max_results: usize) -> Result<WindowsFileResult> {
-    let processes = scan_windows_processes(image, 100_000)?;
+    scan_windows_files_with_pdb(image, max_results, None)
+}
+
+pub fn scan_windows_files_with_pdb(
+    image: &MemoryImage,
+    max_results: usize,
+    pdb_path: Option<&Path>,
+) -> Result<WindowsFileResult> {
+    let processes = if let Some(path) = pdb_path {
+        scan_windows_processes_with_pdb(image, 100_000, path)?
+    } else {
+        scan_windows_processes(image, 100_000)?
+    };
     extract_windows_files(image, &processes, max_results)
 }
 

@@ -190,7 +190,7 @@ use mae::windows_envars::scan_windows_envars_with_pdb;
 use mae::windows_etwpatch::scan_windows_etwpatch;
 use mae::windows_event_hooks::scan_windows_event_hooks;
 use mae::windows_evtlogs::scan_windows_evtlogs;
-use mae::windows_files::scan_windows_files;
+use mae::windows_files::scan_windows_files_with_pdb;
 use mae::windows_gahti::scan_windows_gahti;
 use mae::windows_gdi_timers::scan_windows_gdi_timers;
 use mae::windows_getcellroutine::scan_windows_getcellroutine;
@@ -2555,6 +2555,8 @@ enum Command {
     /// Scan protected Windows kernel pools for FILE_OBJECT candidates.
     WindowsFiles {
         image: PathBuf,
+        #[arg(long, value_name = "PDB")]
+        pdb: Option<PathBuf>,
         #[arg(long, default_value_t = 5000)]
         max_results: usize,
         #[arg(long)]
@@ -12777,11 +12779,12 @@ fn run_cli() -> Result<()> {
         }
         Command::WindowsFiles {
             image,
+            pdb,
             max_results,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_windows_files(&image, max_results)?;
+            let report = scan_windows_files_with_pdb(&image, max_results, pdb.as_deref())?;
             if json {
                 emit(&report, true)?;
             } else {
