@@ -40,7 +40,7 @@ use crate::linux_getcwd::scan_linux_getcwd;
 use crate::linux_hidden_modules::scan_linux_hidden_modules;
 use crate::linux_info_regs::scan_linux_info_regs;
 use crate::linux_iomem::scan_linux_iomem;
-use crate::linux_kallsyms::scan_linux_kallsyms;
+use crate::linux_kallsyms::{LinuxKallsymsSources, scan_linux_kallsyms_with_sources};
 use crate::linux_kernel_opened_files::scan_linux_kernel_opened_files;
 use crate::linux_keyboard_notifiers::scan_linux_keyboard_notifiers;
 use crate::linux_kthreads::scan_linux_kthreads;
@@ -1115,8 +1115,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_kallsyms",
-            "Enumerate Linux core symbols, loaded-module ELF names/addresses/sizes and profile-described types/export flags, ftrace module-map/trampoline symbols, and modern bpf_ksym plus legacy bpf_prog_aux kallsyms from the exact-release profile. Module type/export fields can be null when the profile lacks those tables. Older BPF entries may lack a name. Output is bounded and currently supports x86_64 ISFs.",
-            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+            "Enumerate Linux core, loaded-module, ftrace, and BPF symbols from the exact-release profile. Select sources with core, modules, ftrace, and bpf; if all are omitted or false, all four are included. max_results is applied independently to each selected source. Module type/export fields may be null when profile tables are unavailable, and older BPF entries may lack a name. Currently supports x86_64 ISFs.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000},"core":{"type":"boolean","default":false},"modules":{"type":"boolean","default":false},"ftrace":{"type":"boolean","default":false},"bpf":{"type":"boolean","default":false}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_vmcoreinfo",
@@ -3706,8 +3706,20 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .and_then(Value::as_u64)
                 .unwrap_or(10_000)
                 .clamp(1, 100_000) as usize;
+            let sources = LinuxKallsymsSources::from_selection_flags(
+                args.get("core").and_then(Value::as_bool).unwrap_or(false),
+                args.get("modules")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+                args.get("ftrace").and_then(Value::as_bool).unwrap_or(false),
+                args.get("bpf").and_then(Value::as_bool).unwrap_or(false),
+            );
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_linux_kallsyms(&image, max_results)?)?
+            serde_json::to_value(scan_linux_kallsyms_with_sources(
+                &image,
+                max_results,
+                sources,
+            )?)?
         }
         "mae_linux_vmcoreinfo" => {
             let path = required_str(&args, "path")?;

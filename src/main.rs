@@ -37,7 +37,7 @@ use mae::linux_getcwd::scan_linux_getcwd;
 use mae::linux_hidden_modules::scan_linux_hidden_modules;
 use mae::linux_info_regs::scan_linux_info_regs;
 use mae::linux_iomem::scan_linux_iomem;
-use mae::linux_kallsyms::scan_linux_kallsyms;
+use mae::linux_kallsyms::{LinuxKallsymsSources, scan_linux_kallsyms_with_sources};
 use mae::linux_kernel_opened_files::scan_linux_kernel_opened_files;
 use mae::linux_keyboard_notifiers::scan_linux_keyboard_notifiers;
 use mae::linux_kthreads::scan_linux_kthreads;
@@ -495,6 +495,14 @@ enum Command {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
+        #[arg(long)]
+        core: bool,
+        #[arg(long)]
+        modules: bool,
+        #[arg(long)]
+        ftrace: bool,
+        #[arg(long)]
+        bpf: bool,
         #[arg(long)]
         json: bool,
     },
@@ -4000,10 +4008,15 @@ fn run_cli() -> Result<()> {
         Command::LinuxKallsyms {
             image,
             max_results,
+            core,
+            modules,
+            ftrace,
+            bpf,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_linux_kallsyms(&image, max_results)?;
+            let sources = LinuxKallsymsSources::from_selection_flags(core, modules, ftrace, bpf);
+            let report = scan_linux_kallsyms_with_sources(&image, max_results, sources)?;
             if json {
                 emit(&report, true)?;
             } else {
@@ -4011,6 +4024,7 @@ fn run_cli() -> Result<()> {
                 if let Some(release) = report.kernel_release {
                     println!("Kernel release: {release}");
                 }
+                println!("Sources: {}", report.selected_sources.join(", "));
                 println!("Symbols recovered: {}", report.symbols.len());
                 println!("Core symbols: {}", report.core_symbol_count);
                 println!(

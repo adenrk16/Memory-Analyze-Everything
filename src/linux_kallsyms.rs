@@ -45,10 +45,59 @@ pub struct LinuxKallsymsResult {
     pub ftrace_symbol_status: &'static str,
     pub symbol_count: usize,
     pub symbols: Vec<LinuxKernelSymbol>,
+    pub selected_sources: Vec<String>,
+    /// Maximum number of symbols returned for each selected source.
     pub result_limit: usize,
     pub truncated: bool,
     pub completed_checks: Vec<String>,
     pub limitations: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct LinuxKallsymsSources {
+    pub core: bool,
+    pub modules: bool,
+    pub ftrace: bool,
+    pub bpf: bool,
+}
+
+impl Default for LinuxKallsymsSources {
+    fn default() -> Self {
+        Self::from_selection_flags(false, false, false, false)
+    }
+}
+
+impl LinuxKallsymsSources {
+    /// Matches Volatility: selecting no individual source means include all.
+    pub fn from_selection_flags(core: bool, modules: bool, ftrace: bool, bpf: bool) -> Self {
+        if !(core || modules || ftrace || bpf) {
+            Self {
+                core: true,
+                modules: true,
+                ftrace: true,
+                bpf: true,
+            }
+        } else {
+            Self {
+                core,
+                modules,
+                ftrace,
+                bpf,
+            }
+        }
+    }
+
+    fn selected(self) -> Vec<String> {
+        [
+            (self.core, "core"),
+            (self.modules, "modules"),
+            (self.ftrace, "ftrace"),
+            (self.bpf, "bpf"),
+        ]
+        .into_iter()
+        .filter_map(|(enabled, name)| enabled.then(|| name.to_string()))
+        .collect()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -64,8 +113,20 @@ struct KallsymsLayout {
 
 /// Enumerate core, loaded-module, ftrace, and modern BPF symbols.
 pub fn scan_linux_kallsyms(image: &MemoryImage, max_results: usize) -> Result<LinuxKallsymsResult> {
+    scan_linux_kallsyms_with_sources(
+        image,
+        max_results,
+        LinuxKallsymsSources::from_selection_flags(false, false, false, false),
+    )
+}
+
+pub fn scan_linux_kallsyms_with_sources(
+    image: &MemoryImage,
+    max_results: usize,
+    sources: LinuxKallsymsSources,
+) -> Result<LinuxKallsymsResult> {
     let tasks = scan_linux_processes(image, 100_000)?;
-    scan_linux_kallsyms_with_tasks(image, &tasks, max_results)
+    scan_linux_kallsyms_with_tasks_and_sources(image, &tasks, max_results, sources)
 }
 
 pub(crate) fn scan_linux_kallsyms_with_tasks(
@@ -73,12 +134,28 @@ pub(crate) fn scan_linux_kallsyms_with_tasks(
     tasks: &LinuxProcessResult,
     max_results: usize,
 ) -> Result<LinuxKallsymsResult> {
+    scan_linux_kallsyms_with_tasks_and_sources(
+        image,
+        tasks,
+        max_results,
+        LinuxKallsymsSources::from_selection_flags(false, false, false, false),
+    )
+}
+
+pub(crate) fn scan_linux_kallsyms_with_tasks_and_sources(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    max_results: usize,
+    sources: LinuxKallsymsSources,
+) -> Result<LinuxKallsymsResult> {
     let max_results = max_results.clamp(1, MAX_SYMBOLS);
+    let selected_sources = sources.selected();
     let Some(release) = tasks.kernel_release.clone() else {
         return Ok(blocked(
             None,
             tasks.profile_source.clone(),
             max_results,
+            &selected_sources,
             "Linux kernel release is unavailable",
         ));
     };
@@ -91,13 +168,14 @@ pub(crate) fn scan_linux_kallsyms_with_tasks(
             Some(release),
             tasks.profile_source.clone(),
             max_results,
+            &selected_sources,
             "Linux kernel banner is unavailable for exact-profile matching",
         ));
     };
     let direct_map = infer_direct_map_base(&tasks.tasks);
     let mut result = None;
     visit_linux_profiles_with(&release, &banner.banner, parse_layout, |profile, layout| {
-        result = Some(scan_with_profile(
+        let mut scanned = scan_with_profile(
             image,
             tasks,
             &profile,
@@ -105,7 +183,10 @@ pub(crate) fn scan_linux_kallsyms_with_tasks(
             &release,
             direct_map,
             max_results,
-        ));
+            sources,
+        );
+        scanned.selected_sources = selected_sources.clone();
+        result = Some(scanned);
         Ok(false)
     })?;
     Ok(result.unwrap_or_else(|| {
@@ -113,6 +194,7 @@ pub(crate) fn scan_linux_kallsyms_with_tasks(
             Some(release),
             tasks.profile_source.clone(),
             max_results,
+            &selected_sources,
             "no exact-release ISF exposed a supported x86_64 core kallsyms layout",
         )
     }))
@@ -199,6 +281,7 @@ fn scan_with_profile(
     release: &str,
     direct_map: Option<u64>,
     max_results: usize,
+    sources: LinuxKallsymsSources,
 ) -> LinuxKallsymsResult {
     let Some(num_syms_symbol) = linux_symbol_address(profile, "kallsyms_num_syms") else {
         return unsupported(release, profile, max_results, "kallsyms_num_syms is absent");
@@ -214,6 +297,7 @@ fn scan_with_profile(
             Some(release.into()),
             Some(profile.source.clone()),
             max_results,
+            &[],
             "kernel relocation and page-table mapping could not be validated",
         );
     };
@@ -222,6 +306,7 @@ fn scan_with_profile(
             Some(release.into()),
             Some(profile.source.clone()),
             max_results,
+            &[],
             "resolved symbol relocation is inconsistent with the exact profile",
         );
     };
@@ -463,13 +548,18 @@ fn scan_with_profile(
             "kallsyms addresses are not monotonically ordered",
         );
     }
-    let Some(mut symbols) = decode_symbols(&names, &token_table, &token_index, max_results) else {
-        return incomplete(
-            release,
-            profile,
-            max_results,
-            "compressed kallsyms names could not be decoded within their profile range",
-        );
+    let mut symbols = if sources.core {
+        let Some(symbols) = decode_symbols(&names, &token_table, &token_index, max_results) else {
+            return incomplete(
+                release,
+                profile,
+                max_results,
+                "compressed kallsyms names could not be decoded within their profile range",
+            );
+        };
+        symbols
+    } else {
+        Vec::new()
     };
     let end_address = runtime_symbol("_end").or_else(|| runtime_symbol("_etext"));
     let init_text_start = runtime_symbol("_sinittext");
@@ -512,22 +602,30 @@ fn scan_with_profile(
     }
     let core_symbol_count = symbols.len();
     let mut module_symbol_count = 0usize;
-    let mut module_scan_status = "not_attempted";
-    let module_symbol_status;
-    let mut bpf_symbol_count = 0usize;
-    let bpf_symbol_status;
-    let mut ftrace_symbol_count = 0usize;
-    let ftrace_symbol_status;
-    let mut truncated = num_syms > max_results;
-    let remaining = max_results.saturating_sub(symbols.len());
-    if remaining == 0 {
-        if !truncated {
-            truncated = true;
-        }
-        module_symbol_status = "skipped_result_limit";
-        bpf_symbol_status = "skipped_result_limit";
-        ftrace_symbol_status = "skipped_result_limit";
+    let mut module_scan_status = if sources.modules {
+        "not_attempted"
     } else {
+        "not_requested"
+    };
+    let mut module_symbol_status = if sources.modules {
+        "not_attempted"
+    } else {
+        "not_requested"
+    };
+    let mut bpf_symbol_count = 0usize;
+    let mut bpf_symbol_status = if sources.bpf {
+        "not_attempted"
+    } else {
+        "not_requested"
+    };
+    let mut ftrace_symbol_count = 0usize;
+    let mut ftrace_symbol_status = if sources.ftrace {
+        "not_attempted"
+    } else {
+        "not_requested"
+    };
+    let mut truncated = sources.core && num_syms > max_results;
+    if sources.modules {
         match scan_linux_modules(image, 100_000) {
             Ok(modules) if modules.profile_source.as_deref() == Some(profile.source.as_str()) => {
                 module_scan_status = if modules.active_list_status == "complete" {
@@ -537,7 +635,12 @@ fn scan_with_profile(
                 };
                 if let Some(direct_map) = direct_map {
                     match enumerate_linux_module_symbols(
-                        image, root, direct_map, profile, &modules, remaining,
+                        image,
+                        root,
+                        direct_map,
+                        profile,
+                        &modules,
+                        max_results,
                     ) {
                         Some(module_scan) => {
                             module_symbol_count = module_scan.symbols.len();
@@ -580,57 +683,51 @@ fn scan_with_profile(
                 module_symbol_status = "unavailable";
             }
         }
-        let ftrace_remaining = max_results.saturating_sub(symbols.len());
-        if ftrace_remaining == 0 {
-            truncated = true;
-            ftrace_symbol_status = "skipped_result_limit";
-        } else {
-            match enumerate_linux_ftrace_symbols(
-                image,
-                root,
-                direct_map,
-                profile,
-                &tasks.tasks,
-                ftrace_remaining,
-            ) {
-                Some(ftrace_scan) => {
-                    ftrace_symbol_count = ftrace_scan.symbols.len();
-                    truncated |= ftrace_scan.truncated;
-                    ftrace_symbol_status = if ftrace_scan.incomplete {
-                        "incomplete"
-                    } else if ftrace_scan.symbols.is_empty() {
-                        "not_found"
-                    } else {
-                        "found"
-                    };
-                    symbols.extend(ftrace_scan.symbols.into_iter().map(|symbol| {
-                        let exported = symbol.symbol_type.is_ascii_uppercase();
-                        LinuxKernelSymbol {
-                            address: symbol.address,
-                            symbol_type: Some(symbol.symbol_type),
-                            size: Some(symbol.size),
-                            exported: Some(exported),
-                            subsystem: "ftrace".into(),
-                            module_name: symbol.module_name,
-                            name: Some(symbol.name),
-                        }
-                    }));
-                }
-                None => ftrace_symbol_status = "unsupported_layout",
+    }
+    if sources.ftrace {
+        match enumerate_linux_ftrace_symbols(
+            image,
+            root,
+            direct_map,
+            profile,
+            &tasks.tasks,
+            max_results,
+        ) {
+            Some(ftrace_scan) => {
+                ftrace_symbol_count = ftrace_scan.symbols.len();
+                truncated |= ftrace_scan.truncated;
+                ftrace_symbol_status = if ftrace_scan.incomplete {
+                    "incomplete"
+                } else if ftrace_scan.symbols.is_empty() {
+                    "not_found"
+                } else {
+                    "found"
+                };
+                symbols.extend(ftrace_scan.symbols.into_iter().map(|symbol| {
+                    let exported = symbol.symbol_type.is_ascii_uppercase();
+                    LinuxKernelSymbol {
+                        address: symbol.address,
+                        symbol_type: Some(symbol.symbol_type),
+                        size: Some(symbol.size),
+                        exported: Some(exported),
+                        subsystem: "ftrace".into(),
+                        module_name: symbol.module_name,
+                        name: Some(symbol.name),
+                    }
+                }));
             }
+            None => ftrace_symbol_status = "unsupported_layout",
         }
-        let bpf_remaining = max_results.saturating_sub(symbols.len());
-        if bpf_remaining == 0 {
-            truncated = true;
-            bpf_symbol_status = "skipped_result_limit";
-        } else if let Some(direct_map) = direct_map {
+    }
+    if sources.bpf {
+        if let Some(direct_map) = direct_map {
             match enumerate_linux_bpf_kallsyms(
                 image,
                 root,
                 direct_map,
                 profile,
                 &tasks.tasks,
-                bpf_remaining,
+                max_results,
             ) {
                 Some(bpf_scan) => {
                     bpf_symbol_count = bpf_scan.symbols.len();
@@ -680,6 +777,7 @@ fn scan_with_profile(
         ftrace_symbol_status,
         symbol_count,
         symbols,
+        selected_sources: sources.selected(),
         result_limit: max_results,
         truncated,
         completed_checks: vec![
@@ -696,9 +794,9 @@ fn scan_with_profile(
             "BPF symbols support the modern profile-described bpf_ksym list and the legacy bpf_prog_aux list, including JIT allocation size recovery. Older programs without an aux name are returned with name=null. Ftrace module-map and trampoline symbols are included when their profile layouts are available.".into(),
             "Only x86_64 exact-release ISFs are currently supported.".into(),
             "The result has not yet been image-compared with pinned Volatility output.".into(),
-            "The configured result limit applies across sources in core, module, ftrace, then BPF order; a large core table can consume the whole budget before later sources are returned.".into(),
+            "The configured result limit applies independently to each selected source.".into(),
             if truncated {
-                "The combined core/module/BPF symbol list was truncated at the configured result bound.".into()
+                "One or more selected sources reached the configured per-source result bound.".into()
             } else {
                 "The status remains partial because exact image comparison with pinned Volatility output remains pending.".into()
             },
@@ -782,6 +880,7 @@ fn unsupported(
         Some(release.to_string()),
         Some(profile.source.clone()),
         max_results,
+        &[],
         message,
     )
 }
@@ -807,6 +906,7 @@ fn incomplete(
         ftrace_symbol_status: "not_attempted",
         symbol_count: 0,
         symbols: Vec::new(),
+        selected_sources: Vec::new(),
         result_limit: max_results,
         truncated: false,
         completed_checks: Vec::new(),
@@ -818,6 +918,7 @@ fn blocked(
     release: Option<String>,
     source: Option<String>,
     max_results: usize,
+    selected_sources: &[String],
     message: &str,
 ) -> LinuxKallsymsResult {
     LinuxKallsymsResult {
@@ -835,6 +936,7 @@ fn blocked(
         ftrace_symbol_status: "not_attempted",
         symbol_count: 0,
         symbols: Vec::new(),
+        selected_sources: selected_sources.to_vec(),
         result_limit: max_results,
         truncated: false,
         completed_checks: Vec::new(),
