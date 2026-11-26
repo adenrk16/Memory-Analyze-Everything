@@ -4,7 +4,9 @@ use std::collections::HashSet;
 
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
-use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_dmesg::{
+    read_kernel_virtual_range, resolve_kernel_symbol_runtime, resolve_kernel_symbol_runtime_x86,
+};
 use crate::linux_file_descriptors::{LinuxFileDescriptorResult, scan_linux_file_descriptors};
 use crate::linux_find_file::{LinuxFindFileResult, scan_linux_find_files};
 use crate::linux_kthreads::resolve_linux_module_symbol_names;
@@ -17,6 +19,7 @@ use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, is_kernel_pointer, isf_pointer_width, scan_linux_processes,
     visit_linux_profiles_with,
 };
+use crate::x86_paging::read_virtual_range_x86_auto;
 
 const MAX_FOPS_TARGETS: usize = 100_000;
 const MAX_FOPS_MEMBERS: usize = 128;
@@ -172,7 +175,7 @@ pub(crate) fn scan_linux_check_fops_with_context(
 fn parse_fops_layout(profile: &LinuxProfile) -> Option<FopsLayout> {
     let isf = profile.isf.as_ref()?;
     let pointer_width = isf_pointer_width(isf)?;
-    if pointer_width != 8 {
+    if !matches!(pointer_width, 4 | 8) {
         return None;
     }
     let member = |structure: &str, field: &str| {
@@ -270,9 +273,20 @@ fn scan_with_profile(
             "kernel direct-map base could not be inferred",
         );
     };
-    let Some((root, text_start)) =
-        resolve_kernel_symbol_runtime(image, profile, &tasks.tasks, Some(direct_map), "_text")
-    else {
+    let resolve_text = |symbol| {
+        if layout.pointer_width == 4 {
+            resolve_kernel_symbol_runtime_x86(
+                image,
+                profile,
+                &tasks.tasks,
+                Some(direct_map),
+                symbol,
+            )
+        } else {
+            resolve_kernel_symbol_runtime(image, profile, &tasks.tasks, Some(direct_map), symbol)
+        }
+    };
+    let Some((root, text_start)) = resolve_text("_text") else {
         return unsupported(
             tasks,
             inode_filter,
@@ -280,9 +294,7 @@ fn scan_with_profile(
             "kernel _text symbol could not be relocated through validated page tables",
         );
     };
-    let Some((end_root, text_end)) =
-        resolve_kernel_symbol_runtime(image, profile, &tasks.tasks, Some(direct_map), "_etext")
-    else {
+    let Some((end_root, text_end)) = resolve_text("_etext") else {
         return unsupported(
             tasks,
             inode_filter,
@@ -392,10 +404,11 @@ fn scan_with_profile(
                 diagnostics.push(format!("{object}: inode.i_fop address overflowed"));
                 continue;
             };
-            let Some(pointer) = read_kernel_virtual_range(
+            let Some(pointer) = read_kernel_range_for_arch(
                 image,
                 root,
                 Some(direct_map),
+                layout.pointer_width,
                 address,
                 layout.pointer_width,
             )
@@ -415,9 +428,14 @@ fn scan_with_profile(
             continue;
         }
         operations_tables_checked += 1;
-        let Some(bytes) =
-            read_kernel_virtual_range(image, root, Some(direct_map), operations, layout.fops_size)
-        else {
+        let Some(bytes) = read_kernel_range_for_arch(
+            image,
+            root,
+            Some(direct_map),
+            layout.pointer_width,
+            operations,
+            layout.fops_size,
+        ) else {
             diagnostics.push(format!(
                 "{object}: file_operations at 0x{operations:x} is unreadable"
             ));
@@ -480,7 +498,9 @@ fn scan_with_profile(
         .filter(|finding| finding.resolution == "module_core_range")
         .map(|finding| finding.handler_address)
         .collect::<Vec<_>>();
-    if !module_addresses.is_empty() {
+    if !module_addresses.is_empty() && layout.pointer_width == 4 {
+        module_symbol_status = "unsupported_architecture";
+    } else if !module_addresses.is_empty() {
         if module_ranges_compatible {
             if let Some(symbols) = resolve_linux_module_symbol_names(
                 image,
@@ -520,10 +540,13 @@ fn scan_with_profile(
     let mut limitations = vec![
         "Checks file_operations tables referenced by recovered open descriptors and mounted inodes. procfs/proc-net entry walks, proc_mnt root checks, and Volatility's kernel slab file-cache walk are not implemented.".into(),
         "A handler outside kernel text and validated module core ranges is a candidate for review, not proof of malicious hooking.".into(),
-        "Exact module kallsyms names are resolved when the matching profile and memory expose them; function-interior attribution and image comparison with Volatility remain pending.".into(),
+        "Exact module kallsyms names are resolved on x86_64 when the matching profile and memory expose them; function-interior attribution and image comparison with Volatility remain pending.".into(),
     ];
     if !module_ranges_compatible {
         limitations.push("Handlers outside core kernel text could not be fully classified because the module profile did not match.".into());
+    }
+    if module_symbol_status == "unsupported_architecture" {
+        limitations.push("Module core ranges are checked on x86, but module kallsyms name resolution is currently x86_64-only.".into());
     }
     if truncated {
         limitations.push(format!(
@@ -596,6 +619,21 @@ fn classify_handler(
         (None, None, "outside_known_code_ranges")
     } else {
         (None, None, "ambiguous_module_range")
+    }
+}
+
+fn read_kernel_range_for_arch(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: Option<u64>,
+    pointer_width: usize,
+    address: u64,
+    length: usize,
+) -> Option<Vec<u8>> {
+    if pointer_width == 4 {
+        read_virtual_range_x86_auto(image, root, address, length).ok()
+    } else {
+        read_kernel_virtual_range(image, root, direct_map, address, length)
     }
 }
 
