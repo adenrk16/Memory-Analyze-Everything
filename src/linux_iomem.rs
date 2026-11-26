@@ -113,8 +113,6 @@ pub fn scan_linux_iomem_with_tasks(
             &layout,
             &release,
             max_results,
-            process_scan.status,
-            &process_scan.limitations,
         );
         let retry = result.status == "unsupported";
         selected = Some(result);
@@ -219,8 +217,6 @@ fn extract_resources(
     layout: &ResourceLayout,
     release: &str,
     max_results: usize,
-    source_status: &'static str,
-    source_limitations: &[&'static str],
 ) -> LinuxIoMemResult {
     let symbol = linux_symbol_address(profile, "iomem_resource");
     let resolved = symbol.and_then(|_| {
@@ -257,17 +253,46 @@ fn extract_resources(
         )
     };
     let mut resources = Vec::new();
-    let mut limitations = source_limitations
-        .iter()
-        .map(|item| (*item).to_string())
-        .collect::<Vec<_>>();
-    if source_status != "complete" {
-        limitations.push(format!(
-            "supporting Linux process/profile discovery reported status={source_status}"
-        ));
-    }
+    let mut limitations = Vec::new();
+    // Volatility's linux_iomem reports iomem_resource.child, not the root
+    // resource itself. Its children therefore begin at depth zero.
+    let root_bytes = match read_virtual(symbol_runtime, layout.size) {
+        Some(bytes) => bytes,
+        None => {
+            return result(
+                "incomplete",
+                Some(release.to_string()),
+                Some(profile.source.clone()),
+                symbol,
+                Some(symbol_runtime),
+                Vec::new(),
+                max_results,
+                false,
+                vec!["iomem_resource root is unreadable".into()],
+                vec!["matched the exact Linux release profile".into()],
+            );
+        }
+    };
+    let Some(root_fields) = parse_resource_fields(&root_bytes, layout) else {
+        return result(
+            "incomplete",
+            Some(release.to_string()),
+            Some(profile.source.clone()),
+            symbol,
+            Some(symbol_runtime),
+            Vec::new(),
+            max_results,
+            false,
+            vec!["iomem_resource root fields do not match the profile layout".into()],
+            vec!["matched the exact Linux release profile".into()],
+        );
+    };
     let mut seen = std::collections::HashSet::new();
-    let mut pending = vec![(symbol_runtime, 0usize)];
+    let mut pending = if root_fields.child == 0 {
+        Vec::new()
+    } else {
+        vec![(root_fields.child, 0usize)]
+    };
     let mut truncated = false;
     let mut visited_nodes = 0usize;
     while let Some((address, depth)) = pending.pop() {

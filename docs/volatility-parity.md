@@ -149,7 +149,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.envars.Envars` | Partial (dedicated `linux-envars` CLI and `mae_linux_envars` return PID, PPID, COMM, KEY, VALUE rows; applies Volatility's 8192-byte environment limit and stops at malformed entries; image comparison pending) | `linux-envars; mae_linux_envars` |
 | `linux.graphics.fbdev.Fbdev` | Partial (profile-based metadata and optional raw dump; no PNG conversion or image comparison) | `linux-fbdev` |
 | `linux.hidden_modules.Hidden_modules` | Partial (validated candidates absent from the active list; Volatility module-allocation bounds/alignment and image comparison are pending) | `linux-hidden-modules` |
-| `linux.iomem.IOMem` | Partial (x86_64 plus x86 32-bit PAE/non-PAE page walks with a validated `init_task` anchor; exact profile and resource-field coverage plus image comparison pending) | `linux-iomem` |
+| `linux.iomem.IOMem` | Partial (x86_64 plus x86 32-bit PAE/non-PAE page walks with a validated `init_task` anchor; on Debian 2.6.26 x86, all 23 resource rows, bounds, order, and depths match Volatility 2; other profiles remain unverified) | `linux-iomem` |
 | `linux.ip.Addr` | Partial (x86 DWARF and x86_64 ISF paths; on Debian 2.6.26 x86, MAE matched Volatility 2's two IPv4 addresses; IPv6 layout coverage remains incomplete) | `linux-network-interfaces` |
 | `linux.ip.Link` | Partial (x86 DWARF and x86_64 ISF paths; on Debian 2.6.26 x86, MAE matched Volatility 2's interface names, MAC addresses, and promiscuous flags; other profile layouts remain unverified) | `linux-network-interfaces` |
 | `linux.kallsyms.Kallsyms` | Partial (x86 and x86_64 core symbols; profile-described loaded-module ELF32/ELF64 names, addresses, sizes, and types; Volatility-compatible descriptions for recognized symbol types; export flags when matching `kernel_symbol` tables are readable; ftrace module-map/trampoline symbols and modern `bpf_ksym` plus legacy `bpf_prog_aux` entries; supports Volatility-style source selection and per-source result limits; image comparison pending) | `linux-kallsyms` |
@@ -381,7 +381,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/hidden_modules.linux_hidden_modules` | Partial (validated candidates absent from the active list; Volatility module-allocation bounds/alignment and image comparison are pending) | `linux-hidden-modules` |
 | `linux/ifconfig.linux_ifconfig` | Partial (x86 DWARF and x86_64 ISF paths; matched Volatility 2 on Debian 2.6.26 x86 for `lo`/`eth0`, their MAC addresses, promiscuous flags, and IPv4 addresses; additional interface layouts and IPv6 remain incomplete) | `linux-network-interfaces` |
 | `linux/info_regs.linux_info_regs` | Partial (x86 and x86_64 saved context-switch register slots read below profile-described `thread_struct.sp0`; image comparison pending) | `linux-info-regs` |
-| `linux/iomem.linux_iomem` | Partial (x86_64 plus x86 32-bit PAE/non-PAE page walks with a validated `init_task` anchor; exact profile and resource-field coverage plus image comparison pending) | `linux-iomem` |
+| `linux/iomem.linux_iomem` | Partial (x86_64 plus x86 32-bit PAE/non-PAE page walks with a validated `init_task` anchor; on Debian 2.6.26 x86, all 23 resource rows, bounds, order, and depths match Volatility 2; other profiles remain unverified) | `linux-iomem` |
 | `linux/kernel_opened_files.linux_kernel_opened_files` | Partial (lists process file-descriptor references; global dentry-cache comparison, VMA-backed file references, Volatility dentry filters, and image comparison pending) | `linux-kernel-opened-files` |
 | `linux/keyboard_notifiers.linux_keyboard_notifiers` | Partial (x86 and x86_64 atomic notifier chain walks, exact core symbols, and module core-range attribution; profile-described `Elf32_Sym`/`Elf64_Sym` tables resolve exact or function-range module names; image comparison pending) | `linux-keyboard-notifiers` |
 | `linux/ld_env.linux_dynamic_env` | Partial (process `mm_struct.env_start/env_end` extraction through supported user page tables; Volatility's Bash-specific helper and image comparison pending) | `linux-dynamic-env` |
@@ -512,7 +512,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 
 ## Immediate gaps
 
-1. Compare Linux `iomem` on supported captures; expand network-interface comparison across x86_64 profiles and IPv6 layouts, then compare macOS `dmesg`/`ifconfig` on the Mavericks capture.
+1. Expand Linux `iomem` comparisons across x86_64 profiles; expand network-interface comparison across x86_64 profiles and IPv6 layouts, then compare macOS `dmesg`/`ifconfig` on the Mavericks capture.
 2. Add and image-compare cross-view hidden-process checks for each supported OS; improve process-tree field and traversal parity.
 3. Fill common absent Windows, Linux, and macOS plugins, then keep this table synchronized with each release baseline.
 4. Continue mapping and implementing Volatility 2.6.1 plugins separately; matching Volatility 3 functionality does not prove legacy parity.
