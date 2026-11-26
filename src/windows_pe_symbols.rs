@@ -3,7 +3,7 @@ use serde::Serialize;
 use std::collections::HashMap;
 
 use crate::image::MemoryImage;
-use crate::windows_etwpatch::find_exports;
+use crate::windows_etwpatch::{find_export_names_by_address, find_exports};
 use crate::windows_modules::{WindowsModule, extract_windows_modules};
 use crate::windows_processes::{WindowsProcess, is_windows_xp_x86_layout, scan_windows_processes};
 use crate::windows_x86_paging::detect_xp_paging_mode;
@@ -20,6 +20,7 @@ pub struct WindowsPeSymbolFinding {
     pub module_path: Option<String>,
     pub module_base: u64,
     pub symbol: String,
+    pub requested_address: Option<u64>,
     pub address: u64,
     pub rva: u32,
 }
@@ -32,6 +33,7 @@ pub struct WindowsPeSymbolProcess {
     pub symbols_found: usize,
     pub status: &'static str,
     pub unresolved_symbols: Vec<String>,
+    pub unresolved_addresses: Vec<u64>,
     pub diagnostic: Option<String>,
 }
 
@@ -43,6 +45,8 @@ pub struct WindowsPeSymbolsResult {
     pub selected_pid: Option<u64>,
     pub selected_module: String,
     pub requested_symbols: Vec<String>,
+    pub requested_addresses: Vec<u64>,
+    pub unresolved_addresses: Vec<u64>,
     pub resolved_symbols: usize,
     pub findings: Vec<WindowsPeSymbolFinding>,
     pub processes: Vec<WindowsPeSymbolProcess>,
@@ -59,6 +63,26 @@ pub fn scan_windows_pe_symbols(
     pid_filter: Option<u64>,
     max_results: usize,
 ) -> Result<WindowsPeSymbolsResult> {
+    scan_windows_pe_symbols_with_addresses(
+        image,
+        module_filter,
+        requested_symbols,
+        &[],
+        pid_filter,
+        max_results,
+    )
+}
+
+/// Resolve requested export names and absolute addresses in loader-listed
+/// process PE images.
+pub fn scan_windows_pe_symbols_with_addresses(
+    image: &MemoryImage,
+    module_filter: &str,
+    requested_symbols: &[String],
+    requested_addresses: &[u64],
+    pid_filter: Option<u64>,
+    max_results: usize,
+) -> Result<WindowsPeSymbolsResult> {
     let max_results = max_results.clamp(1, MAX_RESULTS);
     let module_name = module_filter
         .rsplit(['\\', '/'])
@@ -71,6 +95,7 @@ pub fn scan_windows_pe_symbols(
             pid_filter,
             module_name,
             Vec::new(),
+            requested_addresses.to_vec(),
             "Provide a process DLL name, for example ntdll.dll.",
         ));
     }
@@ -81,8 +106,12 @@ pub fn scan_windows_pe_symbols(
         .collect::<Vec<_>>();
     requested.sort_unstable();
     requested.dedup();
-    if requested.is_empty()
-        || requested.len() > MAX_REQUESTED_SYMBOLS
+    let mut addresses = requested_addresses.to_vec();
+    addresses.sort_unstable();
+    addresses.dedup();
+    if (requested.is_empty() && addresses.is_empty())
+        || requested.len().saturating_add(addresses.len()) > MAX_REQUESTED_SYMBOLS
+        || addresses.contains(&0)
         || requested
             .iter()
             .any(|name| name.len() > 255 || !name.is_ascii())
@@ -92,7 +121,8 @@ pub fn scan_windows_pe_symbols(
             pid_filter,
             module_name,
             requested,
-            "Provide between one and 4096 ASCII export names, each at most 255 bytes.",
+            addresses,
+            "Provide between one and 4096 total ASCII export names or nonzero absolute addresses.",
         ));
     }
     let process_result = scan_windows_processes(image, 100_000)?;
@@ -102,6 +132,7 @@ pub fn scan_windows_pe_symbols(
             pid_filter,
             module_name,
             requested,
+            addresses,
             "Windows build context is unsupported.",
         ));
     };
@@ -116,6 +147,7 @@ pub fn scan_windows_pe_symbols(
             pid_filter,
             module_name,
             requested,
+            addresses,
             "Process PE export lookup supports Windows 7/PDB AMD64 and XP SP2/SP3 x86 layouts.",
         ));
     }
@@ -130,6 +162,7 @@ pub fn scan_windows_pe_symbols(
                 pid_filter,
                 module_name,
                 requested,
+                addresses,
                 "System process page tables are unavailable for XP paging-mode selection.",
             ));
         };
@@ -141,6 +174,7 @@ pub fn scan_windows_pe_symbols(
                     pid_filter,
                     module_name,
                     requested,
+                    addresses,
                     &format!("XP paging mode could not be validated: {error:#}"),
                 ));
             }
@@ -157,6 +191,8 @@ pub fn scan_windows_pe_symbols(
             selected_pid: pid_filter,
             selected_module: module_name,
             requested_symbols: requested,
+            requested_addresses: addresses.clone(),
+            unresolved_addresses: addresses,
             resolved_symbols: 0,
             findings: Vec::new(),
             processes: Vec::new(),
@@ -204,7 +240,8 @@ pub fn scan_windows_pe_symbols(
                 0,
                 0,
                 "not_applicable",
-                Vec::new(),
+                requested.clone(),
+                addresses.clone(),
                 None,
             ));
             continue;
@@ -237,6 +274,7 @@ pub fn scan_windows_pe_symbols(
                 0,
                 status,
                 requested.clone(),
+                addresses.clone(),
                 module_detail,
             ));
             continue;
@@ -244,6 +282,7 @@ pub fn scan_windows_pe_symbols(
         let mut modules_scanned = 0usize;
         let mut process_findings = 0usize;
         let mut resolved_names = Vec::new();
+        let mut resolved_addresses = Vec::new();
         let mut process_diagnostics = Vec::new();
         for module in process_modules.iter().take(MAX_MODULES_PER_PROCESS) {
             if findings.len() >= max_results {
@@ -251,7 +290,10 @@ pub fn scan_windows_pe_symbols(
                 break;
             }
             modules_scanned += 1;
-            match find_exports(image, process, module, x86_mode, &requested_refs) {
+            let name_exports = find_exports(image, process, module, x86_mode, &requested_refs);
+            let address_exports =
+                find_export_names_by_address(image, process, module, x86_mode, &addresses);
+            match name_exports {
                 Ok(exports) => {
                     for (symbol, address) in exports {
                         if findings.len() >= max_results {
@@ -267,8 +309,39 @@ pub fn scan_windows_pe_symbols(
                             module_path: module.full_name.clone(),
                             module_base: module.dll_base,
                             symbol,
+                            requested_address: None,
                             address,
                             rva: address
+                                .checked_sub(module.dll_base)
+                                .and_then(|value| u32::try_from(value).ok())
+                                .unwrap_or_default(),
+                        });
+                    }
+                }
+                Err(error) => process_diagnostics.push(format!(
+                    "{} at 0x{:x}: {error:#}",
+                    module.base_name, module.dll_base
+                )),
+            }
+            match address_exports {
+                Ok(exports) => {
+                    for (requested_address, symbol) in exports {
+                        if findings.len() >= max_results {
+                            truncated = true;
+                            break;
+                        }
+                        resolved_addresses.push(requested_address);
+                        process_findings += 1;
+                        findings.push(WindowsPeSymbolFinding {
+                            pid: process.pid,
+                            process_name: process.image_name.clone(),
+                            module: module.base_name.clone(),
+                            module_path: module.full_name.clone(),
+                            module_base: module.dll_base,
+                            symbol,
+                            requested_address: Some(requested_address),
+                            address: requested_address,
+                            rva: requested_address
                                 .checked_sub(module.dll_base)
                                 .and_then(|value| u32::try_from(value).ok())
                                 .unwrap_or_default(),
@@ -289,6 +362,11 @@ pub fn scan_windows_pe_symbols(
             .iter()
             .filter(|symbol| !resolved_names.iter().any(|resolved| resolved == *symbol))
             .cloned()
+            .collect::<Vec<_>>();
+        let unresolved_addresses = addresses
+            .iter()
+            .filter(|address| !resolved_addresses.contains(address))
+            .copied()
             .collect::<Vec<_>>();
         let (module_scan_status, module_detail) = module_status
             .get(&process.pid)
@@ -320,6 +398,7 @@ pub fn scan_windows_pe_symbols(
             process_findings,
             status,
             unresolved_symbols,
+            unresolved_addresses,
             (!process_diagnostics.is_empty()).then(|| process_diagnostics.join("; ")),
         ));
     }
@@ -339,6 +418,15 @@ pub fn scan_windows_pe_symbols(
         || !diagnostics.is_empty()
         || process_rows.iter().any(|row| row.status == "incomplete");
     let resolved_symbols = findings.len();
+    let unresolved_addresses = addresses
+        .iter()
+        .filter(|address| {
+            !findings
+                .iter()
+                .any(|finding| finding.requested_address == Some(**address))
+        })
+        .copied()
+        .collect();
     process_rows.sort_unstable_by_key(|row| row.pid);
     Ok(WindowsPeSymbolsResult {
         extractor: "windows_pe_symbols",
@@ -353,6 +441,8 @@ pub fn scan_windows_pe_symbols(
         selected_pid: pid_filter,
         selected_module: module_name,
         requested_symbols: requested,
+        requested_addresses: addresses,
+        unresolved_addresses,
         resolved_symbols,
         findings,
         processes: process_rows,
@@ -368,6 +458,7 @@ fn process_row(
     symbols_found: usize,
     status: &'static str,
     unresolved_symbols: Vec<String>,
+    unresolved_addresses: Vec<u64>,
     diagnostic: Option<String>,
 ) -> WindowsPeSymbolProcess {
     WindowsPeSymbolProcess {
@@ -377,6 +468,7 @@ fn process_row(
         symbols_found,
         status,
         unresolved_symbols,
+        unresolved_addresses,
         diagnostic,
     }
 }
@@ -386,6 +478,7 @@ fn empty_result(
     pid_filter: Option<u64>,
     module_name: String,
     requested_symbols: Vec<String>,
+    requested_addresses: Vec<u64>,
     diagnostic: &str,
 ) -> WindowsPeSymbolsResult {
     WindowsPeSymbolsResult {
@@ -399,6 +492,8 @@ fn empty_result(
         selected_pid: pid_filter,
         selected_module: module_name,
         requested_symbols,
+        unresolved_addresses: requested_addresses.clone(),
+        requested_addresses,
         resolved_symbols: 0,
         findings: Vec::new(),
         processes: Vec::new(),
@@ -410,7 +505,7 @@ fn empty_result(
 
 fn limitations() -> Vec<&'static str> {
     vec![
-        "Resolves requested named exports from loader-listed process PE images. Kernel PDB symbols, address-to-name lookup, imports, forwarded-export recursion, manually mapped DLLs, and image comparison are not implemented.",
+        "Resolves requested named exports and exact absolute-address matches through named export tables in loader-listed process PE images. Kernel PDB symbols, imports, forwarded-export recursion, manually mapped DLLs, and image comparison are not implemented.",
         "Supports Windows 7/PDB-derived AMD64 and XP SP2/SP3 x86 process/module layouts; other builds and incomplete PEB loader lists are reported as blocked or incomplete.",
     ]
 }

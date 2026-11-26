@@ -234,7 +234,7 @@ use mae::windows_network::scan_windows_network;
 use mae::windows_notepad::scan_windows_notepad;
 use mae::windows_objtypescan::scan_windows_objtypescan;
 use mae::windows_orphan_kernel_threads::scan_windows_orphan_kernel_threads;
-use mae::windows_pe_symbols::scan_windows_pe_symbols;
+use mae::windows_pe_symbols::scan_windows_pe_symbols_with_addresses;
 use mae::windows_peb_masquerade::scan_windows_peb_masquerade;
 use mae::windows_pedump::scan_windows_pe_dump;
 use mae::windows_pool_peek::scan_windows_pool_peek;
@@ -2254,13 +2254,15 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Resolve named exports from a DLL loaded by Windows processes.
+    /// Resolve PE exports by name or address in a DLL loaded by Windows processes.
     WindowsPeSymbols {
         image: PathBuf,
         #[arg(long)]
         module: String,
-        #[arg(long = "symbol", required = true, num_args = 1..)]
+        #[arg(long = "symbol", num_args = 1..)]
         symbols: Vec<String>,
+        #[arg(long = "address", num_args = 1..)]
+        addresses: Vec<String>,
         #[arg(long)]
         pid: Option<u64>,
         #[arg(long, default_value_t = 10000)]
@@ -11659,12 +11661,27 @@ fn run_cli() -> Result<()> {
             image,
             module,
             symbols,
+            addresses,
             pid,
             max_results,
             json,
         } => {
+            if symbols.is_empty() && addresses.is_empty() {
+                anyhow::bail!("provide at least one --symbol or --address query");
+            }
             let image = MemoryImage::open(image)?;
-            let report = scan_windows_pe_symbols(&image, &module, &symbols, pid, max_results)?;
+            let addresses = addresses
+                .iter()
+                .map(|address| parse_file_offset(address))
+                .collect::<Result<Vec<_>>>()?;
+            let report = scan_windows_pe_symbols_with_addresses(
+                &image,
+                &module,
+                &symbols,
+                &addresses,
+                pid,
+                max_results,
+            )?;
             if json {
                 emit(&report, true)?;
             } else {
@@ -11674,14 +11691,17 @@ fn run_cli() -> Result<()> {
                     report.selected_module, report.resolved_symbols
                 );
                 println!(
-                    "PID      Process          Symbol                         Address            RVA"
+                    "PID      Process          Symbol                         Query              Address            RVA"
                 );
                 for finding in &report.findings {
                     println!(
-                        "{:<8} {:<16} {:<29} 0x{:016x} 0x{:08x}",
+                        "{:<8} {:<16} {:<29} {:<18} 0x{:016x} 0x{:08x}",
                         finding.pid,
                         finding.process_name,
                         finding.symbol,
+                        finding
+                            .requested_address
+                            .map_or_else(|| "name".into(), |address| format!("0x{address:x}")),
                         finding.address,
                         finding.rva
                     );
@@ -11692,6 +11712,18 @@ fn run_cli() -> Result<()> {
                             "PID {} unresolved: {}",
                             process.pid,
                             process.unresolved_symbols.join(", ")
+                        );
+                    }
+                    if !process.unresolved_addresses.is_empty() {
+                        println!(
+                            "PID {} unresolved addresses: {}",
+                            process.pid,
+                            process
+                                .unresolved_addresses
+                                .iter()
+                                .map(|address| format!("0x{address:x}"))
+                                .collect::<Vec<_>>()
+                                .join(", ")
                         );
                     }
                 }

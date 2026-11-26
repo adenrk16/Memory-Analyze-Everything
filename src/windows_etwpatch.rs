@@ -491,6 +491,189 @@ pub(crate) fn find_exports(
     Ok(found)
 }
 
+/// Resolve absolute addresses to the first matching named export in a loaded
+/// process PE image. Ordinal-only exports cannot be named by this path.
+pub(crate) fn find_export_names_by_address(
+    image: &MemoryImage,
+    process: &WindowsProcess,
+    module: &WindowsModule,
+    x86_mode: Option<WindowsX86PagingMode>,
+    wanted: &[u64],
+) -> Result<Vec<(u64, String)>> {
+    if wanted.is_empty() {
+        return Ok(Vec::new());
+    }
+    let read = |address, length| {
+        read_virtual(
+            image,
+            process.directory_table_base,
+            x86_mode,
+            address,
+            length,
+        )
+    };
+    let dos = read(module.dll_base, 0x40)?;
+    if dos.get(..2) != Some(b"MZ") {
+        bail!("module has no DOS MZ signature");
+    }
+    let nt_offset = u64::from(u32le(&dos, 0x3c)?);
+    if nt_offset > 1024 * 1024 {
+        bail!("PE header offset exceeds the 1 MiB bound");
+    }
+    let nt_address = module
+        .dll_base
+        .checked_add(nt_offset)
+        .context("PE header address overflow")?;
+    let nt = read(nt_address, 24)?;
+    if nt.get(..4) != Some(b"PE\0\0") {
+        bail!("module has no PE signature");
+    }
+    let optional_size = usize::from(u16le(&nt, 20)?);
+    if optional_size < 2 || optional_size > 4096 {
+        bail!("PE optional header size is invalid");
+    }
+    let optional = read(
+        nt_address
+            .checked_add(24)
+            .context("optional header address overflow")?,
+        optional_size,
+    )?;
+    let (directory_offset, directory_count_offset) = match u16le(&optional, 0)? {
+        0x10b => (96usize, 92usize),
+        0x20b => (112usize, 108usize),
+        magic => bail!("unsupported PE optional-header magic 0x{magic:x}"),
+    };
+    if u32le(&optional, directory_count_offset)? == 0 {
+        bail!("PE image has no data directories");
+    }
+    let export_rva = u32le(&optional, directory_offset)?;
+    let export_size = u32le(&optional, directory_offset + 4)?;
+    if export_rva == 0 || export_size < 40 {
+        bail!("PE image has no usable export directory");
+    }
+    if export_rva
+        .checked_add(export_size)
+        .is_none_or(|end| end > module.size_of_image)
+    {
+        bail!("export directory extends beyond SizeOfImage");
+    }
+    let directory = read(
+        module
+            .dll_base
+            .checked_add(u64::from(export_rva))
+            .context("export directory address overflow")?,
+        40,
+    )?;
+    let function_count = u32le(&directory, 20)?;
+    let name_count = u32le(&directory, 24)?;
+    if function_count > MAX_EXPORT_FUNCTIONS || name_count > MAX_EXPORT_NAMES {
+        bail!("export table exceeds the configured entry limit");
+    }
+    if name_count == 0 || function_count == 0 {
+        return Ok(Vec::new());
+    }
+    let function_table_rva = u32le(&directory, 28)?;
+    let name_table_rva = u32le(&directory, 32)?;
+    let ordinal_table_rva = u32le(&directory, 36)?;
+    let function_table_size = function_count
+        .checked_mul(4)
+        .context("export-function table size overflow")?;
+    let name_table_size = name_count
+        .checked_mul(4)
+        .context("export-name table size overflow")?;
+    let ordinal_table_size = name_count
+        .checked_mul(2)
+        .context("export ordinal table size overflow")?;
+    for (rva, size) in [
+        (function_table_rva, function_table_size),
+        (name_table_rva, name_table_size),
+        (ordinal_table_rva, ordinal_table_size),
+    ] {
+        if rva
+            .checked_add(size)
+            .is_none_or(|end| end > module.size_of_image)
+        {
+            bail!("export address table extends beyond SizeOfImage");
+        }
+    }
+    let functions = read(
+        module
+            .dll_base
+            .checked_add(u64::from(function_table_rva))
+            .context("export function table address overflow")?,
+        function_table_size as usize,
+    )?;
+    let names = read(
+        module
+            .dll_base
+            .checked_add(u64::from(name_table_rva))
+            .context("export name table address overflow")?,
+        name_table_size as usize,
+    )?;
+    let ordinals = read(
+        module
+            .dll_base
+            .checked_add(u64::from(ordinal_table_rva))
+            .context("export ordinal table address overflow")?,
+        ordinal_table_size as usize,
+    )?;
+
+    let mut wanted_rvas = HashMap::new();
+    for address in wanted {
+        let Some(rva) = address
+            .checked_sub(module.dll_base)
+            .and_then(|value| u32::try_from(value).ok())
+            .filter(|rva| *rva < module.size_of_image)
+        else {
+            continue;
+        };
+        wanted_rvas.insert(rva, *address);
+    }
+    let mut wanted_functions = HashMap::new();
+    let mut matched_rvas = std::collections::HashSet::new();
+    for function_index in 0..function_count as usize {
+        let function_rva = u32le(&functions, function_index * 4)?;
+        if function_rva == 0 {
+            continue;
+        }
+        if let Some(address) = wanted_rvas.get(&function_rva)
+            && matched_rvas.insert(function_rva)
+        {
+            wanted_functions.entry(function_index).or_insert(*address);
+        }
+    }
+    let mut function_names = HashMap::new();
+    for name_index in 0..name_count as usize {
+        let function_index = usize::from(u16le(&ordinals, name_index * 2)?);
+        if !wanted_functions.contains_key(&function_index)
+            || function_names.contains_key(&function_index)
+        {
+            continue;
+        }
+        let name_rva = u32le(&names, name_index * 4)?;
+        if name_rva >= module.size_of_image {
+            bail!("export name RVA exceeds SizeOfImage");
+        }
+        let name_address = module
+            .dll_base
+            .checked_add(u64::from(name_rva))
+            .context("export name address overflow")?;
+        let raw_name = read_pe_string(&read, name_address, name_rva, module.size_of_image)?;
+        let name = std::str::from_utf8(&raw_name).context("export name is not UTF-8")?;
+        function_names.insert(function_index, name.to_string());
+    }
+    let mut found = wanted_functions
+        .into_iter()
+        .filter_map(|(function_index, address)| {
+            function_names
+                .remove(&function_index)
+                .map(|name| (address, name))
+        })
+        .collect::<Vec<_>>();
+    found.sort_unstable_by_key(|(address, _)| *address);
+    Ok(found)
+}
+
 fn binary_search_export_name<F>(
     read: &F,
     names: &[u8],
