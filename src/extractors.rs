@@ -975,7 +975,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_mount_cache",
             description: "Recover allocated or SLAB-marked unallocated Linux mount structures.",
             state: ExtractorState::Implemented,
-            limitations: "Enumerates mount and vfsmount objects from the legacy mount or mnt_cache SLAB cache after the shared walker validates x86 or x86_64 kernel page tables. Reports profile-available mount/parent IDs, namespace pointer/inode ID and active process owners, device major/minor and source, filesystem type, mount/superblock options, shared/master/unbindable fields, reconstructed paths, raw dentry addresses, and read-only state. propagate_from resolution, SLUB, namespaces without active process owners, and image comparison remain pending.",
+            limitations: "Enumerates mount and vfsmount objects from the legacy mount or mnt_cache SLAB cache and readable active mnt_namespace.list chains after the shared walker validates x86 or x86_64 kernel page tables. Reports profile-available mount/parent IDs, namespace pointer/inode ID and active process owners, device major/minor and source, filesystem type, mount/superblock options, shared/master/unbindable fields, reconstructed paths, raw dentry addresses, and read-only state. Global SLUB cache scanning, Linux 6.8+ namespace mount RB trees, propagate_from resolution, namespaces without active process owners, and image comparison remain pending.",
         },
         ExtractorDescriptor {
             id: "linux_truecrypt_passphrase",

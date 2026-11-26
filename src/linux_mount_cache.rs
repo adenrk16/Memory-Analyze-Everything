@@ -1,5 +1,6 @@
 use anyhow::Result;
 use serde::Serialize;
+use std::collections::HashSet;
 
 use crate::image::MemoryImage;
 use crate::linux_memory_regions::recover_mount_cache_path;
@@ -87,6 +88,11 @@ struct MountLayout {
     mount_namespace_ns: Option<usize>,
     ns_common_size: Option<usize>,
     ns_common_inum: Option<usize>,
+    mount_namespace_list: Option<usize>,
+    mount_list: Option<usize>,
+    vfsmount_list: Option<usize>,
+    list_head_next: Option<usize>,
+    list_head_prev: Option<usize>,
     task_struct_size: Option<usize>,
     task_nsproxy: Option<usize>,
     nsproxy_size: Option<usize>,
@@ -140,6 +146,11 @@ impl MountLayout {
             mount_namespace_ns: get("mnt_namespace", "ns"),
             ns_common_size: size("ns_common"),
             ns_common_inum: get("ns_common", "inum"),
+            mount_namespace_list: get("mnt_namespace", "list"),
+            mount_list: get("mount", "mnt_list"),
+            vfsmount_list: get("vfsmount", "mnt_list"),
+            list_head_next: get("list_head", "next"),
+            list_head_prev: get("list_head", "prev"),
             task_struct_size: size("task_struct"),
             task_nsproxy: get("task_struct", "nsproxy"),
             nsproxy_size: size("nsproxy"),
@@ -214,6 +225,21 @@ impl MountLayout {
                 layout.mount_namespace_size,
             )
             || !fits(layout.ns_common_inum, 4, layout.ns_common_size)
+            || !fits(
+                layout.mount_namespace_list,
+                pointer_width.saturating_mul(2),
+                layout.mount_namespace_size,
+            )
+            || !fits(
+                layout.mount_list,
+                pointer_width.saturating_mul(2),
+                layout.mount_size,
+            )
+            || !fits(
+                layout.vfsmount_list,
+                pointer_width.saturating_mul(2),
+                Some(layout.vfsmount_size),
+            )
             || !fits(layout.task_nsproxy, pointer_width, layout.task_struct_size)
             || !fits(
                 layout.nsproxy_mount_namespace,
@@ -298,11 +324,11 @@ fn extract_mounts(
             "profile does not provide a supported mount/vfsmount and superblock layout",
         ));
     };
-    let Some(root) = slab.kernel_root.or(slab.direct_map_base) else {
+    let Some(root) = slab.kernel_root else {
         return Ok(blocked(
             slab,
             max_results,
-            "kernel page-table root and direct map are unavailable",
+            "kernel page-table root is unavailable",
         ));
     };
     let read_virtual = |address, length| {
@@ -315,11 +341,54 @@ fn extract_mounts(
             pointer_width,
         )
     };
-    let Some(cache) = slab.caches.first() else {
+    let namespace_process_ids = linux_mount_namespace_process_ids(tasks, &layout, &read_virtual);
+    let (namespace_mounts, namespace_supported, namespace_truncated, mut namespace_diagnostics) =
+        scan_namespace_mount_objects(&namespace_process_ids, &layout, &read_virtual);
+    let cache = slab.caches.first();
+    let mut combined_cache = cache.cloned().unwrap_or_else(|| LinuxSlabCache {
+        name: "mnt_namespace.list".into(),
+        active_objects: 0,
+        total_objects: 0,
+        object_size: 0,
+        objects_per_slab: 0,
+        pages_per_slab: None,
+        active_slabs: 0,
+        total_slabs: 0,
+        address: 0,
+        validation: "validated mount namespace list",
+        object_addresses: Vec::new(),
+        unallocated_object_addresses: Vec::new(),
+    });
+    let mut object_set = combined_cache
+        .object_addresses
+        .iter()
+        .copied()
+        .collect::<HashSet<_>>();
+    for mount in namespace_mounts.iter().copied() {
+        if object_set.insert(mount) {
+            combined_cache.object_addresses.push(mount);
+        }
+    }
+    if include_unallocated {
+        combined_cache
+            .unallocated_object_addresses
+            .retain(|mount| !object_set.contains(mount));
+    }
+    if namespace_supported && !namespace_diagnostics.is_empty() {
+        namespace_diagnostics.insert(
+            0,
+            "one or more mount namespace list walks were incomplete".into(),
+        );
+    }
+    if cache.is_none() && !namespace_supported {
+        namespace_diagnostics.extend(slab.diagnostics.iter().cloned());
+        namespace_diagnostics.push(
+            "no usable mount SLAB cache or legacy mnt_namespace.list layout was found".into(),
+        );
         return Ok(LinuxMountCacheResult {
             extractor: "linux_mount_cache",
             status: slab.status,
-            kernel_release: slab.kernel_release,
+            kernel_release: tasks.kernel_release.clone().or(slab.kernel_release),
             profile_source: slab.profile_source,
             cache_name: None,
             mount_count: 0,
@@ -328,13 +397,12 @@ fn extract_mounts(
             result_limit: max_results,
             truncated: slab.truncated,
             entries: Vec::new(),
-            diagnostics: slab.diagnostics,
+            diagnostics: namespace_diagnostics,
             completed_checks: slab.completed_checks,
             limitations: limitations(),
         });
-    };
-    let cache_name = cache.name.clone();
-    let namespace_process_ids = linux_mount_namespace_process_ids(tasks, &layout, &read_virtual);
+    }
+    let cache_name = combined_cache.name.clone();
     let (entries, allocated_count, unallocated_count, truncated, mut diagnostics) =
         read_cache_objects(
             image,
@@ -342,13 +410,18 @@ fn extract_mounts(
             slab.direct_map_base,
             &read_virtual,
             &layout,
-            cache,
+            &combined_cache,
             &namespace_process_ids,
             include_unallocated,
             max_results,
         );
+    diagnostics.append(&mut namespace_diagnostics);
     diagnostics.extend(slab.diagnostics.clone());
-    let status = if truncated || !diagnostics.is_empty() || slab.status == "incomplete" {
+    let status = if truncated
+        || !diagnostics.is_empty()
+        || slab.status == "incomplete"
+        || namespace_truncated
+    {
         "incomplete"
     } else if entries.is_empty() {
         "not_found_after_completed_checks"
@@ -365,14 +438,26 @@ fn extract_mounts(
         allocated_count,
         unallocated_count,
         result_limit: max_results,
-        truncated: truncated || slab.truncated,
+        truncated: truncated || slab.truncated || namespace_truncated,
         entries,
         diagnostics,
-        completed_checks: vec![
-            "enumerated mount or vfsmount objects from the profile-selected legacy SLAB cache"
-                .into(),
-            "recovered profile-available mount/parent IDs, namespace process ownership, and superblock/device/filesystem metadata".into(),
-        ],
+        completed_checks: {
+            let mut checks = vec![
+                "enumerated mount or vfsmount objects from the profile-selected legacy SLAB cache and active namespace lists when available".into(),
+                "recovered profile-available mount/parent IDs, namespace process ownership, and superblock/device/filesystem metadata".into(),
+            ];
+            if namespace_supported {
+                checks.push(format!(
+                    "enumerated {} mount objects through readable active namespace lists",
+                    namespace_mounts.len()
+                ));
+            } else {
+                checks.push(
+                    "profile does not expose the legacy mnt_namespace.list traversal layout".into(),
+                );
+            }
+            checks
+        },
         limitations: limitations(),
     })
 }
@@ -741,6 +826,205 @@ where
     result
 }
 
+fn scan_namespace_mount_objects<F>(
+    namespace_process_ids: &std::collections::HashMap<u64, Vec<u32>>,
+    layout: &MountLayout,
+    read_virtual: &F,
+) -> (Vec<u64>, bool, bool, Vec<String>)
+where
+    F: Fn(u64, usize) -> Option<Vec<u8>>,
+{
+    let (Some(namespace_list_offset), Some(next_offset), Some(prev_offset)) = (
+        layout.mount_namespace_list,
+        layout.list_head_next,
+        layout.list_head_prev,
+    ) else {
+        return (Vec::new(), false, false, Vec::new());
+    };
+    let list_size = layout.pointer_width.saturating_mul(2);
+    if next_offset
+        .checked_add(layout.pointer_width)
+        .is_none_or(|end| end > list_size)
+        || prev_offset
+            .checked_add(layout.pointer_width)
+            .is_none_or(|end| end > list_size)
+    {
+        return (
+            Vec::new(),
+            true,
+            false,
+            vec!["profile list_head.next/prev offsets exceed the two-pointer layout".into()],
+        );
+    }
+    let (mount_list_offset, mount_object_size) =
+        if let (Some(offset), Some(size)) = (layout.mount_list, layout.mount_size) {
+            (offset, size)
+        } else if let (Some(mount_offset), Some(list_offset), Some(mount_size)) = (
+            layout.mount_vfsmount,
+            layout.vfsmount_list,
+            layout.mount_size,
+        ) {
+            let Some(offset) = mount_offset.checked_add(list_offset) else {
+                return (
+                    Vec::new(),
+                    true,
+                    false,
+                    vec!["mount.vfsmount + vfsmount.mnt_list offset overflows".into()],
+                );
+            };
+            (offset, mount_size)
+        } else if let Some(offset) = layout.vfsmount_list {
+            (offset, layout.vfsmount_size)
+        } else {
+            return (Vec::new(), false, false, Vec::new());
+        };
+    if mount_list_offset
+        .checked_add(list_size)
+        .is_none_or(|end| end > mount_object_size)
+    {
+        return (
+            Vec::new(),
+            true,
+            false,
+            vec!["profile mount list node exceeds its container structure".into()],
+        );
+    }
+    if namespace_process_ids.is_empty() {
+        return (
+            Vec::new(),
+            true,
+            false,
+            vec!["no active process mount namespace pointers were readable".into()],
+        );
+    }
+    let mut namespaces = namespace_process_ids.keys().copied().collect::<Vec<_>>();
+    namespaces.sort_unstable();
+    let mut mounts = Vec::new();
+    let mut seen_mounts = HashSet::new();
+    let mut diagnostics = Vec::new();
+    let mut truncated = false;
+    for namespace in namespaces {
+        if mounts.len() >= MAX_MOUNTS {
+            truncated = true;
+            break;
+        }
+        let Some(head_address) = namespace.checked_add(namespace_list_offset as u64) else {
+            diagnostics.push(format!(
+                "mount namespace 0x{namespace:x} list-head address overflows"
+            ));
+            continue;
+        };
+        let Some(head) = read_virtual(head_address, list_size) else {
+            diagnostics.push(format!(
+                "mount namespace 0x{namespace:x} list head is unreadable"
+            ));
+            continue;
+        };
+        let Some(mut current) = read_pointer(&head, next_offset, layout.pointer_width) else {
+            diagnostics.push(format!(
+                "mount namespace 0x{namespace:x} list next pointer is unreadable"
+            ));
+            continue;
+        };
+        let Some(tail) = read_pointer(&head, prev_offset, layout.pointer_width) else {
+            diagnostics.push(format!(
+                "mount namespace 0x{namespace:x} list prev pointer is unreadable"
+            ));
+            continue;
+        };
+        let mut previous = head_address;
+        let mut visited_nodes = HashSet::new();
+        while current != head_address {
+            if mounts.len() >= MAX_MOUNTS {
+                truncated = true;
+                break;
+            }
+            if visited_nodes.len() >= MAX_MOUNTS {
+                truncated = true;
+                diagnostics.push(format!(
+                    "mount namespace 0x{namespace:x} list reached the {MAX_MOUNTS} node safety bound"
+                ));
+                break;
+            }
+            if current == 0 || !visited_nodes.insert(current) {
+                diagnostics.push(format!(
+                    "mount namespace 0x{namespace:x} list contains a null pointer or cycle"
+                ));
+                break;
+            }
+            let Some(link) = read_virtual(current, list_size) else {
+                diagnostics.push(format!(
+                    "mount namespace 0x{namespace:x} list node 0x{current:x} is unreadable"
+                ));
+                break;
+            };
+            let Some(next) = read_pointer(&link, next_offset, layout.pointer_width) else {
+                diagnostics.push(format!(
+                    "mount namespace 0x{namespace:x} list node 0x{current:x} has no readable next pointer"
+                ));
+                break;
+            };
+            let Some(prev) = read_pointer(&link, prev_offset, layout.pointer_width) else {
+                diagnostics.push(format!(
+                    "mount namespace 0x{namespace:x} list node 0x{current:x} has no readable prev pointer"
+                ));
+                break;
+            };
+            if prev != previous || next == 0 {
+                diagnostics.push(format!(
+                    "mount namespace 0x{namespace:x} list node 0x{current:x} has inconsistent links"
+                ));
+                break;
+            }
+            let Some(object) = current.checked_sub(mount_list_offset as u64) else {
+                diagnostics.push(format!(
+                    "mount namespace 0x{namespace:x} list node 0x{current:x} precedes its container"
+                ));
+                break;
+            };
+            let Some(object_bytes) = read_virtual(object, mount_object_size) else {
+                diagnostics.push(format!(
+                    "mount object at 0x{object:x} from namespace 0x{namespace:x} is unreadable"
+                ));
+                break;
+            };
+            if let Some(namespace_offset) = layout.mount_namespace {
+                let object_namespace =
+                    read_pointer(&object_bytes, namespace_offset, layout.pointer_width);
+                if object_namespace != Some(namespace) {
+                    diagnostics.push(format!(
+                        "mount object at 0x{object:x} has a different or unreadable namespace pointer"
+                    ));
+                    break;
+                }
+            }
+            if seen_mounts.insert(object) {
+                mounts.push(object);
+            }
+            let Some(next_link) = read_virtual(next, list_size) else {
+                diagnostics.push(format!(
+                    "mount namespace 0x{namespace:x} next list node 0x{next:x} is unreadable"
+                ));
+                break;
+            };
+            if read_pointer(&next_link, prev_offset, layout.pointer_width) != Some(current) {
+                diagnostics.push(format!(
+                    "mount namespace 0x{namespace:x} list backlink from 0x{next:x} is inconsistent"
+                ));
+                break;
+            }
+            previous = current;
+            current = next;
+        }
+        if current == head_address && previous != tail {
+            diagnostics.push(format!(
+                "mount namespace 0x{namespace:x} list tail does not match the head backlink"
+            ));
+        }
+    }
+    (mounts, true, truncated, diagnostics)
+}
+
 fn read_kernel_string<F>(read_virtual: &F, address: u64) -> Option<String>
 where
     F: Fn(u64, usize) -> Option<Vec<u8>>,
@@ -839,7 +1123,7 @@ fn blocked(
 
 fn limitations() -> Vec<String> {
     vec![
-        "Requires legacy Linux SLAB caches named mount or mnt_cache; SLUB object enumeration is unsupported.".into(),
+        "Enumerates the legacy mount or mnt_cache SLAB cache when available and supplements it with active mount namespace lists; global SLUB cache scanning and Linux 6.8+ mnt_namespace.mount RB-tree traversal are unsupported.".into(),
         "Mount namespace pointers are matched to active process leaders when task_struct.nsproxy and mount.mnt_ns fields are available; the mount namespace inode number and namespaces with no active process are not recovered.".into(),
         "Mount IDs, parent IDs, device/filesystem/superblock fields, flags, and paths are returned only when the exact profile exposes their layouts and the image pages are readable; image comparison with Volatility remains pending.".into(),
     ]

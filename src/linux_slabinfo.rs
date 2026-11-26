@@ -13,7 +13,8 @@ use crate::linux_process_memory::{
 };
 use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, LinuxTask, die_identifier, isf_pointer_width,
-    linux_symbol_address, scan_linux_processes, type_reference, visit_linux_profiles_with,
+    linux_symbol_address, parse_task_layout_from_profile, scan_linux_processes, type_reference,
+    visit_linux_profiles_with,
 };
 use crate::x86_paging::read_virtual_range_x86_auto;
 
@@ -205,15 +206,17 @@ fn scan_linux_slabinfo_internal(
                 }
             } else if has_slab_caches {
                 unsupported_result(
-                    Some(release.clone()),
-                    Some(profile.source.clone()),
+                    image,
+                    &profile,
+                    tasks,
                     max_results,
                     "Matched kernel profile uses the SLUB slab_caches global; Volatility 2 linux_slabinfo supports the older SLAB cache_chain path only.",
                 )
             } else {
                 unsupported_result(
-                    Some(release.clone()),
-                    Some(profile.source.clone()),
+                    image,
+                    &profile,
+                    tasks,
                     max_results,
                     "Matched profile has neither the legacy cache_chain nor a recognized slab_caches global.",
                 )
@@ -932,18 +935,47 @@ fn read_kernel_c_string(
 }
 
 fn unsupported_result(
-    release: Option<String>,
-    source: Option<String>,
+    image: &MemoryImage,
+    profile: &LinuxProfile,
+    tasks: &LinuxProcessResult,
     max_results: usize,
     diagnostic: &str,
 ) -> LinuxSlabInfoResult {
+    let pointer_width = profile
+        .isf
+        .as_ref()
+        .and_then(isf_pointer_width)
+        .or_else(|| parse_task_layout_from_profile(profile).map(|layout| layout.pointer_width));
+    let direct_map_base = infer_direct_map_base(&tasks.tasks);
+    let kernel_root = pointer_width
+        .and_then(|width| match width {
+            4 => resolve_kernel_symbol_runtime_x86(
+                image,
+                profile,
+                &tasks.tasks,
+                direct_map_base,
+                "init_task",
+            ),
+            8 => resolve_kernel_symbol_runtime(
+                image,
+                profile,
+                &tasks.tasks,
+                direct_map_base,
+                "init_task",
+            ),
+            _ => None,
+        })
+        .map(|(root, _)| root);
     LinuxSlabInfoResult {
-        extractor: "linux_slabinfo", status: "unsupported", kernel_release: release,
-        profile_source: source, slab_implementation: Some("SLUB or unknown"), caches: Vec::new(),
+        extractor: "linux_slabinfo", status: "unsupported", kernel_release: tasks.kernel_release.clone(),
+        profile_source: Some(profile.source.clone()), slab_implementation: Some("SLUB or unknown"), caches: Vec::new(),
         cache_count: 0, result_limit: max_results, truncated: false,
-        diagnostics: vec![diagnostic.into()], completed_checks: vec!["matched an exact-release Linux profile".into()],
+        diagnostics: vec![diagnostic.into()], completed_checks: vec![
+            "matched an exact-release Linux profile".into(),
+            if kernel_root.is_some() { "resolved the kernel page-table root from the matched init_task symbol".into() } else { "could not resolve a kernel page-table root from init_task".into() },
+        ],
         limitations: vec!["Only the legacy SLAB cache_chain/kmem_list3 allocator is currently decoded; SLUB support is pending.".into()],
-        profile: None, kernel_root: None, direct_map_base: None, pointer_width: None,
+        profile: Some(profile.clone()), kernel_root, direct_map_base, pointer_width,
     }
 }
 
