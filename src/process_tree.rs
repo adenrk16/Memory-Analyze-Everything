@@ -1,11 +1,12 @@
 use anyhow::Result;
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 
 use crate::image::MemoryImage;
 use crate::linux_processes::{scan_linux_processes, scan_linux_processes_with_threads};
 use crate::macos_processes::scan_macos_processes;
-use crate::windows_processes::scan_windows_processes;
+use crate::windows_pslist::scan_windows_pslist;
 
 const MAX_TREE_ROWS: usize = 100_000;
 const PF_KTHREAD: u32 = 0x0020_0000;
@@ -20,6 +21,12 @@ pub struct ProcessTreeEntry {
     pub kernel_virtual_address: Option<u64>,
     pub file_offset: Option<u64>,
     pub active_list_member: Option<bool>,
+    pub threads: Option<u32>,
+    pub handles: Option<u64>,
+    pub session_id: Option<u32>,
+    pub wow64: Option<bool>,
+    pub create_time: Option<String>,
+    pub exit_time: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -51,6 +58,12 @@ struct ProcessNode {
     kernel_virtual_address: Option<u64>,
     file_offset: Option<u64>,
     active_list_member: Option<bool>,
+    threads: Option<u32>,
+    handles: Option<u64>,
+    session_id: Option<u32>,
+    wow64: Option<bool>,
+    create_time: Option<String>,
+    exit_time: Option<String>,
 }
 
 /// Render recovered Linux task candidates as a parent/child hierarchy.
@@ -124,6 +137,12 @@ pub fn scan_linux_process_tree_with_options(
                 kernel_virtual_address: task.kernel_virtual_address,
                 file_offset: Some(task.file_offset),
                 active_list_member: task.active_list_member,
+                threads: None,
+                handles: None,
+                session_id: None,
+                wow64: None,
+                create_time: None,
+                exit_time: None,
             }
         })
         .collect::<Vec<_>>();
@@ -192,40 +211,139 @@ pub fn scan_windows_process_tree(
     image: &MemoryImage,
     max_results: usize,
 ) -> Result<ProcessTreeResult> {
+    scan_windows_process_tree_with_options(image, max_results, false, None)
+}
+
+/// Render the active Windows process list with Volatility-style process fields.
+pub fn scan_windows_process_tree_with_options(
+    image: &MemoryImage,
+    max_results: usize,
+    physical_offsets: bool,
+    pdb_path: Option<&Path>,
+) -> Result<ProcessTreeResult> {
+    scan_windows_process_tree_with_filters(image, max_results, physical_offsets, pdb_path, &[])
+}
+
+/// Render the active Windows process tree with optional PID filtering.
+pub fn scan_windows_process_tree_with_filters(
+    image: &MemoryImage,
+    max_results: usize,
+    physical_offsets: bool,
+    pdb_path: Option<&Path>,
+    pids: &[u64],
+) -> Result<ProcessTreeResult> {
     let max_results = max_results.clamp(1, MAX_TREE_ROWS);
-    let source = scan_windows_processes(image, max_results)?;
-    let limitations = source
-        .limitations
-        .iter()
-        .map(|item| (*item).to_string())
-        .collect();
+    // Collect the full bounded list before applying tree filters; otherwise a PID
+    // outside the display limit would be silently treated as absent.
+    let source = scan_windows_pslist(image, &[], MAX_TREE_ROWS, physical_offsets, pdb_path)?;
+    let mut limitations = source.limitations.clone();
+    if let Some(diagnostic) = source.active_list_diagnostic.as_ref() {
+        limitations.push(format!("Active-process list diagnostic: {diagnostic}"));
+    }
     let mut nodes = source
         .processes
         .iter()
+        .filter(|process| process.pid <= i64::MAX as u64 && process.ppid <= i64::MAX as u64)
         .map(|process| ProcessNode {
             tree_id: process.pid as i64,
-            parent_id: Some(process.parent_pid as i64),
+            parent_id: Some(process.ppid as i64),
             pid: process.pid as i64,
             tid: None,
-            parent_pid: Some(process.parent_pid as i64),
+            parent_pid: Some(process.ppid as i64),
             name: process.image_name.clone(),
-            kernel_virtual_address: process.kernel_virtual_address,
-            file_offset: Some(process.file_offset),
-            active_list_member: process.active_list_member,
+            kernel_virtual_address: if physical_offsets {
+                None
+            } else {
+                process.offset
+            },
+            file_offset: Some(process.physical_offset),
+            active_list_member: Some(true),
+            threads: process.threads,
+            handles: process.handles,
+            session_id: process.session_id,
+            wow64: process.wow64,
+            create_time: process.create_time.clone(),
+            exit_time: process.exit_time.clone(),
         })
         .collect::<Vec<_>>();
+    let unmatched_filter = !pids.is_empty()
+        && !nodes.iter().any(|node| {
+            pids.iter()
+                .any(|pid| i64::try_from(*pid).ok() == Some(node.pid))
+        });
+    if !pids.is_empty() {
+        let matched_ids = nodes
+            .iter()
+            .filter(|node| {
+                pids.iter()
+                    .any(|pid| i64::try_from(*pid).ok() == Some(node.pid))
+            })
+            .map(|node| node.tree_id)
+            .collect::<HashSet<_>>();
+        let mut included_ids = matched_ids.clone();
+        // Retain each selected process's recoverable ancestors.
+        for node in nodes
+            .iter()
+            .filter(|node| matched_ids.contains(&node.tree_id))
+        {
+            let mut parent = node.parent_id;
+            let mut visited = HashSet::new();
+            while let Some(parent_id) = parent {
+                if !visited.insert(parent_id) {
+                    break;
+                }
+                included_ids.insert(parent_id);
+                parent = nodes
+                    .iter()
+                    .find(|candidate| candidate.tree_id == parent_id)
+                    .and_then(|candidate| candidate.parent_id);
+            }
+        }
+        // Retain descendants below the selected PID(s), matching PsTree's filter semantics.
+        let mut descendant_ids = matched_ids;
+        loop {
+            let before = descendant_ids.len();
+            for node in &nodes {
+                if node
+                    .parent_id
+                    .is_some_and(|parent| descendant_ids.contains(&parent))
+                {
+                    descendant_ids.insert(node.tree_id);
+                }
+            }
+            if descendant_ids.len() == before {
+                break;
+            }
+        }
+        included_ids.extend(descendant_ids);
+        nodes.retain(|node| included_ids.contains(&node.tree_id));
+        if unmatched_filter {
+            limitations.push(format!("PID filter {:?} matched no active process", pids));
+        }
+    }
     nodes.sort_by_key(|node| (node.pid, node.file_offset));
-    Ok(build_tree(
+    let mut result = build_tree(
         "windows_pstree",
         "Windows",
-        source.status,
+        if source.active_list_status == "complete" && !source.truncated {
+            "complete"
+        } else {
+            "incomplete"
+        },
         source.selected_layout.map(str::to_string),
         source.symbol_source,
         nodes,
         max_results,
         source.truncated,
         limitations,
-    ))
+    );
+    result.completed_checks.extend(source.completed_checks);
+    if !pids.is_empty() {
+        result
+            .completed_checks
+            .push("applied PID filtering while retaining selected processes, their ancestors, and descendants".into());
+    }
+    Ok(result)
 }
 
 /// Render recovered macOS allproc records as a parent/child hierarchy.
@@ -249,6 +367,12 @@ pub fn scan_macos_process_tree(
             kernel_virtual_address: Some(process.kernel_virtual_address),
             file_offset: None,
             active_list_member: Some(true),
+            threads: None,
+            handles: None,
+            session_id: None,
+            wow64: None,
+            create_time: None,
+            exit_time: None,
         })
         .collect::<Vec<_>>();
     Ok(build_tree(
@@ -347,6 +471,12 @@ fn build_tree(
             kernel_virtual_address: node.kernel_virtual_address,
             file_offset: node.file_offset,
             active_list_member: node.active_list_member,
+            threads: node.threads,
+            handles: node.handles,
+            session_id: node.session_id,
+            wow64: node.wow64,
+            create_time: node.create_time.clone(),
+            exit_time: node.exit_time.clone(),
         });
         for child in children[index].iter().rev() {
             stack.push((*child, level.saturating_add(1)));
@@ -384,6 +514,12 @@ fn build_tree(
                 kernel_virtual_address: node.kernel_virtual_address,
                 file_offset: node.file_offset,
                 active_list_member: node.active_list_member,
+                threads: node.threads,
+                handles: node.handles,
+                session_id: node.session_id,
+                wow64: node.wow64,
+                create_time: node.create_time.clone(),
+                exit_time: node.exit_time.clone(),
             });
             for child in children[current].iter().rev() {
                 component_stack.push((*child, level.saturating_add(1)));

@@ -156,7 +156,8 @@ use crate::macos_version::scan_macos_version;
 use crate::macos_vfsevents::scan_macos_vfsevents;
 use crate::patcher::{DEFAULT_MAX_PAGES, scan_patcher};
 use crate::process_tree::{
-    scan_linux_process_tree_with_options, scan_macos_process_tree, scan_windows_process_tree,
+    scan_linux_process_tree_with_options, scan_macos_process_tree,
+    scan_windows_process_tree_with_filters,
 };
 use crate::regex_scan::regex_scan_image;
 use crate::search::{SearchEncoding, search_image};
@@ -1514,8 +1515,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_pstree",
-            "Render recovered Windows EPROCESS candidates as a bounded parent/child tree. Reports candidate offsets, active-list membership, duplicate or missing PID relationships, cycles, selected layout, and source scan status; unresolved entries remain visible with diagnostics.",
-            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+            "Render verified active Windows processes as a bounded parent/child tree. Includes PID/PPID, image name, virtual or optional physical offset, thread and cached handle counts, session ID, WoW64 state, and creation/exit times when readable. Optional PID filters retain the selected process, its ancestors, and descendants. Accepts an optional identity-verified AMD64 kernel PDB; unresolved fields and incomplete walks remain explicit.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"array","items":{"type":"integer","minimum":0},"description":"Optional process ID filters; selected processes, ancestors, and descendants are retained"},"pdb_path":{"type":"string","description":"Optional local AMD64 kernel PDB; used only after CodeView identity verification"},"physical":{"type":"boolean","default":false,"description":"Return physical offsets in the offset field"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_pstree",
@@ -4362,8 +4363,27 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .and_then(Value::as_u64)
                 .unwrap_or(10_000)
                 .clamp(1, 100_000) as usize;
+            let physical = args
+                .get("physical")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let pdb_path = args
+                .get("pdb_path")
+                .and_then(Value::as_str)
+                .map(std::path::Path::new);
+            let pids = args
+                .get("pid")
+                .and_then(Value::as_array)
+                .map(|values| values.iter().filter_map(Value::as_u64).collect::<Vec<_>>())
+                .unwrap_or_default();
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_windows_process_tree(&image, max_results)?)?
+            serde_json::to_value(scan_windows_process_tree_with_filters(
+                &image,
+                max_results,
+                physical,
+                pdb_path,
+                &pids,
+            )?)?
         }
         "mae_macos_pstree" => {
             let path = required_str(&args, "path")?;

@@ -155,7 +155,7 @@ use mae::patcher::scan_patcher;
 use mae::process_memory_read::read_process_memory;
 use mae::process_tree::{
     ProcessTreeResult, scan_linux_process_tree_with_options, scan_macos_process_tree,
-    scan_windows_process_tree,
+    scan_windows_process_tree_with_filters,
 };
 use mae::regex_scan::regex_scan_image;
 use mae::search::{SearchEncoding, search_image};
@@ -2233,9 +2233,15 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Show Windows process candidates in a parent/child tree.
+    /// Show active Windows processes and Volatility-style fields in a parent/child tree.
     WindowsPstree {
         image: PathBuf,
+        #[arg(long = "pid")]
+        pids: Vec<u64>,
+        #[arg(long, value_name = "PDB")]
+        pdb: Option<PathBuf>,
+        #[arg(long)]
+        physical: bool,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -11058,11 +11064,20 @@ fn run_cli() -> Result<()> {
         }
         Command::WindowsPstree {
             image,
+            pids,
+            pdb,
+            physical,
             max_results,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_windows_process_tree(&image, max_results)?;
+            let report = scan_windows_process_tree_with_filters(
+                &image,
+                max_results,
+                physical,
+                pdb.as_deref(),
+                &pids,
+            )?;
             emit_process_tree(&report, json)?;
         }
         Command::WindowsCommandLines {
@@ -14293,8 +14308,12 @@ fn emit_process_tree(report: &ProcessTreeResult, json: bool) -> Result<()> {
         let active = entry
             .active_list_member
             .map_or_else(|| "unknown".to_string(), |value| value.to_string());
+        let offset = entry
+            .kernel_virtual_address
+            .or(entry.file_offset)
+            .map_or_else(|| "unavailable".to_string(), |value| format!("0x{value:x}"));
         println!(
-            "{}{} pid={}{} ppid={} active={}{}",
+            "{}{} pid={}{} ppid={} offset={} active={} threads={} handles={} session={} wow64={} create_time={} exit_time={}{}",
             "  ".repeat(entry.level),
             entry.name,
             entry.pid,
@@ -14305,7 +14324,22 @@ fn emit_process_tree(report: &ProcessTreeResult, json: bool) -> Result<()> {
             entry
                 .parent_pid
                 .map_or_else(|| "unknown".to_string(), |pid| pid.to_string()),
+            offset,
             active,
+            entry
+                .threads
+                .map_or_else(|| "unavailable".to_string(), |value| value.to_string()),
+            entry
+                .handles
+                .map_or_else(|| "unavailable".to_string(), |value| value.to_string()),
+            entry
+                .session_id
+                .map_or_else(|| "unavailable".to_string(), |value| value.to_string()),
+            entry
+                .wow64
+                .map_or_else(|| "unavailable".to_string(), |value| value.to_string()),
+            entry.create_time.as_deref().unwrap_or("unavailable"),
+            entry.exit_time.as_deref().unwrap_or("unavailable"),
             entry
                 .kernel_virtual_address
                 .map(|address| format!(" kernel_va=0x{address:x}"))

@@ -163,9 +163,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "windows_pstree",
-            description: "Render recovered Windows EPROCESS candidates as a parent/child tree.",
+            description: "Render active Windows processes as a parent/child tree with Volatility-style process metadata.",
             state: ExtractorState::Implemented,
-            limitations: "Uses the supported Windows process scanner. Duplicate PIDs, missing parents, candidate truncation, and uncertain active-list membership remain visible in diagnostics; tree membership does not prove process execution or hide stale EPROCESS candidates.",
+            limitations: "Uses the supported Windows PsList active-process walk and returns thread count, cached handle count, session ID, WoW64 state, and process times when readable. An optional identity-matched AMD64 PDB extends build coverage; physical offsets and PID filtering with selected-process ancestors and descendants are supported. Image audit path, command line, PEB image path, and image comparison remain pending. Duplicate PIDs, missing parents, truncation, and incomplete active-list walks remain visible.",
         },
         ExtractorDescriptor {
             id: "linux_pstree",
