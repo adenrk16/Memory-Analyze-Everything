@@ -423,6 +423,7 @@ target/release/mae extract-file /path/to/memory.raw 0x123400 /tmp/recovered.bin
 target/release/mae linux-banner /path/to/linux-memory.raw
 target/release/mae linux-processes /path/to/linux-memory.raw --max-results 10000
 target/release/mae linux-pslist /path/to/linux-memory.raw --pid 1,100 --threads --decorate-comm --dump --output-directory /tmp/mae-dumps
+target/release/mae linux-psscan /path/to/linux-memory.raw --pid 1,100 --max-results 10000
 target/release/mae linux-pstree /path/to/linux-memory.raw --pid 1 --pid 100 --threads --decorate-comm
 target/release/mae linux-process-memory /path/to/linux-memory.raw --max-results 1000
 target/release/mae linux-bash-history /path/to/linux-memory.raw --pid 2042

@@ -2018,6 +2018,7 @@ mod tests {
                 tgid: 41,
                 flags: None,
                 start_time_ns: None,
+                exit_state: None,
                 parent_pid: None,
                 comm: "test".into(),
                 credentials: None,

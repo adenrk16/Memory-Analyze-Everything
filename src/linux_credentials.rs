@@ -456,6 +456,7 @@ mod tests {
             tgid: 7,
             flags: None,
             start_time_ns: None,
+            exit_state: None,
             parent_pid: Some(1),
             comm: "worker".into(),
             credentials: None,

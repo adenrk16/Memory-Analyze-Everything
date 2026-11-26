@@ -69,6 +69,7 @@ use crate::linux_process_spoofing::scan_linux_process_spoofing;
 use crate::linux_processes::scan_linux_processes;
 use crate::linux_pscallstack::scan_linux_pscallstack;
 use crate::linux_pslist::scan_linux_pslist_with_dump;
+use crate::linux_psscan::scan_linux_psscan;
 use crate::linux_psxview::scan_linux_psxview;
 use crate::linux_ptrace::scan_linux_ptrace;
 use crate::linux_recover_fs::scan_linux_recover_fs;
@@ -1083,6 +1084,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_pslist",
             "Volatility-style Linux pslist view of task_struct entries verified in init_task.tasks. Returns virtual and file offsets, PID/TID/PPID, comm, UID/GID/EUID/EGID, active status, and creation_time when an eight-byte nanosecond task start field and root boot time are available. Optional pids filters leaders; threads follows profile-described thread_group or signal.thread_head lists to include user threads; decorate_comm labels user/kernel threads when task_struct.flags is available. Set dump=true and provide an existing output_directory to reconstruct selected main executables with missing-page reports.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pids":{"type":"array","items":{"type":"integer","minimum":0,"maximum":4294967295u64}},"threads":{"type":"boolean","default":false},"decorate_comm":{"type":"boolean","default":false},"dump":{"type":"boolean","default":false},"output_directory":{"type":"string","description":"Existing directory for executable reconstruction; required when dump is true"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_psscan",
+            "Scan aligned Linux task_struct candidates using exact-release profile offsets. Returns physical and file offsets, PID/TID/PPID, comm, exit state, and active-list evidence in a Volatility-style PsScan view. Candidates are filtered to Volatility's PID and exit_state ranges; profile coverage, candidate validation, and image comparison remain partial.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pids":{"type":"array","items":{"type":"integer","minimum":0,"maximum":4294967295u64},"description":"Optional PID/TGID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_capabilities",
@@ -3647,6 +3653,32 @@ fn call_tool(params: &Value) -> Result<Value> {
                 dump,
                 output_directory,
             )?)?
+        }
+        "mae_linux_psscan" => {
+            let path = required_str(&args, "path")?;
+            let pids = args
+                .get("pids")
+                .and_then(Value::as_array)
+                .map(|values| {
+                    values
+                        .iter()
+                        .map(|value| {
+                            value
+                                .as_u64()
+                                .and_then(|pid| u32::try_from(pid).ok())
+                                .context("pids must contain unsigned 32-bit integers")
+                        })
+                        .collect::<anyhow::Result<Vec<_>>>()
+                })
+                .transpose()?
+                .unwrap_or_default();
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_psscan(&image, &pids, max_results)?)?
         }
         "mae_linux_capabilities" => {
             let path = required_str(&args, "path")?;

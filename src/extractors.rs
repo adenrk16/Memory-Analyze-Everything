@@ -138,6 +138,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses entries individually verified in the profile-described init_task.tasks list and preserves active-list status. PID filtering, user-thread traversal through profile-described thread_group or signal.thread_head lists, comm decoration, and nanosecond-based creation times with recovered root boot time are supported when required fields are present. Optional executable reconstruction needs an existing output directory and reports zero-filled missing ranges; unavailable fields and incomplete walks remain explicit.",
         },
         ExtractorDescriptor {
+            id: "linux_psscan",
+            description: "Scan Linux task_struct candidates and report Volatility-style physical offset, PID/TID/PPID, comm, and exit state.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses aligned exact-profile task_struct candidates instead of a sched_class needle scanner; filters to Volatility's PID and exit_state ranges, reports active-list evidence, and retains uncertain membership. Candidate validation, profile coverage, and image-backed comparison remain partial.",
+        },
+        ExtractorDescriptor {
             id: "linux_capabilities",
             description: "Report profile-described capability sets for recovered Linux tasks.",
             state: ExtractorState::Implemented,

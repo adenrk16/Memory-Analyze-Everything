@@ -182,7 +182,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.psaux.PsAux` | Partial | `linux-process-memory` |
 | `linux.pscallstack.PsCallStack` | Partial (bounded saved-stack value scan; no module symbols or image comparison) | `linux-pscallstack` |
 | `linux.pslist.PsList` | Partial (dedicated active-list view with Volatility-style offset, PID/TID/PPID, comm, UID/GID/EUID/EGID, profile-derived creation time from nanosecond task start fields plus timekeeper boot time, PID filtering, user threads followed through `thread_group` or `signal.thread_head`, comm decoration, and opt-in main executable reconstruction with missing-page reports; image comparison pending) | `linux-pslist; mae_linux_pslist` |
-| `linux.psscan.PsScan` | Partial | `linux-processes` |
+| `linux.psscan.PsScan` | Partial (dedicated physical candidate view with Volatility-compatible offset, PID/TID/PPID, comm, and exit-state filters; uses aligned profile-derived task_struct scanning rather than sched_class signature scanning; image comparison pending) | `linux-psscan; mae_linux_psscan` |
 | `linux.pstree.PsTree` | Partial (PID filtering, optional user-thread rows attached beneath TGID leaders through profile-described thread lists, and user/kernel `comm` decoration when `task_struct.flags` is profile-described; image comparison pending) | `linux-pstree` |
 | `linux.ptrace.Ptrace` | Partial (profile-described task relationships; no image comparison) | `linux-ptrace` |
 | `linux.sockscan.Sockscan` | Partial | `linux-tcp; linux-udp; linux-unix-sockets` |
@@ -413,7 +413,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/pslist.linux_memmap` | Partial (VMA virtual addresses resolved to physical leaf mappings with capture-byte availability; no page-content export or image comparison) | `linux-memmap` |
 | `linux/pslist.linux_pslist` | Partial (dedicated active-list view with Volatility-style offset, PID/TID/PPID, comm, UID/GID/EUID/EGID, PID filtering, optional threads, and comm decoration; creation time, dump option, and image comparison pending) | `linux-pslist; mae_linux_pslist` |
 | `linux/pslist_cache.linux_pslist_cache` | Partial (profile-described aligned task_struct candidates with active-list membership; does not enumerate from kmem_cache or provide Volatility's allocated/unallocated cache selection) | `linux-processes` |
-| `linux/psscan.linux_psscan` | Partial | `linux-processes` |
+| `linux/psscan.linux_psscan` | Partial (same MAE physical candidate view with Volatility-compatible offset and exit_state filtering; pool/source layout differences and image comparison remain pending) | `linux-psscan; mae_linux_psscan` |
 | `linux/pstree.linux_pstree` | Partial (multi-PID filtering, optional user-thread rows, and user/kernel `comm` decoration when `task_struct.flags` is profile-described; Volatility 2 credential columns and image comparison pending) | `linux-pstree` |
 | `linux/psxview.linux_psxview` | Partial (physical task candidates compared with the active task list and initial PID namespace XArray IDR; other Volatility views, legacy IDR layouts, nested namespaces, and image comparison are pending) | `linux-psxview` |
 | `linux/recover_filesystem.linux_recover_filesystem` | Partial (mounted regular files reconstructed into a bounded archive; unlinked inode recovery, metadata, and image comparison pending) | `linux-recover-fs` |
