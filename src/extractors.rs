@@ -942,6 +942,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Follows sockets exposed through process file descriptors and requires a compatible exact-release ISF or DWARF profile. Network namespace IDs, endpoint formatting for non-IP families, unreferenced sockets, and image comparison with Volatility remain pending; descriptor scan completeness bounds results.",
         },
         ExtractorDescriptor {
+            id: "linux_sockscan",
+            description: "Scan Linux memory for TCP, UDP, raw-IP, and Unix-domain sockets in one endpoint table.",
+            state: ExtractorState::Implemented,
+            limitations: "The inet scan searches the image for profile-described socket candidates and can include sockets without process file descriptors; Unix sockets come from validated kernel tables. IPv4/IPv6 TCP, UDP, and raw-IP fields are profile-derived. Packet, Netlink, and other families outside the supported inet and Unix scanners are omitted. Exact profile coverage and Volatility image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "process_memory_read",
             description: "Read a bounded process virtual-address range through supported Linux or Windows process page tables.",
             state: ExtractorState::Implemented,

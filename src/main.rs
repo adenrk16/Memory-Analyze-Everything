@@ -83,6 +83,7 @@ use mae::linux_recover_fs::scan_linux_recover_fs;
 use mae::linux_route_cache::scan_linux_route_cache;
 use mae::linux_sk_buff_cache::scan_linux_sk_buff_cache;
 use mae::linux_slabinfo::scan_linux_slabinfo;
+use mae::linux_sockscan::scan_linux_sockscan;
 use mae::linux_sockstat::scan_linux_sockstat;
 use mae::linux_strings::scan_linux_strings;
 use mae::linux_threads::scan_linux_threads;
@@ -2103,6 +2104,15 @@ enum Command {
     /// List Linux TCP, UDP, Unix-domain, and packet socket candidates together.
     #[command(name = "linux-netstat")]
     LinuxNetstat {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan Linux memory for TCP, UDP, raw-IP, and Unix-domain sockets.
+    #[command(name = "linux-sockscan")]
+    LinuxSockScan {
         image: PathBuf,
         #[arg(long, default_value_t = 1000)]
         max_results: usize,
@@ -10942,6 +10952,59 @@ fn run_cli() -> Result<()> {
                 }
             }
         }
+        Command::LinuxSockScan {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_sockscan(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release.as_deref() {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source.as_deref() {
+                    println!("Profile: {source}");
+                }
+                println!(
+                    "Sockets: {} (inet scan: {}, Unix scan: {}){}",
+                    report.socket_count,
+                    report.tcp_udp_raw_status,
+                    report.unix_status,
+                    if report.truncated { " (truncated)" } else { "" }
+                );
+                println!(
+                    "Offset             Family    Type          Protocol  Source -> Destination  State  Owners"
+                );
+                for socket in report.sockets {
+                    let source = endpoint(
+                        socket.source_address.as_deref(),
+                        socket.source_port.as_deref(),
+                    );
+                    let destination = endpoint(
+                        socket.destination_address.as_deref(),
+                        socket.destination_port.as_deref(),
+                    );
+                    println!(
+                        "0x{:016x} {:<9} {:<13} {:<9} {} -> {}  {}  {}",
+                        socket.offset,
+                        socket.family,
+                        socket.socket_type,
+                        socket.protocol,
+                        source,
+                        destination,
+                        socket.state.as_deref().unwrap_or("-"),
+                        socket.owners.len()
+                    );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
         Command::LinuxSockstat {
             image,
             pid,
@@ -15902,6 +15965,15 @@ fn format_optional_address(value: Option<u64>) -> String {
         || "unavailable".to_string(),
         |address| format!("0x{address:016x}"),
     )
+}
+
+fn endpoint(address: Option<&str>, port: Option<&str>) -> String {
+    match (address, port) {
+        (Some(address), Some(port)) if address.contains(':') => format!("[{address}]:{port}"),
+        (Some(address), Some(port)) => format!("{address}:{port}"),
+        (Some(address), None) => address.to_string(),
+        (None, _) => "-".into(),
+    }
 }
 
 fn emit<T: Serialize>(value: &T, _json: bool) -> Result<()> {

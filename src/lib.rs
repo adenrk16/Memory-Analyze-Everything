@@ -79,6 +79,7 @@ pub mod linux_recover_fs;
 pub mod linux_route_cache;
 pub mod linux_sk_buff_cache;
 pub mod linux_slabinfo;
+pub mod linux_sockscan;
 pub mod linux_sockstat;
 pub mod linux_strings;
 pub mod linux_threads;
@@ -419,6 +420,9 @@ pub use linux_psxview::{LinuxPsxViewResult, LinuxPsxViewRow, scan_linux_psxview}
 pub use linux_route_cache::{LinuxRouteCacheResult, scan_linux_route_cache};
 pub use linux_sk_buff_cache::{
     LinuxSkBuffCacheResult, LinuxSkBuffPacket, scan_linux_sk_buff_cache,
+};
+pub use linux_sockscan::{
+    LinuxSockScanEntry, LinuxSockScanOwner, LinuxSockScanResult, scan_linux_sockscan,
 };
 pub use linux_sockstat::{LinuxSockStatEntry, LinuxSockStatResult, scan_linux_sockstat};
 pub use linux_threads::{LinuxThreadEntry, LinuxThreadsResult, scan_linux_threads};

@@ -86,6 +86,7 @@ use crate::linux_recover_fs::scan_linux_recover_fs;
 use crate::linux_route_cache::scan_linux_route_cache;
 use crate::linux_sk_buff_cache::scan_linux_sk_buff_cache;
 use crate::linux_slabinfo::scan_linux_slabinfo;
+use crate::linux_sockscan::scan_linux_sockscan;
 use crate::linux_sockstat::scan_linux_sockstat;
 use crate::linux_strings::scan_linux_strings;
 use crate::linux_threads::scan_linux_threads;
@@ -2023,6 +2024,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_sockstat",
             "List sockets reachable through process file descriptors with profile-described family, type, protocol, state, and attached classic/eBPF filter metadata. Optional pid narrows the descriptor scan. Network namespace IDs, endpoints for non-IP families, and unreferenced kernel sockets are outside this view.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_sockscan",
+            "Scan Linux memory for profile-described TCP, UDP, raw-IP, and Unix-domain sockets in one endpoint table. The inet scan searches memory for socket candidates beyond process file descriptors; Unix sockets are recovered from validated kernel tables. Rows include endpoints, state, owners, active-table membership when available, and the scan source. Exact profile coverage and image comparison with Volatility remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_unix_sockets",
@@ -6591,6 +6597,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_linux_sockstat(&image, pid, max_results)?)?
+        }
+        "mae_linux_sockscan" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_sockscan(&image, max_results)?)?
         }
         "mae_linux_unix_sockets" => {
             let path = required_str(&args, "path")?;
