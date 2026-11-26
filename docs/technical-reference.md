@@ -26,6 +26,8 @@
 
 `mae windows-command-lines <image> [--pid PID] [--pdb kernel.pdb]` reads process command lines through each process's PEB and page tables. A supplied AMD64 kernel PDB is used only after CodeView identity verification and must describe the process, PEB, and process-parameter fields used by the extractor. The MCP equivalent is `mae_windows_command_lines`.
 
+`mae windows-envars <image> [--pid PID] [--pdb kernel.pdb]` reads Unicode environment variables through each process's PEB and page tables. A supplied AMD64 kernel PDB is used only after CodeView identity verification and must describe the process and PEB environment fields. The MCP equivalent is `mae_windows_envars`.
+
 `mae windows-objtypescan <image> [--max-results N]` scans Windows 7 SP1 x64 memory for protected `Obj\xd4` pool tags, places `_OBJECT_TYPE` records using the identity-matched kernel PDB, then checks `_OBJECT_HEADER.Type` against the canonical `ObpTypeObjectType` pointer. It reports validated type names, object/handle counters, keys, pool types, and offsets. XP/modern Windows, free versus active allocation state, and image comparison remain pending. The MCP equivalent is `mae_windows_objtypescan`.
 
 `mae macos-version <image>` scans mapped image bytes for printable Darwin kernel version banners and reports file offsets and physical addresses when available. It does not require symbols or page tables. Repeated banners can be copied or stale data; the extractor does not establish which banner belongs to the active kernel.

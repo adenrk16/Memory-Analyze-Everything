@@ -477,7 +477,7 @@ pub use windows_command_history::{
 };
 pub use windows_command_lines::{
     WindowsCommandLine, WindowsCommandLineResult, extract_windows_command_lines,
-    scan_windows_command_lines,
+    scan_windows_command_lines, scan_windows_command_lines_with_pdb,
 };
 pub use windows_consoles::{
     WindowsConsole, WindowsConsoleAttachedProcess, WindowsConsoleCommand, WindowsConsoleHistory,

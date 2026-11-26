@@ -177,7 +177,7 @@ use crate::windows_callbacks::scan_windows_callbacks;
 use crate::windows_certificates::scan_windows_certificates;
 use crate::windows_clipboard::scan_windows_clipboard;
 use crate::windows_command_history::scan_windows_command_history;
-use crate::windows_command_lines::scan_windows_command_lines;
+use crate::windows_command_lines::scan_windows_command_lines_with_pdb;
 use crate::windows_consoles::scan_windows_consoles;
 use crate::windows_debugregisters::scan_windows_debugregisters;
 use crate::windows_device_tree::scan_windows_device_tree;
@@ -190,7 +190,7 @@ use crate::windows_driver_module::scan_windows_driver_modules;
 use crate::windows_driver_objects::scan_windows_driver_objects;
 use crate::windows_dumpcerts::scan_windows_dumpcerts;
 use crate::windows_editbox::scan_windows_editbox;
-use crate::windows_envars::scan_windows_envars;
+use crate::windows_envars::scan_windows_envars_with_pdb;
 use crate::windows_etwpatch::scan_windows_etwpatch;
 use crate::windows_event_hooks::scan_windows_event_hooks;
 use crate::windows_evtlogs::scan_windows_evtlogs;
@@ -656,8 +656,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_envars",
-            "Recover Unicode environment variables for supported Windows processes through their PEBs and page tables. Returns process identifiers, environment-block addresses, variable names and values, per-process completion status, and explicit limits. XP flat VMware reads are disclosed as a hypothesis.",
-            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+            "Recover Unicode environment variables for supported Windows processes through their PEBs and page tables. Returns process identifiers, environment-block addresses, variable names and values, per-process completion status, and explicit limits. XP flat VMware reads are disclosed as a hypothesis. A local AMD64 kernel PDB may provide process and PEB layouts after CodeView identity verification.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"pdb_path":{"type":"string","description":"Optional local AMD64 kernel PDB; used only after CodeView identity verification"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_userassist",
@@ -2663,7 +2663,7 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .unwrap_or(1000)
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_windows_command_lines(
+            serde_json::to_value(scan_windows_command_lines_with_pdb(
                 &image,
                 pid,
                 max_results,
@@ -2673,13 +2673,22 @@ fn call_tool(params: &Value) -> Result<Value> {
         "mae_windows_envars" => {
             let path = required_str(&args, "path")?;
             let pid = args.get("pid").and_then(Value::as_u64);
+            let pdb_path = args
+                .get("pdb_path")
+                .and_then(Value::as_str)
+                .map(std::path::Path::new);
             let max_results = args
                 .get("max_results")
                 .and_then(Value::as_u64)
                 .unwrap_or(10_000)
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_windows_envars(&image, pid, max_results)?)?
+            serde_json::to_value(scan_windows_envars_with_pdb(
+                &image,
+                pid,
+                max_results,
+                pdb_path,
+            )?)?
         }
         "mae_windows_userassist" => {
             let path = required_str(&args, "path")?;

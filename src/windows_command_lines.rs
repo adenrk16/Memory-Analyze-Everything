@@ -43,6 +43,14 @@ pub fn scan_windows_command_lines(
     image: &MemoryImage,
     pid_filter: Option<u64>,
     max_results: usize,
+) -> Result<WindowsCommandLineResult> {
+    scan_windows_command_lines_with_pdb(image, pid_filter, max_results, None)
+}
+
+pub fn scan_windows_command_lines_with_pdb(
+    image: &MemoryImage,
+    pid_filter: Option<u64>,
+    max_results: usize,
     pdb_path: Option<&Path>,
 ) -> Result<WindowsCommandLineResult> {
     let max_results = max_results.clamp(1, 100_000);
@@ -433,7 +441,7 @@ mod tests {
         let image = MemoryImage::open(path).unwrap();
         let process_result = scan_windows_processes(&image, 10).unwrap();
         assert_eq!(process_result.processes.len(), 1);
-        let result = scan_windows_command_lines(&image, Some(1234), 10, None).unwrap();
+        let result = scan_windows_command_lines(&image, Some(1234), 10).unwrap();
         assert_eq!(result.status, "found");
         assert_eq!(result.command_lines.len(), 1);
         assert_eq!(

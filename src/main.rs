@@ -175,7 +175,7 @@ use mae::windows_callbacks::scan_windows_callbacks;
 use mae::windows_certificates::scan_windows_certificates;
 use mae::windows_clipboard::scan_windows_clipboard;
 use mae::windows_command_history::scan_windows_command_history;
-use mae::windows_command_lines::scan_windows_command_lines;
+use mae::windows_command_lines::scan_windows_command_lines_with_pdb;
 use mae::windows_consoles::scan_windows_consoles;
 use mae::windows_debugregisters::scan_windows_debugregisters;
 use mae::windows_device_tree::scan_windows_device_tree;
@@ -186,7 +186,7 @@ use mae::windows_driver_module::scan_windows_driver_modules;
 use mae::windows_driver_objects::scan_windows_driver_objects;
 use mae::windows_dumpcerts::scan_windows_dumpcerts;
 use mae::windows_editbox::scan_windows_editbox;
-use mae::windows_envars::scan_windows_envars;
+use mae::windows_envars::scan_windows_envars_with_pdb;
 use mae::windows_etwpatch::scan_windows_etwpatch;
 use mae::windows_event_hooks::scan_windows_event_hooks;
 use mae::windows_evtlogs::scan_windows_evtlogs;
@@ -2282,6 +2282,8 @@ enum Command {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u64>,
+        #[arg(long, value_name = "PDB")]
+        pdb: Option<PathBuf>,
         #[arg(long, default_value_t = 10_000)]
         max_results: usize,
         #[arg(long)]
@@ -11178,7 +11180,8 @@ fn run_cli() -> Result<()> {
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_windows_command_lines(&image, pid, max_results, pdb.as_deref())?;
+            let report =
+                scan_windows_command_lines_with_pdb(&image, pid, max_results, pdb.as_deref())?;
             if json {
                 emit(&report, true)?;
             } else {
@@ -11207,11 +11210,12 @@ fn run_cli() -> Result<()> {
         Command::WindowsEnvars {
             image,
             pid,
+            pdb,
             max_results,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_windows_envars(&image, pid, max_results)?;
+            let report = scan_windows_envars_with_pdb(&image, pid, max_results, pdb.as_deref())?;
             if json {
                 emit(&report, true)?;
             } else {

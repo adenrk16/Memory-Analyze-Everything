@@ -1047,7 +1047,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_envars",
             description: "Read Unicode process environment blocks through supported Windows PEB structures and process page tables.",
             state: ExtractorState::Implemented,
-            limitations: "Windows 6.1.7601 x64 and XP SP3 x86 fixed layouts plus supported AMD64 layouts from a matching kernel PDB; XP PAE/non-PAE mode is selected through unique KPCR self-pointer validation. Environment blocks are capped at 1 MiB and require a double-null terminator. Missing pages or invalid blocks remain incomplete. XP flat VMware reads without snapshot metadata are disclosed as a hypothesis.",
+            limitations: "Windows 6.1.7601 x64 and XP SP3 x86 fixed layouts plus supported AMD64 layouts from a matching kernel PDB; standalone CLI and MCP commands accept a PDB only after CodeView identity verification. XP PAE/non-PAE mode is selected through unique KPCR self-pointer validation. Environment blocks are capped at 1 MiB and require a double-null terminator. Missing pages or invalid blocks remain incomplete. XP flat VMware reads without snapshot metadata are disclosed as a hypothesis.",
         },
         ExtractorDescriptor {
             id: "windows_userassist",

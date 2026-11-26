@@ -1,9 +1,11 @@
 use anyhow::{Context, Result, bail};
 use serde::Serialize;
+use std::path::Path;
 
 use crate::image::MemoryImage;
 use crate::windows_processes::{
     WindowsProcess, WindowsProcessResult, is_windows_xp_x86_layout, scan_windows_processes,
+    scan_windows_processes_with_pdb,
 };
 use crate::windows_x86_paging::{WindowsX86PagingMode, detect_xp_paging_mode, read_xp_range};
 use crate::x86_paging::read_virtual_range_windows_x86_64;
@@ -59,8 +61,21 @@ pub fn scan_windows_envars(
     pid_filter: Option<u64>,
     max_results: usize,
 ) -> Result<WindowsEnvironmentResult> {
+    scan_windows_envars_with_pdb(image, pid_filter, max_results, None)
+}
+
+pub fn scan_windows_envars_with_pdb(
+    image: &MemoryImage,
+    pid_filter: Option<u64>,
+    max_results: usize,
+    pdb_path: Option<&Path>,
+) -> Result<WindowsEnvironmentResult> {
     let max_results = max_results.clamp(1, MAX_ENVIRONMENT_VARIABLES);
-    let processes = scan_windows_processes(image, 100_000)?;
+    let processes = if let Some(path) = pdb_path {
+        scan_windows_processes_with_pdb(image, 100_000, path)?
+    } else {
+        scan_windows_processes(image, 100_000)?
+    };
     extract_windows_envars(image, &processes, pid_filter, max_results)
 }
 

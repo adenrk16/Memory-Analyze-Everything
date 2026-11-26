@@ -39,7 +39,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.drivermodule.DriverModule` | Partial | `windows-kernel-modules` |
 | `windows.driverscan.DriverScan` | Partial | `windows-driver-objects` |
 | `windows.dumpfiles.DumpFiles` | Partial (committed named file-backed process VAD pages plus PDB-described resident DataSectionObject/ImageSectionObject pages and InitialVacbs, flat-array, and bounded sparse-tree SharedCacheMap VACBs; fixed/x86 layouts and unmapped content pending) | `windows-dumpfiles; windows-files; extract-file` |
-| `windows.envars.Envars` | Partial | `windows-envars` |
+| `windows.envars.Envars` | Partial (Windows 7/XP fixed layouts and optional identity-matched AMD64 PDB-described process/PEB layouts; bounded environment blocks, missing pages and image comparison pending) | `windows-envars` |
 | `windows.filescan.FileScan` | Partial | `windows-files` |
 | `windows.getservicesids.GetServiceSIDs` | Partial (derives S-1-5-80 service SIDs from recovered active SYSTEM service keys; does not filter Volatility's bundled known-service names, image comparison pending) | `windows-service-sids` |
 | `windows.getsids.GetSIDs` | Partial | `windows-sids` |
