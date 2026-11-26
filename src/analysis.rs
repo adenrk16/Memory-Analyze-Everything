@@ -44,6 +44,7 @@ use crate::linux_process_memory::scan_linux_process_memory;
 use crate::linux_process_spoofing::scan_linux_process_spoofing_with_context;
 use crate::linux_processes::scan_linux_processes;
 use crate::linux_pslist_cache::scan_linux_pslist_cache_with_tasks;
+use crate::linux_psscan::scan_linux_psscan_with_tasks;
 use crate::linux_psxview::compare_linux_process_views;
 use crate::linux_route_cache::scan_linux_route_cache_with_tasks;
 use crate::linux_slabinfo::scan_linux_slabinfo_with_tasks;
@@ -466,8 +467,39 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
             let pid_table = scan_linux_pidhashtable(&image, &processes, 10_000)?;
             let task_cache =
                 scan_linux_pslist_cache_with_tasks(&image, &[], 100_000, false, &processes)?;
+            let psscan = scan_linux_psscan_with_tasks(&image, &processes, &[], 10_000)?;
+            completed_checks.extend(psscan.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: psscan.extractor.to_string(),
+                status: psscan.status.to_string(),
+                count: psscan.task_count,
+                partial_count: psscan
+                    .tasks
+                    .iter()
+                    .filter(|task| task.active_list_member == Some(false))
+                    .count(),
+                truncated: psscan.truncated,
+                profile_source: psscan.profile_source.clone(),
+                examples: psscan
+                    .tasks
+                    .iter()
+                    .take(10)
+                    .map(|task| {
+                        format!(
+                            "pid={} tid={} comm={} offset={:?} exit_state={} active_list_member={:?}",
+                            task.pid,
+                            task.tid,
+                            task.comm,
+                            task.offset,
+                            task.exit_state,
+                            task.active_list_member
+                        )
+                    })
+                    .collect(),
+                limitations: psscan.limitations.clone(),
+            });
             let psxview =
-                compare_linux_process_views(&processes, &pid_table, &task_cache, 10_000);
+                compare_linux_process_views(&processes, &pid_table, &task_cache, &psscan, 10_000);
             completed_checks.extend(psxview.completed_checks.iter().cloned());
             artifact_summaries.push(ArtifactSummary {
                 extractor: psxview.extractor.to_string(),
@@ -477,11 +509,12 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                 truncated: psxview.truncated,
                 profile_source: psxview.profile_source.clone(),
                 examples: psxview.rows.iter().take(10).map(|row| format!(
-                    "pid={:?} comm={:?} task={} candidate={} active={:?} init_pid_idr={:?} task_cache={:?} parents={:?} leader={:?} view={}",
+                    "pid={:?} comm={:?} task={} candidate={} active={:?} init_pid_idr={:?} task_cache={:?} psscan={:?} parents={:?} leader={:?} view={}",
                     row.pid, row.comm,
                     row.task_address.map_or_else(|| "unknown".to_string(), |address| format!("0x{address:x}")),
                     row.task_scan_candidate, row.active_task_list_member,
                     row.init_pid_namespace_idr_member, row.task_struct_cache_member,
+                    row.scheduler_pointer_scan_member,
                     row.parent_pointer_view_member, row.thread_leader_view_member, row.view_state
                 )).collect(),
                 limitations: psxview.limitations.clone(),

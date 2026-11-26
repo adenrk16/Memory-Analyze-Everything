@@ -4041,6 +4041,9 @@ fn run_cli() -> Result<()> {
                     "Candidates: {} / {}",
                     report.task_count, report.candidate_count
                 );
+                println!("Candidate source: {}", report.candidate_source);
+                println!("Candidate scan: {}", report.candidate_scan_status);
+                println!("Scheduler signatures: {}", report.scheduler_signature_count);
                 println!("Active task list: {}", report.active_list_status);
                 println!(
                     "OFFSET (P)        PID      TID      PPID     COMM                 EXIT_STATE"
@@ -8597,6 +8600,10 @@ fn run_cli() -> Result<()> {
                 );
                 println!("Parent-pointer view: {}", report.parent_pointer_view_status);
                 println!("Thread-leader view: {}", report.thread_leader_view_status);
+                println!(
+                    "Scheduler-pointer psscan: {} ({} candidates)",
+                    report.psscan_view_status, report.psscan_count
+                );
                 println!("Cross-view rows: {}", report.row_count);
                 println!(
                     "Candidates absent from enumeration views: {}",
@@ -8604,7 +8611,7 @@ fn run_cli() -> Result<()> {
                 );
                 for row in report.rows {
                     println!(
-                        "PID={:?} TGID={:?} COMM={:?} task={} candidate={} active={:?} init_pid_idr={:?} task_cache={:?} parents={:?} leader={:?} state={}",
+                        "PID={:?} TGID={:?} COMM={:?} task={} candidate={} active={:?} init_pid_idr={:?} task_cache={:?} psscan={:?} parents={:?} leader={:?} state={}",
                         row.pid,
                         row.tgid,
                         row.comm,
@@ -8616,6 +8623,7 @@ fn run_cli() -> Result<()> {
                         row.active_task_list_member,
                         row.init_pid_namespace_idr_member,
                         row.task_struct_cache_member,
+                        row.scheduler_pointer_scan_member,
                         row.parent_pointer_view_member,
                         row.thread_leader_view_member,
                         row.view_state

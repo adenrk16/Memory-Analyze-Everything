@@ -157,9 +157,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "linux_psscan",
-            description: "Scan Linux task_struct candidates and report Volatility-style physical offset, PID/TID/PPID, comm, and exit state.",
+            description: "Scan Linux physical memory for profile-resolved sched_class pointers and validate matching task_struct candidates.",
             state: ExtractorState::Implemented,
-            limitations: "Uses aligned exact-profile task_struct candidates instead of a sched_class needle scanner; filters to Volatility's PID and exit_state ranges, reports active-list evidence, and retains uncertain membership. Candidate validation, profile coverage, and image-backed comparison remain partial.",
+            limitations: "Uses Volatility-style profile scheduler-pointer signatures when exact symbols and sched_class offsets resolve; otherwise returns the aligned task scan as an explicit fallback. Filters to Volatility's PID and exit_state ranges, reports active-list evidence, and retains uncertain membership. Candidate validation, profile coverage, and image-backed comparison remain partial.",
         },
         ExtractorDescriptor {
             id: "linux_capabilities",

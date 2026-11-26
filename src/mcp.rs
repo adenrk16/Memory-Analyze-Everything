@@ -1116,7 +1116,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_psscan",
-            "Scan aligned Linux task_struct candidates using exact-release profile offsets. Returns physical and file offsets, PID/TID/PPID, comm, exit state, and active-list evidence in a Volatility-style PsScan view. Candidates are filtered to Volatility's PID and exit_state ranges; profile coverage, candidate validation, and image comparison remain partial.",
+            "Scan Linux physical memory for profile-resolved task_struct.sched_class pointers, then validate candidate task_structs and apply Volatility's PID and exit_state filters. Returns scan source/status, physical and file offsets, PID/TID/PPID, comm, exit state, and active-list evidence. Falls back to MAE's aligned task scan with an explicit unsupported signature-scan status when matching symbols or layouts are unavailable; profile coverage and image comparison remain partial.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pids":{"type":"array","items":{"type":"integer","minimum":0,"maximum":4294967295u64},"description":"Optional PID/TGID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -1241,7 +1241,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_psxview",
-            "Compare Linux task_struct candidates with active task-list membership, the initial PID namespace's XArray IDR, allocated task_struct objects in the legacy SLAB cache, active-task parent pointers, and thread-group leader pointers from the PID table. Reports rows by task address and preserves unknown membership when a walk is incomplete. Volatility's pool-signature psscan, SLUB caches, legacy PID tables, and other psxview sources remain unsupported or non-equivalent; absent candidates are not proof of concealment.",
+            "Compare Linux task_struct candidates with active task-list membership, the initial PID namespace's XArray IDR, allocated task_struct objects in the legacy SLAB cache, active-task parent pointers, thread-group leader pointers from the PID table, and scheduler-pointer psscan candidates. Reports rows by task address and preserves unknown membership when a walk is incomplete. SLUB caches, legacy PID tables, and other psxview sources remain unsupported or non-equivalent; absent candidates are not proof of concealment.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

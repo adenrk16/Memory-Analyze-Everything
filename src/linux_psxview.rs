@@ -4,8 +4,10 @@ use std::collections::HashMap;
 
 use crate::image::MemoryImage;
 use crate::linux_pidhashtable::{LinuxPidHashResult, scan_linux_pidhashtable};
+use crate::linux_process_memory::infer_direct_map_base;
 use crate::linux_processes::{LinuxProcessResult, scan_linux_processes};
 use crate::linux_pslist_cache::{LinuxPsListCacheResult, scan_linux_pslist_cache_with_tasks};
+use crate::linux_psscan::{LinuxPsScanResult, scan_linux_psscan_with_tasks};
 
 const MAX_RESULTS: usize = 100_000;
 
@@ -20,6 +22,7 @@ pub struct LinuxPsxViewRow {
     pub active_task_list_member: Option<bool>,
     pub init_pid_namespace_idr_member: Option<bool>,
     pub task_struct_cache_member: Option<bool>,
+    pub scheduler_pointer_scan_member: Option<bool>,
     pub parent_pointer_view_member: Option<bool>,
     pub thread_leader_view_member: Option<bool>,
     pub view_state: String,
@@ -38,11 +41,13 @@ pub struct LinuxPsxViewResult {
     pub task_cache_available: bool,
     pub parent_pointer_view_status: &'static str,
     pub thread_leader_view_status: &'static str,
+    pub psscan_view_status: &'static str,
     pub candidate_count: usize,
     pub pid_table_count: usize,
     pub task_cache_count: usize,
     pub parent_pointer_count: usize,
     pub thread_leader_count: usize,
+    pub psscan_count: usize,
     pub row_count: usize,
     pub candidate_absent_from_enumeration_views: usize,
     pub rows: Vec<LinuxPsxViewRow>,
@@ -58,10 +63,12 @@ pub fn scan_linux_psxview(image: &MemoryImage, max_results: usize) -> Result<Lin
     let pid_table = scan_linux_pidhashtable(image, &candidates, MAX_RESULTS)?;
     let task_cache =
         scan_linux_pslist_cache_with_tasks(image, &[], MAX_RESULTS, false, &candidates)?;
+    let psscan = scan_linux_psscan_with_tasks(image, &candidates, &[], MAX_RESULTS)?;
     Ok(compare_linux_process_views(
         &candidates,
         &pid_table,
         &task_cache,
+        &psscan,
         max_results,
     ))
 }
@@ -70,6 +77,7 @@ pub(crate) fn compare_linux_process_views(
     candidates: &LinuxProcessResult,
     pid_table: &LinuxPidHashResult,
     task_cache: &LinuxPsListCacheResult,
+    psscan: &LinuxPsScanResult,
     max_results: usize,
 ) -> LinuxPsxViewResult {
     let max_results = max_results.clamp(1, MAX_RESULTS);
@@ -105,6 +113,28 @@ pub(crate) fn compare_linux_process_views(
             .tasks
             .iter()
             .all(|task| task.group_leader_address.is_some());
+    let psscan_view_complete = psscan.candidate_source == "sched_class_pointer_signatures"
+        && matches!(psscan.status, "found" | "not_found")
+        && matches!(psscan.candidate_scan_status, "found" | "not_found")
+        && !psscan.truncated;
+    let direct_map = infer_direct_map_base(&candidates.tasks);
+    let psscan_by_address = if psscan.candidate_source == "sched_class_pointer_signatures" {
+        psscan
+            .tasks
+            .iter()
+            .filter_map(|task| {
+                let physical = task.offset.or_else(|| {
+                    // When no physical layer is mapped, the physical scanner's file offset is
+                    // also the address in a flat raw image.
+                    Some(task.file_offset)
+                })?;
+                let address = direct_map?.checked_add(physical)?;
+                Some((address, task))
+            })
+            .collect::<HashMap<_, _>>()
+    } else {
+        HashMap::new()
+    };
     let mut rows = Vec::new();
     let mut by_address = HashMap::new();
 
@@ -133,6 +163,13 @@ pub(crate) fn compare_linux_process_views(
                     Some(true)
                 } else {
                     task_cache_complete.then_some(false)
+                }
+            }),
+            scheduler_pointer_scan_member: task.kernel_virtual_address.and_then(|address| {
+                if psscan_by_address.contains_key(&address) {
+                    Some(true)
+                } else {
+                    psscan_view_complete.then_some(false)
                 }
             }),
             parent_pointer_view_member: task.kernel_virtual_address.and_then(|address| {
@@ -179,6 +216,11 @@ pub(crate) fn compare_linux_process_views(
             } else {
                 task_cache_complete.then_some(false)
             },
+            scheduler_pointer_scan_member: if psscan_by_address.contains_key(&entry.task_address) {
+                Some(true)
+            } else {
+                psscan_view_complete.then_some(false)
+            },
             parent_pointer_view_member: if parent_addresses.contains(&entry.task_address) {
                 Some(true)
             } else {
@@ -218,6 +260,11 @@ pub(crate) fn compare_linux_process_views(
                 pid_table_complete.then_some(false)
             },
             task_struct_cache_member: Some(true),
+            scheduler_pointer_scan_member: if psscan_by_address.contains_key(&entry.offset) {
+                Some(true)
+            } else {
+                psscan_view_complete.then_some(false)
+            },
             parent_pointer_view_member: if parent_addresses.contains(&entry.offset) {
                 Some(true)
             } else {
@@ -236,21 +283,27 @@ pub(crate) fn compare_linux_process_views(
 
     let mut auxiliary_addresses = parent_addresses.clone();
     auxiliary_addresses.extend(thread_leader_addresses.iter().copied());
+    auxiliary_addresses.extend(psscan_by_address.keys().copied());
     for address in auxiliary_addresses {
         if by_address.contains_key(&address) {
             continue;
         }
+        let psscan_entry = psscan_by_address.get(&address).copied();
         let row = LinuxPsxViewRow {
             task_address: Some(address),
-            candidate_file_offset: None,
-            pid: None,
-            tgid: None,
-            comm: None,
+            candidate_file_offset: psscan_entry.map(|entry| entry.file_offset),
+            pid: psscan_entry.map(|entry| entry.tid),
+            tgid: psscan_entry.map(|entry| entry.pid),
+            comm: psscan_entry.map(|entry| entry.comm.clone()),
             task_scan_candidate: false,
-            active_task_list_member: candidates
-                .active_list_status
-                .eq("complete")
-                .then_some(false),
+            active_task_list_member: psscan_entry
+                .and_then(|entry| entry.active_list_member)
+                .or_else(|| {
+                    candidates
+                        .active_list_status
+                        .eq("complete")
+                        .then_some(false)
+                }),
             init_pid_namespace_idr_member: if pid_table
                 .tasks
                 .iter()
@@ -264,6 +317,11 @@ pub(crate) fn compare_linux_process_views(
                 Some(true)
             } else {
                 task_cache_complete.then_some(false)
+            },
+            scheduler_pointer_scan_member: if psscan_by_address.contains_key(&address) {
+                Some(true)
+            } else {
+                psscan_view_complete.then_some(false)
             },
             parent_pointer_view_member: if parent_addresses.contains(&address) {
                 Some(true)
@@ -288,6 +346,7 @@ pub(crate) fn compare_linux_process_views(
             row.active_task_list_member,
             row.init_pid_namespace_idr_member,
             row.task_struct_cache_member,
+            row.scheduler_pointer_scan_member,
             row.parent_pointer_view_member,
             row.thread_leader_view_member,
         );
@@ -305,6 +364,7 @@ pub(crate) fn compare_linux_process_views(
         && task_cache_complete
         && parent_view_complete
         && thread_leader_view_complete
+        && psscan_view_complete
         && !candidates.truncated
         && !truncated;
     let status = if complete {
@@ -327,7 +387,7 @@ pub(crate) fn compare_linux_process_views(
             candidates.active_list_status
         ));
     }
-    if pid_table.status != "complete" {
+    if !pid_table_complete {
         diagnostics.extend(pid_table.diagnostics.iter().cloned());
         if pid_table.diagnostics.is_empty() {
             diagnostics.push(format!(
@@ -354,6 +414,12 @@ pub(crate) fn compare_linux_process_views(
             "thread-leader view is incomplete because the PID table or group_leader pointers are unavailable".into(),
         );
     }
+    if !psscan_view_complete {
+        diagnostics.push(format!(
+            "Volatility-compatible scheduler-pointer psscan is unavailable or incomplete (source={}, scan status={})",
+            psscan.candidate_source, psscan.candidate_scan_status
+        ));
+    }
     if truncated {
         diagnostics.push(format!(
             "cross-view rows exceeded the result limit of {max_results}"
@@ -379,11 +445,13 @@ pub(crate) fn compare_linux_process_views(
         } else {
             "incomplete"
         },
+        psscan_view_status: psscan.candidate_scan_status,
         candidate_count: candidates.tasks.len(),
         pid_table_count: pid_table.candidate_count,
         task_cache_count: task_cache.task_count,
         parent_pointer_count: parent_addresses.len(),
         thread_leader_count: thread_leader_addresses.len(),
+        psscan_count: psscan.candidate_count,
         row_count,
         candidate_absent_from_enumeration_views: absent_from_enumeration,
         rows,
@@ -395,10 +463,11 @@ pub(crate) fn compare_linux_process_views(
             format!("compared task candidates with {} allocated task_struct SLAB cache objects", task_cache.task_count),
             format!("collected {} distinct parent task addresses from the active task list", parent_addresses.len()),
             format!("collected {} distinct thread-leader addresses from the PID table", thread_leader_addresses.len()),
+            format!("compared {} scheduler-signature psscan candidates", psscan.candidate_count),
             "compared task identities by kernel virtual task_struct address across available views".into(),
         ],
         limitations: vec![
-            "The view compares physical task candidates, the active task list, the initial PID namespace IDR, the legacy task_struct SLAB cache, parent pointers, and thread leaders; Volatility's pool-signature psscan, SLUB caches, legacy PID tables, and other sources remain unsupported or non-equivalent.".into(),
+            "The view compares physical task candidates, active task list, initial PID namespace IDR, legacy task_struct SLAB cache, parent pointers, thread leaders, and profile scheduler-pointer psscan. Volatility's pool-signature psscan is only available when exact scheduler symbols and offsets resolve; SLUB caches, legacy PID tables, and other sources remain unsupported or non-equivalent.".into(),
             "The PID view covers only the initial PID namespace's supported XArray IDR layout; legacy pid_hash and radix-tree IDRs are unsupported.".into(),
             "A candidate absent from enumeration views may be stale, freed, hidden, or affected by incomplete capture data; the mismatch alone does not establish concealment.".into(),
             "Image comparison with Volatility is pending.".into(),
@@ -411,10 +480,18 @@ fn classify_views(
     active: Option<bool>,
     pid_table: Option<bool>,
     task_cache: Option<bool>,
+    psscan: Option<bool>,
     parent_pointer: Option<bool>,
     thread_leader: Option<bool>,
 ) -> String {
-    let views = [active, pid_table, task_cache, parent_pointer, thread_leader];
+    let views = [
+        active,
+        pid_table,
+        task_cache,
+        psscan,
+        parent_pointer,
+        thread_leader,
+    ];
     let all_true = views.iter().all(|view| *view == Some(true));
     let all_false = views.iter().all(|view| *view == Some(false));
     if candidate && all_true {
