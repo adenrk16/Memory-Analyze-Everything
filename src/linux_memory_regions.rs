@@ -144,6 +144,8 @@ pub struct LinuxMemoryRegion {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub dirty_pages: Vec<LinuxDirtyPage>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub elf_magic_valid: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub elf_header_valid: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub elf_load_start: Option<u64>,
@@ -4096,6 +4098,23 @@ fn scan_process_regions(
         } else {
             Vec::new()
         };
+        let elf_magic_valid = if inspect_elf_headers {
+            user_root.and_then(|root| {
+                let end = start.checked_add(4)?;
+                read_user_range(
+                    image,
+                    root,
+                    layout.pointer_width,
+                    start,
+                    end,
+                    4,
+                    task.kernel_virtual_address.zip(task.physical_address),
+                )
+                .map(|header| header.as_slice() == b"\x7fELF")
+            })
+        } else {
+            None
+        };
         let elf_header_valid = if inspect_elf_headers {
             user_root.and_then(|root| {
                 let end = start.checked_add(16)?;
@@ -4331,6 +4350,7 @@ fn scan_process_regions(
             is_vdso,
             malfind_preview_hex,
             dirty_pages,
+            elf_magic_valid,
             elf_header_valid,
             elf_load_start: elf_metadata
                 .as_ref()

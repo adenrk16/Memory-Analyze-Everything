@@ -703,9 +703,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "linux_elfs",
-            description: "Find loaded Linux ELF images and recover PT_LOAD extents, SONAMEs, and dependencies.",
+            description: "List mapped Linux ELF images and optionally reconstruct their PT_LOAD data.",
             state: ExtractorState::Implemented,
-            limitations: "Validates the ELF header, PT_LOAD and PT_DYNAMIC ranges, and bounded DT_SONAME/DT_NEEDED strings at process VMA starts. Malformed or unreadable metadata is reported; mapped ELF bytes are not dumped, and image comparison with Volatility is pending.",
+            limitations: "Emits each readable process VMA whose first four bytes are ELF magic, matching Volatility's listing predicate; stricter header and PT_LOAD/dynamic metadata status and diagnostics remain explicit. An optional output directory rebuilds PT_LOAD bytes with the existing Linux library-dump path, zero-filling and reporting unreadable chunks. The export concatenates segment memory rather than restoring file offsets, ELF sections, or relocations; Volatility image comparison remains pending.",
         },
         ExtractorDescriptor {
             id: "linux_fbdev",

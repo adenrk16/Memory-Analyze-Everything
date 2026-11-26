@@ -1,8 +1,11 @@
 use anyhow::Result;
 use serde::Serialize;
+use std::path::Path;
 
 use crate::image::MemoryImage;
-use crate::linux_memory_regions::{LinuxMemoryRegionResult, scan_linux_memory_regions_for_elfs};
+use crate::linux_memory_regions::{
+    LinuxMemoryRegionResult, scan_linux_librarydump, scan_linux_memory_regions_for_elfs,
+};
 use crate::linux_processes::{LinuxProcessResult, scan_linux_processes};
 
 #[derive(Clone, Debug, Serialize)]
@@ -11,8 +14,13 @@ pub struct LinuxElfMapping {
     pub tgid: u32,
     pub process: String,
     pub active_list_member: Option<bool>,
+    /// PT_LOAD virtual extent, falling back to VMA bounds if unavailable.
     pub start: u64,
     pub end: u64,
+    /// PT_LOAD virtual extent when program-header metadata is readable.
+    pub load_start: Option<u64>,
+    pub load_end: Option<u64>,
+    /// VMA where the ELF header was found, matching Volatility's Start/End fields.
     pub vma_start: u64,
     pub vma_end: u64,
     pub path: Option<String>,
@@ -20,6 +28,7 @@ pub struct LinuxElfMapping {
     pub needed: Vec<String>,
     pub metadata_status: &'static str,
     pub diagnostic: Option<String>,
+    pub file_output: String,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -37,6 +46,10 @@ pub struct LinuxElfsResult {
     pub mapping_count: usize,
     pub result_limit: usize,
     pub truncated: bool,
+    pub dump_status: &'static str,
+    pub dump_file_count: usize,
+    pub dump_bytes_written: u64,
+    pub dump_diagnostics: Vec<String>,
     pub completed_checks: Vec<String>,
     pub limitations: Vec<String>,
 }
@@ -48,8 +61,73 @@ pub fn scan_linux_elfs(
     pid_filter: Option<u32>,
     max_results: usize,
 ) -> Result<LinuxElfsResult> {
+    scan_linux_elfs_with_dump(image, pid_filter, max_results, None)
+}
+
+/// List mapped ELF images and optionally reconstruct their PT_LOAD bytes.
+pub fn scan_linux_elfs_with_dump(
+    image: &MemoryImage,
+    pid_filter: Option<u32>,
+    max_results: usize,
+    output_directory: Option<&Path>,
+) -> Result<LinuxElfsResult> {
     let tasks = scan_linux_processes(image, 100_000)?;
-    scan_linux_elfs_with_tasks(image, &tasks, pid_filter, max_results)
+    let mut result = scan_linux_elfs_with_tasks(image, &tasks, pid_filter, max_results)?;
+    let Some(output_directory) = output_directory else {
+        return Ok(result);
+    };
+    let dumps = scan_linux_librarydump(image, output_directory, pid_filter, max_results)?;
+    result.dump_status = dumps.status;
+    result.dump_file_count = dumps
+        .files
+        .iter()
+        .filter(|file| file.destination.is_file())
+        .count();
+    result.dump_bytes_written = dumps.bytes_written;
+    result.dump_diagnostics = dumps.diagnostics.clone();
+    let mut failed = 0usize;
+    for mapping in &mut result.mappings {
+        if let Some(file) = dumps
+            .files
+            .iter()
+            .find(|file| file.pid == mapping.pid && file.start == mapping.vma_start)
+        {
+            if file.status == "failed" || !file.destination.is_file() {
+                mapping.file_output = "Error outputting file".into();
+                failed += 1;
+                if let Some(diagnostic) = &file.diagnostic {
+                    mapping.diagnostic = Some(match mapping.diagnostic.take() {
+                        Some(existing) => format!("{existing}; dump: {diagnostic}"),
+                        None => format!("dump: {diagnostic}"),
+                    });
+                }
+            } else {
+                mapping.file_output = file.destination.display().to_string();
+                if file.status != "complete" {
+                    failed += 1;
+                    if let Some(diagnostic) = &file.diagnostic {
+                        mapping.diagnostic = Some(match mapping.diagnostic.take() {
+                            Some(existing) => format!("{existing}; dump: {diagnostic}"),
+                            None => format!("dump: {diagnostic}"),
+                        });
+                    }
+                }
+            }
+        } else {
+            mapping.file_output = "Error outputting file".into();
+            failed += 1;
+        }
+    }
+    if failed > 0 || (result.mapping_count > 0 && dumps.status != "found") {
+        if result.status != "blocked" {
+            result.status = "partial";
+        }
+        result.limitations.push(format!(
+            "ELF dumping returned status {} with {failed} mapped image(s) missing or incomplete.",
+            dumps.status
+        ));
+    }
+    Ok(result)
 }
 
 pub(crate) fn scan_linux_elfs_with_tasks(
@@ -75,19 +153,12 @@ pub(crate) fn elfs_from_regions(
     let mut truncated = regions.truncated;
     for process in &regions.processes {
         for region in &process.regions {
-            match region.elf_header_valid {
+            match region.elf_magic_valid {
                 Some(true) => {
                     candidate_region_count += 1;
                     let metadata_status = region.elf_metadata_status.unwrap_or("unsupported");
                     if matches!(metadata_status, "incomplete" | "unsupported" | "partial") {
                         metadata_error_count += 1;
-                    }
-                    let (Some(start), Some(end)) = (region.elf_load_start, region.elf_load_end)
-                    else {
-                        continue;
-                    };
-                    if region.elf_needed.is_empty() {
-                        continue;
                     }
                     if mappings.len() == max_results {
                         truncated = true;
@@ -98,8 +169,10 @@ pub(crate) fn elfs_from_regions(
                         tgid: process.tgid,
                         process: process.comm.clone(),
                         active_list_member: process.active_list_member,
-                        start,
-                        end,
+                        start: region.elf_load_start.unwrap_or(region.start),
+                        end: region.elf_load_end.unwrap_or(region.end),
+                        load_start: region.elf_load_start,
+                        load_end: region.elf_load_end,
                         vma_start: region.start,
                         vma_end: region.end,
                         path: region.file_path.clone(),
@@ -107,6 +180,7 @@ pub(crate) fn elfs_from_regions(
                         needed: region.elf_needed.clone(),
                         metadata_status,
                         diagnostic: region.elf_metadata_diagnostic.clone(),
+                        file_output: "Disabled".into(),
                     });
                 }
                 None => unreadable_header_count += 1,
@@ -129,10 +203,10 @@ pub(crate) fn elfs_from_regions(
         "found"
     };
     let mut limitations = vec![
-        "Only ELF images with readable PT_LOAD, PT_DYNAMIC, and DT_NEEDED metadata are emitted; malformed or unreadable images remain counted as metadata errors.".into(),
-        "The ELF start/end fields contain the PT_LOAD virtual-address extent; vma_start/vma_end identify the mapping where its header was found.".into(),
+        "Every VMA with ELF magic at its start is emitted; stricter header, PT_LOAD, and dynamic metadata remain optional and expose per-image diagnostics.".into(),
+        "start/end retain the PT_LOAD virtual-address extent when available and fall back to VMA bounds when metadata is unavailable; load_start/load_end expose the optional PT_LOAD extent, while vma_start/vma_end always identify the header mapping.".into(),
         "Mappings are deduplicated by process leader and VMA; per-thread duplicate rows are not emitted.".into(),
-        "SONAME and DT_NEEDED values come from runtime dynamic tables; mapped ELF bytes are not dumped by this extractor.".into(),
+        "SONAME and DT_NEEDED values come from runtime dynamic tables. ELF dumping is disabled unless an output directory is provided.".into(),
         "The result has not yet been image-compared with pinned Volatility output.".into(),
     ];
     if unreadable_header_count > 0 {
@@ -171,9 +245,13 @@ pub(crate) fn elfs_from_regions(
         mappings,
         result_limit: max_results,
         truncated,
+        dump_status: "disabled",
+        dump_file_count: 0,
+        dump_bytes_written: 0,
+        dump_diagnostics: Vec::new(),
         completed_checks: vec![
             "task process mappings were traversed through profile-described VMAs or maple trees".into(),
-            "ELF class, byte order, version, and magic bytes were checked at each readable VMA start".into(),
+            "ELF magic was checked at each readable VMA start, with class, byte order, version, and metadata validated when readable".into(),
         ],
         limitations,
     }

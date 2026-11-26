@@ -29,7 +29,7 @@ use mae::linux_dentry_cache::scan_linux_dentry_cache_with_options;
 use mae::linux_dmesg::scan_linux_dmesg;
 use mae::linux_dynamic_env::{scan_linux_bash_environment, scan_linux_dynamic_environment};
 use mae::linux_ebpf::scan_linux_ebpf;
-use mae::linux_elfs::scan_linux_elfs;
+use mae::linux_elfs::scan_linux_elfs_with_dump;
 use mae::linux_envars::scan_linux_envars;
 use mae::linux_fbdev::scan_linux_fbdev;
 use mae::linux_file_descriptors::scan_linux_file_descriptors;
@@ -606,6 +606,8 @@ enum Command {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u32>,
+        #[arg(long, value_name = "DIR")]
+        dump_directory: Option<PathBuf>,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -4745,11 +4747,13 @@ fn run_cli() -> Result<()> {
         Command::LinuxElfs {
             image,
             pid,
+            dump_directory,
             max_results,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_linux_elfs(&image, pid, max_results)?;
+            let report =
+                scan_linux_elfs_with_dump(&image, pid, max_results, dump_directory.as_deref())?;
             if json {
                 emit(&report, true)?;
             } else {
@@ -4761,22 +4765,33 @@ fn run_cli() -> Result<()> {
                     report.candidate_region_count,
                     report.metadata_error_count
                 );
+                if report.dump_status != "disabled" {
+                    println!(
+                        "ELF dumps: {} ({}, {} bytes)",
+                        report.dump_file_count, report.dump_status, report.dump_bytes_written
+                    );
+                }
                 for mapping in report.mappings {
                     println!(
-                        "pid={} process={} 0x{:x}-0x{:x} VMA=0x{:x}-0x{:x} name={} path={} status={}",
+                        "pid={} process={} VMA=0x{:x}-0x{:x} LOAD={}-{} name={} path={} status={} output={}",
                         mapping.pid,
                         mapping.process,
-                        mapping.start,
-                        mapping.end,
                         mapping.vma_start,
                         mapping.vma_end,
+                        mapping
+                            .load_start
+                            .map_or_else(|| "unavailable".into(), |value| format!("0x{value:x}")),
+                        mapping
+                            .load_end
+                            .map_or_else(|| "unavailable".into(), |value| format!("0x{value:x}")),
                         mapping
                             .soname
                             .as_deref()
                             .or(mapping.path.as_deref())
                             .unwrap_or("unavailable"),
                         mapping.path.as_deref().unwrap_or("unavailable"),
-                        mapping.metadata_status
+                        mapping.metadata_status,
+                        mapping.file_output
                     );
                     println!("  Needed: {}", mapping.needed.join(","));
                     if let Some(diagnostic) = mapping.diagnostic {
@@ -4785,6 +4800,9 @@ fn run_cli() -> Result<()> {
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
+                }
+                for diagnostic in report.dump_diagnostics {
+                    println!("Dump diagnostic: {diagnostic}");
                 }
             }
         }

@@ -32,7 +32,7 @@ use crate::linux_dentry_cache::scan_linux_dentry_cache_with_options;
 use crate::linux_dmesg::scan_linux_dmesg;
 use crate::linux_dynamic_env::{scan_linux_bash_environment, scan_linux_dynamic_environment};
 use crate::linux_ebpf::scan_linux_ebpf;
-use crate::linux_elfs::scan_linux_elfs;
+use crate::linux_elfs::scan_linux_elfs_with_dump;
 use crate::linux_envars::scan_linux_envars;
 use crate::linux_fbdev::scan_linux_fbdev;
 use crate::linux_file_descriptors::scan_linux_file_descriptors;
@@ -1231,8 +1231,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_elfs",
-            "Find loaded Linux ELF images by validating their program headers and runtime PT_DYNAMIC tables. Returns PID, process name, PT_LOAD address extent, VMA header range, backing path, SONAME, DT_NEEDED names, and per-image metadata status. It does not dump ELF bytes; exact profile/page-table support and image comparison remain limited.",
-            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+            "List Linux process VMAs whose first four bytes are ELF magic, returning VMA bounds/path and available PT_LOAD, SONAME, and DT_NEEDED metadata. An optional dump_directory reconstructs each readable image from PT_LOAD mappings and reports output paths, hashes, missing ranges, and limitations. Exact profile/page-table support remains required.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000},"dump_directory":{"type":"string","description":"Optional existing directory for reconstructed ELF images; existing files are never overwritten"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_regex_scan",
@@ -4360,8 +4360,17 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .and_then(Value::as_u64)
                 .unwrap_or(10_000)
                 .clamp(1, 100_000) as usize;
+            let dump_directory = args
+                .get("dump_directory")
+                .and_then(Value::as_str)
+                .map(std::path::Path::new);
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_linux_elfs(&image, pid, max_results)?)?
+            serde_json::to_value(scan_linux_elfs_with_dump(
+                &image,
+                pid,
+                max_results,
+                dump_directory,
+            )?)?
         }
         "mae_regex_scan" => {
             let path = required_str(&args, "path")?;
