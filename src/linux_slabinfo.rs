@@ -336,8 +336,11 @@ fn dwarf_type_is_pointer(dwarf: &str, type_id: usize, depth: usize) -> Option<bo
     if line.contains("DW_TAG_pointer_type") {
         return Some(true);
     }
-    if line.contains("DW_TAG_array_type")
-        || line.contains("DW_TAG_structure_type")
+    if line.contains("DW_TAG_array_type") {
+        return type_reference(line, "DW_AT_type")
+            .and_then(|next| dwarf_type_is_pointer(dwarf, next, depth + 1));
+    }
+    if line.contains("DW_TAG_structure_type")
         || line.contains("DW_TAG_union_type")
         || line.contains("DW_TAG_base_type")
         || line.contains("DW_TAG_enumeration_type")

@@ -107,9 +107,7 @@ pub(crate) fn compare_linux_process_views(
         .filter(|task| task.active_list_member == Some(true))
         .map(|task| task.real_parent_pointer)
         .collect::<std::collections::HashSet<_>>();
-    let parent_view_complete = candidates.status == "complete"
-        && candidates.active_list_status == "complete"
-        && !candidates.truncated;
+    let parent_view_complete = candidates.active_list_status == "complete" && !candidates.truncated;
     let thread_leader_addresses = pid_table
         .tasks
         .iter()
@@ -461,7 +459,11 @@ pub(crate) fn compare_linux_process_views(
         candidate_scan_status: candidates.status,
         active_list_status: candidates.active_list_status,
         pid_table_status: pid_table.status,
-        task_cache_status: task_cache.status,
+        task_cache_status: if task_cache_complete {
+            "complete"
+        } else {
+            task_cache.status
+        },
         task_cache_available: task_cache.task_cache_found,
         parent_pointer_view_status: if parent_view_complete {
             "complete"
