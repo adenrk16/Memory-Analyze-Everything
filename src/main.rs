@@ -8122,6 +8122,11 @@ fn run_cli() -> Result<()> {
             } else {
                 println!("Status: {}", report.status);
                 println!("Syscall handlers: {}", report.syscall_count);
+                println!(
+                    "Module-attributed handlers: {}",
+                    report.module_attributed_handler_count
+                );
+                println!("Module scan status: {}", report.module_scan_status);
                 for table in report.tables {
                     println!(
                         "{} ABI={} address=0x{:x} entries={}",
@@ -8129,15 +8134,26 @@ fn run_cli() -> Result<()> {
                     );
                     for handler in table.handlers {
                         println!(
-                            "  [{}] 0x{:x} {}",
+                            "  [{}] 0x{:x} {}{}",
                             handler.index,
                             handler.handler_address,
-                            handler.handler_symbol.as_deref().unwrap_or("unknown")
+                            handler.handler_symbol.as_deref().unwrap_or("unknown"),
+                            handler
+                                .handler_module
+                                .as_ref()
+                                .map(|module| format!(
+                                    " module={module} active={:?} offset={:?}",
+                                    handler.module_active_list_member, handler.module_offset
+                                ))
+                                .unwrap_or_default()
                         );
                     }
                     if let Some(diagnostic) = table.diagnostic {
                         println!("  Diagnostic: {diagnostic}");
                     }
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

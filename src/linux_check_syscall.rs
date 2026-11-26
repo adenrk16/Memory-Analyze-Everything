@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
 use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_modules::{LinuxModule, scan_linux_modules};
 use crate::linux_process_memory::infer_direct_map_base;
 use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, linux_symbol_address, parse_task_layout_from_profile,
@@ -20,6 +21,9 @@ pub struct LinuxSyscallHandler {
     pub index: usize,
     pub handler_address: u64,
     pub handler_symbol: Option<String>,
+    pub handler_module: Option<String>,
+    pub module_active_list_member: Option<bool>,
+    pub module_offset: Option<u64>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -43,8 +47,33 @@ pub struct LinuxCheckSyscallResult {
     pub tables: Vec<LinuxSyscallTable>,
     pub syscall_count: usize,
     pub unresolved_handler_count: usize,
+    pub module_attributed_handler_count: usize,
+    pub module_scan_status: &'static str,
+    pub diagnostics: Vec<String>,
     pub completed_checks: Vec<String>,
     pub limitations: Vec<String>,
+}
+
+fn find_handler_module(address: u64, modules: &[LinuxModule]) -> Option<&LinuxModule> {
+    modules
+        .iter()
+        .filter(|module| module.validation == "structure_validated")
+        .filter(|module| module.active_list_member.is_some())
+        .filter(|module| {
+            module
+                .core_base
+                .zip(module.core_size)
+                .is_some_and(|(base, size)| {
+                    base.checked_add(size)
+                        .is_some_and(|end| address >= base && address < end)
+                })
+        })
+        .min_by_key(|module| {
+            (
+                module.active_list_member != Some(true),
+                module.core_size.unwrap_or(u64::MAX),
+            )
+        })
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -113,6 +142,9 @@ fn blocked(tasks: &LinuxProcessResult, diagnostic: &'static str) -> LinuxCheckSy
         tables: Vec::new(),
         syscall_count: 0,
         unresolved_handler_count: 0,
+        module_attributed_handler_count: 0,
+        module_scan_status: "not_attempted",
+        diagnostics: vec![diagnostic.into()],
         completed_checks: vec![diagnostic.into()],
         limitations: vec!["Syscall handlers are not assessed without an exact profile and validated runtime kernel mapping.".into()],
     }
@@ -246,6 +278,7 @@ fn scan_with_profile(
     let mut total_syscalls = 0usize;
     let mut unresolved = 0usize;
     let mut partial = false;
+    let mut diagnostics = Vec::new();
     for layout in layouts {
         let Some(runtime_address) = layout.symbol_address.checked_add(slide) else {
             partial = true;
@@ -301,6 +334,9 @@ fn scan_with_profile(
                 index,
                 handler_address,
                 handler_symbol,
+                handler_module: None,
+                module_active_list_member: None,
+                module_offset: None,
             });
         }
         if handlers.len() != layout.syscall_count {
@@ -318,6 +354,71 @@ fn scan_with_profile(
             diagnostic: None,
         });
     }
+    let mut module_attributed_handler_count = 0usize;
+    let mut module_scan_status = "not_needed";
+    if unresolved > 0 {
+        match scan_linux_modules(image, 100_000) {
+            Ok(module_scan)
+                if module_scan.profile_source.as_deref() == Some(profile.source.as_str()) =>
+            {
+                module_scan_status = if module_scan.active_list_status == "complete"
+                    && module_scan.status == "found"
+                    && !module_scan.truncated
+                {
+                    "complete"
+                } else {
+                    "incomplete"
+                };
+                for table in &mut tables {
+                    for handler in &mut table.handlers {
+                        if handler.handler_address == 0 || handler.handler_symbol.is_some() {
+                            continue;
+                        }
+                        if let Some(module) =
+                            find_handler_module(handler.handler_address, &module_scan.modules)
+                        {
+                            handler.module_offset = module
+                                .core_base
+                                .and_then(|base| handler.handler_address.checked_sub(base));
+                            handler.module_active_list_member = module.active_list_member;
+                            handler.handler_module = Some(module.name.clone());
+                            module_attributed_handler_count =
+                                module_attributed_handler_count.saturating_add(1);
+                        }
+                    }
+                }
+                if module_scan_status != "complete" {
+                    partial = true;
+                    diagnostics.push(module_scan.active_list_diagnostic.unwrap_or_else(|| {
+                        "active Linux module membership could not be fully validated".into()
+                    }));
+                }
+            }
+            Ok(module_scan) => {
+                module_scan_status = "incompatible_profile";
+                partial = true;
+                diagnostics.push(format!(
+                    "module scan profile {:?} differs from syscall profile {}",
+                    module_scan.profile_source, profile.source
+                ));
+            }
+            Err(error) => {
+                module_scan_status = "unavailable";
+                partial = true;
+                diagnostics.push(format!("module attribution scan failed: {error:#}"));
+            }
+        }
+    }
+    let mut completed_checks = vec![
+        "relocated sys_call_table through a validated x86_64 kernel page-table root".into(),
+        "bounded table length using exact-profile __syscall_meta__ count and the next kernel symbol".into(),
+        "read handler addresses and resolved exact core kernel symbol matches".into(),
+    ];
+    if module_scan_status != "not_needed" {
+        completed_checks.push(format!(
+            "attempted module core-range attribution; module scan status is {module_scan_status}"
+        ));
+    }
     LinuxCheckSyscallResult {
         extractor: "linux_check_syscall",
         status: if partial { "incomplete" } else { "partial" },
@@ -327,15 +428,14 @@ fn scan_with_profile(
         tables,
         syscall_count: total_syscalls,
         unresolved_handler_count: unresolved,
-        completed_checks: vec![
-            "relocated sys_call_table through a validated x86_64 kernel page-table root".into(),
-            "bounded table length using exact-profile __syscall_meta__ count and the next kernel symbol".into(),
-            "read handler addresses and resolved exact core kernel symbol matches".into(),
-        ],
+        module_attributed_handler_count,
+        module_scan_status,
+        diagnostics,
+        completed_checks,
         limitations: vec![
             "The current implementation supports x86_64 tables; native x86 kernels are not yet supported.".into(),
             "Table bounds use profile symbols and syscall metadata; Capstone-based size recovery is not implemented.".into(),
-            "Module handlers and non-exact function addresses remain unresolved. An unresolved handler does not by itself prove hooking.".into(),
+            "Handlers inside validated visible or unlisted module core ranges are attributed by module name; module function symbols and non-exact core-kernel function addresses remain unresolved. An unlisted module range can be stale and is not proof of hooking.".into(),
             "System-call names and Volatility image comparison are pending.".into(),
         ],
     }
@@ -355,6 +455,9 @@ fn unsupported(
         tables: Vec::new(),
         syscall_count: 0,
         unresolved_handler_count: 0,
+        module_attributed_handler_count: 0,
+        module_scan_status: "not_attempted",
+        diagnostics: vec![diagnostic.into()],
         completed_checks: vec![diagnostic.into()],
         limitations: vec!["Syscall table output is withheld unless table symbols and kernel page-table mappings are validated.".into()],
     }

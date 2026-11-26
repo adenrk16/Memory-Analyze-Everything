@@ -1174,7 +1174,9 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                 extractor: syscall_tables.extractor.to_string(),
                 status: syscall_tables.status.to_string(),
                 count: syscall_tables.syscall_count,
-                partial_count: syscall_tables.unresolved_handler_count,
+                partial_count: syscall_tables
+                    .unresolved_handler_count
+                    .saturating_sub(syscall_tables.module_attributed_handler_count),
                 truncated: false,
                 profile_source: syscall_tables.profile_source.clone(),
                 examples: syscall_tables
@@ -1185,11 +1187,12 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                     .take(10)
                     .map(|handler| {
                         format!(
-                            "{}[{}]=0x{:x} {}",
+                            "{}[{}]=0x{:x} {}{}",
                             handler.table_name,
                             handler.index,
                             handler.handler_address,
-                            handler.handler_symbol.as_deref().unwrap_or("unknown")
+                            handler.handler_symbol.as_deref().unwrap_or("unknown"),
+                            handler.handler_module.as_ref().map(|module| format!(" module={module} active={:?}", handler.module_active_list_member)).unwrap_or_default()
                         )
                     })
                     .collect(),

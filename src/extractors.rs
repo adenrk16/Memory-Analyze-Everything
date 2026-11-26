@@ -771,7 +771,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_check_syscall",
             description: "Read Linux syscall handler tables and resolve handlers against exact-profile core symbols.",
             state: ExtractorState::Implemented,
-            limitations: "Currently supports x86_64 tables only. It infers table lengths from profile metadata and neighboring symbols, does not resolve syscall names or module handlers, and does not infer hook status from unresolved symbols; image comparison with Volatility is pending.",
+            limitations: "Currently supports x86_64 tables only. It infers table lengths from profile metadata and neighboring symbols and attributes unresolved handlers to validated visible/unlisted module core ranges when available, but does not resolve syscall names or module function symbols. Module scans can be incomplete; unresolved or unlisted-module handlers are review leads, not proof of hooking. Image comparison remains pending.",
         },
         ExtractorDescriptor {
             id: "linux_check_evt_arm",

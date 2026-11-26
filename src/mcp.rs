@@ -1215,7 +1215,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_check_syscall",
-            "Read Linux sys_call_table and optional ia32_sys_call_table, infer bounded table lengths from exact-profile metadata and neighboring symbols, then resolve exact core kernel symbol matches. Currently supports x86_64; unresolved entries do not by themselves prove hooking.",
+            "Read Linux sys_call_table and optional ia32_sys_call_table, infer bounded table lengths from exact-profile metadata and neighboring symbols, resolve exact core kernel symbols, and attribute unresolved handlers to validated visible or unlisted module core ranges where available. Unlisted candidates may be stale; exact syscall names, module function symbols, x86 kernels, and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
