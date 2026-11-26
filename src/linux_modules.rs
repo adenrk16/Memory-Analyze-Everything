@@ -57,6 +57,9 @@ pub struct LinuxModuleResult {
     pub active_list_status: &'static str,
     pub active_list_count: Option<usize>,
     pub active_list_diagnostic: Option<String>,
+    pub module_address_min: Option<u64>,
+    pub module_address_max: Option<u64>,
+    pub module_address_alignment: Option<usize>,
     pub result_limit: usize,
     pub truncated: bool,
     pub completed_checks: Vec<String>,
@@ -343,6 +346,13 @@ pub fn scan_linux_modules(image: &MemoryImage, max_results: usize) -> Result<Lin
             } else {
                 "found"
             };
+            let module_address_bounds = read_module_address_bounds(
+                image,
+                &profile,
+                &layout,
+                &active_list,
+                &init_task_anchors,
+            );
             last_result = Some(LinuxModuleResult {
                 extractor: "linux_modules",
                 status,
@@ -352,6 +362,10 @@ pub fn scan_linux_modules(image: &MemoryImage, max_results: usize) -> Result<Lin
                 active_list_status: active_list.status,
                 active_list_count: active_list.count,
                 active_list_diagnostic: Some(active_list.diagnostic.clone()),
+                module_address_min: module_address_bounds.map(|bounds| bounds.0),
+                module_address_max: module_address_bounds.map(|bounds| bounds.1),
+                module_address_alignment: module_address_bounds
+                    .map(|_| layout.pointer_width),
                 result_limit: max_results,
                 truncated,
                 completed_checks: vec![
@@ -470,6 +484,9 @@ fn result_without_scan(
         active_list_status: "not_attempted",
         active_list_count: None,
         active_list_diagnostic: None,
+        module_address_min: None,
+        module_address_max: None,
+        module_address_alignment: None,
         result_limit: max_results,
         truncated: false,
         completed_checks,
@@ -2112,6 +2129,57 @@ fn infer_module_direct_map_base(
         return None;
     }
     Some(base)
+}
+
+fn read_module_address_bounds(
+    image: &MemoryImage,
+    profile: &LinuxProfile,
+    layout: &ModuleLayout,
+    active_list: &ActiveModuleListCheck,
+    init_tasks: &[(u64, u64)],
+) -> Option<(u64, u64)> {
+    let isf = profile.isf.as_ref()?;
+    let symbol_address = linux_symbol_address(profile, "mod_tree")?;
+    let symbol = isf.pointer("/symbols/mod_tree")?;
+    let type_name = symbol.pointer("/type/name")?.as_str()?;
+    let root_type = isf.pointer(&format!("/user_types/{type_name}"))?;
+    let minimum_offset = isf_field_offset(root_type, "addr_min")?;
+    let maximum_offset = isf_field_offset(root_type, "addr_max")?;
+    let minimum_width = isf_type_width(isf, isf_field_type(root_type, "addr_min")?)?;
+    let maximum_width = isf_type_width(isf, isf_field_type(root_type, "addr_max")?)?;
+    if minimum_width != layout.pointer_width || maximum_width != layout.pointer_width {
+        return None;
+    }
+    let symbol_physical = match layout.pointer_width {
+        8 => {
+            let init_task_symbol = linux_symbol_address(profile, "init_task")?;
+            let [(init_task_runtime, init_task_physical)] = init_tasks else {
+                return None;
+            };
+            map_x64_kernel_symbol(
+                init_task_symbol,
+                *init_task_runtime,
+                *init_task_physical,
+                symbol_address,
+            )?
+            .1
+        }
+        4 => symbol_address.checked_sub(active_list.direct_map_base?)?,
+        _ => return None,
+    };
+    let extent = minimum_offset
+        .checked_add(layout.pointer_width)?
+        .max(maximum_offset.checked_add(layout.pointer_width)?);
+    let bytes = image.read_physical_range(symbol_physical, extent).ok()?;
+    let minimum = read_uint(&bytes, minimum_offset, layout.pointer_width)?;
+    let maximum = read_uint(&bytes, maximum_offset, layout.pointer_width)?;
+    if !is_kernel_module_pointer(minimum, layout.pointer_width)
+        || !is_kernel_module_pointer(maximum, layout.pointer_width)
+        || minimum >= maximum
+    {
+        return None;
+    }
+    Some((minimum, maximum))
 }
 
 fn map_x64_kernel_symbol(

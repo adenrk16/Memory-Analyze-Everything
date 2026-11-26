@@ -9740,6 +9740,22 @@ fn run_cli() -> Result<()> {
                 println!("Status: {}", report.status);
                 println!("Unlisted module candidates: {}", report.candidate_count);
                 println!(
+                    "Unlisted structure candidates scanned: {}",
+                    report.scanned_unlisted_candidate_count
+                );
+                println!(
+                    "Rejected by allocation bounds/alignment: {}",
+                    report.allocation_filtered_candidate_count
+                );
+                if let (Some(start), Some(end)) =
+                    (report.allocation_range_start, report.allocation_range_end)
+                {
+                    println!(
+                        "Module allocation range: 0x{start:x}..0x{end:x} (alignment {})",
+                        report.allocation_alignment.unwrap_or(1)
+                    );
+                }
+                println!(
                     "Unknown active-list membership: {}",
                     report.unknown_membership_count
                 );
