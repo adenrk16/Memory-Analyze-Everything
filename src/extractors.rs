@@ -1275,7 +1275,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_mutants",
             description: "Scan protected Windows kernel pools for named KMUTANT objects.",
             state: ExtractorState::Implemented,
-            limitations: "Windows 7 SP1 x64 and XP SP3 x86 fixed layouts plus PDB-derived paths validated on Windows 10 build 19041 and Windows 11 24H2 build 26100. XP PAE or non-PAE mode is selected by validating the KPCR self pointer. Pool objects can be stale or freed and do not prove that a mutex remains active; owner-thread/CID fields are optional when the thread pages are unavailable. XP flat VMware page-frame reads without snapshot metadata are disclosed as a hypothesis.",
+            limitations: "Windows 7 SP1 x64 and XP SP3 x86 fixed layouts plus AMD64 matching-PDB paths with usable pool, object-header, mutant, and name-info fields. XP PAE or non-PAE mode is selected by validating the KPCR self pointer. Pool objects can be stale or freed and do not prove that a mutex remains active; owner-thread/CID fields are optional when the thread pages are unavailable. XP flat VMware page-frame reads without snapshot metadata are disclosed as a hypothesis; image comparison across PDB-backed builds remains pending.",
         },
         ExtractorDescriptor {
             id: "windows_registry_hives",

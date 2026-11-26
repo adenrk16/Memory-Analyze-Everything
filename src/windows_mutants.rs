@@ -115,11 +115,7 @@ pub fn extract_windows_mutants(
     let (layout_name, layout) = match processes.selected_layout {
         Some(WINDOWS_7_X64) => (WINDOWS_7_X64, WIN7_LAYOUT),
         Some(WINDOWS_XP_SP3_X86) => (WINDOWS_XP_SP3_X86, XP_LAYOUT),
-        Some(PDB_AMD64)
-            if image
-                .windows_crash_dump_info()
-                .is_some_and(|dump| matches!(dump.minor_version, 19041 | 26100)) =>
-        {
+        Some(PDB_AMD64) => {
             return scan_windows_mutants_pdb(image, processes, max_results);
         }
         selected_layout => {
@@ -127,7 +123,7 @@ pub fn extract_windows_mutants(
                 image,
                 selected_layout,
                 max_results,
-                "Windows mutant pool scanning supports Windows 7 SP1 x64, XP SP3 x86, and validated PDB-derived Windows 10 build 19041 and Windows 11 build 26100 paths.",
+                "Windows mutant pool scanning supports Windows 7 SP1 x64, XP SP3 x86, and AMD64 images with matching PDB-described pool, object-header, and mutant layouts.",
             ));
         }
     };
@@ -263,7 +259,7 @@ pub fn extract_windows_mutants(
             ),
         ].into_iter().chain(paging_mode.map(|mode| format!("validated XP paging mode: {}", match mode { WindowsX86PagingMode::Pae => "PAE", WindowsX86PagingMode::NonPae => "non-PAE" }))).collect(),
         limitations: vec![
-            "Mutant pool scanning supports Windows 7 SP1 x64, XP SP3 x86, and validated PDB-derived Windows 10 build 19041 and Windows 11 build 26100 paths; pool objects may be stale or freed.",
+            "Mutant pool scanning supports Windows 7 SP1 x64, XP SP3 x86, and AMD64 matching-PDB paths with usable pool, object-header, and mutant layouts; pool objects may be stale or freed and image comparison across PDB-backed builds remains pending.",
             "Owner-thread/CID details are optional when the thread pages are unavailable; a mutant candidate does not establish current ownership or execution.",
             "XP flat VMware page-frame reads are a disclosed hypothesis when no snapshot map exists; physical addresses remain unknown in that case.",
         ],
@@ -439,10 +435,29 @@ fn scan_windows_mutants_pdb(
         ));
     };
     let name_info_size = optional_sizes[name_info_index];
-    let name_field_offset = types
+    let Some(name_field_offset) = types
         .get("_OBJECT_HEADER_NAME_INFO")
         .and_then(|layout| member(layout, "Name"))
-        .unwrap_or(8);
+    else {
+        return Ok(incomplete_result(
+            image,
+            Some(PDB_AMD64),
+            max_results,
+            "The PDB _OBJECT_HEADER_NAME_INFO.Name field is unavailable.",
+        ));
+    };
+    if optional_header_limit > 0x400
+        || name_field_offset
+            .checked_add(16)
+            .is_none_or(|end| end > name_info_size)
+    {
+        return Ok(incomplete_result(
+            image,
+            Some(PDB_AMD64),
+            max_results,
+            "PDB object-header optional sizes or name descriptor exceed bounded layout checks.",
+        ));
+    }
     let client_id = types.get("_CLIENT_ID");
     let object_type_name_offset = types
         .get("_OBJECT_TYPE")
@@ -739,7 +754,7 @@ fn scan_windows_mutants_pdb(
             format!("pool tags scanned={scanned_pool_tags}; eligible allocations={pool_candidates}; mutants recovered={count}"),
         ],
         limitations: vec![
-            "The PDB-derived mutant scanner is validated for Windows 10 build 19041 and Windows 11 24H2 build 26100; other modern builds require independent validation.",
+            "The PDB-derived mutant scanner uses matching pool/object layouts; image comparison across Windows builds remains pending.",
             "Pool candidates may be stale or freed and do not establish current owner-thread activity.",
             "Owner-thread and CID details remain unavailable when the referenced thread pages are unreadable.",
         ],
@@ -1016,7 +1031,7 @@ fn incomplete_result(
         truncated: false,
         completed_checks: vec![diagnostic.to_string()],
         limitations: vec![
-            "Mutant pool scanning supports Windows 7 SP1 x64, XP SP3 x86, and validated PDB-derived Windows 10 build 19041 and Windows 11 build 26100 paths.",
+            "Mutant pool scanning supports Windows 7 SP1 x64, XP SP3 x86, and AMD64 matching-PDB paths with usable pool, object-header, and mutant layouts.",
             "Pool candidates may be stale or freed and do not establish current owner-thread activity.",
             "XP flat VMware page-frame reads are a disclosed hypothesis without snapshot metadata.",
         ],

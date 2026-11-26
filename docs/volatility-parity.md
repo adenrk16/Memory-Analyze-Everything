@@ -61,7 +61,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.memmap.Memmap` | Partial (AMD64 four-level and XP x86 PAE/non-PAE page-table mappings across process address spaces, including transition PTEs and large pages; optional bounded packed process dumps with virtual-to-file offsets, missing ranges, and SHA-256; exact output semantics and image comparison pending) | `windows-memmap` |
 | `windows.modscan.ModScan` | Partial | `windows-kernel-modules` |
 | `windows.modules.Modules` | Partial (Windows 7/XP fixed paths and optional identity-matched AMD64 PDB-derived module list; unlinked/unloaded modules and image comparison pending) | `windows-kernel-modules` |
-| `windows.mutantscan.MutantScan` | Partial | `windows-mutants` |
+| `windows.mutantscan.MutantScan` | Partial (Windows 7 SP1 x64 and XP SP3 x86 fixed layouts plus AMD64 matching-PDB pool/object/mutant/name-info fields; stale pool objects may remain, image comparison across PDB-backed builds pending) | `windows-mutants` |
 | `windows.pedump.PEDump` | Partial (caller-supplied user base reconstructed in selected AMD64 process address spaces, with section-header adjustment, fixed ImageBase, and missing-page manifests; module discovery, x86/kernel mode, and image comparison pending) | `windows-pedump` |
 | `windows.poolscanner.PoolScanner` | Partial (scans Volatility builtin or caller-selected tags and parses fixed Windows 7/XP headers or AMD64 `_POOL_HEADER` fields from a matching PDB; object-type validation, pool-state classification, layouts without usable PDB fields, and image comparison pending) | `windows-pool-scan` |
 | `windows.privileges.Privs` | Partial (Windows 7 SP1 x64 and XP SP3 x86 fixed layouts plus PDB-described AMD64 token layouts; XP validates paging mode and decodes variable LUID/attributes records; image comparison, XP SP2, and remaining builds pending) | `windows-privileges` |
@@ -245,7 +245,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `evtlogs.EvtLogs` | Partial (parses validated legacy EVT records from `.evt` files mapped in `services.exe` on XP SP2/SP3 x86; Windows 2003, EVTX, message-resource rendering, SID-name enrichment, and image comparison pending) | `evtlogs` |
 | `filescan.DriverScan` | Partial | `windows-driver-objects` |
 | `filescan.FileScan` | Partial | `windows-files` |
-| `filescan.MutantScan` | Partial | `windows-mutants` |
+| `filescan.MutantScan` | Partial (Windows 7 SP1 x64 and XP SP3 x86 fixed layouts plus AMD64 matching-PDB pool/object/mutant/name-info fields; stale pool objects may remain, image comparison across PDB-backed builds pending) | `windows-mutants` |
 | `filescan.PSScan` | Partial (physical EPROCESS candidate scans expose PID, parent, DTB, name, and times; Volatility pool-tag validation, complete layout coverage, and image comparison remain pending) | `processes` |
 | `filescan.SymLinkScan` | Partial (AMD64 matching-PDB pool/object/symbolic-link layouts with ObjectType validation; stale/freed candidates may remain, image comparison across builds pending) | `windows-symlink-scan; windows_symlinkscan` |
 | `getservicesids.GetServiceSids` | Partial (derives S-1-5-80 service SIDs from recovered active SYSTEM service keys; does not filter Volatility's bundled known-service names, image comparison pending) | `windows-service-sids` |
