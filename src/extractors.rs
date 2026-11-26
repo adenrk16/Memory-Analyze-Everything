@@ -546,6 +546,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Validated against Volatility 2 mac_dyld_maps on Mavericks 10.9.3 x64. It decodes the versioned 64-bit dyld image-info structures found in that capture. Missing pages, invalid array entries, malformed paths, and declared-count mismatches remain incomplete; loader metadata does not establish residency or continued execution.",
         },
         ExtractorDescriptor {
+            id: "macos_apihooks",
+            description: "Inspect macOS dyld imports for redirected pointers and API entrypoint hooks.",
+            state: ExtractorState::Implemented,
+            limitations: "Supports x86_64 images using LC_DYLD_INFO binding streams, bounded dependency ownership checks, and a small set of entrypoint redirect instructions. Chained fixups, threaded bind opcodes, non-dyld mappings, other architectures, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_ldrmodules",
             description: "Compare Mach-O headers found in macOS process vm_map ranges with the dyld image list.",
             state: ExtractorState::Implemented,

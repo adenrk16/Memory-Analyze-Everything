@@ -80,6 +80,7 @@ use mae::linux_vma_yara::scan_linux_vma_yara;
 use mae::linux_vmcoreinfo::scan_linux_vmcoreinfo;
 use mae::machoinfo::scan_macho_info;
 use mae::macos_adium::dump_macos_adium_messages;
+use mae::macos_api_hooks::scan_macos_api_hooks;
 use mae::macos_arp::scan_macos_arp;
 use mae::macos_bash::scan_macos_bash;
 use mae::macos_bash_hash::scan_macos_bash_hash;
@@ -1130,6 +1131,16 @@ enum Command {
     },
     /// Recover loader-reported macOS images from dyld process metadata.
     MacosDyldMaps {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<i32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Find macOS imported API pointers or entrypoints redirected outside their expected images.
+    MacosApiHooks {
         image: PathBuf,
         #[arg(long)]
         pid: Option<i32>,
@@ -6389,6 +6400,49 @@ fn main() -> Result<()> {
                     if let Some(diagnostic) = process.diagnostic {
                         println!("  Diagnostic: {diagnostic}");
                     }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosApiHooks {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_macos_api_hooks(&image, pid, max_results, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Processes: {}", report.process_count);
+                println!("Images scanned: {}", report.images_scanned);
+                println!("Import slots scanned: {}", report.import_slots_scanned);
+                println!("Hooks found: {}", report.hooks_found);
+                for entry in report.entries {
+                    println!(
+                        "PID {} {} {} {} slot=0x{:x} target={} pointer_hooked={:?} api_hooked={:?} redirect={}",
+                        entry.pid,
+                        entry.process_name,
+                        entry.image_path,
+                        entry.symbol,
+                        entry.import_slot,
+                        entry
+                            .target_address
+                            .map_or_else(|| "unknown".into(), |value| format!("0x{value:x}")),
+                        entry.pointer_hooked,
+                        entry.api_hooked,
+                        entry.hook_type.as_deref().unwrap_or("-")
+                    );
+                    if let Some(diagnostic) = entry.diagnostic {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

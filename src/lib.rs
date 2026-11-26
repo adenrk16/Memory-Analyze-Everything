@@ -76,6 +76,7 @@ pub mod linux_vma_yara;
 pub mod linux_vmcoreinfo;
 pub mod machoinfo;
 pub mod macos_adium;
+pub mod macos_api_hooks;
 pub mod macos_arp;
 pub mod macos_bash;
 pub mod macos_bash_hash;

@@ -48,6 +48,7 @@ use crate::linux_route_cache::scan_linux_route_cache_with_tasks;
 use crate::linux_slabinfo::scan_linux_slabinfo_with_tasks;
 use crate::linux_unix_sockets::scan_linux_unix_sockets_with_descriptors;
 use crate::linux_vmcoreinfo::scan_linux_vmcoreinfo;
+use crate::macos_api_hooks::scan_macos_api_hooks;
 use crate::macos_dmesg::scan_macos_dmesg;
 use crate::macos_dyld_maps::scan_macos_dyld_maps;
 use crate::macos_ifconfig::scan_macos_ifconfig;
@@ -2934,6 +2935,18 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                 profile_source: dyld_maps.symbol_source.clone(),
                 examples: dyld_maps.processes.iter().flat_map(|process| process.images.iter().filter_map(move |module| module.image_file_path.as_deref().map(|path| format!("pid={} name={} load=0x{:x} path={}", process.pid, process.name, module.image_load_address, path)))).take(10).collect(),
                 limitations: dyld_maps.limitations.clone(),
+            });
+            let api_hooks = scan_macos_api_hooks(&image, None, 10_000, None)?;
+            completed_checks.extend(api_hooks.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: api_hooks.extractor.to_string(),
+                status: api_hooks.status.to_string(),
+                count: api_hooks.import_slots_scanned,
+                partial_count: api_hooks.entries.iter().filter(|entry| entry.status != "complete").count(),
+                truncated: api_hooks.truncated,
+                profile_source: api_hooks.symbol_source.clone(),
+                examples: api_hooks.entries.iter().take(10).map(|entry| format!("pid={} process={} image={} symbol={} target={:?} pointer_hooked={:?} api_hooked={:?}", entry.pid, entry.process_name, entry.image_path, entry.symbol, entry.target_address, entry.pointer_hooked, entry.api_hooked)).collect(),
+                limitations: api_hooks.limitations.clone(),
             });
             let network = scan_macos_network(&image, 10_000, None)?;
             completed_checks.extend(network.completed_checks.iter().cloned());
