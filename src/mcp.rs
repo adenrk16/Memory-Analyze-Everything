@@ -6114,12 +6114,20 @@ fn tool_result_text(name: &str, output: &Value) -> String {
             .take(4)
             .filter_map(|process| {
                 Some(format!(
-                    "pid={}:ppid={}:name={}:threads={}:session={}:wow64={}:create_time={}:exit_time={}",
+                    "offset={}:pid={}:ppid={}:name={}:threads={}:handles={}:session={}:wow64={}:create_time={}:exit_time={}",
+                    process
+                        .get("offset")
+                        .and_then(Value::as_u64)
+                        .map_or_else(|| "unavailable".into(), |v| format!("0x{v:x}")),
                     process.get("pid")?.as_u64()?,
                     process.get("ppid")?.as_u64()?,
                     process.get("image_name")?.as_str()?,
                     process
                         .get("threads")
+                        .and_then(Value::as_u64)
+                        .map_or_else(|| "unavailable".into(), |v| v.to_string()),
+                    process
+                        .get("handles")
                         .and_then(Value::as_u64)
                         .map_or_else(|| "unavailable".into(), |v| v.to_string()),
                     process
