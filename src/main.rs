@@ -5667,12 +5667,14 @@ fn run_cli() -> Result<()> {
                 }
                 println!("Task entries: {}", report.task_count);
                 println!("BSD processes: {}", report.process_count);
+                println!("allproc fallback rows: {}", report.allproc_fallback_count);
                 println!(
-                    "PID      PPID     UID      GID      Process          Task               proc"
+                    "Source           PID      PPID     UID      GID      Process          Task               proc"
                 );
                 for process in report.processes {
                     println!(
-                        "{:<8} {:<8} {:<8} {:<8} {:<16} 0x{:016x} 0x{:016x}",
+                        "{:<16} {:<8} {:<8} {:<8} {:<8} {:<16} 0x{:016x} 0x{:016x}",
+                        process.source,
                         process.process_id,
                         process.parent_process_id,
                         process.user_id,

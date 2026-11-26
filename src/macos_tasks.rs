@@ -16,6 +16,7 @@ const KERNEL_BASE: u64 = 0xffff_ff80_0000_0000;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct MacosTaskProcess {
+    pub source: &'static str,
     pub task_address: u64,
     pub process_address: u64,
     pub process_id: i32,
@@ -35,6 +36,7 @@ pub struct MacosTasksResult {
     pub symbol_source: Option<String>,
     pub task_count: usize,
     pub process_count: usize,
+    pub allproc_fallback_count: usize,
     pub result_limit: usize,
     pub truncated: bool,
     pub processes: Vec<MacosTaskProcess>,
@@ -95,6 +97,7 @@ pub(crate) fn scan_macos_tasks_with_process_scan(
     let group_id = field_spec(&isf, proc_type, "p_gid")?;
     let name_offset = field_offset(proc_type, "p_comm")?;
     let name_length = array_length(proc_type, "p_comm")?.min(MAX_PROCESS_NAME_LENGTH);
+    let proc_task = field_spec(&isf, proc_type, "task").ok();
     for (offset, width, size, field) in [
         (task_link_offset, queue_size, task_size, "task.tasks"),
         (bsd_info_offset, bsd_info_width, task_size, "task.bsd_info"),
@@ -218,6 +221,7 @@ pub(crate) fn scan_macos_tasks_with_process_scan(
                             .trim()
                             .to_string();
                         processes.push(MacosTaskProcess {
+                            source: "tasks_queue",
                             task_address,
                             process_address,
                             process_id: read_integer(
@@ -262,6 +266,46 @@ pub(crate) fn scan_macos_tasks_with_process_scan(
             truncated = true;
         }
     }
+    let mut allproc_fallback_count = 0;
+    for process in &process_scan.processes {
+        if seen_processes.contains(&process.kernel_virtual_address) {
+            continue;
+        }
+        if processes.len() >= max_results {
+            truncated = true;
+            break;
+        }
+        let task_address = proc_task
+            .and_then(|field| {
+                read_virtual_u64(
+                    image,
+                    kernel_root,
+                    process.kernel_virtual_address.checked_add(field.offset)?,
+                )
+                .ok()
+            })
+            .filter(|address| is_kernel_pointer(*address))
+            .unwrap_or(0);
+        processes.push(MacosTaskProcess {
+            source: "allproc_fallback",
+            task_address,
+            process_address: process.kernel_virtual_address,
+            process_id: process.pid,
+            parent_process_id: process.parent_pid,
+            user_id: process.user_id,
+            group_id: process.group_id,
+            name: process.name.clone(),
+        });
+        allproc_fallback_count += 1;
+    }
+    if allproc_fallback_count > 0 {
+        add_diagnostic(
+            &mut diagnostics,
+            format!(
+                "recovered {allproc_fallback_count} active processes through allproc because they were not validated in the tasks queue"
+            ),
+        );
+    }
     let status = if truncated || !diagnostics.is_empty() {
         "incomplete"
     } else if processes.is_empty() {
@@ -278,12 +322,14 @@ pub(crate) fn scan_macos_tasks_with_process_scan(
         symbol_source: Some(symbol_source.to_owned()),
         task_count: seen_links.len(),
         process_count: processes.len(),
+        allproc_fallback_count,
         result_limit: max_results,
         truncated,
         processes,
         diagnostics,
         limitations: vec![
-            "Enumerates processes reachable from the global tasks queue and requires a non-null task.bsd_info proc pointer; it does not recover standalone tasks without a BSD process record.",
+            "Rows sourced from allproc_fallback come from the validated active-process list and do not prove membership in the global tasks queue.",
+            "Does not recover standalone tasks without a BSD process record.",
             "The initial exact-profile layout supports Mavericks 10.9.3 x64; list integrity is checked, but other macOS releases and image comparison remain pending.",
         ],
     })
@@ -299,6 +345,7 @@ fn blocked_result(process_scan: &MacosProcessResult, max_results: usize) -> Maco
         symbol_source: process_scan.symbol_source.clone(),
         task_count: 0,
         process_count: 0,
+        allproc_fallback_count: 0,
         result_limit: max_results,
         truncated: process_scan.truncated,
         processes: Vec::new(),

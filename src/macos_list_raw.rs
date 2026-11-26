@@ -276,6 +276,7 @@ pub(crate) fn scan_macos_socket_descriptors(
             continue;
         }
         let task = MacosTaskProcess {
+            source: "allproc_scan",
             task_address: 0,
             process_address: process.kernel_virtual_address,
             process_id: process.pid,
