@@ -148,6 +148,7 @@ use crate::macos_timers::scan_macos_timers;
 use crate::macos_trustedbsd::scan_macos_trustedbsd;
 use crate::macos_version::scan_macos_version;
 use crate::macos_vfsevents::scan_macos_vfsevents;
+use crate::patcher::{DEFAULT_MAX_PAGES, scan_patcher};
 use crate::process_tree::{
     scan_linux_process_tree, scan_macos_process_tree, scan_windows_process_tree,
 };
@@ -1086,6 +1087,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_regex_scan",
             "Scan mapped image bytes using Rust byte-regex syntax. Returns match offsets, physical addresses when known, full match length, UTF-8-lossy text, and bounded hex context. Look-around and backreferences are not supported, and matches cannot cross memory-region boundaries.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pattern":{"type":"string"},"max_size":{"type":"integer","minimum":1,"maximum":1048576,"default":128,"description":"Maximum returned bytes per match"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path","pattern"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_patcher",
+            "Parse a Volatility pagescan XML patch file and scan mapped 4 KiB pages for its byte constraints. Returns the first matching page for each rule and read-only previews containing original and replacement bytes; the source image is never modified. Supports at most 20 million pages by default, 16 MiB XML, 4096 rules, and page-contained terms. Applying patches or writing a patched image is not implemented.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"patch_file":{"type":"string","description":"Absolute path to the pagescan XML patch file"},"max_pages":{"type":"integer","minimum":1,"maximum":100000000,"default":20000000}},"required":["path","patch_file"],"additionalProperties":false}),
         ),
         tool(
             "mae_yara_scan",
@@ -3591,6 +3597,17 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(regex_scan_image(&image, pattern, max_size, max_results)?)?
+        }
+        "mae_patcher" => {
+            let path = required_str(&args, "path")?;
+            let patch_file = required_str(&args, "patch_file")?;
+            let max_pages = args
+                .get("max_pages")
+                .and_then(Value::as_u64)
+                .unwrap_or(DEFAULT_MAX_PAGES)
+                .clamp(1, 100_000_000);
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_patcher(&image, patch_file, max_pages)?)?
         }
         "mae_yara_scan" => {
             let path = required_str(&args, "path")?;

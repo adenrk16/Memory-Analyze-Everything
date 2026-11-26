@@ -145,6 +145,7 @@ use mae::macos_timers::scan_macos_timers;
 use mae::macos_trustedbsd::scan_macos_trustedbsd;
 use mae::macos_version::scan_macos_version;
 use mae::macos_vfsevents::scan_macos_vfsevents;
+use mae::patcher::scan_patcher;
 use mae::process_memory_read::read_process_memory;
 use mae::process_tree::{
     ProcessTreeResult, scan_linux_process_tree, scan_macos_process_tree, scan_windows_process_tree,
@@ -513,6 +514,16 @@ enum Command {
         max_size: usize,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Find patch rules that match and show read-only replacement previews.
+    #[command(name = "patcher")]
+    Patcher {
+        image: PathBuf,
+        patch_file: PathBuf,
+        #[arg(long, default_value_t = mae::patcher::DEFAULT_MAX_PAGES)]
+        max_pages: u64,
         #[arg(long)]
         json: bool,
     },
@@ -3978,6 +3989,44 @@ fn main() -> Result<()> {
                         hit.text,
                         hit.bytes_hex
                     );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::Patcher {
+            image,
+            patch_file,
+            max_pages,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_patcher(&image, patch_file, max_pages)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Pages scanned: {}", report.pages_scanned);
+                println!("Matched rules: {}", report.matched_rules);
+                for found in &report.matches {
+                    println!(
+                        "{} page={} file=0x{:x}",
+                        found.name,
+                        found
+                            .page_address
+                            .map_or_else(|| "unmapped".into(), |address| format!("0x{address:x}")),
+                        found.source_file_offset
+                    );
+                    for patch in &found.patches {
+                        println!(
+                            "  +0x{:03x}: {} -> {}",
+                            patch.offset_in_page, patch.before_hex, patch.after_hex
+                        );
+                    }
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

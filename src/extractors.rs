@@ -48,6 +48,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Exports mapped physical ranges into a flat address-space file with zero-filled gaps, or copies raw bytes when no physical map is available. Does not export symbol-mapped virtual layers; output is capped at 1 TiB. Volatility image comparison is pending.",
         },
         ExtractorDescriptor {
+            id: "patcher",
+            description: "Find pages matching Volatility pagescan XML rules and preview the configured byte replacements.",
+            state: ExtractorState::Implemented,
+            limitations: "Read-only preview of first matches on mapped 4 KiB pages. XML is bounded to 16 MiB and 4096 rules; scans default to 20 million pages and cap at 100 million. Each constraint and replacement must fit within one page. Applying patches, writing a patched image, and image comparison are pending.",
+        },
+        ExtractorDescriptor {
             id: "vmscan",
             description: "Scan mapped physical pages for known Intel VMCS structures and validate VMCS control fields.",
             state: ExtractorState::Implemented,

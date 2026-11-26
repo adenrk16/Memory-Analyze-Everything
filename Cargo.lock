@@ -1472,6 +1472,7 @@ dependencies = [
  "memmap2",
  "pdb",
  "regex",
+ "roxmltree",
  "serde",
  "serde_json",
  "sha1",

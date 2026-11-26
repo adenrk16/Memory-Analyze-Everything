@@ -142,6 +142,7 @@ pub mod macos_trustedbsd;
 pub mod macos_version;
 pub mod macos_vfsevents;
 pub mod mcp;
+pub mod patcher;
 pub mod process_memory_read;
 pub mod process_tree;
 pub mod regex_scan;
