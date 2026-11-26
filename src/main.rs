@@ -10401,11 +10401,11 @@ fn run_cli() -> Result<()> {
                     println!("Active module list check: {diagnostic}");
                 }
                 println!(
-                    "File offset        Physical address  Active  State  Refcount  Validation                        Name"
+                    "File offset        Physical address  Active  State  Refcount  Code size  Validation                        Name"
                 );
                 for module in report.modules {
                     println!(
-                        "0x{:016x}  {:<16} {:<7} {:<6} {:<9} {:<32} {}",
+                        "0x{:016x}  {:<16} {:<7} {:<6} {:<9} {:<10} {:<32} {}",
                         module.file_offset,
                         module.physical_address.map_or_else(
                             || "unknown".to_string(),
@@ -10418,6 +10418,9 @@ fn run_cli() -> Result<()> {
                         module
                             .reference_count
                             .map_or_else(|| "unknown".to_string(), |count| count.to_string()),
+                        module
+                            .code_size
+                            .map_or_else(|| "unknown".to_string(), |size| format!("0x{size:x}")),
                         module.validation,
                         module.name
                     );

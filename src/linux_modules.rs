@@ -23,6 +23,9 @@ pub struct LinuxModule {
     pub state: u32,
     pub core_base: Option<u64>,
     pub core_size: Option<u64>,
+    pub init_base: Option<u64>,
+    pub init_size: Option<u64>,
+    pub code_size: Option<u64>,
     pub reference_count: Option<i32>,
     pub taints: Option<u64>,
     pub taint_string: Option<String>,
@@ -77,8 +80,23 @@ struct ModuleLayout {
     reference_count: Option<usize>,
     taints: Option<(usize, usize)>,
     memory_segments: Vec<(usize, usize)>,
+    module_memory_types: Option<ModuleMemoryTypes>,
     section_attributes: Option<usize>,
     section_layout: Option<ModuleSectionLayout>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ModuleMemoryTypes {
+    core_text: usize,
+    core_segments: Vec<usize>,
+    init_text: usize,
+    init_segments: Vec<usize>,
+}
+
+struct ModuleMemoryGroup {
+    text_base: Option<u64>,
+    text_size: Option<u64>,
+    total_size: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -417,6 +435,7 @@ pub fn scan_linux_lsmod(image: &MemoryImage, max_results: usize) -> Result<Linux
     result.status = if result.truncated
         || result.modules.iter().any(|module| {
             module.validation != "structure_validated"
+                || module.code_size.is_none()
                 || matches!(
                     module.section_status,
                     "unsupported_layout" | "unavailable_translation" | "incomplete"
@@ -576,6 +595,7 @@ fn parse_module_layout(profile: &LinuxProfile) -> Option<ModuleLayout> {
         reference_count,
         taints,
         memory_segments,
+        module_memory_types: None,
         section_attributes,
         section_layout,
     };
@@ -626,6 +646,36 @@ fn parse_module_layout(profile: &LinuxProfile) -> Option<ModuleLayout> {
     Some(layout)
 }
 
+fn parse_module_memory_types(
+    isf: &serde_json::Value,
+    memory_count: usize,
+) -> Option<ModuleMemoryTypes> {
+    let constants = isf.pointer("/enums/mod_mem_type/constants")?;
+    let index = |name: &str| {
+        constants
+            .get(name)
+            .and_then(serde_json::Value::as_i64)
+            .and_then(|value| usize::try_from(value).ok())
+            .filter(|value| *value < memory_count)
+    };
+    let core_text = index("MOD_TEXT")?;
+    let core_segments = ["MOD_TEXT", "MOD_DATA", "MOD_RODATA", "MOD_RO_AFTER_INIT"]
+        .into_iter()
+        .map(index)
+        .collect::<Option<Vec<_>>>()?;
+    let init_text = index("MOD_INIT_TEXT")?;
+    let init_segments = ["MOD_INIT_TEXT", "MOD_INIT_DATA", "MOD_INIT_RODATA"]
+        .into_iter()
+        .map(index)
+        .collect::<Option<Vec<_>>>()?;
+    Some(ModuleMemoryTypes {
+        core_text,
+        core_segments,
+        init_text,
+        init_segments,
+    })
+}
+
 fn parse_module_layout_isf(isf: &serde_json::Value) -> Option<ModuleLayout> {
     let module = isf.pointer("/user_types/module")?;
     let module_size = json_usize(module.get("size")?)?;
@@ -636,56 +686,61 @@ fn parse_module_layout_isf(isf: &serde_json::Value) -> Option<ModuleLayout> {
     let name_len = isf_field_type(module, "name")?
         .get("count")
         .and_then(json_usize)?;
-    let (memory_segments, size_width) = if let Some(mem_field) = isf_field_type(module, "mem") {
-        let memory_count = mem_field.get("count").and_then(json_usize)?;
-        if memory_count == 0 || memory_count > 16 {
-            return None;
-        }
-        let memory_name = mem_field.get("subtype")?.get("name")?.as_str()?;
-        let memory_layout = isf.pointer(&format!("/user_types/{memory_name}"))?;
-        let element_size = json_usize(memory_layout.get("size")?)?;
-        let base_offset = isf_field_offset_recursive(isf, memory_layout, "base", 0)?;
-        let segment_size_offset = isf_field_offset_recursive(isf, memory_layout, "size", 0)?;
-        let size_width = isf_type_width(isf, isf_field_type(memory_layout, "size")?)?;
-        let mem_offset = isf_field_offset(module, "mem")?;
-        let mut memory_segments = Vec::with_capacity(memory_count);
-        for index in 0..memory_count {
-            let element_offset = mem_offset.checked_add(index.checked_mul(element_size)?)?;
-            memory_segments.push((
-                element_offset.checked_add(base_offset)?,
-                element_offset.checked_add(segment_size_offset)?,
-            ));
-        }
-        (memory_segments, size_width)
-    } else {
-        let mut memory_segments = Vec::new();
-        let mut size_width = None;
-        for field_name in ["core_layout", "init_layout"] {
-            let Some(field_offset) = module
-                .get("fields")
-                .and_then(|fields| fields.get(field_name))
-                .and_then(|field| field.get("offset"))
-                .and_then(json_usize)
-            else {
-                continue;
-            };
-            let layout_type = isf_field_type(module, field_name)?;
-            let layout_name = layout_type.get("name")?.as_str()?;
-            let module_layout = isf.pointer(&format!("/user_types/{layout_name}"))?;
-            let base_offset = isf_field_offset_recursive(isf, module_layout, "base", 0)?;
-            let size_offset = isf_field_offset_recursive(isf, module_layout, "size", 0)?;
-            let field_size_width = isf_type_width(isf, isf_field_type(module_layout, "size")?)?;
-            if size_width.is_some_and(|width| width != field_size_width) {
+    let (memory_segments, size_width, module_memory_types) =
+        if let Some(mem_field) = isf_field_type(module, "mem") {
+            let memory_count = mem_field.get("count").and_then(json_usize)?;
+            if memory_count == 0 || memory_count > 16 {
                 return None;
             }
-            size_width = Some(field_size_width);
-            memory_segments.push((
-                field_offset.checked_add(base_offset)?,
-                field_offset.checked_add(size_offset)?,
-            ));
-        }
-        (memory_segments, size_width?)
-    };
+            let memory_name = mem_field.get("subtype")?.get("name")?.as_str()?;
+            let memory_layout = isf.pointer(&format!("/user_types/{memory_name}"))?;
+            let element_size = json_usize(memory_layout.get("size")?)?;
+            let base_offset = isf_field_offset_recursive(isf, memory_layout, "base", 0)?;
+            let segment_size_offset = isf_field_offset_recursive(isf, memory_layout, "size", 0)?;
+            let size_width = isf_type_width(isf, isf_field_type(memory_layout, "size")?)?;
+            let mem_offset = isf_field_offset(module, "mem")?;
+            let mut memory_segments = Vec::with_capacity(memory_count);
+            for index in 0..memory_count {
+                let element_offset = mem_offset.checked_add(index.checked_mul(element_size)?)?;
+                memory_segments.push((
+                    element_offset.checked_add(base_offset)?,
+                    element_offset.checked_add(segment_size_offset)?,
+                ));
+            }
+            (
+                memory_segments,
+                size_width,
+                parse_module_memory_types(isf, memory_count),
+            )
+        } else {
+            let mut memory_segments = Vec::new();
+            let mut size_width = None;
+            for field_name in ["core_layout", "init_layout"] {
+                let Some(field_offset) = module
+                    .get("fields")
+                    .and_then(|fields| fields.get(field_name))
+                    .and_then(|field| field.get("offset"))
+                    .and_then(json_usize)
+                else {
+                    continue;
+                };
+                let layout_type = isf_field_type(module, field_name)?;
+                let layout_name = layout_type.get("name")?.as_str()?;
+                let module_layout = isf.pointer(&format!("/user_types/{layout_name}"))?;
+                let base_offset = isf_field_offset_recursive(isf, module_layout, "base", 0)?;
+                let size_offset = isf_field_offset_recursive(isf, module_layout, "size", 0)?;
+                let field_size_width = isf_type_width(isf, isf_field_type(module_layout, "size")?)?;
+                if size_width.is_some_and(|width| width != field_size_width) {
+                    return None;
+                }
+                size_width = Some(field_size_width);
+                memory_segments.push((
+                    field_offset.checked_add(base_offset)?,
+                    field_offset.checked_add(size_offset)?,
+                ));
+            }
+            (memory_segments, size_width?, None)
+        };
     if memory_segments.is_empty() {
         return None;
     }
@@ -710,6 +765,7 @@ fn parse_module_layout_isf(isf: &serde_json::Value) -> Option<ModuleLayout> {
         reference_count: Some(reference_count),
         taints,
         memory_segments,
+        module_memory_types,
         section_attributes: isf_field_offset(module, "sect_attrs"),
         section_layout: parse_module_section_layout_isf(isf, pointer_width),
     };
@@ -1212,18 +1268,41 @@ fn parse_module_candidate(
         .and_then(|offset| read_u32(bytes, base + offset))
         // module.refcnt is atomic_t; its counter is a signed kernel int.
         .map(|count| count as i32);
-    let core_memory = layout
-        .memory_segments
-        .iter()
-        .filter_map(|(base_offset, size_offset)| {
-            let core_base = read_pointer(bytes, base + base_offset, layout.pointer_width)?;
-            let core_size = read_uint(bytes, base + size_offset, layout.size_width)?;
-            (is_kernel_pointer(core_base, layout.pointer_width)
-                && core_base & 0xfff == 0
-                && (0x1000..=1024 * 1024 * 1024).contains(&core_size))
-            .then_some((core_base, core_size))
-        })
-        .next();
+    let (core_memory, init_memory) = if let Some(memory_types) = &layout.module_memory_types {
+        let core = read_module_memory_group(
+            bytes,
+            base,
+            layout,
+            &memory_types.core_segments,
+            memory_types.core_text,
+        );
+        let init = read_module_memory_group(
+            bytes,
+            base,
+            layout,
+            &memory_types.init_segments,
+            memory_types.init_text,
+        );
+        (
+            core.filter(|group| group.text_size.is_some_and(|size| size > 0))
+                .and_then(|group| Some((group.text_base?, group.total_size))),
+            init,
+        )
+    } else {
+        let core_memory = layout
+            .memory_segments
+            .iter()
+            .filter_map(|(base_offset, size_offset)| {
+                let core_base = read_pointer(bytes, base + base_offset, layout.pointer_width)?;
+                let core_size = read_uint(bytes, base + size_offset, layout.size_width)?;
+                (is_kernel_pointer(core_base, layout.pointer_width)
+                    && core_base & 0xfff == 0
+                    && (0x1000..=1024 * 1024 * 1024).contains(&core_size))
+                .then_some((core_base, core_size))
+            })
+            .next();
+        (core_memory, None)
+    };
     let name_bytes = bytes.get(base + layout.name..base + layout.name + layout.name_len)?;
     let name_len = name_bytes
         .iter()
@@ -1243,6 +1322,13 @@ fn parse_module_candidate(
         state,
         core_base: core_memory.map(|(base, _)| base),
         core_size: core_memory.map(|(_, size)| size),
+        init_base: init_memory.as_ref().and_then(|group| group.text_base),
+        init_size: init_memory.as_ref().map(|group| group.total_size),
+        code_size: core_memory.and_then(|(_, core_size)| {
+            init_memory
+                .as_ref()
+                .and_then(|init| core_size.checked_add(init.total_size))
+        }),
         reference_count,
         taints: layout
             .taints
@@ -1266,6 +1352,42 @@ fn parse_module_candidate(
             .section_attributes
             .and_then(|offset| read_pointer(bytes, base + offset, layout.pointer_width))
             .filter(|address| *address != 0),
+    })
+}
+
+fn read_module_memory_group(
+    bytes: &[u8],
+    base: usize,
+    layout: &ModuleLayout,
+    indices: &[usize],
+    text_index: usize,
+) -> Option<ModuleMemoryGroup> {
+    let mut text_base = None;
+    let mut text_size = None;
+    let mut total_size = 0u64;
+    for index in indices {
+        let (base_offset, size_offset) = *layout.memory_segments.get(*index)?;
+        let segment_base =
+            read_pointer(bytes, base.checked_add(base_offset)?, layout.pointer_width)?;
+        let segment_size = read_uint(bytes, base.checked_add(size_offset)?, layout.size_width)?;
+        if *index == text_index {
+            text_base = Some(segment_base);
+            text_size = Some(segment_size);
+        }
+        if segment_size == 0 {
+            continue;
+        }
+        if !is_kernel_pointer(segment_base, layout.pointer_width)
+            || segment_size > 1024 * 1024 * 1024
+        {
+            return None;
+        }
+        total_size = total_size.checked_add(segment_size)?;
+    }
+    Some(ModuleMemoryGroup {
+        text_base,
+        text_size,
+        total_size,
     })
 }
 
@@ -2128,6 +2250,9 @@ mod tests {
             state: 0,
             core_base: Some(0xffff_ffff_a000_0000),
             core_size: Some(0x10000),
+            init_base: None,
+            init_size: None,
+            code_size: None,
             reference_count: Some(1),
             taints: None,
             taint_string: None,
@@ -2322,6 +2447,9 @@ mod tests {
             state: 0,
             core_base: None,
             core_size: None,
+            init_base: None,
+            init_size: None,
+            code_size: None,
             reference_count: None,
             taints: None,
             taint_string: None,
@@ -2385,6 +2513,7 @@ mod tests {
             reference_count: Some(96),
             taints: None,
             memory_segments: vec![(80, 88)],
+            module_memory_types: None,
             section_attributes: None,
             section_layout: None,
         };
