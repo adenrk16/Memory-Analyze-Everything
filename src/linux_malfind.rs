@@ -1,4 +1,5 @@
 use anyhow::Result;
+use iced_x86::{Decoder, DecoderOptions, Formatter, IntelFormatter};
 use serde::Serialize;
 
 use crate::image::MemoryImage;
@@ -18,6 +19,7 @@ pub struct LinuxMalfindFinding {
     pub protection: String,
     pub evidence: &'static str,
     pub preview_hex: Option<String>,
+    pub disassembly: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -55,6 +57,11 @@ fn build_result(
     pid_filter: Option<u32>,
     result_limit: usize,
 ) -> LinuxMalfindResult {
+    let bitness = regions.pointer_width.and_then(|width| match width {
+        4 => Some(32),
+        8 => Some(64),
+        _ => None,
+    });
     let mut findings = Vec::new();
     let mut truncated = false;
     let mut processes_checked = 0usize;
@@ -109,6 +116,10 @@ fn build_result(
                 path: region.file_path,
                 protection: region.permissions,
                 evidence,
+                disassembly: preview_hex
+                    .as_deref()
+                    .map(|hex| disassemble_preview(hex, suspicious_address, bitness))
+                    .unwrap_or_default(),
                 preview_hex,
             });
         }
@@ -133,7 +144,7 @@ fn build_result(
     let mut limitations = vec![
         "The detector follows Volatility's RWX, anonymous RX, and executable-dirty-page rules; these are indicators for review, not proof of code injection or malicious behavior.".into(),
         "Dirty-page detection reads x86/x86_64 leaf dirty bits. Ambiguous paging mode, unavailable page tables, and bounded walks are reported incomplete.".into(),
-        "The hexdump preview is limited to 64 bytes. Volatility-style disassembly and region dumping are not implemented yet.".into(),
+        "Hex previews are limited to 64 bytes and disassembly to 12 instructions; decoding uses the profile pointer width and is illustrative, not control-flow validation.".into(),
         "Image comparison with Volatility is pending.".into(),
     ];
     if regions.active_list_status != "complete" || regions.truncated || process_incomplete {
@@ -158,7 +169,42 @@ fn build_result(
         completed_checks: vec![
             "enumerated mappings from verified active Linux process leaders".into(),
             "checked executable mappings for RWX permissions, anonymous RX mappings, and dirty page-table leaf entries".into(),
+            "decoded bounded machine-code previews using the matched profile architecture".into(),
         ],
         limitations,
     }
+}
+
+fn disassemble_preview(hex: &str, address: u64, bitness: Option<u32>) -> Vec<String> {
+    let Some(bitness) = bitness.filter(|bits| matches!(bits, 32 | 64)) else {
+        return Vec::new();
+    };
+    if hex.len() % 2 != 0 {
+        return Vec::new();
+    }
+    let Some(bytes) = hex
+        .as_bytes()
+        .chunks_exact(2)
+        .map(|pair| {
+            std::str::from_utf8(pair)
+                .ok()
+                .and_then(|value| u8::from_str_radix(value, 16).ok())
+        })
+        .collect::<Option<Vec<_>>>()
+    else {
+        return Vec::new();
+    };
+    let mut decoder = Decoder::with_ip(bitness, &bytes, address, DecoderOptions::NONE);
+    let mut formatter = IntelFormatter::new();
+    let mut output = Vec::new();
+    while decoder.can_decode() && output.len() < 12 {
+        let instruction = decoder.decode();
+        if instruction.is_invalid() {
+            break;
+        }
+        let mut text = String::new();
+        formatter.format(&instruction, &mut text);
+        output.push(format!("{:#x}: {text}", instruction.ip()));
+    }
+    output
 }

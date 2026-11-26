@@ -849,7 +849,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_malfind",
             description: "Find active Linux process mappings with RWX, anonymous RX, or executable dirty pages.",
             state: ExtractorState::Implemented,
-            limitations: "Requires exact-profile VMA layouts and supported x86/x86_64 process page tables for dirty-page checks. Reports indicators, not proof of injection; disassembly and region dumping are not implemented, and image comparison with Volatility is pending.",
+            limitations: "Requires exact-profile VMA layouts and supported x86/x86_64 process page tables for dirty-page checks. Reports indicators, not proof of injection; adds profile-width x86/x64 decoding for its bounded 64-byte previews. Region dumping and image comparison with Volatility remain pending.",
         },
         ExtractorDescriptor {
             id: "linux_dmesg",

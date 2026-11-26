@@ -1250,7 +1250,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_malfind",
-            "Find active Linux process mappings flagged by Volatility's RWX, anonymous RX, or executable dirty-page checks. Returns mapping bounds, evidence type, and up to 64 bytes of hex preview. Incomplete page-table or VMA reads remain explicit; disassembly and region dumping are not implemented.",
+            "Find active Linux process mappings flagged by Volatility's RWX, anonymous RX, or executable dirty-page checks. Returns mapping bounds, evidence type, up to 64 bytes of hex preview, and up to 12 x86/x64 instructions decoded using the matched profile width. Incomplete page-table or VMA reads remain explicit; region dumping and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
