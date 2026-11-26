@@ -4,6 +4,7 @@ use serde::Serialize;
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
 use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_ebpf::enumerate_linux_bpf_kallsyms;
 use crate::linux_kthreads::enumerate_linux_module_symbols;
 use crate::linux_modules::scan_linux_modules;
 use crate::linux_process_memory::infer_direct_map_base;
@@ -37,6 +38,8 @@ pub struct LinuxKallsymsResult {
     pub module_symbol_count: usize,
     pub module_scan_status: &'static str,
     pub module_symbol_status: &'static str,
+    pub bpf_symbol_count: usize,
+    pub bpf_symbol_status: &'static str,
     pub symbol_count: usize,
     pub symbols: Vec<LinuxKernelSymbol>,
     pub result_limit: usize,
@@ -56,8 +59,8 @@ struct KallsymsLayout {
     has_offsets: bool,
 }
 
-/// Enumerate core and loaded-module Linux kernel symbols from captured kallsyms.
-/// BPF and ftrace symbol sets are not included yet.
+/// Enumerate core, loaded-module, and modern BPF symbols from captured kallsyms.
+/// Ftrace and legacy BPF symbol sets are not included yet.
 pub fn scan_linux_kallsyms(image: &MemoryImage, max_results: usize) -> Result<LinuxKallsymsResult> {
     let tasks = scan_linux_processes(image, 100_000)?;
     scan_linux_kallsyms_with_tasks(image, &tasks, max_results)
@@ -509,6 +512,8 @@ fn scan_with_profile(
     let mut module_symbol_count = 0usize;
     let mut module_scan_status = "not_attempted";
     let module_symbol_status;
+    let mut bpf_symbol_count = 0usize;
+    let bpf_symbol_status;
     let mut truncated = num_syms > max_results;
     let remaining = max_results.saturating_sub(symbols.len());
     if remaining == 0 {
@@ -516,6 +521,7 @@ fn scan_with_profile(
             truncated = true;
         }
         module_symbol_status = "skipped_result_limit";
+        bpf_symbol_status = "skipped_result_limit";
     } else {
         match scan_linux_modules(image, 100_000) {
             Ok(modules) if modules.profile_source.as_deref() == Some(profile.source.as_str()) => {
@@ -569,6 +575,49 @@ fn scan_with_profile(
                 module_symbol_status = "unavailable";
             }
         }
+        let bpf_remaining = max_results.saturating_sub(symbols.len());
+        if bpf_remaining == 0 {
+            truncated = true;
+            bpf_symbol_status = "skipped_result_limit";
+        } else if let Some(direct_map) = direct_map {
+            match enumerate_linux_bpf_kallsyms(
+                image,
+                root,
+                direct_map,
+                profile,
+                &tasks.tasks,
+                bpf_remaining,
+            ) {
+                Some(bpf_scan) => {
+                    bpf_symbol_count = bpf_scan.symbols.len();
+                    truncated |= bpf_scan.truncated;
+                    bpf_symbol_status = if bpf_scan.incomplete {
+                        "incomplete"
+                    } else if bpf_scan.symbols.is_empty() {
+                        "not_found"
+                    } else {
+                        "found"
+                    };
+                    symbols.extend(
+                        bpf_scan
+                            .symbols
+                            .into_iter()
+                            .map(|symbol| LinuxKernelSymbol {
+                                address: symbol.address,
+                                symbol_type: Some('t'),
+                                size: Some(symbol.size),
+                                exported: Some(false),
+                                subsystem: "bpf".into(),
+                                module_name: "bpf".into(),
+                                name: symbol.name,
+                            }),
+                    );
+                }
+                None => bpf_symbol_status = "unsupported_layout",
+            }
+        } else {
+            bpf_symbol_status = "unavailable_mapping";
+        }
     }
     let symbol_count = symbols.len();
     let status = "partial";
@@ -581,6 +630,8 @@ fn scan_with_profile(
         module_symbol_count,
         module_scan_status,
         module_symbol_status,
+        bpf_symbol_count,
+        bpf_symbol_status,
         symbol_count,
         symbols,
         result_limit: max_results,
@@ -591,16 +642,18 @@ fn scan_with_profile(
             "compressed names were expanded through the 256-entry token index and token table".into(),
             "symbol addresses were verified as monotonically ordered".into(),
             format!("module scan status is {module_scan_status}; module kallsyms status is {module_symbol_status}"),
+            format!("BPF kallsyms status is {bpf_symbol_status}"),
         ],
         limitations: vec![
-            "Core symbols include addresses, types, sizes, and export flags. Module symbols currently include names and addresses; type, size, and export metadata are unavailable.".into(),
-            "BPF and ftrace kallsyms sources are not yet included.".into(),
+            "Core symbols include addresses, types, sizes, and export flags. Module symbols currently include names, addresses, and sizes; type and export metadata are unavailable.".into(),
+            "BPF symbols currently support the modern profile-described bpf_ksym list; legacy bpf_prog_aux kallsyms and ftrace sources are not yet included.".into(),
             "Only x86_64 exact-release ISFs are currently supported.".into(),
             "The result has not yet been image-compared with pinned Volatility output.".into(),
+            "The configured result limit applies across sources in core, module, then BPF order; a large core table can consume the whole budget before later sources are returned.".into(),
             if truncated {
-                "The combined core/module symbol list was truncated at the configured result bound.".into()
+                "The combined core/module/BPF symbol list was truncated at the configured result bound.".into()
             } else {
-                "The status remains partial because Volatility's default view also includes BPF and ftrace symbols.".into()
+                "The status remains partial because Volatility's default view also includes ftrace symbols and legacy BPF layouts.".into()
             },
         ],
     }
@@ -701,6 +754,8 @@ fn incomplete(
         module_symbol_count: 0,
         module_scan_status: "not_attempted",
         module_symbol_status: "not_attempted",
+        bpf_symbol_count: 0,
+        bpf_symbol_status: "not_attempted",
         symbol_count: 0,
         symbols: Vec::new(),
         result_limit: max_results,
@@ -725,6 +780,8 @@ fn blocked(
         module_symbol_count: 0,
         module_scan_status: "not_attempted",
         module_symbol_status: "not_attempted",
+        bpf_symbol_count: 0,
+        bpf_symbol_status: "not_attempted",
         symbol_count: 0,
         symbols: Vec::new(),
         result_limit: max_results,

@@ -625,9 +625,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "linux_kallsyms",
-            description: "Enumerate core and loaded-module symbols from Linux kallsyms tables.",
+            description: "Enumerate core, loaded-module, and supported BPF symbols from Linux kallsyms.",
             state: ExtractorState::Implemented,
-            limitations: "Currently reads core symbols and loaded-module ELF symbol names, addresses, and sizes from x86_64 exact-release ISFs. Module symbol types/export flags, BPF/ftrace symbols, and image comparison remain pending; output is bounded.",
+            limitations: "Currently reads core symbols, loaded-module ELF names/addresses/sizes, and modern profile-described bpf_ksym entries from x86_64 exact-release ISFs. Module type/export metadata, legacy BPF layouts, ftrace symbols, and image comparison remain pending; output is bounded.",
         },
         ExtractorDescriptor {
             id: "linux_vmcoreinfo",
