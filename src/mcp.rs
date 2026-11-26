@@ -1162,7 +1162,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_kthreads",
-            "Recover Linux task candidates with task_struct.mm == NULL and kthread.threadfn handler addresses. Returns active-list membership, exact core/module symbol matches, containing module function matches when ELF sizes are available, validated module core-range attribution, and read diagnostics. Uses x86_64 exact-release ISF or DWARF layouts; module symbols are capped at 4,096 entries and image comparison with Volatility is pending.",
+            "Recover Linux task candidates with task_struct.mm == NULL and kthread.threadfn handler addresses. Returns active-list membership, exact core/module symbol matches, containing module function matches when ELF sizes are available, validated module core-range attribution, and read diagnostics. Uses x86 and x86_64 exact-release ISF or DWARF layouts; module symbol scans are capped at 4,096 entries and image comparison with Volatility is pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

@@ -1419,7 +1419,7 @@ fn scan_with_profile(
     }
     let module_profile_mismatch =
         modules.profile_source.as_deref() != Some(profile.source.as_str());
-    let (module_symbols_resolved, module_symbols_unavailable) = if module_profile_mismatch {
+    let (mut module_symbols_resolved, mut module_symbols_unavailable) = if module_profile_mismatch {
         (0, false)
     } else {
         match layout.module_symbols.as_ref() {
@@ -1434,6 +1434,35 @@ fn scan_with_profile(
             None => (0, layout.pointer_width == 8),
         }
     };
+    if layout.pointer_width == 4 && !module_profile_mismatch {
+        let addresses = threads
+            .iter()
+            .filter(|thread| thread.handler_resolution == "module_core_range")
+            .filter_map(|thread| thread.handler_address)
+            .collect::<Vec<_>>();
+        if !addresses.is_empty() {
+            if let Some(direct_map) = direct_map {
+                if let Some(symbols) = resolve_linux_module_symbol_names(
+                    image, root, direct_map, profile, modules, &addresses,
+                ) {
+                    for thread in &mut threads {
+                        if let Some(address) = thread.handler_address
+                            && thread.handler_resolution == "module_core_range"
+                            && let Some(symbol) = symbols.get(&address)
+                        {
+                            thread.handler_symbol = Some(symbol.clone());
+                            thread.handler_resolution = "module_symbol";
+                            module_symbols_resolved += 1;
+                        }
+                    }
+                } else {
+                    module_symbols_unavailable = true;
+                }
+            } else {
+                module_symbols_unavailable = true;
+            }
+        }
+    }
     let unresolved_handlers = threads
         .iter()
         .filter(|thread| {
@@ -1442,6 +1471,7 @@ fn scan_with_profile(
                 "exact_core_symbol"
                     | "exact_module_symbol"
                     | "module_function_interior"
+                    | "module_symbol"
                     | "module_core_range"
             )
         })
@@ -1452,7 +1482,7 @@ fn scan_with_profile(
     ];
     if layout.pointer_width == 4 {
         limitations.push(
-            "Module ELF kallsyms name decoding is currently available only for x86_64; x86 handler addresses can still be attributed to validated module core ranges.".into(),
+            "x86 module ELF kallsyms names require profile-described Elf32_Sym fields.".into(),
         );
     }
     if unresolved_handlers > 0 {
@@ -1517,9 +1547,9 @@ fn scan_with_profile(
         "kthread.threadfn was read through the captured kernel page tables when available".into(),
         "handler addresses were checked against relocated core symbols and validated module core ranges".into(),
     ];
-    if layout.pointer_width == 8 {
+    if module_symbols_resolved > 0 {
         completed_checks.push(
-            "module symbol names were matched by exact relocated address or containing ELF function range when module kallsyms were readable".into(),
+            "module symbol names were matched by exact relocated address or containing ELF function range when architecture-matched module kallsyms were readable".into(),
         );
     }
     LinuxKthreadsResult {
