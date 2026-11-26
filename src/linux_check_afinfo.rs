@@ -4,7 +4,9 @@ use std::collections::HashMap;
 
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
-use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_dmesg::{
+    read_kernel_virtual_range, resolve_kernel_symbol_runtime, resolve_kernel_symbol_runtime_x86,
+};
 use crate::linux_kthreads::resolve_linux_module_symbol_names;
 use crate::linux_modules::scan_linux_modules;
 use crate::linux_process_memory::{infer_direct_map_base, isf_structure_size};
@@ -12,6 +14,7 @@ use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, isf_pointer_width, linux_symbol_address,
     scan_linux_processes, visit_linux_profiles_with,
 };
+use crate::x86_paging::read_virtual_range_x86_auto;
 
 const SEQUENCE_OPS_GLOBALS: [&str; 10] = [
     "raw_seq_ops",
@@ -146,7 +149,7 @@ fn blocked(tasks: &LinuxProcessResult, diagnostic: &'static str) -> LinuxCheckAf
 fn parse_afinfo_layout(profile: &LinuxProfile) -> Option<AfInfoLayout> {
     let isf = profile.isf.as_ref()?;
     let pointer_width = isf_pointer_width(isf)?;
-    if pointer_width != 8 {
+    if !matches!(pointer_width, 4 | 8) {
         return None;
     }
     let seq_operations_size = isf_structure_size(isf, "seq_operations")?;
@@ -199,6 +202,7 @@ fn scan_with_profile(
         return Ok(unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             "kernel direct-map base could not be inferred",
         ));
     };
@@ -209,22 +213,34 @@ fn scan_with_profile(
         return Ok(unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             "no modern seq_operations global symbols are available",
         ));
     };
-    let Some((root, anchor_runtime)) =
+    let resolved = if layout.pointer_width == 4 {
+        resolve_kernel_symbol_runtime_x86(
+            image,
+            profile,
+            &tasks.tasks,
+            Some(direct_map),
+            anchor_name,
+        )
+    } else {
         resolve_kernel_symbol_runtime(image, profile, &tasks.tasks, Some(direct_map), anchor_name)
-    else {
+    };
+    let Some((root, anchor_runtime)) = resolved else {
         return Ok(unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             "seq_operations global could not be relocated through validated kernel page tables",
         ));
     };
-    let Some(slide) = anchor_runtime.checked_sub(anchor_address) else {
+    let Some(slide) = signed_delta(anchor_runtime, anchor_address) else {
         return Ok(unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             "seq_operations global relocation could not be calculated",
         ));
     };
@@ -236,7 +252,7 @@ fn scan_with_profile(
         let Some(symbol_address) = linux_symbol_address(profile, symbol) else {
             continue;
         };
-        let Some(runtime_address) = symbol_address.checked_add(slide) else {
+        let Some(runtime_address) = apply_delta(symbol_address, slide) else {
             operations.push(LinuxAfInfoOperations {
                 symbol: symbol.to_string(),
                 runtime_address: 0,
@@ -245,10 +261,11 @@ fn scan_with_profile(
             });
             continue;
         };
-        let Some(bytes) = read_kernel_virtual_range(
+        let Some(bytes) = read_kernel_range_for_arch(
             image,
             root,
             Some(direct_map),
+            layout.pointer_width,
             runtime_address,
             layout.seq_operations_size,
         ) else {
@@ -333,7 +350,9 @@ fn scan_with_profile(
                     .map(|finding| finding.handler_address)
                     .collect::<Vec<_>>();
                 if !module_addresses.is_empty() {
-                    if let Some(symbols) = resolve_linux_module_symbol_names(
+                    if layout.pointer_width == 4 {
+                        module_symbol_status = "unsupported_architecture";
+                    } else if let Some(symbols) = resolve_linux_module_symbol_names(
                         image,
                         root,
                         direct_map,
@@ -379,10 +398,15 @@ fn scan_with_profile(
         ));
     }
     let mut limitations = vec![
-        "This path handles the modern >=4.18 seq_operations globals on x86_64. Pre-4.18 afinfo/file_operations layouts and x86 are not yet supported.".into(),
+        "This path handles modern >=4.18 seq_operations globals on x86 and x86_64. Pre-4.18 afinfo/file_operations layouts are not yet supported.".into(),
         "Exact core symbols and exact module kallsyms names are resolved when available; non-exact core function addresses may remain unresolved. An unresolved pointer does not by itself prove hooking.".into(),
         "Image comparison with Volatility is pending.".into(),
     ];
+    if layout.pointer_width == 4 {
+        limitations.push(
+            "Module core ranges are attributed on x86, but module kallsyms name resolution is currently x86_64-only.".into(),
+        );
+    }
     if matches!(
         module_scan_status,
         "incomplete" | "incompatible_profile" | "unavailable"
@@ -403,7 +427,11 @@ fn scan_with_profile(
         },
         kernel_release: tasks.kernel_release.clone(),
         profile_source: Some(profile.source.clone()),
-        architecture: Some("x86_64"),
+        architecture: Some(if layout.pointer_width == 4 {
+            "x86"
+        } else {
+            "x86_64"
+        }),
         operations,
         finding_count: findings.len(),
         findings,
@@ -421,6 +449,7 @@ fn scan_with_profile(
 fn unsupported(
     tasks: &LinuxProcessResult,
     profile: &LinuxProfile,
+    pointer_width: usize,
     diagnostic: &'static str,
 ) -> LinuxCheckAfInfoResult {
     LinuxCheckAfInfoResult {
@@ -428,7 +457,7 @@ fn unsupported(
         status: "unsupported",
         kernel_release: tasks.kernel_release.clone(),
         profile_source: Some(profile.source.clone()),
-        architecture: Some("x86_64"),
+        architecture: Some(if pointer_width == 4 { "x86" } else { "x86_64" }),
         operations: Vec::new(),
         findings: Vec::new(),
         operations_checked: 0,
@@ -443,7 +472,7 @@ fn unsupported(
     }
 }
 
-fn profile_symbols(profile: &LinuxProfile, slide: u64) -> HashMap<u64, String> {
+fn profile_symbols(profile: &LinuxProfile, slide: i64) -> HashMap<u64, String> {
     let mut symbols = HashMap::new();
     if let Some(symbols_isf) = profile
         .isf
@@ -455,13 +484,44 @@ fn profile_symbols(profile: &LinuxProfile, slide: u64) -> HashMap<u64, String> {
             let Some(address) = symbol.get("address").and_then(serde_json::Value::as_u64) else {
                 continue;
             };
-            let Some(runtime) = address.checked_add(slide) else {
+            let Some(runtime) = apply_delta(address, slide) else {
                 continue;
             };
             symbols.entry(runtime).or_insert_with(|| name.clone());
         }
     }
     symbols
+}
+
+fn read_kernel_range_for_arch(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: Option<u64>,
+    pointer_width: usize,
+    address: u64,
+    length: usize,
+) -> Option<Vec<u8>> {
+    if pointer_width == 4 {
+        read_virtual_range_x86_auto(image, root, address, length).ok()
+    } else {
+        read_kernel_virtual_range(image, root, direct_map, address, length)
+    }
+}
+
+fn signed_delta(left: u64, right: u64) -> Option<i64> {
+    if left >= right {
+        i64::try_from(left.checked_sub(right)?).ok()
+    } else {
+        i64::try_from(right.checked_sub(left)?).ok()?.checked_neg()
+    }
+}
+
+fn apply_delta(address: u64, delta: i64) -> Option<u64> {
+    if delta >= 0 {
+        address.checked_add(delta as u64)
+    } else {
+        address.checked_sub(delta.unsigned_abs())
+    }
 }
 
 fn read_pointer(bytes: &[u8], offset: usize, width: usize) -> Option<u64> {

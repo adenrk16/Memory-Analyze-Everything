@@ -137,7 +137,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.bash.Bash` | Partial | `linux-bash-history` |
 | `linux.boottime.Boottime` | Partial (x86 and x86_64 ISFs; namespace rows when exact task/time_namespace layouts are present; no image comparison) | `linux-boottime` |
 | `linux.capabilities.Capabilities` | Partial (dedicated per-task view with TID/TGID/PPID/EUID and five capability sets; unavailable sets remain null, credential namespace translation and image comparison pending) | `linux-capabilities` |
-| `linux.check_afinfo.Check_afinfo` | Partial (modern x86_64 seq_operations globals; exact module kallsyms when readable; older afinfo layouts and image comparison pending) | `linux-check-afinfo` |
+| `linux.check_afinfo.Check_afinfo` | Partial (modern x86 and x86_64 seq_operations globals; exact module kallsyms on x86_64 when readable; older afinfo layouts and image comparison pending) | `linux-check-afinfo` |
 | `linux.check_creds.Check_creds` | Partial (active-task shared credential pointers; no image comparison) | `linux-check-creds` |
 | `linux.check_idt.Check_idt` | Partial (x86_64 IDT gates, exact core symbols, and exact module kallsyms when readable; unique validated module-range attribution; image comparison pending) | `linux-check-idt` |
 | `linux.check_modules.Check_modules` | Partial (x86 and x86_64 module_kset walk with Volatility's kobject reference-count threshold, compared by name with a complete active module list; image comparison pending) | `linux-check-modules` |
@@ -158,7 +158,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.lsmod.Lsmod` | Partial | `linux-modules` |
 | `linux.lsof.Lsof` | Partial (dedicated `linux-lsof`/MCP view reports process/thread-open paths, device, inode/type, permission mode, size, raw access/change/modification times, and Volatility-style UTC text at microsecond precision with a regular-files-only filter; complete thread-list coverage and image comparison pending) | `linux-lsof; mae_linux_lsof` |
 | `linux.malfind.Malfind` | Partial (RWX, anonymous RX, and first executable dirty page; 64-byte previews with bounded x86/x64 disassembly; optional bounded VMA/page dumps; image comparison pending) | `linux-malfind` |
-| `linux.malware.check_afinfo.Check_afinfo` | Partial (modern x86_64 seq_operations globals; exact module kallsyms when readable; older afinfo layouts and image comparison pending) | `linux-check-afinfo` |
+| `linux.malware.check_afinfo.Check_afinfo` | Partial (modern x86 and x86_64 seq_operations globals; exact module kallsyms on x86_64 when readable; older afinfo layouts and image comparison pending) | `linux-check-afinfo` |
 | `linux.malware.check_creds.Check_creds` | Partial (active-task shared credential pointers; no image comparison) | `linux-check-creds` |
 | `linux.malware.check_idt.Check_idt` | Partial (x86_64 IDT handler decoding and exact core-symbol matches; no module lookup or image comparison) | `linux-check-idt` |
 | `linux.malware.check_modules.Check_modules` | Partial (x86 and x86_64 module_kset walk with Volatility's kobject reference-count threshold, compared by name with a complete active module list; image comparison pending) | `linux-check-modules` |
@@ -358,7 +358,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/banner.linux_banner` | Partial | `linux-banner` |
 | `linux/bash.linux_bash` | Partial | `linux-bash-history` |
 | `linux/bash_hash.linux_bash_hash` | Partial | `linux-bash-hash` |
-| `linux/check_afinfo.linux_check_afinfo` | Partial (modern x86_64 seq_operations globals; exact module kallsyms when readable; older afinfo layouts and image comparison pending) | `linux-check-afinfo` |
+| `linux/check_afinfo.linux_check_afinfo` | Partial (modern x86 and x86_64 seq_operations globals; exact module kallsyms on x86_64 when readable; older afinfo layouts and image comparison pending) | `linux-check-afinfo` |
 | `linux/check_creds.linux_check_creds` | Partial (active-task shared credential pointers; no image comparison) | `linux-check-creds` |
 | `linux/check_evt_arm.linux_check_evt_arm` | Partial (32-bit ARM high-vector SWI instruction/literal checked against exact-profile vector_swi and its syscall-table ADD signature; LPAE/page-table walking, VBAR relocation, KASLR, and image comparison pending) | `linux-check-evt-arm; mae_linux_check_evt_arm` |
 | `linux/check_fops.linux_check_fop` | Partial (x86_64 open-file and mounted-inode file_operations handlers compared with kernel text and validated module ranges; exact module kallsyms when readable; procfs walks, kernel slab file-cache scanning, and image comparison pending) | `linux-check-fops` |
