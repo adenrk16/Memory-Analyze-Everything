@@ -8590,6 +8590,10 @@ fn run_cli() -> Result<()> {
                 println!("Candidate scan: {}", report.candidate_scan_status);
                 println!("Active task list: {}", report.active_list_status);
                 println!("PID namespace table: {}", report.pid_table_status);
+                println!(
+                    "task_struct cache: {} (available: {})",
+                    report.task_cache_status, report.task_cache_available
+                );
                 println!("Cross-view rows: {}", report.row_count);
                 println!(
                     "Candidates absent from enumeration views: {}",
@@ -8597,7 +8601,7 @@ fn run_cli() -> Result<()> {
                 );
                 for row in report.rows {
                     println!(
-                        "PID={} TGID={:?} COMM={} task={} candidate={} active={:?} init_pid_idr={:?} state={}",
+                        "PID={} TGID={:?} COMM={} task={} candidate={} active={:?} init_pid_idr={:?} task_cache={:?} state={}",
                         row.pid,
                         row.tgid,
                         row.comm,
@@ -8608,6 +8612,7 @@ fn run_cli() -> Result<()> {
                         row.task_scan_candidate,
                         row.active_task_list_member,
                         row.init_pid_namespace_idr_member,
+                        row.task_struct_cache_member,
                         row.view_state
                     );
                 }

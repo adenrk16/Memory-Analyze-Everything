@@ -733,9 +733,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "linux_psxview",
-            description: "Compare Linux task candidates with active task-list and initial PID-namespace IDR views.",
+            description: "Compare Linux task candidates with active task-list, initial PID-namespace IDR, and task_struct SLAB-cache views.",
             state: ExtractorState::Implemented,
-            limitations: "This provides two enumeration views and does not reproduce every Volatility psxview source. The PID table currently supports XArray-backed init_pid_ns IDRs; legacy pid_hash/radix-tree layouts and nested namespaces are unsupported. A candidate absent from list views can be stale, freed, hidden, or affected by incomplete capture data, so it is not proof of concealment.",
+            limitations: "The task cache view requires the legacy SLAB task_struct cache and does not cover SLUB, runqueues, legacy pid_hash/radix-tree layouts, or nested namespaces. A candidate absent from enumeration views can be stale, freed, hidden, or affected by incomplete capture data, so it is not proof of concealment.",
         },
         ExtractorDescriptor {
             id: "linux_check_afinfo",

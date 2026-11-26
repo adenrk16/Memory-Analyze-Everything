@@ -43,6 +43,7 @@ use crate::linux_pidhashtable::scan_linux_pidhashtable;
 use crate::linux_process_memory::scan_linux_process_memory;
 use crate::linux_process_spoofing::scan_linux_process_spoofing_with_context;
 use crate::linux_processes::scan_linux_processes;
+use crate::linux_pslist_cache::scan_linux_pslist_cache_with_tasks;
 use crate::linux_psxview::compare_linux_process_views;
 use crate::linux_route_cache::scan_linux_route_cache_with_tasks;
 use crate::linux_slabinfo::scan_linux_slabinfo_with_tasks;
@@ -463,7 +464,10 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                 limitations: aslr.limitations.clone(),
             });
             let pid_table = scan_linux_pidhashtable(&image, &processes, 10_000)?;
-            let psxview = compare_linux_process_views(&processes, &pid_table, 10_000);
+            let task_cache =
+                scan_linux_pslist_cache_with_tasks(&image, &[], 100_000, false, &processes)?;
+            let psxview =
+                compare_linux_process_views(&processes, &pid_table, &task_cache, 10_000);
             completed_checks.extend(psxview.completed_checks.iter().cloned());
             artifact_summaries.push(ArtifactSummary {
                 extractor: psxview.extractor.to_string(),
@@ -473,11 +477,11 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                 truncated: psxview.truncated,
                 profile_source: psxview.profile_source.clone(),
                 examples: psxview.rows.iter().take(10).map(|row| format!(
-                    "pid={} comm={} task={} candidate={} active={:?} init_pid_idr={:?} view={}",
+                    "pid={} comm={} task={} candidate={} active={:?} init_pid_idr={:?} task_cache={:?} view={}",
                     row.pid, row.comm,
                     row.task_address.map_or_else(|| "unknown".to_string(), |address| format!("0x{address:x}")),
                     row.task_scan_candidate, row.active_task_list_member,
-                    row.init_pid_namespace_idr_member, row.view_state
+                    row.init_pid_namespace_idr_member, row.task_struct_cache_member, row.view_state
                 )).collect(),
                 limitations: psxview.limitations.clone(),
             });

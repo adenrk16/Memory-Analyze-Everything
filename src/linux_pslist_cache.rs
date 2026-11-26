@@ -32,6 +32,7 @@ pub struct LinuxPsListCacheResult {
     pub pid_filter: Vec<u32>,
     pub include_unallocated: bool,
     pub cache_status: &'static str,
+    pub task_cache_found: bool,
     pub cache_candidate_count: usize,
     pub task_count: usize,
     pub tasks: Vec<LinuxPsListCacheEntry>,
@@ -51,9 +52,20 @@ pub fn scan_linux_pslist_cache(
 ) -> Result<LinuxPsListCacheResult> {
     let max_results = max_results.clamp(1, MAX_TASKS);
     let active = scan_linux_processes(image, MAX_TASKS)?;
+    scan_linux_pslist_cache_with_tasks(image, pids, max_results, include_unallocated, &active)
+}
+
+pub(crate) fn scan_linux_pslist_cache_with_tasks(
+    image: &MemoryImage,
+    pids: &[u32],
+    max_results: usize,
+    include_unallocated: bool,
+    active: &LinuxProcessResult,
+) -> Result<LinuxPsListCacheResult> {
+    let max_results = max_results.clamp(1, MAX_TASKS);
     let mut slab = scan_linux_slab_cache_objects(
         image,
-        &active,
+        active,
         "task_struct",
         MAX_TASKS,
         include_unallocated,
@@ -126,6 +138,7 @@ pub fn scan_linux_pslist_cache(
             pid_filter: pids.to_vec(),
             include_unallocated,
             cache_status: slab.status,
+            task_cache_found: false,
             cache_candidate_count: 0,
             task_count: 0,
             tasks: Vec::new(),
@@ -238,6 +251,7 @@ pub fn scan_linux_pslist_cache(
         pid_filter: pids.to_vec(),
         include_unallocated,
         cache_status: slab.status,
+        task_cache_found: true,
         cache_candidate_count,
         task_count: rows.len(),
         tasks: rows,
@@ -292,6 +306,7 @@ fn blocked_result(
         pid_filter: pids.to_vec(),
         include_unallocated,
         cache_status: status,
+        task_cache_found: false,
         cache_candidate_count: 0,
         task_count: 0,
         tasks: Vec::new(),
