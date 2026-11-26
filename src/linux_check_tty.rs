@@ -4,7 +4,9 @@ use std::collections::{HashMap, HashSet};
 
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
-use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_dmesg::{
+    read_kernel_virtual_range, resolve_kernel_symbol_runtime, resolve_kernel_symbol_runtime_x86,
+};
 use crate::linux_kthreads::resolve_linux_module_symbol_names;
 use crate::linux_modules::{LinuxModuleResult, scan_linux_modules};
 use crate::linux_process_memory::{
@@ -15,6 +17,7 @@ use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, isf_pointer_width, linux_symbol_address,
     scan_linux_processes, visit_linux_profiles_with,
 };
+use crate::x86_paging::read_virtual_range_x86_auto;
 
 const MAX_DRIVERS: usize = 4096;
 const MAX_TTYS_PER_DRIVER: usize = 4096;
@@ -140,7 +143,7 @@ pub(crate) fn scan_linux_check_tty_with_context(
 fn parse_layout(profile: &LinuxProfile) -> Option<TtyLayout> {
     let isf = profile.isf.as_ref()?;
     let pointer_width = isf_pointer_width(isf)?;
-    if pointer_width != 8 || linux_symbol_address(profile, "tty_drivers").is_none() {
+    if !matches!(pointer_width, 4 | 8) || linux_symbol_address(profile, "tty_drivers").is_none() {
         return None;
     }
     let member = |structure: &str, field: &str| isf_member_offset(isf, structure, field);
@@ -206,6 +209,7 @@ fn scan_profile(
             tasks,
             profile,
             modules,
+            layout.pointer_width,
             result_limit,
             "kernel direct-map base could not be inferred",
         );
@@ -215,21 +219,34 @@ fn scan_profile(
             tasks,
             profile,
             modules,
+            layout.pointer_width,
             result_limit,
             "tty_drivers symbol is unavailable",
         );
     };
-    let Some((root, tty_head)) = resolve_kernel_symbol_runtime(
-        image,
-        profile,
-        &tasks.tasks,
-        Some(direct_map),
-        "tty_drivers",
-    ) else {
+    let resolved = if layout.pointer_width == 4 {
+        resolve_kernel_symbol_runtime_x86(
+            image,
+            profile,
+            &tasks.tasks,
+            Some(direct_map),
+            "tty_drivers",
+        )
+    } else {
+        resolve_kernel_symbol_runtime(
+            image,
+            profile,
+            &tasks.tasks,
+            Some(direct_map),
+            "tty_drivers",
+        )
+    };
+    let Some((root, tty_head)) = resolved else {
         return unsupported(
             tasks,
             profile,
             modules,
+            layout.pointer_width,
             result_limit,
             "tty_drivers could not be relocated through validated kernel page tables",
         );
@@ -239,6 +256,7 @@ fn scan_profile(
             tasks,
             profile,
             modules,
+            layout.pointer_width,
             result_limit,
             "kernel symbol relocation cannot be represented as a signed 64-bit value",
         );
@@ -255,10 +273,11 @@ fn scan_profile(
     } else if !module_list_complete {
         diagnostics.push("module list is incomplete; out-of-range callbacks cannot be classified as review candidates".into());
     }
-    let head_bytes = read_kernel_virtual_range(
+    let head_bytes = read_kernel_range_for_arch(
         image,
         root,
         Some(direct_map),
+        layout.pointer_width,
         tty_head,
         layout.list_head_size,
     );
@@ -267,6 +286,7 @@ fn scan_profile(
             tasks,
             profile,
             modules,
+            layout.pointer_width,
             result_limit,
             "tty_drivers list head is unreadable",
         );
@@ -276,6 +296,7 @@ fn scan_profile(
             tasks,
             profile,
             modules,
+            layout.pointer_width,
             result_limit,
             "tty_drivers list head pointer is malformed",
         );
@@ -298,20 +319,26 @@ fn scan_profile(
             diagnostics.push("tty_driver container address underflowed".into());
             break;
         };
-        let Some(driver) = read_kernel_virtual_range(
+        let Some(driver) = read_kernel_range_for_arch(
             image,
             root,
             Some(direct_map),
+            layout.pointer_width,
             driver_address,
             layout.driver_size,
         ) else {
             diagnostics.push(format!("tty_driver 0x{driver_address:x} is unreadable"));
             break;
         };
-        let Some(driver_next) =
-            read_kernel_virtual_range(image, root, Some(direct_map), node, layout.list_head_size)
-                .and_then(|bytes| read_pointer(&bytes, layout.list_next, layout.pointer_width))
-        else {
+        let Some(driver_next) = read_kernel_range_for_arch(
+            image,
+            root,
+            Some(direct_map),
+            layout.pointer_width,
+            node,
+            layout.list_head_size,
+        )
+        .and_then(|bytes| read_pointer(&bytes, layout.list_next, layout.pointer_width)) else {
             diagnostics.push(format!(
                 "tty_driver list node 0x{node:x} has no readable next pointer"
             ));
@@ -320,7 +347,14 @@ fn scan_profile(
         let driver_name = read_pointer(&driver, layout.driver_name, layout.pointer_width)
             .filter(|address| *address != 0)
             .and_then(|address| {
-                read_kernel_virtual_range(image, root, Some(direct_map), address, MAX_NAME_BYTES)
+                read_kernel_range_for_arch(
+                    image,
+                    root,
+                    Some(direct_map),
+                    layout.pointer_width,
+                    address,
+                    MAX_NAME_BYTES,
+                )
             })
             .map(|bytes| decode_c_string(&bytes));
         let num = read_u32(&driver, layout.driver_num).unwrap_or(0) as usize;
@@ -348,10 +382,11 @@ fn scan_profile(
                     diagnostics.push("tty array slot address overflowed".into());
                     break;
                 };
-                let Some(tty_address) = read_kernel_virtual_range(
+                let Some(tty_address) = read_kernel_range_for_arch(
                     image,
                     root,
                     Some(direct_map),
+                    layout.pointer_width,
                     slot,
                     layout.pointer_width,
                 )
@@ -369,6 +404,7 @@ fn scan_profile(
                     image,
                     root,
                     direct_map,
+                    layout.pointer_width,
                     driver_address,
                     driver_name.clone(),
                     tty_address,
@@ -396,7 +432,7 @@ fn scan_profile(
         .filter(|callback| callback.module.is_some() && callback.symbol.is_none())
         .map(|callback| callback.callback_address)
         .collect::<Vec<_>>();
-    if modules_compatible && !unresolved_module_addresses.is_empty() {
+    if modules_compatible && !unresolved_module_addresses.is_empty() && layout.pointer_width == 8 {
         if let Some(symbols) = resolve_linux_module_symbol_names(
             image,
             root,
@@ -423,17 +459,32 @@ fn scan_profile(
         .filter(|callback| callback.outside_known_ranges == Some(true))
         .count();
     let has_incomplete_rows = callbacks.iter().any(|callback| callback.status != "found");
+    let module_symbols_omitted =
+        layout.pointer_width == 4 && callbacks.iter().any(|callback| callback.module.is_some());
     let status = if truncated || !diagnostics.is_empty() || has_incomplete_rows {
         "incomplete"
+    } else if module_symbols_omitted {
+        "partial"
     } else {
         "complete"
     };
+    let mut completed_checks = vec![
+        "matched exact-profile tty_driver, tty_struct, and line-discipline layouts".into(),
+        "walked tty_drivers and inspected configured tty slots".into(),
+        "compared callbacks with exact core symbols and validated module ranges where available"
+            .into(),
+    ];
+    if layout.pointer_width == 8 {
+        completed_checks.push(
+            "resolved exact module kallsyms names where the profile and captured symbol tables permit".into(),
+        );
+    }
     LinuxCheckTtyResult {
         extractor: "linux_check_tty",
         status,
         kernel_release: tasks.kernel_release.clone(),
         profile_source: Some(profile.source.clone()),
-        architecture: Some("x86_64"),
+        architecture: Some(if layout.pointer_width == 4 { "x86" } else { "x86_64" }),
         driver_count,
         tty_count: callbacks.len(),
         callback_count: callbacks.len(),
@@ -443,17 +494,12 @@ fn scan_profile(
         truncated,
         callbacks,
         diagnostics,
-        completed_checks: vec![
-            "matched exact-profile tty_driver, tty_struct, and line-discipline layouts".into(),
-            "walked tty_drivers and inspected configured tty slots".into(),
-            "compared callbacks with exact core symbols and validated module ranges where available".into(),
-            "resolved exact module kallsyms names where the profile and captured symbol tables permit".into(),
-        ],
+        completed_checks,
         limitations: vec![
-            "Currently supports x86_64 ISFs with an embedded tty_drivers list and profile-described line-discipline operations.".into(),
+            "Supports x86 and x86_64 ISFs with an embedded tty_drivers list and profile-described line-discipline operations.".into(),
             "Only active tty driver slots with a non-null tty_struct are reported; callbacks are not proof of malicious hooking.".into(),
             "Core symbol matches are exact-address matches. Module range checks require a matching complete module-list scan.".into(),
-            "Module symbol lookup is exact-address-only and bounded to 4,096 symbols per module.".into(),
+            "Module symbol lookup is x86_64-only, exact-address-only, and bounded to 4,096 symbols per module.".into(),
             "Image comparison with Volatility remains pending.".into(),
         ],
     }
@@ -464,6 +510,7 @@ fn inspect_tty(
     image: &MemoryImage,
     root: u64,
     direct_map: u64,
+    pointer_width: usize,
     driver_address: u64,
     driver_name: Option<String>,
     tty_address: u64,
@@ -473,8 +520,14 @@ fn inspect_tty(
     module_list_complete: bool,
     layout: TtyLayout,
 ) -> Option<LinuxTtyCallback> {
-    let tty =
-        read_kernel_virtual_range(image, root, Some(direct_map), tty_address, layout.tty_size)?;
+    let tty = read_kernel_range_for_arch(
+        image,
+        root,
+        Some(direct_map),
+        pointer_width,
+        tty_address,
+        layout.tty_size,
+    )?;
     let tty_name = tty
         .get(layout.tty_name..layout.tty_name + layout.tty_name_len)
         .map(decode_c_string);
@@ -493,10 +546,11 @@ fn inspect_tty(
         ));
     }
     let ldisc = if layout.ldisc_is_pointer {
-        read_kernel_virtual_range(
+        read_kernel_range_for_arch(
             image,
             root,
             Some(direct_map),
+            pointer_width,
             ldisc_address,
             layout.ldisc_size,
         )?
@@ -514,8 +568,14 @@ fn inspect_tty(
             "line-discipline ops pointer is null",
         ));
     }
-    let ops =
-        read_kernel_virtual_range(image, root, Some(direct_map), ops_address, layout.ops_size)?;
+    let ops = read_kernel_range_for_arch(
+        image,
+        root,
+        Some(direct_map),
+        pointer_width,
+        ops_address,
+        layout.ops_size,
+    )?;
     let callback_address = read_pointer(&ops, layout.ops_receive_buf, layout.pointer_width)?;
     if callback_address == 0 {
         return Some(unavailable_callback(
@@ -607,6 +667,21 @@ fn profile_symbols(profile: &LinuxProfile, slide: i64) -> HashMap<u64, String> {
     symbols
 }
 
+fn read_kernel_range_for_arch(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: Option<u64>,
+    pointer_width: usize,
+    address: u64,
+    length: usize,
+) -> Option<Vec<u8>> {
+    if pointer_width == 4 {
+        read_virtual_range_x86_auto(image, root, address, length).ok()
+    } else {
+        read_kernel_virtual_range(image, root, direct_map, address, length)
+    }
+}
+
 fn unavailable_callback(
     driver_address: u64,
     tty_address: u64,
@@ -633,12 +708,13 @@ fn unsupported(
     tasks: &LinuxProcessResult,
     profile: &LinuxProfile,
     modules: &LinuxModuleResult,
+    pointer_width: usize,
     result_limit: usize,
     diagnostic: &str,
 ) -> LinuxCheckTtyResult {
     let mut result = empty(tasks, result_limit, "unsupported", diagnostic);
     result.profile_source = Some(profile.source.clone());
-    result.architecture = Some("x86_64");
+    result.architecture = Some(if pointer_width == 4 { "x86" } else { "x86_64" });
     result.module_list_status = Some(modules.active_list_status);
     result
 }

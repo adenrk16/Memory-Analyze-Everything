@@ -843,7 +843,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_check_tty",
             description: "Inspect Linux TTY line-discipline receive_buf callbacks against core symbols and loaded module ranges.",
             state: ExtractorState::Implemented,
-            limitations: "Currently supports x86_64 ISFs with tty_drivers, tty_struct, and tty_ldisc layouts. Module-range coverage requires a matching complete active-module list; callbacks outside known ranges are review leads, not proof of hooking. Image comparison with Volatility is pending.",
+            limitations: "Supports x86 and x86_64 ISFs with tty_drivers, tty_struct, and tty_ldisc layouts. Module-range coverage requires a matching complete active-module list; module kallsyms names are x86_64-only. Callbacks outside known ranges are review leads, not proof of hooking. Image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
             id: "linux_tracepoints",
