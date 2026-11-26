@@ -1532,7 +1532,7 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Dump a complete Linux process VMA to a new output file.
+    /// Dump a Linux process VMA, zero-filling unavailable pages.
     LinuxDumpMap {
         image: PathBuf,
         #[arg(long)]
@@ -8652,8 +8652,8 @@ fn run_cli() -> Result<()> {
                 println!("Findings: {}", report.finding_count);
                 if report.dump_requested {
                     println!(
-                        "Dumps: {} complete, {} incomplete",
-                        report.dump_count, report.dump_failures
+                        "Dumps: {} complete, {} partial, {} failed",
+                        report.dump_count, report.dump_partial_count, report.dump_failures
                     );
                 }
                 for finding in report.findings {

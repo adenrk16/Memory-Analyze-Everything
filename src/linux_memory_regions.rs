@@ -32,7 +32,6 @@ const MAX_NAME_BYTES: usize = 4096;
 const MAX_REGEX_VMA_BYTES: usize = 64 * 1024 * 1024;
 const MAX_DIRTY_PAGE_WALKS_PER_VMA: usize = 1_000_000;
 const MALFIND_PREVIEW_BYTES: usize = 64;
-const MAX_DUMP_MAP_BYTES: usize = 256 * 1024 * 1024;
 const MAX_LIBRARY_DUMP_TOTAL_BYTES: u64 = 1024 * 1024 * 1024;
 const MAX_MEMMAP_ROWS: usize = 100_000;
 const MAX_API_HOOK_ATTEMPTS: usize = 500_000;
@@ -808,10 +807,11 @@ pub fn dump_linux_memory_map(
         ));
     };
     let end = region.end;
-    let Some(length) = usize::try_from(region.size)
+    if usize::try_from(region.size)
         .ok()
         .filter(|length| *length > 0)
-    else {
+        .is_none()
+    {
         return Ok(map_dump_result(
             pid,
             Some(comm),
@@ -821,18 +821,6 @@ pub fn dump_linux_memory_map(
             maps.profile_source,
             "incomplete",
             "VMA size is zero or cannot be represented on this host",
-        ));
-    };
-    if length > MAX_DUMP_MAP_BYTES {
-        return Ok(map_dump_result(
-            pid,
-            Some(comm),
-            start,
-            Some(end),
-            destination,
-            maps.profile_source,
-            "incomplete",
-            "VMA exceeds the 256 MiB dump limit",
         ));
     }
     let banners = extract_linux_banners(image, 100)?;
@@ -932,7 +920,7 @@ pub fn dump_linux_process_maps(
             completed_checks: Vec::new(),
             limitations: vec![
                 "Only mappings exposed by the selected exact-profile VMA traversal can be exported.".into(),
-                "Individual mappings above 256 MiB are rejected; unavailable pages are zero-filled and reported.".into(),
+                "Mappings are streamed in page-sized chunks; unavailable pages are zero-filled and reported.".into(),
                 "Image comparison with Volatility is pending.".into(),
             ],
         });
@@ -1040,14 +1028,14 @@ pub fn dump_linux_process_maps(
         ],
         limitations: vec![
             "Only mappings exposed by the selected exact-profile VMA traversal can be exported; incomplete VMA walks remain incomplete.".into(),
-            "Individual mappings above 256 MiB are rejected; unavailable pages are zero-filled and reported in each dump result.".into(),
+            "Mappings are streamed in page-sized chunks; unavailable pages are zero-filled and reported in each dump result.".into(),
             "Image comparison with Volatility is pending.".into(),
         ],
     })
 }
 
-/// Export a set of suspicious Linux process-memory ranges with one profile
-/// resolution. Each output is a new file and fails closed on unreadable pages.
+/// Export Linux process-memory ranges with one profile resolution. Each output
+/// is a new file, and unavailable pages are zero-filled and reported.
 pub fn dump_linux_memory_ranges(
     image: &MemoryImage,
     tasks: &LinuxProcessResult,
@@ -1149,7 +1137,7 @@ pub fn dump_linux_memory_ranges(
                 let length = end
                     .checked_sub(*start)
                     .and_then(|n| usize::try_from(n).ok());
-                if length.is_none_or(|length| length == 0 || length > MAX_DUMP_MAP_BYTES) {
+                if length.is_none_or(|length| length == 0) {
                     reports.push(map_dump_result(
                         *pid,
                         Some(task.comm.clone()),
@@ -1158,7 +1146,7 @@ pub fn dump_linux_memory_ranges(
                         destination,
                         Some(profile.source.clone()),
                         "incomplete",
-                        "suspicious range is invalid or exceeds the 256 MiB dump limit",
+                        "suspicious range is invalid or cannot be represented on this host",
                     ));
                     continue;
                 }
@@ -1352,7 +1340,7 @@ fn dump_map_with_profile(
         ],
         limitations: vec![
             "Unavailable pages are zero-filled and listed in missing_ranges; zero bytes in the dump may represent missing capture data.".into(),
-            "Mappings larger than 256 MiB are not dumped.".into(),
+            "VMA bytes are streamed in page-sized chunks; output file size is limited by the host filesystem and available storage.".into(),
             "The output contains the selected mapped bytes and is not a reconstructed executable or proof that the mapping was executed.".into(),
             "Image comparison with Volatility is pending.".into(),
         ],
@@ -1385,7 +1373,7 @@ fn map_dump_result(
         completed_checks: Vec::new(),
         limitations: vec![
             "No output file is written unless its address range and process page-table context are valid.".into(),
-            "Mappings larger than 256 MiB are not dumped.".into(),
+            "VMA bytes are streamed in page-sized chunks; output file size is limited by the host filesystem and available storage.".into(),
         ],
     }
 }

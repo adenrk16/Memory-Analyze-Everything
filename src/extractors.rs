@@ -849,7 +849,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_malfind",
             description: "Find active Linux process mappings with RWX, anonymous RX, or executable dirty pages.",
             state: ExtractorState::Implemented,
-            limitations: "Requires exact-profile VMA layouts and supported x86/x86_64 process page tables for dirty-page checks. Reports indicators, not proof of injection; adds profile-width x86/x64 decoding for its bounded 64-byte previews and optional VMA/page dumps capped at 256 MiB each. Dumps require all requested bytes to be captured; image comparison with Volatility remains pending.",
+            limitations: "Requires exact-profile VMA layouts and supported x86/x86_64 process page tables for dirty-page checks. Reports indicators, not proof of injection; adds profile-width x86/x64 decoding for its bounded 64-byte previews and optional streamed VMA/page dumps. Unavailable pages are zero-filled and reported; image comparison with Volatility remains pending.",
         },
         ExtractorDescriptor {
             id: "linux_dmesg",
@@ -979,15 +979,15 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "linux_dump_map",
-            description: "Export one bounded Linux process VMA and record unavailable page ranges.",
+            description: "Stream one Linux process VMA to disk and record unavailable page ranges.",
             state: ExtractorState::Implemented,
-            limitations: "Requires a recovered process map and exact-profile process page-table metadata. Unavailable pages are zero-filled and reported in missing_ranges; maps above 256 MiB are unsupported and destination paths are never overwritten. The output is mapped bytes, not a reconstructed executable; image comparison with Volatility is pending.",
+            limitations: "Requires a recovered process map and exact-profile process page-table metadata. Mappings are streamed in page-sized chunks; unavailable pages are zero-filled and reported in missing_ranges. Output size is limited by host filesystem capacity, and destination paths are never overwritten. The output is mapped bytes, not a reconstructed executable; image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
             id: "linux_dump_maps",
             description: "Export all recovered VMAs for one Linux process as separate files.",
             state: ExtractorState::Implemented,
-            limitations: "Uses the selected exact-profile VMA traversal and writes one file per recovered mapping. Unavailable pages are zero-filled and reported; individual mappings above 256 MiB fail. Existing output files are never overwritten, and image comparison with Volatility is pending.",
+            limitations: "Uses the selected exact-profile VMA traversal and streams one file per recovered mapping. Unavailable pages are zero-filled and reported; output size is limited by host filesystem capacity. Existing output files are never overwritten, and image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
             id: "linux_memmap",

@@ -39,6 +39,7 @@ pub struct LinuxMalfindResult {
     pub findings: Vec<LinuxMalfindFinding>,
     pub dump_requested: bool,
     pub dump_count: usize,
+    pub dump_partial_count: usize,
     pub dump_failures: usize,
     pub finding_count: usize,
     pub processes_checked: usize,
@@ -175,7 +176,7 @@ fn build_result(
         "Dirty-page detection reads x86/x86_64 leaf dirty bits. Ambiguous paging mode, unavailable page tables, and bounded walks are reported incomplete.".into(),
         "Hex previews are limited to 64 bytes and disassembly to 12 instructions; decoding uses the profile pointer width and is illustrative, not control-flow validation.".into(),
         "Image comparison with Volatility is pending.".into(),
-        "Optional mapping dumps are capped at 256 MiB and require every requested byte to be captured; missing pages are reported instead of zero-filled.".into(),
+        "Optional mapping dumps stream to disk; unavailable pages are zero-filled and reported, and output size is limited by available storage.".into(),
     ];
     if regions.active_list_status != "complete" || regions.truncated || process_incomplete {
         limitations.push("One or more active process VMA walks were incomplete, so the findings do not cover every mapped range.".into());
@@ -183,7 +184,7 @@ fn build_result(
     if truncated {
         limitations.push(format!("The finding limit {result_limit} was reached."));
     }
-    let (dump_count, dump_failures) = if let Some(directory) = dump_directory {
+    let (dump_count, dump_partial_count, dump_failures) = if let Some(directory) = dump_directory {
         let ranges = findings
             .iter()
             .map(|finding| {
@@ -199,21 +200,24 @@ fn build_result(
             .collect::<Vec<_>>();
         let reports = dump_linux_memory_ranges(image, tasks, &ranges, directory)?;
         let mut complete = 0usize;
+        let mut partial = 0usize;
         let mut failed = 0usize;
         for (finding, report) in findings.iter_mut().zip(reports) {
-            if report.status == "complete" {
-                complete = complete.saturating_add(1);
-            } else {
-                failed = failed.saturating_add(1);
+            match report.status {
+                "complete" => complete = complete.saturating_add(1),
+                "partial" => partial = partial.saturating_add(1),
+                _ => failed = failed.saturating_add(1),
             }
             finding.dump = Some(report);
         }
-        (complete, failed)
+        (complete, partial, failed)
     } else {
-        (0, 0)
+        (0, 0, 0)
     };
     if dump_failures > 0 && !truncated {
         status = "incomplete";
+    } else if dump_partial_count > 0 && status == "found" {
+        status = "partial";
     }
     let mut completed_checks = vec![
         "enumerated mappings from verified active Linux process leaders".into(),
@@ -237,6 +241,7 @@ fn build_result(
         findings,
         dump_requested: dump_directory.is_some(),
         dump_count,
+        dump_partial_count,
         dump_failures,
         finding_count,
         processes_checked,

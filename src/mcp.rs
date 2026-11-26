@@ -1251,7 +1251,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_malfind",
-            "Find active Linux process mappings flagged by Volatility's RWX, anonymous RX, or executable dirty-page checks. Returns mapping bounds, evidence type, up to 64 bytes of hex preview, up to 12 x86/x64 instructions decoded using the matched profile width, and optional VMA/page dumps with SHA-256 and read-status manifests. Dumps are capped at 256 MiB and require all bytes to be captured; missing pages are reported. Image comparison remains pending.",
+            "Find active Linux process mappings flagged by Volatility's RWX, anonymous RX, or executable dirty-page checks. Returns mapping bounds, evidence type, up to 64 bytes of hex preview, up to 12 x86/x64 instructions decoded using the matched profile width, and optional streamed VMA/page dumps with SHA-256 and read-status manifests. Unavailable dump pages are zero-filled and reported; image comparison remains pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000},"dump_directory":{"type":"string","description":"Optional directory for suspicious mapping dumps; existing filenames are not overwritten"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -1791,12 +1791,12 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_dump_map",
-            "Export one Linux process VMA to a new local file. Supply a PID, decimal or 0x-prefixed VMA start address from mae_linux_memory_regions, and destination path. The VMA must fit within 256 MiB; unavailable pages are zero-filled and reported in missing_ranges. Existing files are never overwritten. Returns byte count, profile source, and SHA-256.",
+            "Export one Linux process VMA to a new local file. Supply a PID, decimal or 0x-prefixed VMA start address from mae_linux_memory_regions, and destination path. VMA bytes are streamed to disk; unavailable pages are zero-filled and reported in missing_ranges. Output size is limited by available storage. Existing files are never overwritten. Returns byte count, profile source, and SHA-256.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":1},"start":{"type":"string","description":"Decimal or 0x-prefixed hexadecimal VMA start address"},"destination":{"type":"string","description":"New output file path; existing files are rejected"}},"required":["path","pid","start","destination"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_dump_maps",
-            "Export all recovered VMAs for one Linux process as separate files under a new or existing output directory. Each mapping is bounded to 256 MiB; unavailable pages are zero-filled and listed in missing_ranges. Existing files are not overwritten. Returns per-map results and an aggregate status.",
+            "Export all recovered VMAs for one Linux process as separate files under a new or existing output directory. VMA bytes are streamed to disk; unavailable pages are zero-filled and listed in missing_ranges. Output size is limited by available storage. Existing files are not overwritten. Returns per-map results and an aggregate status.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":1},"output_directory":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path","pid","output_directory"],"additionalProperties":false}),
         ),
         tool(
