@@ -1362,6 +1362,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Windows 7 SP1 x64 session-zero desktop/thread hook arrays only. Walks PDB-described fsHooks and aphkStart arrays and follows tagHOOK.phkNext; callback offsets and module indexes are reported, but ihmod-to-DLL translation and other sessions remain pending. Image comparison remains pending.",
         },
         ExtractorDescriptor {
+            id: "windows_editbox",
+            description: "Recover text, undo buffers, password markers, and ListBox items from GUI controls.",
+            state: ExtractorState::Implemented,
+            limitations: "Windows 7 SP1 x64 only. Identifies Edit/ListBox windows by uniquely resolved string-atom class names, then reads the Volatility Vista/Windows 7 x64 control layouts through the owning process page table. Edit/list content is bounded to one MiB per field and 32 MiB total; other sessions, unresolved atom names, direct export, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_bigpools",
             description: "Enumerate Windows big-page pool allocations from PoolBigPageTable.",
             state: ExtractorState::Implemented,

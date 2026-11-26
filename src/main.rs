@@ -178,6 +178,7 @@ use mae::windows_driver_irp::scan_windows_driver_irp;
 use mae::windows_driver_module::scan_windows_driver_modules;
 use mae::windows_driver_objects::scan_windows_driver_objects;
 use mae::windows_dumpcerts::scan_windows_dumpcerts;
+use mae::windows_editbox::scan_windows_editbox;
 use mae::windows_envars::scan_windows_envars;
 use mae::windows_etwpatch::scan_windows_etwpatch;
 use mae::windows_event_hooks::scan_windows_event_hooks;
@@ -2626,6 +2627,15 @@ enum Command {
     /// Traverse Windows 7 x64 desktop and thread message hook chains.
     #[command(name = "windows-messagehooks", alias = "windows-message-hooks")]
     WindowsMessageHooks {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover text and metadata from Windows 7 x64 Edit and ListBox controls.
+    #[command(name = "windows-editbox")]
+    WindowsEditbox {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -12847,6 +12857,15 @@ fn main() -> Result<()> {
         } => {
             let image = MemoryImage::open(image)?;
             let report = scan_windows_message_hooks(&image, max_results)?;
+            emit(&report, json)?;
+        }
+        Command::WindowsEditbox {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_editbox(&image, max_results)?;
             emit(&report, json)?;
         }
         Command::WindowsDesktops {

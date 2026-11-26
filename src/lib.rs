@@ -175,6 +175,7 @@ pub mod windows_driver_irp;
 pub mod windows_driver_module;
 pub mod windows_driver_objects;
 pub mod windows_dumpcerts;
+pub mod windows_editbox;
 pub mod windows_envars;
 pub mod windows_etwpatch;
 pub mod windows_event_hooks;

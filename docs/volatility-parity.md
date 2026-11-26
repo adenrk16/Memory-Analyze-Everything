@@ -254,7 +254,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `gui/atoms.Atoms` | Partial (uses recovered `AtmT` pool candidates and string atom decoding; window-station/session association, other atom-table discovery paths, broader profiles, and image comparison pending) | `atoms; windows-atoms` |
 | `gui/clipboard.Clipboard` | Partial (Windows 7 SP1 x64 session-zero clipboard formats linked to `TYPE_CLIPDATA` USER handles; bounded raw content and text decoding; other sessions and image comparison pending) | `windows-clipboard` |
 | `gui/desktops.DeskScan` | Partial (Windows 7 SP1 x64 `Desk` pool candidates with desktop/station names, session, and first recovered PtiList process owner; other sessions and image comparison pending) | `windows-deskscan` |
-| `gui/editbox.Editbox` | Missing | `—` |
+| `gui/editbox.Editbox` | Partial (Windows 7 SP1 x64 Edit and ListBox controls with class-atom resolution, text, selection, password marker/legacy decoding, undo data, and list items; other sessions and image comparison pending) | `windows-editbox` |
 | `gui/eventhooks.EventHooks` | Partial (Windows 7 SP1 x64 session-zero `TYPE_WINEVENTHOOK` objects with event ranges, callback offsets, targets, and recovered owner IDs; other sessions, module-name resolution, and image comparison pending) | `windows-eventhooks` |
 | `gui/gahti.Gahti` | Partial (Windows 7 SP1 x64 GAHTI entries via identity-matched win32k PDB and PID 4; other sessions and image comparison pending) | `windows-gahti` |
 | `gui/gditimers.GDITimers` | Partial (Windows 7 SP1 x64 session-zero `TYPE_TIMER` USER objects with PDB-described timer fields, callbacks, and recovered process owners; thread IDs, other sessions, and image comparison pending) | `windows-gditimers` |

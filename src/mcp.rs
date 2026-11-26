@@ -182,6 +182,7 @@ use crate::windows_driver_irp::scan_windows_driver_irp;
 use crate::windows_driver_module::scan_windows_driver_modules;
 use crate::windows_driver_objects::scan_windows_driver_objects;
 use crate::windows_dumpcerts::scan_windows_dumpcerts;
+use crate::windows_editbox::scan_windows_editbox;
 use crate::windows_envars::scan_windows_envars;
 use crate::windows_etwpatch::scan_windows_etwpatch;
 use crate::windows_event_hooks::scan_windows_event_hooks;
@@ -947,6 +948,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_messagehooks",
             "Traverse Windows 7 SP1 x64 desktop and thread fsHooks/aphkStart arrays using the identity-matched win32k PDB. Returns hook types, object addresses, flags, offPfn callback offsets, module indexes, desktop/session context, and recovered thread/process owners. Session-zero mappings only; ihmod-to-DLL translation and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_editbox",
+            "Recover Windows 7 SP1 x64 Edit and ListBox controls by resolving window class atoms and reading the Volatility COMCTL layouts through each owning process page table. Returns edit text, password-control metadata and supported legacy decoding, undo text, listbox items, selection/caret state, and bounded content digests. Session-zero GUI mappings and uniquely resolved class atoms only.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_atomscan",
@@ -3253,6 +3259,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_message_hooks(&image, max_results)?)?
+        }
+        "mae_windows_editbox" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 10_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_editbox(&image, max_results)?)?
         }
         "mae_windows_bigpools" | "mae_bigpagepools" => {
             let path = required_str(&args, "path")?;

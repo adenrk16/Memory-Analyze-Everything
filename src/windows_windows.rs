@@ -27,6 +27,8 @@ pub struct WindowsWindow {
     pub desktop: String,
     pub title: Option<String>,
     pub window_procedure: Option<u64>,
+    pub class_atom_id: Option<u16>,
+    pub window_extra_pointer: Option<u64>,
     pub process_name: String,
     pub pid: u64,
 }
@@ -128,6 +130,8 @@ pub fn extract_windows_windows(
         ("tagWND", "spwndChild"),
         ("tagWND", "strName"),
         ("tagWND", "lpfnWndProc"),
+        ("tagWND", "pcls"),
+        ("tagCLS", "atomClassName"),
         ("_THRDESKHEAD", "rpdesk"),
         ("_THRDESKHEAD", "pti"),
         ("tagTHREADINFO", "ppi"),
@@ -158,6 +162,8 @@ pub fn extract_windows_windows(
         ("tagWND", "spwndChild", 8),
         ("tagWND", "strName", 16),
         ("tagWND", "lpfnWndProc", 8),
+        ("tagWND", "pcls", 8),
+        ("tagCLS", "atomClassName", 2),
         ("_THRDESKHEAD", "rpdesk", 8),
         ("_THRDESKHEAD", "pti", 8),
         ("tagTHREADINFO", "ppi", 8),
@@ -180,6 +186,7 @@ pub fn extract_windows_windows(
         let bound = match name.as_str() {
             "tagDESKTOP" | "tagDESKTOPINFO" => 0x1000,
             "tagWND" | "tagTHREADINFO" | "tagPROCESSINFO" => 0x2000,
+            "tagCLS" => 0x1000,
             "_THRDESKHEAD" | "_LARGE_UNICODE_STRING" => 0x100,
             _ => 0,
         };
@@ -378,6 +385,25 @@ pub fn extract_windows_windows(
                             window.saturating_add(offsets.wnd_procedure),
                         )
                         .filter(|value| *value == 0 || *value > 0x1000);
+                        let class_atom_id = read_u64_at(
+                            image,
+                            system_dtb,
+                            window.saturating_add(offsets.wnd_class_list),
+                        )
+                        .filter(|address| is_kernel_pointer(*address))
+                        .and_then(|address| {
+                            read_u16_at(
+                                image,
+                                system_dtb,
+                                address.saturating_add(offsets.cls_atom_name),
+                            )
+                        });
+                        let window_extra_pointer = read_u64_at(
+                            image,
+                            process.directory_table_base,
+                            window.saturating_add(offsets.wnd_size),
+                        )
+                        .filter(|address| is_user_pointer(*address));
                         rows.push(WindowsWindow {
                             virtual_address: window,
                             parent_window_virtual_address: parent_window,
@@ -390,6 +416,8 @@ pub fn extract_windows_windows(
                                 .unwrap_or_else(|| "unknown".into()),
                             title: title.filter(|value| !value.is_empty()),
                             window_procedure: procedure,
+                            class_atom_id,
+                            window_extra_pointer,
                             process_name: process.image_name.clone(),
                             pid: process.pid,
                         });
@@ -470,6 +498,9 @@ struct GuiOffsets {
     wnd_child: u64,
     wnd_name: u64,
     wnd_procedure: u64,
+    wnd_class_list: u64,
+    cls_atom_name: u64,
+    wnd_size: u64,
     thrdesk_rpdesk: u64,
     thrdesk_pti: u64,
     thread_ppi: u64,
@@ -493,6 +524,9 @@ impl GuiOffsets {
             wnd_child: member("tagWND", "spwndChild"),
             wnd_name: member("tagWND", "strName"),
             wnd_procedure: member("tagWND", "lpfnWndProc"),
+            wnd_class_list: member("tagWND", "pcls"),
+            cls_atom_name: member("tagCLS", "atomClassName"),
+            wnd_size: layouts["tagWND"].size,
             thrdesk_rpdesk: member("_THRDESKHEAD", "rpdesk"),
             thrdesk_pti: member("_THRDESKHEAD", "pti"),
             thread_ppi: member("tagTHREADINFO", "ppi"),
@@ -509,6 +543,7 @@ fn read_gui_layouts(path: &Path) -> Result<Option<HashMap<String, WindowsPdbName
         "tagDESKTOP",
         "tagDESKTOPINFO",
         "tagWND",
+        "tagCLS",
         "tagTHREADINFO",
         "tagPROCESSINFO",
         "_THRDESKHEAD",
@@ -598,6 +633,15 @@ fn read_gui_name(image: &MemoryImage, dtb: u64, body: u64) -> Option<String> {
 fn read_u64_at(image: &MemoryImage, dtb: u64, address: u64) -> Option<u64> {
     let bytes = read_virtual_range_windows_x86_64(image, dtb, address, 8).ok()?;
     Some(u64::from_le_bytes(bytes.as_slice().try_into().ok()?))
+}
+
+fn read_u16_at(image: &MemoryImage, dtb: u64, address: u64) -> Option<u16> {
+    let bytes = read_virtual_range_windows_x86_64(image, dtb, address, 2).ok()?;
+    Some(u16::from_le_bytes(bytes.try_into().ok()?))
+}
+
+fn is_user_pointer(address: u64) -> bool {
+    (0x1_0000..0x0000_8000_0000_0000).contains(&address)
 }
 
 fn read_u32_at(image: &MemoryImage, dtb: u64, address: u64) -> Option<u32> {

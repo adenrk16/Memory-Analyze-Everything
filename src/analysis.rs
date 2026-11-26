@@ -66,6 +66,7 @@ use crate::windows_command_lines::extract_windows_command_lines;
 use crate::windows_consoles::extract_windows_consoles_with_handles;
 use crate::windows_driver_irp::extract_windows_driver_irp_from_scans;
 use crate::windows_driver_objects::extract_windows_driver_objects;
+use crate::windows_editbox::extract_windows_editbox;
 use crate::windows_envars::extract_windows_envars;
 use crate::windows_event_hooks::scan_windows_event_hooks;
 use crate::windows_files::extract_windows_files;
@@ -96,6 +97,7 @@ use crate::windows_threads::extract_windows_threads;
 use crate::windows_unloaded_modules::extract_windows_unloaded_modules;
 use crate::windows_user_handles::extract_windows_user_handles;
 use crate::windows_userassist::extract_windows_userassist_from_hives;
+use crate::windows_windows::extract_windows_windows;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct Evidence {
@@ -2591,6 +2593,19 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                 profile_source: message_hooks.selected_layout.map(str::to_string),
                 examples: message_hooks.entries.iter().take(10).map(|hook| format!("station={} desktop=0x{:x} scope={} type={} pid={} offPfn=0x{:x}", hook.window_station, hook.desktop_address, hook.scope, hook.hook_type, hook.owner_process_id.map_or_else(|| "unknown".into(), |pid| pid.to_string()), hook.callback_offset.unwrap_or(0))).collect(),
                 limitations: message_hooks.limitations.iter().map(|limitation| (*limitation).to_string()).chain(message_hooks.diagnostics.iter().cloned()).collect(),
+            });
+            let windows = extract_windows_windows(&image, &processes, 100_000)?;
+            let editbox = extract_windows_editbox(&image, &processes, &windows, &atoms, 10_000)?;
+            completed_checks.extend(editbox.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: editbox.extractor.to_string(),
+                status: editbox.status.to_string(),
+                count: editbox.entries.len(),
+                partial_count: editbox.entries.iter().filter(|control| control.status != "complete").count(),
+                truncated: editbox.truncated,
+                profile_source: editbox.selected_layout.map(str::to_string),
+                examples: editbox.entries.iter().take(10).map(|control| format!("{} pid={} class={} length={} title={} text={}", control.control_type, control.process_id, control.class_name.as_deref().unwrap_or("unknown"), control.text_length.map_or_else(|| "unknown".into(), |length| length.to_string()), control.window_title.as_deref().unwrap_or(""), control.text.as_deref().unwrap_or(control.list_items.as_ref().map(|items| items.join(" | ")).as_deref().unwrap_or("" )).chars().take(160).collect::<String>())).collect(),
+                limitations: editbox.limitations.iter().map(|limitation| (*limitation).to_string()).chain(editbox.diagnostics.iter().cloned()).collect(),
             });
             let userassist = extract_windows_userassist_from_hives(
                 &image,
