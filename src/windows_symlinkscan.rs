@@ -105,16 +105,12 @@ pub fn extract_windows_symlinks(
     max_results: usize,
 ) -> Result<WindowsSymlinkScanResult> {
     let max_results = max_results.clamp(1, MAX_SYMLINKS);
-    if processes.selected_layout != Some(PDB_AMD64)
-        || !image
-            .windows_crash_dump_info()
-            .is_some_and(|dump| matches!(dump.minor_version, 19041 | 26100))
-    {
+    if processes.selected_layout != Some(PDB_AMD64) {
         return Ok(incomplete(
             image,
             processes.selected_layout,
             max_results,
-            "Symbolic-link pool scanning currently supports the validated AMD64 PDB path for Windows 10 build 19041 and Windows 11 build 26100.",
+            "Symbolic-link pool scanning requires an AMD64 image with a matching kernel PDB and usable PDB-described pool/object layouts.",
         ));
     }
     let Some(dtb) = processes
@@ -513,7 +509,7 @@ pub fn extract_windows_symlinks(
             "recovered object names, LinkTarget Unicode strings, and creation FILETIME values when readable".into(),
         ],
         limitations: vec![
-            "Currently supports the validated Windows 10 build 19041 and Windows 11 build 26100 AMD64 PDB path; Windows 7, XP, other builds, and image comparison remain pending.".into(),
+            "Requires an AMD64 matching kernel PDB with the pool, object-header, symbolic-link, and object-type fields used by this scan; image comparison across Windows builds remains pending.".into(),
             "Pool candidates may be freed or stale. A symbolic-link object is not proof that its target currently resolves.".into(),
         ],
     })

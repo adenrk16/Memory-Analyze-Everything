@@ -118,11 +118,7 @@ pub fn extract_windows_driver_objects(
     let (layout_name, layout) = match processes.selected_layout {
         Some(WINDOWS_7_X64) => (WINDOWS_7_X64, WIN7_LAYOUT),
         Some(WINDOWS_XP_SP3_X86) => (WINDOWS_XP_SP3_X86, XP_LAYOUT),
-        Some(PDB_AMD64)
-            if image
-                .windows_crash_dump_info()
-                .is_some_and(|dump| matches!(dump.minor_version, 19041 | 26100)) =>
-        {
+        Some(PDB_AMD64) => {
             return scan_windows_driver_objects_pdb(image, processes, max_results);
         }
         selected_layout => {
@@ -130,7 +126,7 @@ pub fn extract_windows_driver_objects(
                 image,
                 selected_layout,
                 max_results,
-                "Windows driver-object pool scanning supports Windows 7 SP1 x64, XP SP3 x86, and validated PDB-derived Windows 10 build 19041 and Windows 11 build 26100 paths.",
+                "Windows driver-object pool scanning supports Windows 7 SP1 x64, XP SP3 x86, and AMD64 images with matching PDB-described driver and pool layouts.",
             ));
         }
     };
@@ -331,7 +327,7 @@ pub fn extract_windows_driver_objects(
             checks
         },
         limitations: vec![
-            "Driver-object pool scanning supports Windows 7 SP1 x64, XP SP3 x86, and the validated Windows 11 build 26100 PDB path; pool objects may be freed or stale.",
+            "Driver-object pool scanning supports Windows 7 SP1 x64, XP SP3 x86, and AMD64 matching-PDB paths with usable pool and driver object layouts; pool objects may be freed or stale, and image comparison across PDB-backed builds remains pending.",
             "A pool candidate is not proof that the driver is currently loaded; compare DriverStart with the linked kernel-module list when live membership matters.",
             "XP flat VMware page-frame reads are a disclosed hypothesis when no snapshot map exists; physical addresses remain unknown in that case.",
         ],
@@ -1140,7 +1136,7 @@ fn incomplete_result(
         truncated: false,
         completed_checks: vec![diagnostic.to_string()],
         limitations: vec![
-            "Driver-object pool scanning supports Windows 7 SP1 x64, XP SP3 x86, and validated PDB-derived Windows 10 build 19041 and Windows 11 build 26100 paths.",
+            "Driver-object pool scanning supports Windows 7 SP1 x64, XP SP3 x86, and AMD64 matching-PDB paths with usable pool, object-header, driver, and driver-extension layouts.",
             "Pool candidates may be freed or stale and do not prove that a driver is currently loaded.",
             "XP flat VMware page-frame reads are a disclosed hypothesis when no snapshot sidecar exists.",
         ],

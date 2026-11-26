@@ -37,7 +37,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.dlllist.DllList` | Partial (Windows 7/XP fixed layouts and optional identity-matched AMD64 PDB-described process/PEB loader layouts; file-backed VAD comparison and image comparison pending) | `windows-modules` |
 | `windows.driverirp.DriverIrp` | Partial (28 dispatch slots from validated Driver object pool candidates; module attribution and kernel PDB names when available; stale candidates and image comparison remain) | `windows-driver-irp` |
 | `windows.drivermodule.DriverModule` | Partial (Windows 7/XP fixed paths and optional identity-matched AMD64 PDB-derived module list; unlinked/unloaded modules and image comparison pending) | `windows-kernel-modules` |
-| `windows.driverscan.DriverScan` | Partial | `windows-driver-objects` |
+| `windows.driverscan.DriverScan` | Partial (Windows 7 SP1 x64 and XP SP3 x86 fixed layouts plus AMD64 matching-PDB pool/object/driver layouts; pool candidates may be stale or freed, image comparison across PDB-backed builds pending) | `windows-driver-objects` |
 | `windows.dumpfiles.DumpFiles` | Partial (committed named file-backed process VAD pages plus PDB-described resident DataSectionObject/ImageSectionObject pages and InitialVacbs, flat-array, and bounded sparse-tree SharedCacheMap VACBs; fixed/x86 layouts and unmapped content pending) | `windows-dumpfiles; windows-files; extract-file` |
 | `windows.envars.Envars` | Partial (Windows 7/XP fixed layouts and optional identity-matched AMD64 PDB-described process/PEB layouts; bounded environment blocks, missing pages and image comparison pending) | `windows-envars` |
 | `windows.filescan.FileScan` | Partial (Windows 7/XP fixed layouts and optional identity-matched AMD64 PDB-described FILE_OBJECT/pool layouts; stale/freed candidates and image comparison pending) | `windows-files` |
@@ -86,7 +86,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.svcdiff.SvcDiff` | Partial (in-memory SCM versus active SYSTEM service registry; differs from Volatility's pool-scan versus active-list comparison) | `windows-svc-diff` |
 | `windows.svclist.SvcList` | Partial | `windows-services` |
 | `windows.svcscan.SvcScan` | Partial (Windows 7/XP fixed layouts and optional identity-matched AMD64 PDB-derived service process layouts; SCM field parity and image comparison pending) | `windows-services` |
-| `windows.symlinkscan.SymlinkScan` | Partial | `windows_symlinkscan` |
+| `windows.symlinkscan.SymlinkScan` | Partial (AMD64 matching-PDB pool/object/symbolic-link layouts with ObjectType validation; stale/freed candidates may remain, image comparison across builds pending) | `windows_symlinkscan` |
 | `windows.timers.Timers` | Partial (AMD64 per-CPU timer tables via matching PDB, validated KPCRs, and PID 4 page tables; x86 layouts and image comparison pending) | `windows-timers` |
 | `windows.truecrypt.Passphrase` | Partial (scans loaded AMD64/x86 `truecrypt.sys` `.data` section for printable cached Password structures with Volatility's three-zero-padding check; reports NUL termination and image comparison pending) | `windows-truecrypt-passphrase` |
 | `windows.unloadedmodules.UnloadedModules` | Partial (AMD64 MmUnloadedDrivers array via matching PDB; x86 layouts and image comparison pending) | `windows-unloaded-modules` |
@@ -247,7 +247,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `filescan.FileScan` | Partial | `windows-files` |
 | `filescan.MutantScan` | Partial | `windows-mutants` |
 | `filescan.PSScan` | Partial (physical EPROCESS candidate scans expose PID, parent, DTB, name, and times; Volatility pool-tag validation, complete layout coverage, and image comparison remain pending) | `processes` |
-| `filescan.SymLinkScan` | Partial (scans supported AMD64 symbolic-link pool tags and reports object counts, name, target, and creation time; broader layouts and image comparison pending) | `windows-symlink-scan; windows_symlinkscan` |
+| `filescan.SymLinkScan` | Partial (AMD64 matching-PDB pool/object/symbolic-link layouts with ObjectType validation; stale/freed candidates may remain, image comparison across builds pending) | `windows-symlink-scan; windows_symlinkscan` |
 | `getservicesids.GetServiceSids` | Partial (derives S-1-5-80 service SIDs from recovered active SYSTEM service keys; does not filter Volatility's bundled known-service names, image comparison pending) | `windows-service-sids` |
 | `getsids.GetSIDs` | Partial (Windows 7 SP1 x64 and XP SP2/SP3 x86 fixed token layouts plus PDB-described AMD64 layouts; built-in/domain-RID, ProfileList, and SYSTEM service-name resolution; image comparison and exact Volatility service alias coverage pending) | `windows-sids` |
 | `gui/atoms.AtomScan` | Partial (bounded `AtmT` kernel-pool scan and string atom decoding for Windows 7 SP1 x64 and XP SP3 x86; broader profiles, full Volatility pool validation/sorting, and image comparison pending) | `atomscan; windows-atoms` |

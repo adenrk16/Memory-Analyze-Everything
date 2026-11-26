@@ -1197,7 +1197,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_driver_objects",
             description: "Scan protected Windows driver pool allocations for validated Driver objects.",
             state: ExtractorState::Implemented,
-            limitations: "Windows 7 SP1 x64 and XP SP3 x86 fixed layouts plus the validated Windows 11 24H2 build 26100 PDB path. XP selects PAE or non-PAE only after validating the KPCR self pointer. Pool candidates can be stale or freed and do not prove current loaded-driver membership; compare their DriverStart fields with the linked kernel-module list. XP flat VMware page-frame reads without snapshot metadata are disclosed as a hypothesis.",
+            limitations: "Windows 7 SP1 x64 and XP SP3 x86 fixed layouts plus AMD64 matching-PDB paths with usable pool, object-header, driver, and driver-extension layouts. XP selects PAE or non-PAE only after validating the KPCR self pointer. Pool candidates can be stale or freed and do not prove current loaded-driver membership; compare their DriverStart fields with the linked kernel-module list. XP flat VMware page-frame reads without snapshot metadata are disclosed as a hypothesis; image comparison across PDB-backed builds remains pending.",
         },
         ExtractorDescriptor {
             id: "windows_device_tree",
@@ -1791,7 +1791,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_symlinkscan",
             description: "Scan Windows kernel pools for symbolic-link object candidates and recover names and targets.",
             state: ExtractorState::Implemented,
-            limitations: "Currently supports AMD64 PDB-derived layouts for Windows 10 build 19041 and Windows 11 build 26100. Candidates require a validated pool tag, object-header bounds, ObHeaderCookie decoding, and ObjectType == SymbolicLink; stale/freed objects may remain. Other Windows builds and image comparison are pending.",
+            limitations: "Supports AMD64 matching-PDB layouts when pool, object-header, symbolic-link, object-type, and ObHeaderCookie fields are available and pass bounds checks. Candidates require a validated pool tag and ObjectType == SymbolicLink; stale/freed objects may remain. Image comparison across Windows builds is pending.",
         },
         ExtractorDescriptor {
             id: "windows_malfind",
