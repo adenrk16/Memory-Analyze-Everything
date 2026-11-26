@@ -4,7 +4,9 @@ use std::collections::{HashMap, HashSet};
 
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
-use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_dmesg::{
+    read_kernel_virtual_range, resolve_kernel_symbol_runtime, resolve_kernel_symbol_runtime_x86,
+};
 use crate::linux_modules::{LinuxModuleResult, scan_linux_modules};
 use crate::linux_process_memory::{
     dwarf_member_offset, dwarf_structure_size, isf_member_offset, isf_structure_size, read_pointer,
@@ -13,6 +15,7 @@ use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, is_kernel_pointer, linux_symbol_address,
     parse_task_layout_from_profile, scan_linux_processes, visit_linux_profiles_with,
 };
+use crate::x86_paging::read_virtual_range_x86_auto;
 
 const MAX_KTHREAD_NAME_BYTES: usize = 256;
 const MAX_KTHREADS: usize = 100_000;
@@ -182,7 +185,7 @@ pub(crate) fn scan_linux_kthreads_with_context(
     }))
 }
 
-fn profile_symbols(profile: &LinuxProfile, slide: u64) -> HashMap<u64, String> {
+fn profile_symbols(profile: &LinuxProfile, slide: i64) -> HashMap<u64, String> {
     let mut symbols = HashMap::new();
     if let Some(isf_symbols) = profile
         .isf
@@ -194,7 +197,7 @@ fn profile_symbols(profile: &LinuxProfile, slide: u64) -> HashMap<u64, String> {
             if let Some(runtime) = symbol
                 .get("address")
                 .and_then(serde_json::Value::as_u64)
-                .and_then(|address| address.checked_add(slide))
+                .and_then(|address| apply_delta(address, slide))
             {
                 symbols.entry(runtime).or_insert_with(|| name.clone());
             }
@@ -209,7 +212,7 @@ fn profile_symbols(profile: &LinuxProfile, slide: u64) -> HashMap<u64, String> {
                 continue;
             };
             if let Ok(address) = u64::from_str_radix(address, 16)
-                && let Some(runtime) = address.checked_add(slide)
+                && let Some(runtime) = apply_delta(address, slide)
             {
                 symbols.entry(runtime).or_insert_with(|| name.to_string());
             }
@@ -817,6 +820,37 @@ fn read_module_symbol_name(
     None
 }
 
+fn read_kernel_range_for_arch(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: Option<u64>,
+    pointer_width: usize,
+    address: u64,
+    length: usize,
+) -> Option<Vec<u8>> {
+    if pointer_width == 4 {
+        read_virtual_range_x86_auto(image, root, address, length).ok()
+    } else {
+        read_kernel_virtual_range(image, root, direct_map, address, length)
+    }
+}
+
+fn signed_delta(left: u64, right: u64) -> Option<i64> {
+    if left >= right {
+        i64::try_from(left.checked_sub(right)?).ok()
+    } else {
+        i64::try_from(right.checked_sub(left)?).ok()?.checked_neg()
+    }
+}
+
+fn apply_delta(address: u64, delta: i64) -> Option<u64> {
+    if delta >= 0 {
+        address.checked_add(delta as u64)
+    } else {
+        address.checked_sub(delta.unsigned_abs())
+    }
+}
+
 fn read_kernel_c_string(
     image: &MemoryImage,
     root: u64,
@@ -883,7 +917,7 @@ fn profile_structure_size(profile: &LinuxProfile, structure: &str) -> Option<usi
 fn parse_layout(profile: &LinuxProfile) -> Option<KthreadLayout> {
     let task = parse_task_layout_from_profile(profile)?;
     let pointer_width = task.pointer_width;
-    if pointer_width != 8 {
+    if !matches!(pointer_width, 4 | 8) {
         return None;
     }
     let task_size = task.size;
@@ -900,7 +934,9 @@ fn parse_layout(profile: &LinuxProfile) -> Option<KthreadLayout> {
     let kthread_size = profile_structure_size(profile, "kthread")?;
     let kthread_threadfn = profile_member_offset(profile, "kthread", "threadfn")?;
     let kthread_full_name = profile_member_offset(profile, "kthread", "full_name");
-    let module_symbols = parse_module_symbol_layout(profile);
+    let module_symbols = (pointer_width == 8)
+        .then(|| parse_module_symbol_layout(profile))
+        .flatten();
     if task_mm.checked_add(pointer_width)? > task_size
         || task_kthread_pointer.checked_add(pointer_width)? > task_size
         || kthread_threadfn.checked_add(pointer_width)? > kthread_size
@@ -1052,9 +1088,18 @@ fn scan_with_profile(
         task.kernel_virtual_address?
             .checked_sub(task.physical_address?)
     });
-    let Some((root, init_task_runtime)) =
+    let resolved = if layout.pointer_width == 4 {
+        resolve_kernel_symbol_runtime_x86(
+            image,
+            profile,
+            &process_scan.tasks,
+            direct_map,
+            "init_task",
+        )
+    } else {
         resolve_kernel_symbol_runtime(image, profile, &process_scan.tasks, direct_map, "init_task")
-    else {
+    };
+    let Some((root, init_task_runtime)) = resolved else {
         return empty_result(
             "incomplete",
             Some(release.to_string()),
@@ -1074,7 +1119,7 @@ fn scan_with_profile(
             "profile init_task symbol address is unavailable for symbol relocation",
         );
     };
-    let Some(slide) = init_task_runtime.checked_sub(init_task_symbol) else {
+    let Some(slide) = signed_delta(init_task_runtime, init_task_symbol) else {
         return empty_result(
             "unsupported",
             Some(release.to_string()),
@@ -1138,10 +1183,11 @@ fn scan_with_profile(
             threads.push(thread);
             continue;
         };
-        let Some(kthread_bytes) = read_kernel_virtual_range(
+        let Some(kthread_bytes) = read_kernel_range_for_arch(
             image,
             root,
             direct_map,
+            layout.pointer_width,
             kthread_pointer,
             layout.kthread_size,
         ) else {
@@ -1175,10 +1221,11 @@ fn scan_with_profile(
             && let Some(name_pointer) =
                 read_pointer(&kthread_bytes, name_offset, layout.pointer_width)
             && name_pointer != 0
-            && let Some(name) = read_kernel_virtual_range(
+            && let Some(name) = read_kernel_range_for_arch(
                 image,
                 root,
                 direct_map,
+                layout.pointer_width,
                 name_pointer,
                 MAX_KTHREAD_NAME_BYTES,
             )
@@ -1209,7 +1256,7 @@ fn scan_with_profile(
                 modules,
                 &mut threads,
             ),
-            None => (0, true),
+            None => (0, layout.pointer_width == 8),
         }
     };
     let unresolved_handlers = threads
@@ -1226,8 +1273,13 @@ fn scan_with_profile(
         .count();
     let mut limitations = vec![
         "Core symbols are matched by exact address. Module handlers are matched exactly or within profile-described nonzero ELF function sizes; module ranges are attributed by validated module core ranges, and symbol scans are bounded to 4,096 entries per module.".to_string(),
-        "The x86_64 exact-profile path has not yet been image-compared with Volatility.".to_string(),
+        "The x86 and x86_64 exact-profile paths have not yet been image-compared with Volatility.".to_string(),
     ];
+    if layout.pointer_width == 4 {
+        limitations.push(
+            "Module ELF kallsyms name decoding is currently available only for x86_64; x86 handler addresses can still be attributed to validated module core ranges.".into(),
+        );
+    }
     if unresolved_handlers > 0 {
         limitations.push(format!(
             "{unresolved_handlers} handler addresses did not match an exact core symbol or a validated module range."
@@ -1278,12 +1330,23 @@ fn scan_with_profile(
         || non_active_candidates > 0
         || process_scan.truncated
         || process_scan.active_list_status != "complete"
+        || (layout.pointer_width == 4 && module_range_handler_count > 0)
     {
         "partial"
     } else {
         "complete"
     };
     let total_thread_count = threads.len();
+    let mut completed_checks = vec![
+        "task_struct.mm was checked using the exact-release ISF or DWARF profile".into(),
+        "kthread.threadfn was read through the captured kernel page tables when available".into(),
+        "handler addresses were checked against relocated core symbols and validated module core ranges".into(),
+    ];
+    if layout.pointer_width == 8 {
+        completed_checks.push(
+            "module symbol names were matched by exact relocated address or containing ELF function range when module kallsyms were readable".into(),
+        );
+    }
     LinuxKthreadsResult {
         extractor: "linux_kthreads",
         status,
@@ -1295,13 +1358,7 @@ fn scan_with_profile(
         total_thread_count,
         result_limit: max_results,
         truncated,
-        completed_checks: vec![
-            "task_struct.mm was checked using the exact-release ISF or DWARF profile".into(),
-            "kthread.threadfn was read through the captured kernel page tables when available"
-                .into(),
-            "handler addresses were checked against relocated core symbols and validated module core ranges".into(),
-            "module symbol names were matched by exact relocated address or containing ELF function range when module kallsyms were readable".into(),
-        ],
+        completed_checks,
         limitations,
     }
 }
