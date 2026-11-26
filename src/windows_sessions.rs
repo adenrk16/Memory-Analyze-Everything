@@ -359,6 +359,21 @@ pub(crate) fn recover_windows_session_ids(
     image: &MemoryImage,
     processes: &WindowsProcessResult,
 ) -> (HashMap<u64, u32>, Vec<String>) {
+    recover_windows_session_ids_inner(image, processes, true)
+}
+
+pub(crate) fn recover_windows_session_ids_for_candidates(
+    image: &MemoryImage,
+    processes: &WindowsProcessResult,
+) -> (HashMap<u64, u32>, Vec<String>) {
+    recover_windows_session_ids_inner(image, processes, false)
+}
+
+fn recover_windows_session_ids_inner(
+    image: &MemoryImage,
+    processes: &WindowsProcessResult,
+    active_only: bool,
+) -> (HashMap<u64, u32>, Vec<String>) {
     let offsets = resolve_session_offsets(image, processes);
     let mut diagnostics = offsets.diagnostics.clone();
     let mut session_ids = HashMap::new();
@@ -395,7 +410,7 @@ pub(crate) fn recover_windows_session_ids(
     for process in processes
         .processes
         .iter()
-        .filter(|process| process.active_list_member == Some(true))
+        .filter(|process| !active_only || process.active_list_member == Some(true))
     {
         let (session_id, status) = read_session_id(
             image,
@@ -412,7 +427,7 @@ pub(crate) fn recover_windows_session_ids(
     }
     if unreadable > 0 {
         diagnostics.push(format!(
-            "Session IDs could not be read or validated for {unreadable} active process(es)"
+            "Session IDs could not be read or validated for {unreadable} process candidate(s)"
         ));
     }
     (session_ids, diagnostics)

@@ -215,6 +215,10 @@ fn normalize_tags(tags: &[String]) -> Result<Vec<[u8; 4]>> {
             bail!("at most {MAX_TAGS} pool tags may be requested");
         }
         for tag in tags {
+            if tag == "Proã" {
+                normalized.push(*b"Pro\xe3");
+                continue;
+            }
             let bytes = tag.as_bytes();
             if bytes.len() != 4 {
                 bail!("pool tags must contain exactly four UTF-8 bytes: {tag:?}");

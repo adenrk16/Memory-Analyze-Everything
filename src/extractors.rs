@@ -138,6 +138,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses supported fixed Windows 7/XP layouts or matching AMD64 kernel PDB offsets. Thread count, WoW64 state, and exit time are decoded from verified fixed layouts or profile fields. Session IDs use fixed Windows 7 or profile-described session structures; cached handle counts use fixed Windows 7/XP or PDB-described _HANDLE_TABLE.HandleCount fields. x86 PDB layouts, broader build coverage, and image comparison remain pending. Incomplete walks preserve diagnostics and unknown candidates are omitted.",
         },
         ExtractorDescriptor {
+            id: "windows_psscan",
+            description: "Find Windows processes through EPROCESS pool tags and structural validation.",
+            state: ExtractorState::Implemented,
+            limitations: "Intersects Pro\\xe3/Proc pool-tag headers with MAE's fixed-layout validated EPROCESS candidates and reports thread count, cached handle count, session ID, WoW64 state, active-list membership, and process times when readable. File output is marked Disabled because process dumping is not implemented. Windows 7 SP1 x64 and XP SP2/SP3 x86 are supported; PDB-derived and modern pool headers and image comparison remain pending. Pool candidates can be stale or freed.",
+        },
+        ExtractorDescriptor {
             id: "linux_pslist",
             description: "List verified active Linux tasks using Volatility-style PID, TID, PPID, comm, credential, and offset fields.",
             state: ExtractorState::Implemented,

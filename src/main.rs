@@ -232,6 +232,7 @@ use mae::windows_procdump::scan_windows_procdump;
 use mae::windows_processes::{scan_windows_processes, scan_windows_processes_with_pdb};
 use mae::windows_processghosting::scan_windows_processghosting;
 use mae::windows_pslist::scan_windows_pslist;
+use mae::windows_psscan::scan_windows_psscan;
 use mae::windows_psxview::scan_windows_psxview;
 use mae::windows_raw2dmp::convert_windows_raw_to_dmp;
 use mae::windows_registry::{dump_windows_registry_hives, scan_windows_registry};
@@ -1948,6 +1949,19 @@ enum Command {
         pids: Vec<u64>,
         #[arg(long, value_name = "PDB")]
         pdb: Option<PathBuf>,
+        #[arg(long)]
+        physical: bool,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Find Windows processes through EPROCESS pool tags and structural checks.
+    #[command(name = "windows-psscan")]
+    WindowsPsScan {
+        image: PathBuf,
+        #[arg(long = "pid")]
+        pids: Vec<u64>,
         #[arg(long)]
         physical: bool,
         #[arg(long, default_value_t = 10000)]
@@ -9868,6 +9882,74 @@ fn run_cli() -> Result<()> {
                 }
                 if let Some(diagnostic) = report.active_list_diagnostic {
                     println!("Active-list diagnostic: {diagnostic}");
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsPsScan {
+            image,
+            pids,
+            physical,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_psscan(&image, &pids, max_results, physical)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                println!(
+                    "Pool candidates: {}; structurally valid process candidates: {}; matched processes: {}",
+                    report.pool_candidate_count,
+                    report.structurally_valid_process_count,
+                    report.process_count
+                );
+                println!(
+                    "Pool scan: {}; process scan: {}",
+                    report.pool_scan_status, report.process_scan_status
+                );
+                println!(
+                    "OFFSET ({})  PID      PPID     IMAGE NAME             POOL TAG THREADS HANDLES SESSION WOW64 ACTIVE CREATE TIME                  EXIT TIME FILE OUTPUT",
+                    if physical { "P" } else { "V" }
+                );
+                for process in report.processes {
+                    println!(
+                        "{} {:<8} {:<8} {:<22} {:<8} {:<7} {:<7} {:<7} {:<5} {:<6} {:<28} {:<28} {}",
+                        process
+                            .offset
+                            .map_or_else(|| "?".into(), |offset| format!("0x{offset:016x}")),
+                        process.pid,
+                        process.ppid,
+                        process.image_name,
+                        process.pool_tag,
+                        process
+                            .threads
+                            .map_or_else(|| "N/A".into(), |value| value.to_string()),
+                        process
+                            .handles
+                            .map_or_else(|| "N/A".into(), |value| value.to_string()),
+                        process
+                            .session_id
+                            .map_or_else(|| "N/A".into(), |value| value.to_string()),
+                        process
+                            .wow64
+                            .map_or_else(|| "N/A".into(), |value| value.to_string()),
+                        process
+                            .active_list_member
+                            .map_or_else(|| "?".into(), |value| value.to_string()),
+                        process.create_time.as_deref().unwrap_or("N/A"),
+                        process.exit_time.as_deref().unwrap_or("N/A"),
+                        process.file_output
+                    );
                 }
                 for diagnostic in report.diagnostics {
                     println!("Diagnostic: {diagnostic}");

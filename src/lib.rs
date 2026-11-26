@@ -229,6 +229,7 @@ pub mod windows_procdump;
 pub mod windows_processes;
 pub mod windows_processghosting;
 pub mod windows_pslist;
+pub mod windows_psscan;
 pub mod windows_psxview;
 pub mod windows_raw2dmp;
 pub mod windows_registry;
@@ -577,6 +578,7 @@ pub use windows_procdump::{
 };
 pub use windows_processes::{WindowsProcess, WindowsProcessResult, scan_windows_processes};
 pub use windows_pslist::{WindowsPsListEntry, WindowsPsListResult, scan_windows_pslist};
+pub use windows_psscan::{WindowsPsScanEntry, WindowsPsScanResult, scan_windows_psscan};
 pub use windows_raw2dmp::{WindowsRaw2DmpResult, convert_windows_raw_to_dmp};
 pub use windows_registry::{
     WindowsRegistryDumpResult, WindowsRegistryHiveDump, WindowsRegistryKey, WindowsRegistryResult,

@@ -236,6 +236,7 @@ use crate::windows_procdump::scan_windows_procdump;
 use crate::windows_processes::{scan_windows_processes, scan_windows_processes_with_pdb};
 use crate::windows_processghosting::scan_windows_processghosting;
 use crate::windows_pslist::scan_windows_pslist;
+use crate::windows_psscan::scan_windows_psscan;
 use crate::windows_psxview::scan_windows_psxview;
 use crate::windows_raw2dmp::convert_windows_raw_to_dmp;
 use crate::windows_registry::{dump_windows_registry_hives, scan_windows_registry};
@@ -467,6 +468,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_pslist",
             "List Windows processes verified in the active EPROCESS list. Returns virtual offsets by default, optional physical offsets, PID/PPID, image name, creation and exit times, thread/WoW64 fields from supported fixed layouts or a matching PDB, session IDs when session-space data is readable, and cached handle counts when _HANDLE_TABLE.HandleCount is readable. Supply a PDB for supported AMD64 layouts when needed; MAE verifies it against the image's CodeView identity. Incomplete list walks retain diagnostics and omit candidates whose membership is unknown.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pids":{"type":"array","items":{"type":"integer","minimum":0},"description":"Optional process ID filter"},"pdb_path":{"type":"string","description":"Optional local AMD64 kernel PDB; used only after CodeView identity verification"},"physical":{"type":"boolean","default":false,"description":"Return physical offsets in the offset field"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_psscan",
+            "Find Windows processes through the Pro\\xe3 and Proc EPROCESS pool tags, then require MAE's supported-layout EPROCESS field checks. Returns PID/PPID, image name, pool tag, offset, thread and cached handle counts, session ID, WoW64 state, active-list membership, process times, and file-output status when available. Supports Windows 7 SP1 x64 and XP SP2/SP3 x86 pool headers; PDB-derived and modern pool layouts remain unsupported. Process dumping is not implemented. Pool candidates may be stale or freed.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"array","items":{"type":"integer","minimum":0},"description":"Optional process ID filters"},"physical":{"type":"boolean","default":false,"description":"Return physical offsets in the offset field"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_psxview",
@@ -2225,6 +2231,25 @@ fn call_tool(params: &Value) -> Result<Value> {
                 physical,
                 pdb_path,
             )?)?
+        }
+        "mae_windows_psscan" => {
+            let path = required_str(&args, "path")?;
+            let pids = args
+                .get("pid")
+                .and_then(Value::as_array)
+                .map(|values| values.iter().filter_map(Value::as_u64).collect::<Vec<_>>())
+                .unwrap_or_default();
+            let physical = args
+                .get("physical")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_psscan(&image, &pids, max_results, physical)?)?
         }
         "mae_windows_psxview" => {
             let path = required_str(&args, "path")?;

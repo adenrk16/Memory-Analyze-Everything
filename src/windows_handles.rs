@@ -83,6 +83,21 @@ pub fn recover_windows_handle_counts(
     image: &MemoryImage,
     process_result: &WindowsProcessResult,
 ) -> (HashMap<u64, u64>, Vec<String>) {
+    recover_windows_handle_counts_inner(image, process_result, true)
+}
+
+pub(crate) fn recover_windows_handle_counts_for_candidates(
+    image: &MemoryImage,
+    process_result: &WindowsProcessResult,
+) -> (HashMap<u64, u64>, Vec<String>) {
+    recover_windows_handle_counts_inner(image, process_result, false)
+}
+
+fn recover_windows_handle_counts_inner(
+    image: &MemoryImage,
+    process_result: &WindowsProcessResult,
+    active_only: bool,
+) -> (HashMap<u64, u64>, Vec<String>) {
     let Some(layout_name) = process_result.selected_layout else {
         return (
             HashMap::new(),
@@ -170,7 +185,7 @@ pub fn recover_windows_handle_counts(
     let mut counts = HashMap::new();
     let mut unreadable = 0usize;
     for process in &process_result.processes {
-        if process.active_list_member != Some(true) {
+        if active_only && process.active_list_member != Some(true) {
             continue;
         }
         let Some(object_table_file_offset) = process
@@ -228,12 +243,12 @@ pub fn recover_windows_handle_counts(
     }
     let diagnostics = if unreadable == 0 {
         vec![format!(
-            "read cached _HANDLE_TABLE.HandleCount values for {} active processes",
+            "read cached _HANDLE_TABLE.HandleCount values for {} process candidate(s)",
             counts.len()
         )]
     } else {
         vec![format!(
-            "read cached handle counts for {} active processes; {unreadable} _HANDLE_TABLE record(s) were unavailable or invalid",
+            "read cached handle counts for {} process candidate(s); {unreadable} _HANDLE_TABLE record(s) were unavailable or invalid",
             counts.len()
         )]
     };
