@@ -107,6 +107,26 @@ pub(crate) fn scan_windows_pool_from_process_result(
         None,
         None,
         None,
+        None,
+        processes,
+    )
+}
+
+pub(crate) fn scan_windows_pool_for_modscan_from_process_result(
+    image: &MemoryImage,
+    max_results: usize,
+    processes: &WindowsProcessResult,
+) -> Result<WindowsPoolScanResult> {
+    let pool_index_limit =
+        matches!(processes.selected_layout, Some(XP_SP2_X86 | XP_SP3_X86)).then_some(5);
+    scan_windows_pool_filtered_from_process_result(
+        image,
+        &["MmLd".to_string()],
+        max_results,
+        Some(0x4c),
+        None,
+        Some(false),
+        pool_index_limit,
         processes,
     )
 }
@@ -127,6 +147,7 @@ pub(crate) fn scan_windows_pool_filtered(
         min_size,
         max_size,
         paged_pool,
+        None,
         &processes,
     )
 }
@@ -138,6 +159,7 @@ fn scan_windows_pool_filtered_from_process_result(
     min_size: Option<usize>,
     max_size: Option<usize>,
     paged_pool: Option<bool>,
+    max_pool_index_exclusive: Option<u8>,
     processes: &WindowsProcessResult,
 ) -> Result<WindowsPoolScanResult> {
     let Some(layout) = processes.selected_layout else {
@@ -219,6 +241,10 @@ fn scan_windows_pool_filtered_from_process_result(
                         && alignment == 16
                         && pool_index > 15)
                 {
+                    rejected = rejected.saturating_add(1);
+                    continue;
+                }
+                if max_pool_index_exclusive.is_some_and(|limit| pool_index >= limit) {
                     rejected = rejected.saturating_add(1);
                     continue;
                 }

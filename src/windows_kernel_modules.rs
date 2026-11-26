@@ -8,7 +8,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use crate::image::MemoryImage;
-use crate::windows_pool_scan::scan_windows_pool_from_process_result;
+use crate::windows_pool_scan::scan_windows_pool_for_modscan_from_process_result;
 use crate::windows_processes::{
     WindowsProcessResult, scan_windows_processes, scan_windows_processes_with_pdb,
 };
@@ -185,8 +185,7 @@ pub fn scan_windows_modscan(
     } else {
         extract_windows_kernel_modules(image, &processes, MODULE_LIMIT)?
     };
-    let tags = vec!["MmLd".to_string()];
-    let pool = scan_windows_pool_from_process_result(image, &tags, MODULE_LIMIT, &processes)?;
+    let pool = scan_windows_pool_for_modscan_from_process_result(image, MODULE_LIMIT, &processes)?;
     let Some(dtb) = processes
         .processes
         .iter()
@@ -290,7 +289,7 @@ pub fn scan_windows_modscan(
         };
     let mut completed_checks = vec![
         format!(
-            "scanned the MmLd pool tag; accepted pool headers={}; scan status={}",
+            "scanned MmLd allocations with size >= 0x4c and nonpaged/free PoolType constraints; XP x86 also enforced PoolIndex < 5; accepted={}; status={}",
             pool.accepted_candidates, pool.status
         ),
         format!(
@@ -349,8 +348,7 @@ fn scan_xp_modscan(
         }
     };
     let active = extract_xp_kernel_modules(image, processes, system, MODULE_LIMIT)?;
-    let tags = vec!["MmLd".to_string()];
-    let pool = scan_windows_pool_from_process_result(image, &tags, MODULE_LIMIT, processes)?;
+    let pool = scan_windows_pool_for_modscan_from_process_result(image, MODULE_LIMIT, processes)?;
     let physical_addresses = pool
         .candidates
         .iter()
@@ -474,7 +472,7 @@ fn scan_xp_modscan(
     let mut completed_checks = vec![
         format!("validated XP paging mode: {paging_mode:?}"),
         format!(
-            "scanned MmLd pool allocations; accepted headers={}; status={}",
+            "scanned MmLd allocations with size >= 0x4c and nonpaged/free PoolType constraints; enforced XP PoolIndex < 5; accepted={}; status={}",
             pool.accepted_candidates, pool.status
         ),
         format!(
