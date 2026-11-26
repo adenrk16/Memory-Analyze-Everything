@@ -377,7 +377,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/getcwd.linux_getcwd` | Partial (x86_64 exact-profile `task_struct.fs` and `fs_struct.pwd` paths for recovered task candidates; image comparison pending) | `linux-getcwd` |
 | `linux/hidden_modules.linux_hidden_modules` | Partial (validated candidates absent from the active list; Volatility module-allocation bounds/alignment and image comparison are pending) | `linux-hidden-modules` |
 | `linux/ifconfig.linux_ifconfig` | Partial (x86_64 ISF path; no image comparison yet) | `linux-network-interfaces` |
-| `linux/info_regs.linux_info_regs` | Partial (x86_64 saved context-switch register slots read below profile-described `thread_struct.sp0`; x86 layout and image comparison pending) | `linux-info-regs` |
+| `linux/info_regs.linux_info_regs` | Partial (x86 and x86_64 saved context-switch register slots read below profile-described `thread_struct.sp0`; image comparison pending) | `linux-info-regs` |
 | `linux/iomem.linux_iomem` | Partial (x86_64 plus x86 32-bit PAE/non-PAE page walks with a validated `init_task` anchor; exact profile and resource-field coverage plus image comparison pending) | `linux-iomem` |
 | `linux/kernel_opened_files.linux_kernel_opened_files` | Partial (lists process file-descriptor references; global dentry-cache comparison, VMA-backed file references, Volatility dentry filters, and image comparison pending) | `linux-kernel-opened-files` |
 | `linux/keyboard_notifiers.linux_keyboard_notifiers` | Partial (x86_64 atomic notifier chain walk, exact core symbols, and exact module kallsyms when readable; image comparison pending) | `linux-keyboard-notifiers` |

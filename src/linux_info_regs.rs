@@ -3,7 +3,9 @@ use serde::Serialize;
 
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
-use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_dmesg::{
+    read_kernel_virtual_range, resolve_kernel_symbol_runtime, resolve_kernel_symbol_runtime_x86,
+};
 use crate::linux_process_memory::{
     dwarf_member_offset, infer_direct_map_base, isf_member_offset, read_pointer,
 };
@@ -11,11 +13,16 @@ use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, LinuxTask, isf_pointer_width, linux_symbol_address,
     parse_task_layout_from_profile, scan_linux_processes, visit_linux_profiles_with,
 };
+use crate::x86_paging::read_virtual_range_x86_auto;
 
 const MAX_TASKS: usize = 100_000;
-const REGISTER_NAMES: [&str; 21] = [
+const X64_REGISTER_NAMES: [&str; 21] = [
     "r15", "r14", "r13", "r12", "rbp", "rbx", "r11", "r10", "r9", "r8", "rax", "rcx", "rdx", "rsi",
     "rdi", "unknown", "rip", "cs", "eflags", "rsp", "ss",
+];
+const X86_REGISTER_NAMES: [&str; 17] = [
+    "ebx", "ecx", "edx", "esi", "edi", "ebp", "eax", "ds", "es", "fs", "gs", "orig_eax", "eip",
+    "cs", "eflags", "esp", "ss",
 ];
 
 #[derive(Clone, Debug, Serialize)]
@@ -52,6 +59,8 @@ pub struct LinuxInfoRegsResult {
 struct RegisterLayout {
     task_size: usize,
     sp0: usize,
+    pointer_width: usize,
+    register_names: &'static [&'static str],
 }
 
 pub fn scan_linux_info_regs(
@@ -111,19 +120,18 @@ pub(crate) fn scan_linux_info_regs_with_tasks(
             tasks,
             max_results,
             "unsupported",
-            "the exact profile does not describe x86_64 task_struct.thread.sp0",
+            "the exact profile does not describe a supported x86 or x86_64 task_struct.thread.sp0 layout",
         )
     }))
 }
 
 fn parse_layout(profile: &LinuxProfile) -> Option<RegisterLayout> {
-    if profile
+    let pointer_width = profile
         .isf
         .as_ref()
         .and_then(isf_pointer_width)
-        .or_else(|| parse_task_layout_from_profile(profile).map(|layout| layout.pointer_width))
-        != Some(8)
-    {
+        .or_else(|| parse_task_layout_from_profile(profile).map(|layout| layout.pointer_width))?;
+    if !matches!(pointer_width, 4 | 8) {
         return None;
     }
     let task = parse_task_layout_from_profile(profile)?;
@@ -131,10 +139,29 @@ fn parse_layout(profile: &LinuxProfile) -> Option<RegisterLayout> {
         .isf
         .as_ref()
         .and_then(|isf| isf_member_offset(isf, "task_struct", "sp0"))
-        .or_else(|| dwarf_member_offset(&profile.dwarf, "task_struct", "sp0"))?;
-    (sp0.checked_add(8)? <= task.size).then_some(RegisterLayout {
+        .or_else(|| dwarf_member_offset(&profile.dwarf, "task_struct", "sp0"))
+        .or_else(|| {
+            let thread = profile
+                .isf
+                .as_ref()
+                .and_then(|isf| isf_member_offset(isf, "task_struct", "thread"))
+                .or_else(|| dwarf_member_offset(&profile.dwarf, "task_struct", "thread"))?;
+            let sp0_in_thread = profile
+                .isf
+                .as_ref()
+                .and_then(|isf| isf_member_offset(isf, "thread_struct", "sp0"))
+                .or_else(|| dwarf_member_offset(&profile.dwarf, "thread_struct", "sp0"))?;
+            thread.checked_add(sp0_in_thread)
+        })?;
+    (sp0.checked_add(pointer_width)? <= task.size).then_some(RegisterLayout {
         task_size: task.size,
         sp0,
+        pointer_width,
+        register_names: if pointer_width == 4 {
+            &X86_REGISTER_NAMES
+        } else {
+            &X64_REGISTER_NAMES
+        },
     })
 }
 
@@ -154,9 +181,18 @@ fn scan_profile(
             "profile init_task symbol is unavailable",
         );
     }
-    let Some((root, _)) =
+    let resolved = if layout.pointer_width == 4 {
+        resolve_kernel_symbol_runtime_x86(
+            image,
+            profile,
+            &tasks.tasks,
+            Some(direct_map),
+            "init_task",
+        )
+    } else {
         resolve_kernel_symbol_runtime(image, profile, &tasks.tasks, Some(direct_map), "init_task")
-    else {
+    };
+    let Some((root, _)) = resolved else {
         return empty(
             tasks,
             result_limit,
@@ -197,10 +233,10 @@ fn scan_profile(
         diagnostic: None,
         completed_checks: vec![
             "matched the exact-release profile and validated init_task through kernel page tables".into(),
-            "read saved x86_64 context-switch register slots below thread_struct.sp0".into(),
+            format!("read saved {} context-switch register slots below thread_struct.sp0", if layout.pointer_width == 4 { "x86" } else { "x86_64" }),
         ],
         limitations: vec![
-            "Supports x86_64 only; Volatility 2 also defines a separate x86 register order.".into(),
+            "Supports x86 and x86_64 saved register layouts when the exact profile provides their task/thread offsets.".into(),
             "These are saved context-switch registers, not a snapshot of currently executing CPU registers.".into(),
             "Recovered task candidates retain active-list membership and may include stale structures.".into(),
             "Image comparison with Volatility remains pending.".into(),
@@ -234,36 +270,42 @@ fn read_registers(
         row.diagnostic = Some("task_struct bytes are unavailable".into());
         return row;
     };
-    let Some(sp0) = read_pointer(&task_bytes, layout.sp0, 8).filter(|address| *address != 0) else {
+    let Some(sp0) =
+        read_pointer(&task_bytes, layout.sp0, layout.pointer_width).filter(|address| *address != 0)
+    else {
         row.diagnostic = Some("thread_struct.sp0 is null or unreadable".into());
         return row;
     };
     row.stack_pointer = Some(sp0);
-    let Some(register_start) = sp0.checked_sub(REGISTER_NAMES.len() as u64 * 8) else {
+    let frame_size = layout.register_names.len() * layout.pointer_width;
+    let Some(register_start) = sp0.checked_sub(frame_size as u64) else {
         row.diagnostic = Some("thread kernel stack pointer is below the register frame".into());
         return row;
     };
-    let Some(register_bytes) = read_kernel_virtual_range(
-        image,
-        root,
-        Some(direct_map),
-        register_start,
-        REGISTER_NAMES.len() * 8,
-    ) else {
+    let register_bytes = if layout.pointer_width == 4 {
+        read_virtual_range_x86_auto(image, root, register_start, frame_size).ok()
+    } else {
+        read_kernel_virtual_range(image, root, Some(direct_map), register_start, frame_size)
+    };
+    let Some(register_bytes) = register_bytes else {
         row.diagnostic =
             Some("saved register frame is unreadable through kernel page tables".into());
         return row;
     };
-    for (index, name) in REGISTER_NAMES.iter().enumerate() {
-        let Some(bytes) = register_bytes.get(index * 8..index * 8 + 8) else {
+    for (index, name) in layout.register_names.iter().enumerate() {
+        let offset = index * layout.pointer_width;
+        if register_bytes
+            .get(offset..offset + layout.pointer_width)
+            .is_none()
+        {
             row.diagnostic =
                 Some("saved register frame is shorter than its expected layout".into());
             row.registers.clear();
             return row;
-        };
+        }
         row.registers.push((
             (*name).to_string(),
-            u64::from_le_bytes(bytes.try_into().unwrap_or_default()),
+            read_pointer(&register_bytes, offset, layout.pointer_width).unwrap_or_default(),
         ));
     }
     row.status = "found";

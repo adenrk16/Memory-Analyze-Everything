@@ -1051,9 +1051,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "linux_info_regs",
-            description: "Read saved x86_64 context-switch registers from each recovered task's kernel stack.",
+            description: "Read saved x86 or x86_64 context-switch registers from each recovered task's kernel stack.",
             state: ExtractorState::Implemented,
-            limitations: "Requires an exact x86_64 profile with task_struct.thread.sp0 and validated kernel page tables. These saved task registers are not live CPU state; recovered task candidates retain their active-list status, and image comparison with Volatility is pending.",
+            limitations: "Requires an exact x86 or x86_64 profile with task_struct.thread.sp0 and validated kernel page tables. These saved task registers are not live CPU state; recovered task candidates retain their active-list status, and image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
             id: "linux_pscallstack",

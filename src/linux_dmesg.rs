@@ -9,12 +9,12 @@ use crate::linux_network::{
 use crate::linux_process_memory::{infer_direct_map_base, read_pointer};
 use crate::linux_processes::{
     LinuxProfile, LinuxTask, linux_symbol_address, linux_symbol_runtime_matches,
-    scan_linux_processes, visit_linux_profiles_with,
+    parse_task_layout_from_profile, scan_linux_processes, visit_linux_profiles_with,
 };
 use crate::x86_paging::{
     map_kernel_physical_addresses_x86_64, map_kernel_physical_addresses_x86_64_la57,
-    read_virtual_range_x86_64, read_virtual_range_x86_64_la57, translate_x86_64,
-    translate_x86_64_la57,
+    read_virtual_range_x86_64, read_virtual_range_x86_64_la57, read_virtual_range_x86_auto,
+    translate_x86_64, translate_x86_64_la57,
 };
 
 const MAX_LOG_BYTES: usize = 16 * 1024 * 1024;
@@ -429,6 +429,75 @@ pub(crate) fn resolve_kernel_symbol_runtime(
     let physical = translate_kernel_pointer(image, root, direct_map, runtime)?;
     image.read_physical_range(physical, 1).ok()?;
     Some((root, runtime))
+}
+
+/// Resolve a relocated 32-bit Linux kernel symbol using init_mm and a
+/// page-table root validated against the recovered init_task bytes.
+pub(crate) fn resolve_kernel_symbol_runtime_x86(
+    image: &MemoryImage,
+    profile: &LinuxProfile,
+    tasks: &[LinuxTask],
+    direct_map: Option<u64>,
+    symbol: &str,
+) -> Option<(u64, u64)> {
+    let pointer_width = profile
+        .isf
+        .as_ref()
+        .and_then(crate::linux_processes::isf_pointer_width)
+        .or_else(|| parse_task_layout_from_profile(profile).map(|layout| layout.pointer_width))?;
+    if pointer_width != 4 {
+        return None;
+    }
+    let direct_map = direct_map?;
+    let init_symbol = linux_symbol_address(profile, "init_task")?;
+    let init_task = tasks
+        .iter()
+        .find(|task| task.pid == 0 && task.tgid == 0 && task.comm == "swapper/0")?;
+    let init_task_virtual = init_task.kernel_virtual_address?;
+    let init_task_physical = init_task.physical_address?;
+    let relocate = |address: u64| {
+        if address >= init_symbol {
+            init_task_virtual.checked_add(address - init_symbol)
+        } else {
+            init_task_virtual.checked_sub(init_symbol - address)
+        }
+    };
+    let init_mm_virtual = relocate(linux_symbol_address(profile, "init_mm")?)?;
+    let init_mm_physical = init_mm_virtual.checked_sub(direct_map)?;
+    let mm_size = profile
+        .isf
+        .as_ref()
+        .and_then(|isf| isf_structure_size(isf, "mm_struct"))
+        .or_else(|| dwarf_structure_size(&profile.dwarf, "mm_struct"))
+        .filter(|size| (1..=1024 * 1024).contains(size))?;
+    let pgd_offset = profile
+        .isf
+        .as_ref()
+        .and_then(|isf| isf_member_offset(isf, "mm_struct", "pgd"))
+        .or_else(|| dwarf_member_offset(&profile.dwarf, "mm_struct", "pgd"))?;
+    if pgd_offset.checked_add(pointer_width)? > mm_size {
+        return None;
+    }
+    let mm = image.read_physical_range(init_mm_physical, mm_size).ok()?;
+    let pgd_virtual = read_pointer(&mm, pgd_offset, pointer_width)?;
+    let pgd_physical = pgd_virtual.checked_sub(direct_map).unwrap_or(pgd_virtual);
+    let task_size = parse_task_layout_from_profile(profile)?.size;
+    if !(64..=1024 * 1024).contains(&task_size) {
+        return None;
+    }
+    let expected = image
+        .read_page_frame_range(init_task_physical, task_size.min(256))
+        .ok()?;
+    let root = [pgd_physical, pgd_physical & !0x1f, pgd_physical & !0xfff]
+        .into_iter()
+        .filter(|root| *root != 0)
+        .find(|root| {
+            read_virtual_range_x86_auto(image, *root, init_task_virtual, expected.len())
+                .is_ok_and(|bytes| bytes == expected)
+        })?;
+    let runtime_symbol = relocate(linux_symbol_address(profile, symbol)?)?;
+    read_virtual_range_x86_auto(image, root, runtime_symbol, 1).ok()?;
+    Some((root, runtime_symbol))
 }
 
 fn process_kernel_page_table_root(

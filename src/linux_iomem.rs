@@ -2,7 +2,7 @@ use anyhow::Result;
 use serde::Serialize;
 
 use crate::image::MemoryImage;
-use crate::linux_dmesg::resolve_kernel_symbol_runtime;
+use crate::linux_dmesg::{resolve_kernel_symbol_runtime, resolve_kernel_symbol_runtime_x86};
 use crate::linux_network::{
     dwarf_member_offset, dwarf_structure_size, isf_member_offset, isf_structure_size,
 };
@@ -55,9 +55,6 @@ struct ResourceLayout {
     end_width: usize,
     child: usize,
     sibling: usize,
-    task_size: Option<usize>,
-    mm_size: Option<usize>,
-    mm_pgd: Option<usize>,
 }
 
 #[derive(Clone, Copy)]
@@ -196,21 +193,6 @@ fn parse_layout(profile: &LinuxProfile) -> Option<ResourceLayout> {
         end_width: member_width("end")?,
         child: member_offset("child")?,
         sibling: member_offset("sibling")?,
-        task_size: profile
-            .isf
-            .as_ref()
-            .and_then(|isf| crate::linux_process_memory::isf_structure_size(isf, "task_struct"))
-            .or_else(|| dwarf_structure_size(&profile.dwarf, "task_struct")),
-        mm_size: profile
-            .isf
-            .as_ref()
-            .and_then(|isf| crate::linux_process_memory::isf_structure_size(isf, "mm_struct"))
-            .or_else(|| dwarf_structure_size(&profile.dwarf, "mm_struct")),
-        mm_pgd: profile
-            .isf
-            .as_ref()
-            .and_then(|isf| isf_member_offset(isf, "mm_struct", "pgd"))
-            .or_else(|| dwarf_member_offset(&profile.dwarf, "mm_struct", "pgd")),
     };
     let fields_fit = [
         (layout.name, pointer_width),
@@ -243,7 +225,7 @@ fn extract_resources(
     let symbol = linux_symbol_address(profile, "iomem_resource");
     let resolved = symbol.and_then(|_| {
         if layout.pointer_width == 4 {
-            resolve_iomem_x86(image, profile, tasks, direct_map, layout)
+            resolve_kernel_symbol_runtime_x86(image, profile, tasks, direct_map, "iomem_resource")
         } else {
             resolve_kernel_symbol_runtime(image, profile, tasks, direct_map, "iomem_resource")
         }
@@ -386,59 +368,6 @@ fn parse_resource_fields(bytes: &[u8], layout: &ResourceLayout) -> Option<Resour
         child: pointer(layout.child)?,
         sibling: pointer(layout.sibling)?,
     })
-}
-
-fn resolve_iomem_x86(
-    image: &MemoryImage,
-    profile: &LinuxProfile,
-    tasks: &[LinuxTask],
-    direct_map: Option<u64>,
-    layout: &ResourceLayout,
-) -> Option<(u64, u64)> {
-    let direct_map = direct_map?;
-    let init_symbol = linux_symbol_address(profile, "init_task")?;
-    let init_task = tasks
-        .iter()
-        .find(|task| task.pid == 0 && task.tgid == 0 && task.comm == "swapper/0")?;
-    let init_task_virtual = init_task.kernel_virtual_address?;
-    let init_task_physical = init_task.physical_address?;
-    let relocated = |symbol: u64| {
-        if symbol >= init_symbol {
-            init_task_virtual.checked_add(symbol - init_symbol)
-        } else {
-            init_task_virtual.checked_sub(init_symbol - symbol)
-        }
-    };
-    let init_mm = relocated(linux_symbol_address(profile, "init_mm")?)?;
-    let init_mm_physical = init_mm.checked_sub(direct_map)?;
-    let mm_size = layout
-        .mm_size
-        .filter(|size| (1..=1024 * 1024).contains(size))?;
-    let pgd_offset = layout.mm_pgd?;
-    let pgd_end = pgd_offset.checked_add(layout.pointer_width)?;
-    if pgd_end > mm_size {
-        return None;
-    }
-    let mm = image.read_physical_range(init_mm_physical, mm_size).ok()?;
-    let pgd_virtual = read_uint(&mm, pgd_offset, layout.pointer_width)?;
-    let pgd_physical = pgd_virtual.checked_sub(direct_map).unwrap_or(pgd_virtual);
-    let task_size = layout
-        .task_size
-        .filter(|size| (64..=1024 * 1024).contains(size))?;
-    let expected = image
-        .read_page_frame_range(init_task_physical, task_size.min(256))
-        .ok()?;
-    let init_runtime = relocated(init_symbol)?;
-    let root = [pgd_physical, pgd_physical & !0x1f, pgd_physical & !0xfff]
-        .into_iter()
-        .filter(|root| *root != 0)
-        .find(|root| {
-            read_virtual_range_x86_auto(image, *root, init_runtime, expected.len())
-                .is_ok_and(|bytes| bytes == expected)
-        })?;
-    let resource_runtime = relocated(linux_symbol_address(profile, "iomem_resource")?)?;
-    read_virtual_range_x86_auto(image, root, resource_runtime, layout.size).ok()?;
-    Some((root, resource_runtime))
 }
 
 fn read_uint(bytes: &[u8], offset: usize, width: usize) -> Option<u64> {
