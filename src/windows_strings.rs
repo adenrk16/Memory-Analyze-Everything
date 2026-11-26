@@ -7,17 +7,19 @@ use std::path::Path;
 
 use crate::image::MemoryImage;
 use crate::strings::{MemoryString, StringEncoding, extract_image_strings};
-use crate::windows_memmap::extract_windows_memmap;
 use crate::windows_processes::{
     WindowsProcessResult, is_windows_xp_x86_layout, scan_windows_processes,
 };
 use crate::windows_x86_paging::{WindowsX86PagingMode, detect_xp_paging_mode};
 use crate::x86_paging::{
     map_kernel_physical_addresses_x86_non_pae, map_kernel_physical_addresses_x86_pae,
-    map_kernel_physical_pages_x86_64,
+    map_kernel_physical_pages_x86_64, map_user_physical_addresses_windows_x86_64,
+    map_user_physical_addresses_x86_non_pae, map_user_physical_addresses_x86_pae,
 };
 
 const MAX_RESULTS: usize = 100_000;
+const MAX_PROCESS_SCANS: usize = 4096;
+const MAX_PROCESS_ALIASES: usize = 500_000;
 const PAGE_SIZE: u64 = 4096;
 
 #[derive(Clone, Debug, Serialize)]
@@ -42,6 +44,7 @@ pub struct WindowsStringsResult {
     pub row_count: usize,
     pub result_limit: usize,
     pub truncated: bool,
+    pub process_mapping_status: &'static str,
     pub kernel_mapping_status: &'static str,
     pub rows: Vec<WindowsStringRow>,
     pub diagnostics: Vec<String>,
@@ -49,7 +52,7 @@ pub struct WindowsStringsResult {
     pub limitations: Vec<&'static str>,
 }
 
-/// Extract printable image strings and attribute captured process VAD pages.
+/// Extract printable image strings and attribute captured process virtual pages.
 pub fn scan_windows_strings(
     image: &MemoryImage,
     pid_filter: Option<u64>,
@@ -148,21 +151,14 @@ fn attribute_strings(
     max_results: usize,
     input_truncated: bool,
 ) -> Result<WindowsStringsResult> {
-    let memmap = extract_windows_memmap(image, processes, pid_filter, 100_000)?;
+    let addresses = strings
+        .iter()
+        .filter_map(|string| string.physical_address)
+        .collect::<Vec<_>>();
+    let (process_mapping_status, process_aliases, mut process_diagnostics, mapping_truncated) =
+        map_process_aliases(image, processes, pid_filter, &addresses);
     let (kernel_mapping_status, kernel_aliases, kernel_diagnostic) =
         map_kernel_aliases(image, processes, &strings);
-    let mut reverse_map: HashMap<u64, Vec<_>> = HashMap::new();
-    for mapping in &memmap.mappings {
-        if mapping.captured != Some(true) {
-            continue;
-        }
-        if let Some(physical) = mapping.physical_address {
-            reverse_map
-                .entry(physical & !(PAGE_SIZE - 1))
-                .or_default()
-                .push(mapping);
-        }
-    }
 
     let mut rows = Vec::new();
     let mut attributed_string_count = 0;
@@ -174,17 +170,9 @@ fn attribute_strings(
         }
         let matches = string
             .physical_address
-            .and_then(|physical| reverse_map.get(&(physical & !(PAGE_SIZE - 1))))
+            .and_then(|physical| process_aliases.get(&physical))
             .into_iter()
             .flatten()
-            .filter_map(|mapping| {
-                let physical_start = mapping.physical_address?;
-                let offset = string.physical_address?.checked_sub(physical_start)?;
-                if offset >= mapping.page_size {
-                    return None;
-                }
-                Some((mapping, mapping.virtual_address.checked_add(offset)?))
-            })
             .collect::<Vec<_>>();
         let kernel_matches = string
             .physical_address
@@ -196,7 +184,7 @@ fn attribute_strings(
             continue;
         }
         attributed_string_count += 1;
-        for (mapping, virtual_address) in matches {
+        for mapping in matches {
             if rows.len() >= max_results {
                 rows_truncated = true;
                 break;
@@ -205,8 +193,8 @@ fn attribute_strings(
                 file_offset: string.offset,
                 physical_address: string.physical_address,
                 process_id: Some(mapping.pid),
-                process_name: Some(mapping.process_image_name.clone()),
-                virtual_address: Some(virtual_address),
+                process_name: Some(mapping.process_name.clone()),
+                virtual_address: Some(mapping.virtual_address),
                 encoding: string.encoding,
                 text: string.text.clone(),
             });
@@ -231,13 +219,13 @@ fn attribute_strings(
         }
     }
 
-    let truncated = input_truncated || memmap.truncated || rows_truncated;
+    let truncated = input_truncated || mapping_truncated || rows_truncated;
     let mut diagnostics = processes
         .active_list_diagnostic
         .iter()
         .cloned()
         .collect::<Vec<_>>();
-    diagnostics.extend(memmap.diagnostics.iter().take(100).cloned());
+    diagnostics.append(&mut process_diagnostics);
     if let Some(diagnostic) = kernel_diagnostic {
         diagnostics.push(diagnostic);
     }
@@ -254,7 +242,7 @@ fn attribute_strings(
     let status = if truncated
         || processes.status != "found"
         || processes.active_list_status != "complete"
-        || memmap.status != "complete"
+        || process_mapping_status != "complete"
         || !matches!(kernel_mapping_status, "complete" | "not_applicable")
     {
         "incomplete"
@@ -274,19 +262,20 @@ fn attribute_strings(
         row_count: rows.len(),
         result_limit: max_results,
         truncated,
+        process_mapping_status,
         kernel_mapping_status,
         rows,
         diagnostics,
         completed_checks: vec![
             "resolved each supplied string to its source-image file offset and mapped physical address when available".into(),
-            "matched captured physical pages against supported Windows process VAD mappings".into(),
+            "reverse-mapped selected physical addresses through supported process page tables, including Windows transition PTEs on AMD64".into(),
             "matched selected physical pages against kernel virtual mappings where supported"
                 .into(),
         ],
         limitations: vec![
             "Strings beginning in uncaptured or unmapped pages remain unattributed; each string is attributed by its first byte.",
             "Kernel aliases are reported by virtual address without separate kernel-module layer labels.",
-            "Windows 7 SP1 x64, XP SP2/SP3 x86, and supported PDB-derived AMD64 VAD layouts are supported.",
+            "Windows 7 SP1 x64, XP SP2/SP3 x86, and supported PDB-derived AMD64 process layouts are supported.",
             "Image-backed comparison with Volatility Windows Strings is pending.",
         ],
     })
@@ -381,6 +370,136 @@ fn map_kernel_aliases(
         HashMap::new(),
         Some("kernel reverse mapping is unavailable for the recovered Windows layout".into()),
     )
+}
+
+#[derive(Clone)]
+struct ProcessAlias {
+    pid: u64,
+    process_name: String,
+    virtual_address: u64,
+}
+
+fn map_process_aliases(
+    image: &MemoryImage,
+    processes: &WindowsProcessResult,
+    pid_filter: Option<u64>,
+    physical_addresses: &[u64],
+) -> (
+    &'static str,
+    HashMap<u64, Vec<ProcessAlias>>,
+    Vec<String>,
+    bool,
+) {
+    if physical_addresses.is_empty() {
+        return ("complete", HashMap::new(), Vec::new(), false);
+    }
+    let layout = processes.selected_layout.unwrap_or_default();
+    let xp_mode = if is_windows_xp_x86_layout(layout) {
+        processes
+            .processes
+            .iter()
+            .find(|process| process.pid == 4)
+            .and_then(|process| detect_xp_paging_mode(image, process.directory_table_base).ok())
+    } else {
+        None
+    };
+    if !matches!(
+        layout,
+        "Windows 6.1.7601 x64" | "PDB-derived AMD64 EPROCESS"
+    ) && (!is_windows_xp_x86_layout(layout) || xp_mode.is_none())
+    {
+        return (
+            "unsupported",
+            HashMap::new(),
+            vec!["process reverse mapping requires a supported Windows page-table layout".into()],
+            false,
+        );
+    }
+
+    let mut aliases = HashMap::<u64, Vec<ProcessAlias>>::new();
+    let mut diagnostics = Vec::new();
+    let mut process_count = 0usize;
+    let mut alias_count = 0usize;
+    let mut truncated = false;
+    let mut seen = std::collections::HashSet::new();
+    for process in &processes.processes {
+        if pid_filter.is_some_and(|pid| pid != process.pid)
+            || (processes.active_list_status == "complete"
+                && process.active_list_member != Some(true))
+            || !seen.insert((process.pid, process.directory_table_base))
+        {
+            continue;
+        }
+        if process_count >= MAX_PROCESS_SCANS {
+            truncated = true;
+            diagnostics.push(format!(
+                "process reverse mapping reached the {MAX_PROCESS_SCANS} process limit"
+            ));
+            break;
+        }
+        process_count += 1;
+        if process.directory_table_base == 0 {
+            diagnostics.push(format!("PID {} has no usable page-table root", process.pid));
+            continue;
+        }
+        let mapping = if matches!(
+            layout,
+            "Windows 6.1.7601 x64" | "PDB-derived AMD64 EPROCESS"
+        ) {
+            map_user_physical_addresses_windows_x86_64(
+                image,
+                process.directory_table_base,
+                physical_addresses,
+            )
+        } else {
+            match xp_mode.expect("XP paging mode was validated above") {
+                WindowsX86PagingMode::Pae => map_user_physical_addresses_x86_pae(
+                    image,
+                    process.directory_table_base,
+                    physical_addresses,
+                ),
+                WindowsX86PagingMode::NonPae => map_user_physical_addresses_x86_non_pae(
+                    image,
+                    process.directory_table_base,
+                    physical_addresses,
+                ),
+            }
+        };
+        let mapping = match mapping {
+            Ok(mapping) => mapping,
+            Err(error) => {
+                diagnostics.push(format!(
+                    "PID {} page-table walk failed: {error}",
+                    process.pid
+                ));
+                continue;
+            }
+        };
+        for (physical, virtual_addresses) in mapping {
+            for virtual_address in virtual_addresses {
+                if alias_count >= MAX_PROCESS_ALIASES {
+                    truncated = true;
+                    diagnostics.push(format!(
+                        "process reverse mapping reached the {MAX_PROCESS_ALIASES} alias limit"
+                    ));
+                    return ("incomplete", aliases, diagnostics, truncated);
+                }
+                alias_count += 1;
+                aliases.entry(physical).or_default().push(ProcessAlias {
+                    pid: process.pid,
+                    process_name: process.image_name.clone(),
+                    virtual_address,
+                });
+            }
+        }
+    }
+    let status =
+        if truncated || !diagnostics.is_empty() || processes.active_list_status != "complete" {
+            "incomplete"
+        } else {
+            "complete"
+        };
+    (status, aliases, diagnostics, truncated)
 }
 
 fn unattributed_row(string: &MemoryString) -> WindowsStringRow {
