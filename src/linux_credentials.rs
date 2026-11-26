@@ -465,6 +465,7 @@ mod tests {
             task_links: [0, 0],
             kernel_virtual_address: None,
             active_list_member: Some(true),
+            thread_group_member: None,
         }
     }
 

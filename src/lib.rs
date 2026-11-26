@@ -371,7 +371,9 @@ pub use linux_process_memory::{
 pub use linux_process_spoofing::{
     LinuxProcessSpoofingFinding, LinuxProcessSpoofingResult, scan_linux_process_spoofing,
 };
-pub use linux_processes::{LinuxProcessResult, LinuxTask, scan_linux_processes};
+pub use linux_processes::{
+    LinuxProcessResult, LinuxTask, scan_linux_processes, scan_linux_processes_with_threads,
+};
 pub use linux_pslist::{
     LinuxPsListEntry, LinuxPsListResult, scan_linux_pslist, scan_linux_pslist_with_dump,
 };

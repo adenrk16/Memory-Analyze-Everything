@@ -13,6 +13,10 @@ use zip::ZipArchive;
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
 use crate::linux_credentials::{LinuxCredentialLayout, LinuxCredentials, read_linux_credentials};
+use crate::linux_process_memory::{
+    dwarf_member_offset, dwarf_structure_size, infer_direct_map_base, isf_member_offset,
+    isf_structure_size,
+};
 
 const MAX_PID: u32 = 1_000_000;
 const MAX_LOCAL_PROFILE_CANDIDATES: usize = 64;
@@ -38,7 +42,10 @@ pub struct LinuxTask {
     pub real_parent_pointer: u64,
     pub task_links: [u64; 2],
     pub kernel_virtual_address: Option<u64>,
+    /// Membership in the global `init_task.tasks` process list.
     pub active_list_member: Option<bool>,
+    /// Membership in the leader's `thread_group` or `signal.thread_head` list.
+    pub thread_group_member: Option<bool>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -52,6 +59,8 @@ pub struct LinuxProcessResult {
     pub active_list_status: &'static str,
     pub active_list_count: Option<usize>,
     pub active_list_diagnostic: Option<String>,
+    pub thread_list_status: &'static str,
+    pub thread_list_diagnostic: Option<String>,
     pub result_limit: usize,
     pub truncated: bool,
     pub completed_checks: Vec<String>,
@@ -101,6 +110,23 @@ pub(crate) struct LinuxProfile {
 /// Volatility-style DWARF profile. The profile is read-only and MAE does not
 /// invoke Volatility.
 pub fn scan_linux_processes(image: &MemoryImage, max_results: usize) -> Result<LinuxProcessResult> {
+    scan_linux_processes_inner(image, max_results, false)
+}
+
+/// Recover Linux task candidates and enumerate user threads through each verified leader's
+/// profile-described thread-group list.
+pub fn scan_linux_processes_with_threads(
+    image: &MemoryImage,
+    max_results: usize,
+) -> Result<LinuxProcessResult> {
+    scan_linux_processes_inner(image, max_results, true)
+}
+
+fn scan_linux_processes_inner(
+    image: &MemoryImage,
+    max_results: usize,
+    include_threads: bool,
+) -> Result<LinuxProcessResult> {
     let max_results = max_results.clamp(1, 100_000);
     let banner_result = extract_linux_banners(image, 100)?;
     let Some(banner) = banner_result.banners.first() else {
@@ -190,6 +216,15 @@ pub fn scan_linux_processes(image: &MemoryImage, max_results: usize) -> Result<L
                 max_results,
                 truncated,
             );
+            let thread_list = if include_threads {
+                enumerate_active_threads(image, &profile, &layout, &mut tasks, max_results)
+            } else {
+                ThreadListCheck {
+                    status: "not_requested",
+                    count: 0,
+                    diagnostic: "user thread enumeration was not requested".into(),
+                }
+            };
             let credential_layout = LinuxCredentialLayout::parse(&profile, &layout);
             let direct_map_base = tasks.iter().find_map(|task| {
                 task.kernel_virtual_address?
@@ -226,7 +261,10 @@ pub fn scan_linux_processes(image: &MemoryImage, max_results: usize) -> Result<L
                 tasks.len(),
                 truncated
             ));
-            let status = if truncated || tasks.is_empty() {
+            let status = if truncated
+                || tasks.is_empty()
+                || (include_threads && thread_list.status != "complete")
+            {
                 "incomplete"
             } else {
                 "found"
@@ -242,6 +280,8 @@ pub fn scan_linux_processes(image: &MemoryImage, max_results: usize) -> Result<L
                 active_list_status: active_list.status,
                 active_list_count: active_list.count,
                 active_list_diagnostic: Some(active_list.diagnostic.clone()),
+                thread_list_status: thread_list.status,
+                thread_list_diagnostic: Some(thread_list.diagnostic.clone()),
                 result_limit: max_results,
                 truncated,
                 completed_checks: vec![
@@ -254,6 +294,7 @@ pub fn scan_linux_processes(image: &MemoryImage, max_results: usize) -> Result<L
                     "complete aligned task_struct candidate scan with profile-derived offsets".to_string(),
                     "PID, TGID, task state, comm, stack, parent pointer, and task-list pointer validation".to_string(),
                     format!("active task list status={} count={}: {}", active_list.status, active_list.count.map_or_else(|| "unknown".to_string(), |count| count.to_string()), active_list.diagnostic),
+                    format!("user thread list status={} count={}: {}", thread_list.status, thread_list.count, thread_list.diagnostic),
                     "parent PIDs resolved only through exact active-task virtual-address matches".to_string(),
                     format!("profile-described Linux credentials recovered for {credentials_found} of {task_count} task candidates"),
                     "task_struct candidates grouped by TGID; each group reports its recovered leader, thread IDs, and active-list membership counts".to_string(),
@@ -266,6 +307,7 @@ pub fn scan_linux_processes(image: &MemoryImage, max_results: usize) -> Result<L
                     "UID/GID values are raw kernel credential IDs; user-namespace ID translation is not performed. Per-task credential status distinguishes unreadable objects from unsupported profile layouts.",
                     "Object locations include source-file offsets and mapped physical addresses when the image format provides them; verified active Linux tasks also include kernel virtual addresses.",
                     "MAE checks exact-release local profiles first and can acquire exact-banner-matched x86/x86_64 Linux ISFs when the remote index has an entry; other kernels or unavailable network sources may still require local symbols.",
+                    "User-thread enumeration follows each verified leader's profile-described thread_group or signal.thread_head list; unsupported layouts and incomplete walks are reported.",
                 ],
             });
             Ok(found)
@@ -315,6 +357,8 @@ fn result_without_scan(
         active_list_status: "not_attempted",
         active_list_count: None,
         active_list_diagnostic: None,
+        thread_list_status: "not_attempted",
+        thread_list_diagnostic: None,
         result_limit: max_results,
         truncated: false,
         completed_checks,
@@ -343,7 +387,9 @@ fn group_linux_tasks(tasks: &[LinuxTask]) -> Vec<LinuxProcessGroup> {
         group.task_count += 1;
         match task.active_list_member {
             Some(true) => group.active_task_count += 1,
+            Some(false) if task.thread_group_member == Some(true) => group.active_task_count += 1,
             Some(false) => group.inactive_task_count += 1,
+            None if task.thread_group_member == Some(true) => group.active_task_count += 1,
             None => group.unknown_task_count += 1,
         }
         if task.pid == task.tgid {
@@ -360,6 +406,399 @@ struct ActiveTaskListCheck {
     status: &'static str,
     count: Option<usize>,
     diagnostic: String,
+}
+
+struct ThreadListCheck {
+    status: &'static str,
+    count: usize,
+    diagnostic: String,
+}
+
+#[derive(Clone, Copy)]
+enum ThreadListLayout {
+    Legacy {
+        task_thread_group: usize,
+    },
+    Signal {
+        task_signal: usize,
+        signal_thread_head: usize,
+        task_thread_node: usize,
+        signal_size: usize,
+    },
+}
+
+fn enumerate_active_threads(
+    image: &MemoryImage,
+    profile: &LinuxProfile,
+    layout: &TaskLayout,
+    tasks: &mut Vec<LinuxTask>,
+    max_results: usize,
+) -> ThreadListCheck {
+    let Some(direct_map_base) = infer_direct_map_base(tasks) else {
+        return ThreadListCheck {
+            status: "incomplete",
+            count: 0,
+            diagnostic: "could not infer a direct-map base from verified active tasks".into(),
+        };
+    };
+    let Some(thread_layout) = parse_thread_list_layout(profile, layout) else {
+        return ThreadListCheck {
+            status: "unsupported",
+            count: 0,
+            diagnostic: "exact profile does not provide a supported task_struct thread_group or signal.thread_head layout".into(),
+        };
+    };
+    let leaders = tasks
+        .iter()
+        .filter(|task| task.active_list_member == Some(true) && task.pid == task.tgid)
+        .cloned()
+        .collect::<Vec<_>>();
+    let mut seen_tasks = tasks
+        .iter()
+        .filter_map(|task| {
+            task.kernel_virtual_address
+                .map(|address| (address, task.pid))
+        })
+        .collect::<HashMap<_, _>>();
+    let mut recovered = 0usize;
+    let mut incomplete_groups = Vec::new();
+    for leader in &leaders {
+        let Some(leader_address) = leader.kernel_virtual_address else {
+            incomplete_groups.push(format!(
+                "PID {} has no verified kernel virtual address",
+                leader.pid
+            ));
+            continue;
+        };
+        let (head_address, node_offset) = match thread_layout {
+            ThreadListLayout::Legacy { task_thread_group } => {
+                let Some(head) = leader_address.checked_add(task_thread_group as u64) else {
+                    incomplete_groups.push(format!(
+                        "PID {} thread_group head address overflowed",
+                        leader.pid
+                    ));
+                    continue;
+                };
+                (head, task_thread_group)
+            }
+            ThreadListLayout::Signal {
+                task_signal,
+                signal_thread_head,
+                task_thread_node,
+                signal_size,
+            } => {
+                let Some(signal_pointer_bytes) = read_virtual_bytes(
+                    image,
+                    direct_map_base,
+                    match leader_address.checked_add(task_signal as u64) {
+                        Some(address) => address,
+                        None => {
+                            incomplete_groups.push(format!(
+                                "PID {} signal field address overflowed",
+                                leader.pid
+                            ));
+                            continue;
+                        }
+                    },
+                    layout.pointer_width,
+                ) else {
+                    incomplete_groups
+                        .push(format!("PID {} signal pointer is unreadable", leader.pid));
+                    continue;
+                };
+                let Some(signal) = read_pointer(&signal_pointer_bytes, 0, layout.pointer_width)
+                    .filter(|pointer| {
+                        *pointer != 0 && is_kernel_pointer(*pointer, layout.pointer_width)
+                    })
+                else {
+                    // Kernel threads have no signal_struct and therefore no user-thread list.
+                    if leader.flags.is_some_and(|flags| flags & 0x0020_0000 != 0) {
+                        continue;
+                    }
+                    incomplete_groups.push(format!(
+                        "PID {} signal pointer is null or invalid",
+                        leader.pid
+                    ));
+                    continue;
+                };
+                if signal_thread_head
+                    .checked_add(layout.pointer_width * 2)
+                    .is_none_or(|end| end > signal_size)
+                {
+                    incomplete_groups.push(format!(
+                        "PID {} signal.thread_head exceeds signal_struct",
+                        leader.pid
+                    ));
+                    continue;
+                }
+                let Some(head) = signal.checked_add(signal_thread_head as u64) else {
+                    incomplete_groups.push(format!(
+                        "PID {} signal.thread_head address overflowed",
+                        leader.pid
+                    ));
+                    continue;
+                };
+                (head, task_thread_node)
+            }
+        };
+        let walk = walk_thread_group(
+            image,
+            direct_map_base,
+            head_address,
+            node_offset,
+            layout,
+            leader,
+            &mut seen_tasks,
+            max_results.saturating_sub(recovered),
+        );
+        recovered = recovered.saturating_add(walk.tasks.len());
+        for thread in walk.tasks {
+            if let Some(existing) = tasks.iter_mut().find(|task| {
+                task.kernel_virtual_address == thread.kernel_virtual_address
+                    || (task.physical_address.is_some()
+                        && task.physical_address == thread.physical_address)
+            }) {
+                existing.kernel_virtual_address = thread.kernel_virtual_address;
+                existing.flags = thread.flags;
+                existing.start_time_ns = thread.start_time_ns;
+                existing.thread_group_member = Some(true);
+            } else if tasks.len() < max_results {
+                let mut thread = thread;
+                thread.thread_group_member = Some(true);
+                tasks.push(thread);
+            } else {
+                incomplete_groups.push(format!(
+                    "PID {}: task candidate result limit prevented adding a recovered user thread",
+                    leader.pid
+                ));
+            }
+        }
+        if let Some(diagnostic) = walk.diagnostic {
+            incomplete_groups.push(format!("PID {}: {diagnostic}", leader.pid));
+        }
+    }
+    if incomplete_groups.is_empty() {
+        ThreadListCheck {
+            status: "complete",
+            count: recovered,
+            diagnostic: format!(
+                "enumerated {recovered} user threads from verified process thread-group lists"
+            ),
+        }
+    } else {
+        let shown = incomplete_groups
+            .iter()
+            .take(8)
+            .cloned()
+            .collect::<Vec<_>>();
+        ThreadListCheck {
+            status: "incomplete",
+            count: recovered,
+            diagnostic: format!(
+                "enumerated {recovered} user threads; {} process thread-group walk(s) were incomplete: {}{}",
+                incomplete_groups.len(),
+                shown.join("; "),
+                if incomplete_groups.len() > shown.len() {
+                    "; more omitted"
+                } else {
+                    ""
+                }
+            ),
+        }
+    }
+}
+
+struct ThreadGroupWalk {
+    tasks: Vec<LinuxTask>,
+    diagnostic: Option<String>,
+}
+
+fn walk_thread_group(
+    image: &MemoryImage,
+    direct_map_base: u64,
+    head: u64,
+    node_offset: usize,
+    layout: &TaskLayout,
+    leader: &LinuxTask,
+    seen_tasks: &mut HashMap<u64, u32>,
+    remaining: usize,
+) -> ThreadGroupWalk {
+    const MAX_THREADS_PER_GROUP: usize = 65_536;
+    let Some(head_bytes) =
+        read_virtual_bytes(image, direct_map_base, head, layout.pointer_width * 2)
+    else {
+        return ThreadGroupWalk {
+            tasks: Vec::new(),
+            diagnostic: Some("list head is unreadable".into()),
+        };
+    };
+    let Some(mut cursor) = read_pointer(&head_bytes, 0, layout.pointer_width) else {
+        return ThreadGroupWalk {
+            tasks: Vec::new(),
+            diagnostic: Some("list head forward pointer is unreadable".into()),
+        };
+    };
+    let Some(tail) = read_pointer(&head_bytes, layout.pointer_width, layout.pointer_width) else {
+        return ThreadGroupWalk {
+            tasks: Vec::new(),
+            diagnostic: Some("list head backward pointer is unreadable".into()),
+        };
+    };
+    let mut previous = head;
+    let mut visited = HashSet::new();
+    let mut threads = Vec::new();
+    while cursor != head {
+        if threads.len() >= remaining || visited.len() >= MAX_THREADS_PER_GROUP {
+            return ThreadGroupWalk {
+                tasks: threads,
+                diagnostic: Some("thread-list safety or result bound reached".into()),
+            };
+        }
+        if !is_kernel_pointer(cursor, layout.pointer_width) || !visited.insert(cursor) {
+            return ThreadGroupWalk {
+                tasks: threads,
+                diagnostic: Some(format!("invalid or repeated list node 0x{cursor:x}")),
+            };
+        }
+        let Some(node_bytes) =
+            read_virtual_bytes(image, direct_map_base, cursor, layout.pointer_width * 2)
+        else {
+            return ThreadGroupWalk {
+                tasks: threads,
+                diagnostic: Some(format!("list node 0x{cursor:x} is unreadable")),
+            };
+        };
+        let Some(next) = read_pointer(&node_bytes, 0, layout.pointer_width) else {
+            return ThreadGroupWalk {
+                tasks: threads,
+                diagnostic: Some("thread-list forward pointer is unreadable".into()),
+            };
+        };
+        let Some(back) = read_pointer(&node_bytes, layout.pointer_width, layout.pointer_width)
+        else {
+            return ThreadGroupWalk {
+                tasks: threads,
+                diagnostic: Some("thread-list backward pointer is unreadable".into()),
+            };
+        };
+        if back != previous || !is_kernel_pointer(next, layout.pointer_width) {
+            return ThreadGroupWalk {
+                tasks: threads,
+                diagnostic: Some(format!("list links at 0x{cursor:x} are inconsistent")),
+            };
+        }
+        let Some(task_address) = cursor.checked_sub(node_offset as u64) else {
+            return ThreadGroupWalk {
+                tasks: threads,
+                diagnostic: Some("thread object address underflowed".into()),
+            };
+        };
+        if task_address != leader.kernel_virtual_address.unwrap_or_default()
+            && !seen_tasks.contains_key(&task_address)
+        {
+            let Some(bytes) = read_virtual_bytes(image, direct_map_base, task_address, layout.size)
+            else {
+                return ThreadGroupWalk {
+                    tasks: threads,
+                    diagnostic: Some(format!("task_struct at 0x{task_address:x} is unreadable")),
+                };
+            };
+            let physical = task_address.checked_sub(direct_map_base);
+            let file_offset = physical
+                .and_then(|address| image.physical_to_file_offset(address))
+                .unwrap_or_else(|| physical.unwrap_or_default());
+            let Some(mut task) = parse_task_candidate(&bytes, 0, file_offset, physical, layout)
+            else {
+                return ThreadGroupWalk {
+                    tasks: threads,
+                    diagnostic: Some(format!(
+                        "task_struct at 0x{task_address:x} failed profile validation"
+                    )),
+                };
+            };
+            if task.tgid != leader.pid
+                || task.pid == leader.pid
+                || task.flags.is_none_or(|flags| flags & 0x0020_0000 != 0)
+            {
+                return ThreadGroupWalk {
+                    tasks: threads,
+                    diagnostic: Some(format!(
+                        "task_struct at 0x{task_address:x} does not validate as a user thread of TGID {}",
+                        leader.pid
+                    )),
+                };
+            }
+            task.kernel_virtual_address = Some(task_address);
+            task.thread_group_member = Some(true);
+            seen_tasks.insert(task_address, task.pid);
+            threads.push(task);
+        }
+        previous = cursor;
+        cursor = next;
+    }
+    if tail != previous {
+        return ThreadGroupWalk {
+            tasks: threads,
+            diagnostic: Some("thread-list tail does not match the final node".into()),
+        };
+    }
+    ThreadGroupWalk {
+        tasks: threads,
+        diagnostic: None,
+    }
+}
+
+fn read_virtual_bytes(
+    image: &MemoryImage,
+    direct_map_base: u64,
+    address: u64,
+    length: usize,
+) -> Option<Vec<u8>> {
+    let physical = address.checked_sub(direct_map_base)?;
+    image.read_physical_range(physical, length).ok()
+}
+
+fn parse_thread_list_layout(
+    profile: &LinuxProfile,
+    layout: &TaskLayout,
+) -> Option<ThreadListLayout> {
+    let task_size = profile_structure_size(profile, "task_struct")?;
+    let task_offset = |member| profile_member_offset(profile, "task_struct", member);
+    let list_size = layout.pointer_width.checked_mul(2)?;
+    if let (Some(task_signal), Some(task_thread_node), Some(signal_size), Some(signal_thread_head)) = (
+        task_offset("signal"),
+        task_offset("thread_node"),
+        profile_structure_size(profile, "signal_struct"),
+        profile_member_offset(profile, "signal_struct", "thread_head"),
+    ) && task_signal.checked_add(layout.pointer_width)? <= task_size
+        && task_thread_node.checked_add(list_size)? <= task_size
+        && signal_thread_head.checked_add(list_size)? <= signal_size
+    {
+        return Some(ThreadListLayout::Signal {
+            task_signal,
+            signal_thread_head,
+            task_thread_node,
+            signal_size,
+        });
+    }
+    let thread_group = task_offset("thread_group")?;
+    (thread_group.checked_add(list_size)? <= task_size).then_some(ThreadListLayout::Legacy {
+        task_thread_group: thread_group,
+    })
+}
+
+fn profile_structure_size(profile: &LinuxProfile, structure: &str) -> Option<usize> {
+    profile.isf.as_ref().map_or_else(
+        || dwarf_structure_size(&profile.dwarf, structure),
+        |isf| isf_structure_size(isf, structure),
+    )
+}
+
+fn profile_member_offset(profile: &LinuxProfile, structure: &str, member: &str) -> Option<usize> {
+    profile.isf.as_ref().map_or_else(
+        || dwarf_member_offset(&profile.dwarf, structure, member),
+        |isf| isf_member_offset(isf, structure, member),
+    )
 }
 
 fn validate_active_task_list(
@@ -1946,6 +2385,7 @@ pub(crate) fn parse_task_candidate(
         task_links: [flink, blink],
         kernel_virtual_address: None,
         active_list_member: None,
+        thread_group_member: None,
     })
 }
 
@@ -2028,6 +2468,7 @@ mod tests {
             task_links: [next, previous],
             kernel_virtual_address: None,
             active_list_member: None,
+            thread_group_member: None,
         }
     }
 
@@ -2275,6 +2716,7 @@ mod tests {
                 task_links: [0, 0],
                 kernel_virtual_address: Some(0x8000_2000),
                 active_list_member: Some(true),
+                thread_group_member: None,
             },
             LinuxTask {
                 file_offset: 1,
@@ -2292,6 +2734,7 @@ mod tests {
                 task_links: [0, 0],
                 kernel_virtual_address: Some(0x8000_3000),
                 active_list_member: Some(true),
+                thread_group_member: None,
             },
         ];
         resolve_parent_pids(

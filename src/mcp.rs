@@ -1081,7 +1081,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_pslist",
-            "Volatility-style Linux pslist view of task_struct entries verified in init_task.tasks. Returns virtual and file offsets, PID/TID/PPID, comm, UID/GID/EUID/EGID, active status, and creation_time when an eight-byte nanosecond task start field and root boot time are available. Optional pids filters leaders; threads includes user threads when task_struct.flags is described; decorate_comm labels user/kernel threads when that field is available. Set dump=true and provide an existing output_directory to reconstruct selected main executables with missing-page reports.",
+            "Volatility-style Linux pslist view of task_struct entries verified in init_task.tasks. Returns virtual and file offsets, PID/TID/PPID, comm, UID/GID/EUID/EGID, active status, and creation_time when an eight-byte nanosecond task start field and root boot time are available. Optional pids filters leaders; threads follows profile-described thread_group or signal.thread_head lists to include user threads; decorate_comm labels user/kernel threads when task_struct.flags is available. Set dump=true and provide an existing output_directory to reconstruct selected main executables with missing-page reports.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pids":{"type":"array","items":{"type":"integer","minimum":0,"maximum":4294967295u64}},"threads":{"type":"boolean","default":false},"decorate_comm":{"type":"boolean","default":false},"dump":{"type":"boolean","default":false},"output_directory":{"type":"string","description":"Existing directory for executable reconstruction; required when dump is true"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -1491,7 +1491,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_pstree",
-            "Render recovered Linux process leaders as a bounded parent/child tree. Optional pid filters task IDs; threads includes recovered user threads beneath their TGID leader, and decorate_comm marks user threads with braces and kernel threads with brackets when task_struct.flags is profile-described. Reports active-list membership and ambiguous or missing relationships.",
+            "Render recovered Linux process leaders as a bounded parent/child tree. Optional pid filters task IDs; threads follows profile-described thread_group or signal.thread_head lists to include user threads beneath their TGID leader, and decorate_comm marks user threads with braces and kernel threads with brackets when task_struct.flags is profile-described. Reports active-list membership and ambiguous or missing relationships.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000},"pid":{"type":"array","items":{"type":"integer","minimum":0,"maximum":4294967295u64},"description":"Optional task ID filter; repeatable PID selection, matching Volatility"},"threads":{"type":"boolean","default":false},"decorate_comm":{"type":"boolean","default":false}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

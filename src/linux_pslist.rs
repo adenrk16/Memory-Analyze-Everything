@@ -5,7 +5,9 @@ use std::path::Path;
 use crate::image::MemoryImage;
 use crate::linux_boottime::{format_unix_nanoseconds, scan_linux_boottime_with_tasks};
 use crate::linux_memory_regions::{LinuxLibraryDumpResult, scan_linux_procdump_for_pids};
-use crate::linux_processes::{LinuxProcessResult, LinuxTask, scan_linux_processes};
+use crate::linux_processes::{
+    LinuxProcessResult, LinuxTask, scan_linux_processes, scan_linux_processes_with_threads,
+};
 
 const PF_KTHREAD: u32 = 0x0020_0000;
 
@@ -24,6 +26,7 @@ pub struct LinuxPsListEntry {
     pub egid: Option<u32>,
     pub creation_time: Option<String>,
     pub active_list_member: bool,
+    pub thread_group_member: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -33,6 +36,8 @@ pub struct LinuxPsListResult {
     pub kernel_release: Option<String>,
     pub profile_source: Option<String>,
     pub active_list_status: &'static str,
+    pub thread_list_status: &'static str,
+    pub thread_list_diagnostic: Option<String>,
     pub pid_filter: Vec<u32>,
     pub include_threads: bool,
     pub decorate_comm: bool,
@@ -75,7 +80,11 @@ pub fn scan_linux_pslist_with_dump(
     dump_executables: bool,
     output_directory: Option<&Path>,
 ) -> Result<LinuxPsListResult> {
-    let source = scan_linux_processes(image, 100_000)?;
+    let source = if include_threads {
+        scan_linux_processes_with_threads(image, 100_000)?
+    } else {
+        scan_linux_processes(image, 100_000)?
+    };
     let boot_time = scan_linux_boottime_with_tasks(image, &source)?
         .boot_time_unix_nanoseconds
         .map(|timestamp| timestamp.div_euclid(1_000_000_000) * 1_000_000_000);
@@ -123,24 +132,25 @@ fn pslist_from_tasks(
     executable_dump: Option<LinuxLibraryDumpResult>,
 ) -> LinuxPsListResult {
     let max_results = max_results.clamp(1, 100_000);
-    let active = source
+    let active_leaders = source
         .tasks
         .iter()
-        .filter(|task| task.active_list_member == Some(true))
+        .filter(|task| task.active_list_member == Some(true) && task.pid == task.tgid)
         .collect::<Vec<_>>();
-    let selected_leaders = active
+    let selected_leaders = active_leaders
         .iter()
-        .filter(|task| task.pid == task.tgid)
         .filter(|task| pids.is_empty() || pids.contains(&task.pid))
         .map(|task| task.pid)
         .collect::<Vec<_>>();
-    let selected = active
-        .into_iter()
+    let selected = source
+        .tasks
+        .iter()
         .filter(|task| {
             if task.pid == task.tgid {
-                selected_leaders.contains(&task.pid)
+                task.active_list_member == Some(true) && selected_leaders.contains(&task.pid)
             } else {
                 include_threads
+                    && task.thread_group_member == Some(true)
                     && task.flags.is_some_and(|flags| flags & PF_KTHREAD == 0)
                     && selected_leaders.contains(&task.tgid)
             }
@@ -159,7 +169,10 @@ fn pslist_from_tasks(
     let missing_flags = source
         .tasks
         .iter()
-        .filter(|task| task.active_list_member == Some(true) && task.flags.is_none())
+        .filter(|task| {
+            (task.active_list_member == Some(true) || task.thread_group_member == Some(true))
+                && task.flags.is_none()
+        })
         .count();
     let mut limitations = source
         .limitations
@@ -169,7 +182,10 @@ fn pslist_from_tasks(
     let missing_start_times = source
         .tasks
         .iter()
-        .filter(|task| task.active_list_member == Some(true) && task.start_time_ns.is_none())
+        .filter(|task| {
+            (task.active_list_member == Some(true) || task.thread_group_member == Some(true))
+                && task.start_time_ns.is_none()
+        })
         .count();
     if boot_time_unix_nanoseconds.is_none() {
         limitations.push(
@@ -193,6 +209,16 @@ fn pslist_from_tasks(
             "task_struct.flags was unavailable for {missing_flags} active tasks; user-thread rows could not be classified completely"
         ));
     }
+    if include_threads && source.thread_list_status != "complete" {
+        limitations.push(format!(
+            "user-thread enumeration is {}: {}",
+            source.thread_list_status,
+            source
+                .thread_list_diagnostic
+                .as_deref()
+                .unwrap_or("no diagnostic available")
+        ));
+    }
     if source.active_list_status != "complete" {
         limitations.push(format!(
             "active-task traversal is {}; only individually verified active entries are included",
@@ -209,7 +235,12 @@ fn pslist_from_tasks(
             || dump.files.iter().any(|file| file.status != "complete")
             || dump.status == "incomplete"
     });
-    let status = if source.active_list_status == "complete" && !truncated && !dump_incomplete {
+    let thread_incomplete = include_threads && source.thread_list_status != "complete";
+    let status = if source.active_list_status == "complete"
+        && !truncated
+        && !dump_incomplete
+        && !thread_incomplete
+    {
         "partial"
     } else {
         "incomplete"
@@ -220,6 +251,8 @@ fn pslist_from_tasks(
         kernel_release: source.kernel_release.clone(),
         profile_source: source.profile_source.clone(),
         active_list_status: source.active_list_status,
+        thread_list_status: source.thread_list_status,
+        thread_list_diagnostic: source.thread_list_diagnostic.clone(),
         pid_filter: pids.to_vec(),
         include_threads,
         decorate_comm,
@@ -230,7 +263,7 @@ fn pslist_from_tasks(
         result_limit: max_results,
         truncated,
         completed_checks: vec![
-            "used only task_struct entries verified as members of the active init_task list".into(),
+            "selected thread-group leaders verified in init_task.tasks; optional thread rows are separately verified through the leader's profile-described thread list".into(),
             "reported Volatility-style PID (TGID), TID, PPID, comm, UID, GID, EUID, EGID, and creation-time fields when timestamps are available".into(),
             if include_threads {
                 "included user-thread task_struct entries only when flags were profile-described and PF_KTHREAD was clear".into()
@@ -279,6 +312,7 @@ fn task_entry(
         euid: credentials.and_then(|value| value.euid),
         egid: credentials.and_then(|value| value.egid),
         creation_time,
-        active_list_member: true,
+        active_list_member: task.active_list_member == Some(true),
+        thread_group_member: task.thread_group_member == Some(true),
     }
 }

@@ -181,9 +181,9 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.proc.Maps` | Partial | `linux-memory-regions` |
 | `linux.psaux.PsAux` | Partial | `linux-process-memory` |
 | `linux.pscallstack.PsCallStack` | Partial (bounded saved-stack value scan; no module symbols or image comparison) | `linux-pscallstack` |
-| `linux.pslist.PsList` | Partial (dedicated active-list view with Volatility-style offset, PID/TID/PPID, comm, UID/GID/EUID/EGID, profile-derived creation time from nanosecond task start fields plus timekeeper boot time, PID filtering, optional threads, comm decoration, and opt-in main executable reconstruction with missing-page reports; image comparison pending) | `linux-pslist; mae_linux_pslist` |
+| `linux.pslist.PsList` | Partial (dedicated active-list view with Volatility-style offset, PID/TID/PPID, comm, UID/GID/EUID/EGID, profile-derived creation time from nanosecond task start fields plus timekeeper boot time, PID filtering, user threads followed through `thread_group` or `signal.thread_head`, comm decoration, and opt-in main executable reconstruction with missing-page reports; image comparison pending) | `linux-pslist; mae_linux_pslist` |
 | `linux.psscan.PsScan` | Partial | `linux-processes` |
-| `linux.pstree.PsTree` | Partial (PID filtering, optional user-thread rows attached beneath TGID leaders, and user/kernel `comm` decoration when `task_struct.flags` is profile-described; image comparison pending) | `linux-pstree` |
+| `linux.pstree.PsTree` | Partial (PID filtering, optional user-thread rows attached beneath TGID leaders through profile-described thread lists, and user/kernel `comm` decoration when `task_struct.flags` is profile-described; image comparison pending) | `linux-pstree` |
 | `linux.ptrace.Ptrace` | Partial (profile-described task relationships; no image comparison) | `linux-ptrace` |
 | `linux.sockscan.Sockscan` | Partial | `linux-tcp; linux-udp; linux-unix-sockets` |
 | `linux.sockstat.Sockstat` | Partial | `linux-tcp; linux-udp; linux-unix-sockets` |

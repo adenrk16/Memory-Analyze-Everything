@@ -3,7 +3,7 @@ use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 
 use crate::image::MemoryImage;
-use crate::linux_processes::scan_linux_processes;
+use crate::linux_processes::{scan_linux_processes, scan_linux_processes_with_threads};
 use crate::macos_processes::scan_macos_processes;
 use crate::windows_processes::scan_windows_processes;
 
@@ -70,7 +70,11 @@ pub fn scan_linux_process_tree_with_options(
     decorate_comm: bool,
 ) -> Result<ProcessTreeResult> {
     let max_results = max_results.clamp(1, MAX_TREE_ROWS);
-    let source = scan_linux_processes(image, MAX_TREE_ROWS)?;
+    let source = if include_threads {
+        scan_linux_processes_with_threads(image, MAX_TREE_ROWS)?
+    } else {
+        scan_linux_processes(image, MAX_TREE_ROWS)?
+    };
     let limitations = source
         .limitations
         .iter()
@@ -80,10 +84,11 @@ pub fn scan_linux_process_tree_with_options(
         .tasks
         .iter()
         .filter(|task| {
-            task.pid == task.tgid
-                || include_threads
+            (task.pid == task.tgid && task.active_list_member == Some(true))
+                || (include_threads
                     && task.pid != task.tgid
-                    && task.flags.is_some_and(|flags| flags & PF_KTHREAD == 0)
+                    && task.thread_group_member == Some(true)
+                    && task.flags.is_some_and(|flags| flags & PF_KTHREAD == 0))
         })
         .filter(|task| {
             pid_filter.is_empty()
@@ -144,6 +149,17 @@ pub fn scan_linux_process_tree_with_options(
         if result.status == "complete" {
             result.status = "incomplete";
         }
+    }
+    if include_threads && source.thread_list_status != "complete" {
+        result.limitations.push(format!(
+            "Linux user-thread list status={}: {}",
+            source.thread_list_status,
+            source
+                .thread_list_diagnostic
+                .as_deref()
+                .unwrap_or("no diagnostic available")
+        ));
+        result.status = "incomplete";
     }
     if !pid_filter.is_empty() {
         result
