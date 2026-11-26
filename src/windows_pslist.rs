@@ -15,8 +15,14 @@ pub struct WindowsPsListEntry {
     pub pid: u64,
     pub ppid: u64,
     pub image_name: String,
+    pub threads: Option<u32>,
+    pub handles: Option<u64>,
+    pub session_id: Option<u32>,
+    pub wow64: Option<bool>,
     pub create_time: Option<String>,
     pub create_time_filetime: Option<u64>,
+    pub exit_time: Option<String>,
+    pub exit_time_filetime: Option<u64>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -100,8 +106,17 @@ fn pslist_from_processes(
                 pid: process.pid,
                 ppid: process.parent_pid,
                 image_name: process.image_name.clone(),
+                threads: process.active_threads,
+                handles: None,
+                session_id: None,
+                wow64: process.wow64,
                 create_time,
                 create_time_filetime: process.create_time_filetime,
+                exit_time: process
+                    .exit_time_filetime
+                    .map(format_filetime)
+                    .filter(|time| !time.is_empty()),
+                exit_time_filetime: process.exit_time_filetime,
             }
         })
         .collect::<Vec<_>>();
@@ -125,6 +140,7 @@ fn pslist_from_processes(
         .map(|limitation| (*limitation).to_string())
         .collect::<Vec<_>>();
     limitations.push("Only EPROCESS candidates verified as members of the active process list are returned; nonmembers and unknown candidates are omitted from the process rows.".into());
+    limitations.push("Thread count, WoW64 state, and exit time are decoded from verified fixed layouts or when a matching PDB describes those EPROCESS fields; handle counts and session IDs are currently unavailable in this view.".into());
     if unknown_candidate_count > 0 {
         limitations.push(format!(
             "The source scan retained {unknown_candidate_count} candidate(s) with unknown active-list membership; the active-list walk did not prove a complete negative result."

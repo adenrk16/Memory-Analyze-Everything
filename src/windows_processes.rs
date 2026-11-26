@@ -32,6 +32,9 @@ struct EprocessLayout {
     pid: usize,
     parent_pid: usize,
     create_time: usize,
+    exit_time: Option<usize>,
+    active_threads: Option<usize>,
+    wow64_process: Option<usize>,
     active_links: usize,
     directory_table_base: usize,
     peb: usize,
@@ -48,6 +51,9 @@ const WINDOWS_7_X64: EprocessLayout = EprocessLayout {
     pid: 0x180,
     parent_pid: 0x290,
     create_time: 0x168,
+    exit_time: Some(0x170),
+    active_threads: Some(0x328),
+    wow64_process: Some(0x320),
     active_links: 0x188,
     directory_table_base: 0x28,
     peb: 0x338,
@@ -66,6 +72,9 @@ const WINDOWS_XP_SP3_X86: EprocessLayout = EprocessLayout {
     pid: 0x84,
     parent_pid: 0x14c,
     create_time: 0x70,
+    exit_time: Some(0x78),
+    active_threads: Some(0x1a0),
+    wow64_process: None,
     active_links: 0x88,
     directory_table_base: 0x18,
     peb: 0x1b0,
@@ -92,6 +101,9 @@ pub struct WindowsProcess {
     pub pid: u64,
     pub parent_pid: u64,
     pub create_time_filetime: Option<u64>,
+    pub exit_time_filetime: Option<u64>,
+    pub active_threads: Option<u32>,
+    pub wow64: Option<bool>,
     pub image_name: String,
     pub active_links: [u64; 2],
     pub directory_table_base: u64,
@@ -1384,6 +1396,21 @@ fn make_pdb_eprocess_layout(
     }) {
         return None;
     }
+    let optional_fields = [
+        (profile.exit_time, 8usize),
+        (profile.active_threads, 4usize),
+        (profile.wow64_process, pointer_width),
+    ];
+    if optional_fields.iter().any(|(offset, width)| {
+        offset.is_some_and(|offset| {
+            usize::try_from(offset)
+                .ok()
+                .and_then(|offset| offset.checked_add(*width))
+                .is_none_or(|end| end > object_size)
+        })
+    }) {
+        return None;
+    }
     Some(EprocessLayout {
         name: "PDB-derived AMD64 EPROCESS",
         object_size,
@@ -1392,6 +1419,15 @@ fn make_pdb_eprocess_layout(
         pid: offsets[0] as usize,
         parent_pid: offsets[1] as usize,
         create_time: offsets[2] as usize,
+        exit_time: profile
+            .exit_time
+            .and_then(|offset| usize::try_from(offset).ok()),
+        active_threads: profile
+            .active_threads
+            .and_then(|offset| usize::try_from(offset).ok()),
+        wow64_process: profile
+            .wow64_process
+            .and_then(|offset| usize::try_from(offset).ok()),
         active_links: offsets[3] as usize,
         directory_table_base: offsets[4] as usize,
         peb: offsets[5] as usize,
@@ -1550,6 +1586,16 @@ fn parse_eprocess_candidate_with_policy(
         pid,
         parent_pid,
         create_time_filetime: (create_time != 0).then_some(create_time),
+        exit_time_filetime: layout
+            .exit_time
+            .and_then(|offset| read_u64(bytes, base + offset))
+            .filter(|value| *value != 0),
+        active_threads: layout
+            .active_threads
+            .and_then(|offset| read_u32(bytes, base + offset)),
+        wow64: layout.wow64_process.and_then(|offset| {
+            read_uint(bytes, base + offset, layout.pointer_width).map(|pointer| pointer != 0)
+        }),
         image_name: String::from_utf8_lossy(name).into_owned(),
         active_links: [flink, blink],
         directory_table_base,
@@ -2134,6 +2180,9 @@ mod tests {
             pid: Some(0x1d0),
             parent_pid: Some(0x2d0),
             create_time: Some(0x1f8),
+            exit_time: None,
+            active_threads: Some(0x4a0),
+            wow64_process: Some(0x4b0),
             active_links: Some(0x1d8),
             thread_list_head: Some(0x370),
             object_table: Some(0x570),
@@ -2156,6 +2205,9 @@ mod tests {
             pid: Some(0x1d0),
             parent_pid: Some(0x2d0),
             create_time: Some(0x1f8),
+            exit_time: None,
+            active_threads: Some(0x4a0),
+            wow64_process: Some(0x4b0),
             active_links: Some(0x1d8),
             thread_list_head: Some(0x370),
             object_table: Some(0x570),

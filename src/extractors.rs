@@ -133,9 +133,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "windows_pslist",
-            description: "List Windows processes verified in ActiveProcessLinks with Volatility-style offsets, IDs, image names, and creation times.",
+            description: "List Windows processes verified in ActiveProcessLinks with Volatility-style offsets, IDs, image names, process times, and PDB-described thread/WoW64 fields.",
             state: ExtractorState::Implemented,
-            limitations: "Uses supported fixed Windows 7/XP layouts or matching AMD64 kernel PDB offsets. Only verified active-list rows are returned; incomplete walks preserve diagnostics and leave unknown candidates out of the list. Thread/handle counts, sessions, x86 PDB layouts, broader build coverage, and image comparison remain pending.",
+            limitations: "Uses supported fixed Windows 7/XP layouts or matching AMD64 kernel PDB offsets. Thread count, WoW64 state, and exit time are decoded from verified fixed layouts or profile fields. Handle counts, session IDs, x86 PDB layouts, broader build coverage, and image comparison remain pending; incomplete walks preserve diagnostics and unknown candidates are omitted.",
         },
         ExtractorDescriptor {
             id: "linux_pslist",

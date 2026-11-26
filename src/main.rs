@@ -9832,19 +9832,32 @@ fn run_cli() -> Result<()> {
                     report.process_count, report.candidate_count
                 );
                 println!(
-                    "OFFSET ({})  PID      PPID     IMAGE NAME             CREATE TIME",
+                    "OFFSET ({})  PID      PPID     IMAGE NAME             THREADS HANDLES SESSION WOW64 CREATE TIME                  EXIT TIME",
                     if physical { "P" } else { "V" }
                 );
                 for process in report.processes {
                     println!(
-                        "{} {:<8} {:<8} {:<22} {}",
+                        "{} {:<8} {:<8} {:<22} {:<7} {:<7} {:<7} {:<5} {:<28} {}",
                         process
                             .offset
                             .map_or_else(|| "?".into(), |offset| format!("0x{offset:016x}")),
                         process.pid,
                         process.ppid,
                         process.image_name,
-                        process.create_time.as_deref().unwrap_or("N/A")
+                        process
+                            .threads
+                            .map_or_else(|| "N/A".into(), |v| v.to_string()),
+                        process
+                            .handles
+                            .map_or_else(|| "N/A".into(), |v| v.to_string()),
+                        process
+                            .session_id
+                            .map_or_else(|| "N/A".into(), |v| v.to_string()),
+                        process
+                            .wow64
+                            .map_or_else(|| "N/A".into(), |v| v.to_string()),
+                        process.create_time.as_deref().unwrap_or("N/A"),
+                        process.exit_time.as_deref().unwrap_or("N/A")
                     );
                 }
                 if let Some(diagnostic) = report.active_list_diagnostic {
