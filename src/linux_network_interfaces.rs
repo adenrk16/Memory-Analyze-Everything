@@ -482,11 +482,9 @@ fn extract_interfaces(
             length,
         )
     };
-    let mut limitations = source_limitations
-        .iter()
-        .map(|item| (*item).to_string())
-        .collect::<Vec<_>>();
-    if source_status != "complete" {
+    let mut limitations = Vec::new();
+    if !matches!(source_status, "found" | "complete") {
+        limitations.extend(source_limitations.iter().map(|item| (*item).to_string()));
         limitations.push(format!(
             "supporting Linux process/profile discovery reported status={source_status}"
         ));
@@ -727,6 +725,7 @@ fn extract_interfaces(
         limitations,
         vec![
             "matched the exact Linux release profile".into(),
+            format!("supporting Linux task/profile discovery status={source_status}; used task mappings to infer the kernel page-table base"),
             "resolved net_namespace_list through the captured kernel page tables and KASLR slide".into(),
             "walked namespace and net_device list_head links with repeat and result bounds".into(),
             "decoded interface flags, link addresses, qdisc names, and available IPv4/IPv6 address lists".into(),
