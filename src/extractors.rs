@@ -789,7 +789,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_check_modules",
             description: "Compare Linux sysfs module kobjects with the validated active modules list.",
             state: ExtractorState::Implemented,
-            limitations: "Currently supports x86_64 profiles that describe module_kset, kset, kobject reference counts, and module_kobject. The traversal is bounded and requires a complete active list. It applies Volatility's reference-count threshold and compares module names; image comparison is pending.",
+            limitations: "Supports x86 and x86_64 profiles that describe module_kset, kset, kobject reference counts, and module_kobject. The traversal uses a validated kernel page-table root, is bounded, and requires a complete active list. It applies Volatility's reference-count threshold and compares module names; image comparison is pending.",
         },
         ExtractorDescriptor {
             id: "linux_netfilter",

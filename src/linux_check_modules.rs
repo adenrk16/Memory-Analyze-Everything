@@ -4,7 +4,9 @@ use std::collections::HashSet;
 
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
-use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_dmesg::{
+    read_kernel_virtual_range, resolve_kernel_symbol_runtime, resolve_kernel_symbol_runtime_x86,
+};
 use crate::linux_modules::{LinuxModuleResult, scan_linux_modules};
 use crate::linux_process_memory::{
     dwarf_member_offset, infer_direct_map_base, isf_member_offset, read_pointer,
@@ -13,6 +15,7 @@ use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, is_kernel_pointer, isf_pointer_width, linux_symbol_address,
     scan_linux_processes, visit_linux_profiles_with,
 };
+use crate::x86_paging::read_virtual_range_x86_auto;
 
 const MAX_KSET_NODES: usize = 65_536;
 const MAX_MODULE_NAMES: usize = 100_000;
@@ -124,7 +127,7 @@ fn parse_kset_layout(profile: &LinuxProfile) -> Option<KsetLayout> {
     let pointer_width = isf.and_then(isf_pointer_width).or_else(|| {
         crate::linux_processes::parse_task_layout_from_profile(profile).map(|l| l.pointer_width)
     })?;
-    if pointer_width != 8 || linux_symbol_address(profile, "module_kset").is_none() {
+    if !matches!(pointer_width, 4 | 8) || linux_symbol_address(profile, "module_kset").is_none() {
         return None;
     }
     let member = |structure: &str, field: &str| {
@@ -194,13 +197,24 @@ fn scan_with_profile(
             "kernel direct-map base could not be inferred",
         );
     };
-    let Some((root, symbol_runtime)) = resolve_kernel_symbol_runtime(
-        image,
-        profile,
-        &processes.tasks,
-        Some(direct_map),
-        "module_kset",
-    ) else {
+    let resolved = if layout.pointer_width == 4 {
+        resolve_kernel_symbol_runtime_x86(
+            image,
+            profile,
+            &processes.tasks,
+            Some(direct_map),
+            "module_kset",
+        )
+    } else {
+        resolve_kernel_symbol_runtime(
+            image,
+            profile,
+            &processes.tasks,
+            Some(direct_map),
+            "module_kset",
+        )
+    };
+    let Some((root, symbol_runtime)) = resolved else {
         return unsupported(
             processes,
             modules,
@@ -216,10 +230,11 @@ fn scan_with_profile(
             "module_kset.list address overflowed",
         );
     };
-    let Some(head_bytes) = read_kernel_virtual_range(
+    let Some(head_bytes) = read_kernel_range_for_arch(
         image,
         root,
         Some(direct_map),
+        layout.pointer_width,
         head_address,
         layout.pointer_width * 2,
     ) else {
@@ -319,10 +334,11 @@ fn scan_with_profile(
         let object_size = module_pointer_end
             .max(reference_count_end)
             .max(name_pointer_end);
-        let Some(object) = read_kernel_virtual_range(
+        let Some(object) = read_kernel_range_for_arch(
             image,
             root,
             Some(direct_map),
+            layout.pointer_width,
             module_kobject_address,
             object_size,
         ) else {
@@ -366,8 +382,14 @@ fn scan_with_profile(
         };
         if reference_count > 2 && name_pointer != 0 {
             if is_kernel_pointer(name_pointer, layout.pointer_width) {
-                if let Some(name) = read_kernel_c_string(image, root, direct_map, name_pointer, 128)
-                {
+                if let Some(name) = read_kernel_c_string(
+                    image,
+                    root,
+                    Some(direct_map),
+                    layout.pointer_width,
+                    name_pointer,
+                    128,
+                ) {
                     if !name.is_empty() {
                         sysfs_names.insert(name);
                     } else {
@@ -380,10 +402,11 @@ fn scan_with_profile(
                 unreadable_name_count += 1;
             }
         }
-        let Some(next_bytes) = read_kernel_virtual_range(
+        let Some(next_bytes) = read_kernel_range_for_arch(
             image,
             root,
             Some(direct_map),
+            layout.pointer_width,
             current,
             layout.pointer_width * 2,
         ) else {
@@ -486,7 +509,8 @@ fn scan_with_profile(
 fn read_kernel_c_string(
     image: &MemoryImage,
     root: u64,
-    direct_map: u64,
+    direct_map: Option<u64>,
+    pointer_width: usize,
     address: u64,
     limit: usize,
 ) -> Option<String> {
@@ -495,7 +519,8 @@ fn read_kernel_c_string(
         let current = address.checked_add(value.len() as u64)?;
         let page_remaining = 4096 - (current as usize & 0xfff);
         let chunk_len = (limit - value.len()).min(page_remaining);
-        let chunk = read_kernel_virtual_range(image, root, Some(direct_map), current, chunk_len)?;
+        let chunk =
+            read_kernel_range_for_arch(image, root, direct_map, pointer_width, current, chunk_len)?;
         if let Some(end) = chunk.iter().position(|byte| *byte == 0) {
             value.extend_from_slice(&chunk[..end]);
             return value
@@ -512,6 +537,21 @@ fn read_kernel_c_string(
         value.extend_from_slice(&chunk);
     }
     None
+}
+
+fn read_kernel_range_for_arch(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: Option<u64>,
+    pointer_width: usize,
+    address: u64,
+    length: usize,
+) -> Option<Vec<u8>> {
+    if pointer_width == 4 {
+        read_virtual_range_x86_auto(image, root, address, length).ok()
+    } else {
+        read_kernel_virtual_range(image, root, direct_map, address, length)
+    }
 }
 
 fn blocked(
@@ -581,6 +621,6 @@ fn result_base(
         active_module_count: modules.active_list_count, sysfs_list_status: sysfs_status, sysfs_module_count: 0,
         unreadable_name_count: 0,
         unlisted_sysfs_modules: Vec::new(), candidate_count: 0, result_limit: limit, truncated: false,
-        diagnostic: Some(diagnostic.into()), completed_checks: Vec::new(), limitations: vec!["Linux sysfs module comparison requires a compatible x86_64 kernel profile and validated virtual-memory mappings.".into()],
+        diagnostic: Some(diagnostic.into()), completed_checks: Vec::new(), limitations: vec!["Linux sysfs module comparison requires a compatible x86 or x86_64 kernel profile and validated virtual-memory mappings.".into()],
     }
 }
