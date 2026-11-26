@@ -1024,6 +1024,7 @@ fn extract_modern_printk(
     if facility_offset.is_none() || level_offset.is_none() {
         return fail("modern printk facility or level metadata is absent from the profile");
     }
+    let device_info_layout = profile.isf.as_ref().and_then(parse_device_info_layout);
     let mut records = Vec::new();
     let mut total_data = 0usize;
     let mut walk_complete = true;
@@ -1133,6 +1134,30 @@ fn extract_modern_printk(
                 line: line.to_string(),
             });
         }
+        if let Some(layout) = device_info_layout
+            && let Some((subsystem, device)) = decode_device_info(&info, layout)
+        {
+            if !subsystem.is_empty() {
+                records.push(LinuxKernelMessage {
+                    sequence: Some(sequence),
+                    facility: facility.clone(),
+                    level: level.clone(),
+                    timestamp: timestamp.clone(),
+                    caller: caller.clone(),
+                    line: format!(" SUBSYSTEM={subsystem}"),
+                });
+            }
+            if !device.is_empty() {
+                records.push(LinuxKernelMessage {
+                    sequence: Some(sequence),
+                    facility: facility.clone(),
+                    level: level.clone(),
+                    timestamp: timestamp.clone(),
+                    caller: caller.clone(),
+                    line: format!(" DEVICE={device}"),
+                });
+            }
+        }
     }
     records.sort_by_key(|record| record.sequence);
     let text = records
@@ -1169,9 +1194,9 @@ fn extract_modern_printk(
             ),
         ],
         limitations: vec![if walk_complete {
-            "Only committed or finalized records in the captured descriptor tail-to-head window are returned."
+            "Only committed or finalized records in the captured descriptor tail-to-head window are returned; device dictionary lines require matching ISF character-array fields."
         } else {
-            "The descriptor walk stopped at unreadable data or the 16 MiB extraction bound; decoded rows are a validated prefix."
+            "The descriptor walk stopped at unreadable data or the 16 MiB extraction bound; decoded rows are a validated prefix, and device dictionary lines require matching ISF character-array fields."
         }],
     }
 }
@@ -1379,6 +1404,78 @@ fn format_facility(facility: u8) -> String {
 
 fn read_u8(bytes: &[u8], offset: usize) -> Option<u8> {
     bytes.get(offset).copied()
+}
+
+#[derive(Clone, Copy)]
+struct DeviceInfoLayout {
+    subsystem_offset: usize,
+    subsystem_length: usize,
+    device_offset: usize,
+    device_length: usize,
+}
+
+fn parse_device_info_layout(isf: &serde_json::Value) -> Option<DeviceInfoLayout> {
+    let dev_info = isf.pointer("/user_types/printk_info/fields/dev_info")?;
+    let dev_info_offset = json_usize(dev_info.get("offset")?)?;
+    let dev_info_type = dev_info.get("type")?;
+    if dev_info_type.get("kind")?.as_str()? != "struct" {
+        return None;
+    }
+    let dev_info_name = dev_info_type.get("name")?.as_str()?;
+    let (subsystem_offset, subsystem_length) =
+        isf_char_array_field_layout(isf, dev_info_name, "subsystem")?;
+    let (device_offset, device_length) = isf_char_array_field_layout(isf, dev_info_name, "device")?;
+    Some(DeviceInfoLayout {
+        subsystem_offset: dev_info_offset.checked_add(subsystem_offset)?,
+        subsystem_length,
+        device_offset: dev_info_offset.checked_add(device_offset)?,
+        device_length,
+    })
+}
+
+fn isf_char_array_field_layout(
+    isf: &serde_json::Value,
+    structure: &str,
+    field: &str,
+) -> Option<(usize, usize)> {
+    let field = isf.pointer(&format!("/user_types/{structure}/fields/{field}"))?;
+    let offset = json_usize(field.get("offset")?)?;
+    let field_type = field.get("type")?;
+    if field_type.get("kind")?.as_str()? != "array" {
+        return None;
+    }
+    let length = json_usize(field_type.get("count")?)?;
+    let subtype = field_type.get("subtype")?;
+    if subtype.get("kind")?.as_str()? != "base" {
+        return None;
+    }
+    let base_type = subtype.get("name")?.as_str()?;
+    let width = isf
+        .pointer(&format!("/base_types/{base_type}/size"))?
+        .as_u64()?;
+    if width != 1 || !(1..=256).contains(&length) {
+        return None;
+    }
+    Some((offset, length))
+}
+
+fn decode_device_info(info: &[u8], layout: DeviceInfoLayout) -> Option<(String, String)> {
+    let decode = |offset: usize, length: usize| {
+        let bytes = info.get(offset..offset.checked_add(length)?)?;
+        Some(
+            String::from_utf8_lossy(bytes.split(|byte| *byte == 0).next().unwrap_or_default())
+                .trim_end()
+                .to_string(),
+        )
+    };
+    Some((
+        decode(layout.subsystem_offset, layout.subsystem_length)?,
+        decode(layout.device_offset, layout.device_length)?,
+    ))
+}
+
+fn json_usize(value: &serde_json::Value) -> Option<usize> {
+    usize::try_from(value.as_u64()?).ok()
 }
 
 fn read_u16(bytes: &[u8], offset: usize) -> Option<u16> {

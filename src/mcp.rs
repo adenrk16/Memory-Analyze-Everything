@@ -1793,7 +1793,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_dmesg",
-            "Recover Linux kernel printk messages with an exact-release profile and validated symbol-to-physical mappings. Returns buffer addresses, format, byte and message counts, text, and structured records with facility, severity, timestamp, caller when available, and individual message lines. Modern printk rings include committed and finalized records when profile metadata and runtime mappings validate; this path is validated on Ubuntu 6.5 x86_64. Modern device dictionary fields, ring wrap races, and overwritten records remain limitations.",
+            "Recover Linux kernel printk messages with an exact-release profile and validated symbol-to-physical mappings. Returns buffer addresses, format, byte and message counts, text, and structured records with facility, severity, timestamp, caller when available, and individual message lines. Modern printk rings include committed and finalized records and profile-described subsystem/device lines when metadata and runtime mappings validate; this path is validated on Ubuntu 6.5 x86_64. Concurrent ring consistency, unavailable symbol metadata, and overwritten records remain limitations.",
             json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
