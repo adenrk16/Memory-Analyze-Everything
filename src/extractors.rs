@@ -145,9 +145,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "linux_pslist",
-            description: "List verified active Linux tasks using Volatility-style PID, TID, PPID, comm, credential, and offset fields.",
+            description: "List verified active Linux tasks using Volatility-style PID, TID, PPID, comm, credential, DTB, creation-time, and offset fields.",
             state: ExtractorState::Implemented,
-            limitations: "Uses entries individually verified in the profile-described init_task.tasks list and preserves active-list status. PID filtering, user-thread traversal through profile-described thread_group or signal.thread_head lists, comm decoration, and nanosecond-based creation times with recovered root boot time are supported when required fields are present. Optional executable reconstruction needs an existing output directory and reports zero-filled missing ranges; unavailable fields and incomplete walks remain explicit.",
+            limitations: "Uses entries individually verified in the profile-described init_task.tasks list and preserves active-list status. PID filtering, user-thread traversal through profile-described thread_group or signal.thread_head lists, comm decoration, and nanosecond-based creation times with recovered root boot time are supported when required fields are present. Physical DTB values are read from mm_struct.pgd through the inferred direct map; kernel threads or unreadable roots remain null with diagnostics. Optional executable reconstruction needs an existing output directory and reports zero-filled missing ranges; unavailable fields and incomplete walks remain explicit.",
         },
         ExtractorDescriptor {
             id: "linux_pslist_cache",

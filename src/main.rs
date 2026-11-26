@@ -3958,13 +3958,15 @@ fn run_cli() -> Result<()> {
                     }
                 }
                 println!(
-                    "OFFSET (V)        PID      TID      PPID     UID      GID      EUID     EGID     CREATION TIME              COMM"
+                    "OFFSET (V)        DTB (P)           PID      TID      PPID     UID      GID      EUID     EGID     CREATION TIME              COMM"
                 );
                 for task in report.tasks {
                     println!(
-                        "{} {:<8} {:<8} {:<8} {:<8} {:<8} {:<8} {:<8} {:<26} {}",
+                        "{} {:<16} {:<8} {:<8} {:<8} {:<8} {:<8} {:<8} {:<8} {:<26} {}",
                         task.offset
                             .map_or_else(|| "?".into(), |value| format!("0x{value:016x}")),
+                        task.dtb
+                            .map_or_else(|| "N/A".into(), |value| format!("0x{value:016x}")),
                         task.pid,
                         task.tid,
                         task.ppid

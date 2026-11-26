@@ -1,5 +1,6 @@
 use anyhow::Result;
 use serde::Serialize;
+use std::collections::HashMap;
 
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
@@ -57,6 +58,186 @@ pub(crate) struct ProcessMemoryLayout {
     arg_end: usize,
     env_start: usize,
     env_end: usize,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct LinuxPageTableRoots {
+    pub(crate) roots_by_file_offset: HashMap<u64, u64>,
+    pub(crate) diagnostics: Vec<String>,
+}
+
+/// Recover user page-table roots from each selected task's profile-described mm_struct.
+pub(crate) fn recover_linux_page_table_roots(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    selected_pids: &[u32],
+    include_threads: bool,
+) -> Result<LinuxPageTableRoots> {
+    let Some(release) = tasks.kernel_release.as_deref() else {
+        return Ok(LinuxPageTableRoots {
+            roots_by_file_offset: HashMap::new(),
+            diagnostics: vec!["Linux kernel release is unavailable for DTB recovery".into()],
+        });
+    };
+    if tasks.profile_source.is_none() {
+        return Ok(LinuxPageTableRoots {
+            roots_by_file_offset: HashMap::new(),
+            diagnostics: vec![
+                "Linux process scan did not resolve a profile for DTB recovery".into(),
+            ],
+        });
+    }
+    let banners = extract_linux_banners(image, 100)?;
+    let Some(banner) = banners.banners.first() else {
+        return Ok(LinuxPageTableRoots {
+            roots_by_file_offset: HashMap::new(),
+            diagnostics: vec!["Linux kernel banner is unavailable for DTB recovery".into()],
+        });
+    };
+    let selected = tasks
+        .tasks
+        .iter()
+        .filter(|task| task.active_list_member == Some(true))
+        .filter(|task| {
+            if task.pid == task.tgid {
+                selected_pids.is_empty() || selected_pids.contains(&task.pid)
+            } else {
+                include_threads && (selected_pids.is_empty() || selected_pids.contains(&task.tgid))
+            }
+        })
+        .collect::<Vec<_>>();
+    let direct_map_base = infer_direct_map_base(&tasks.tasks);
+    let expected_profile = tasks.profile_source.as_deref();
+    let mut result = None;
+    visit_linux_profiles_with(
+        release,
+        &banner.banner,
+        parse_page_table_root_layout,
+        |profile, layout| {
+            if expected_profile != Some(profile.source.as_str()) {
+                return Ok(false);
+            }
+            let mut roots_by_file_offset = HashMap::new();
+            let mut diagnostics = Vec::new();
+            let Some(direct_map_base) = direct_map_base else {
+                diagnostics
+                    .push("kernel direct-map base is unavailable; DTB values remain null".into());
+                result = Some(LinuxPageTableRoots {
+                    roots_by_file_offset,
+                    diagnostics,
+                });
+                return Ok(true);
+            };
+            for task in &selected {
+                let Some(mm_field) = task.file_offset.checked_add(layout.task_mm as u64) else {
+                    diagnostics.push(format!("PID {} task mm field offset overflows", task.pid));
+                    continue;
+                };
+                let Some(mm_virtual) = read_pointer_at_file(image, mm_field, layout.pointer_width)
+                else {
+                    diagnostics.push(format!("PID {} task mm pointer is unreadable", task.pid));
+                    continue;
+                };
+                if mm_virtual == 0 {
+                    continue;
+                }
+                let Some(mm_physical) = mm_virtual.checked_sub(direct_map_base) else {
+                    diagnostics.push(format!(
+                        "PID {} mm_struct is outside the inferred direct map",
+                        task.pid
+                    ));
+                    continue;
+                };
+                let Ok(mm) = image.read_page_frame_range(mm_physical, layout.mm_size) else {
+                    diagnostics.push(format!(
+                        "PID {} mm_struct is absent from the image",
+                        task.pid
+                    ));
+                    continue;
+                };
+                let Some(root_virtual) = read_pointer(&mm, layout.pgd, layout.pointer_width) else {
+                    diagnostics.push(format!("PID {} mm_struct.pgd is unreadable", task.pid));
+                    continue;
+                };
+                let Some(root_physical) = root_virtual.checked_sub(direct_map_base) else {
+                    diagnostics.push(format!(
+                        "PID {} page-table root is outside the inferred direct map",
+                        task.pid
+                    ));
+                    continue;
+                };
+                if root_physical == 0 || root_physical & 0xfff != 0 {
+                    diagnostics.push(format!(
+                        "PID {} page-table root is invalid or unaligned",
+                        task.pid
+                    ));
+                    continue;
+                }
+                roots_by_file_offset.insert(task.file_offset, root_physical);
+            }
+            if !selected.is_empty() && roots_by_file_offset.is_empty() {
+                diagnostics.push(format!(
+                    "profile {} yielded no readable user page-table roots",
+                    profile.source
+                ));
+            }
+            result = Some(LinuxPageTableRoots {
+                roots_by_file_offset,
+                diagnostics,
+            });
+            Ok(true)
+        },
+    )?;
+    Ok(result.unwrap_or_else(|| LinuxPageTableRoots {
+        roots_by_file_offset: HashMap::new(),
+        diagnostics: vec![
+            "the task-scan profile did not expose compatible task_struct.mm and mm_struct.pgd fields".into(),
+        ],
+    }))
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct PageTableRootLayout {
+    pointer_width: usize,
+    task_mm: usize,
+    mm_size: usize,
+    pgd: usize,
+}
+
+fn parse_page_table_root_layout(profile: &LinuxProfile) -> Option<PageTableRootLayout> {
+    let pointer_width = profile
+        .isf
+        .as_ref()
+        .and_then(isf_pointer_width)
+        .or_else(|| {
+            let member = dwarf_member_type(&profile.dwarf, "task_struct", "mm")?;
+            dwarf_type_size(&profile.dwarf.lines().collect::<Vec<_>>(), member, 0)
+        })?;
+    let offset = |structure: &str, member: &str| {
+        profile
+            .isf
+            .as_ref()
+            .and_then(|isf| isf_member_offset(isf, structure, member))
+            .or_else(|| dwarf_member_offset(&profile.dwarf, structure, member))
+    };
+    let size = profile
+        .isf
+        .as_ref()
+        .and_then(|isf| isf_structure_size(isf, "mm_struct"))
+        .or_else(|| dwarf_structure_size(&profile.dwarf, "mm_struct"))?;
+    let task_layout = parse_task_layout_from_profile(profile)?;
+    let layout = PageTableRootLayout {
+        pointer_width,
+        task_mm: offset("task_struct", "mm")?,
+        mm_size: size,
+        pgd: offset("mm_struct", "pgd")?,
+    };
+    (layout.pointer_width == task_layout.pointer_width
+        && layout.mm_size > 0
+        && layout.mm_size <= 1024 * 1024
+        && layout.task_mm.checked_add(pointer_width)? <= task_layout.size
+        && layout.pgd.checked_add(pointer_width)? <= layout.mm_size)
+        .then_some(layout)
 }
 
 /// Extract Linux process arguments and environment strings through each task's

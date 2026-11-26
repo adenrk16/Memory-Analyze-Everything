@@ -505,6 +505,8 @@ target/release/mae windows-cachedump /path/to/windows-memory.raw
 
 `linux-unix-sockets` scans profile-described `unix_sock` structures and reports AF_UNIX socket type, state, local and optional peer pathnames, matched process owners and descriptor numbers, and file/physical offsets. Exact-release DWARF or exact-banner ISF layouts are required. An owner is linked only when a recovered open file descriptor's `socket.sk` pointer exactly matches the candidate's embedded `sock`; unreadable descriptor tables and unmatched candidates remain disclosed. Active-table membership is reported only when the exact table symbol, inferred bucket extent, and reciprocal hlist traversal validate; on the Debian 5 image, six linked sockets are distinguished from two unlinked candidates. Stale/zero-reference candidates remain incomplete evidence.
 
+`linux-pslist` reports the process page-table root as a physical DTB when the task's profile-described `mm_struct.pgd` is readable through the inferred kernel direct map. Kernel threads and unresolved roots show `N/A` in text output and `null` in JSON with a diagnostic.
+
 General analysis JSON includes a top-level `schema_version`. Use `mae analyze --save PATH` to preserve the bounded report as a versioned JSON snapshot; MAE creates a new file and refuses to overwrite an existing path. The snapshot contains summaries and examples, not every extracted record, so focused follow-up queries still read the source image.
 
 Windows general analysis traverses discovered registry hives to depth 32 with a 100,000-key cap. On the supplied Windows 11 24H2 image it reports 42,639 key records; partial cells remain identified in the summary, and unreadable pages keep coverage incomplete.

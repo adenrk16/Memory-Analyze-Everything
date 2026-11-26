@@ -5,6 +5,7 @@ use std::path::Path;
 use crate::image::MemoryImage;
 use crate::linux_boottime::{format_unix_nanoseconds, scan_linux_boottime_with_tasks};
 use crate::linux_memory_regions::{LinuxLibraryDumpResult, scan_linux_procdump_for_pids};
+use crate::linux_process_memory::recover_linux_page_table_roots;
 use crate::linux_processes::{
     LinuxProcessResult, LinuxTask, scan_linux_processes, scan_linux_processes_with_threads,
 };
@@ -16,6 +17,7 @@ pub struct LinuxPsListEntry {
     pub offset: Option<u64>,
     pub file_offset: u64,
     pub physical_address: Option<u64>,
+    pub dtb: Option<u64>,
     pub pid: u32,
     pub tid: u32,
     pub ppid: Option<u32>,
@@ -111,6 +113,7 @@ pub fn scan_linux_pslist_with_dump(
     } else {
         None
     };
+    let page_table_roots = recover_linux_page_table_roots(image, &source, pids, include_threads)?;
     Ok(pslist_from_tasks(
         &source,
         boot_time,
@@ -119,6 +122,7 @@ pub fn scan_linux_pslist_with_dump(
         decorate_comm,
         max_results,
         executable_dump,
+        page_table_roots,
     ))
 }
 
@@ -130,6 +134,7 @@ fn pslist_from_tasks(
     decorate_comm: bool,
     max_results: usize,
     executable_dump: Option<LinuxLibraryDumpResult>,
+    page_table_roots: crate::linux_process_memory::LinuxPageTableRoots,
 ) -> LinuxPsListResult {
     let max_results = max_results.clamp(1, 100_000);
     let active_leaders = source
@@ -161,7 +166,17 @@ fn pslist_from_tasks(
     let mut tasks = selected
         .into_iter()
         .take(max_results)
-        .map(|task| task_entry(task, decorate_comm, boot_time_unix_nanoseconds))
+        .map(|task| {
+            task_entry(
+                task,
+                decorate_comm,
+                boot_time_unix_nanoseconds,
+                page_table_roots
+                    .roots_by_file_offset
+                    .get(&task.file_offset)
+                    .copied(),
+            )
+        })
         .collect::<Vec<_>>();
     if tasks.len() < candidate_count {
         truncated = true;
@@ -179,6 +194,13 @@ fn pslist_from_tasks(
         .iter()
         .map(|message| (*message).to_string())
         .collect::<Vec<_>>();
+    limitations.extend(page_table_roots.diagnostics.iter().cloned());
+    let missing_dtbs = tasks.iter().filter(|task| task.dtb.is_none()).count();
+    if missing_dtbs > 0 {
+        limitations.push(format!(
+            "Volatility's DTB field could not be recovered for {missing_dtbs} returned rows; kernel threads have no user page-table root"
+        ));
+    }
     let missing_start_times = source
         .tasks
         .iter()
@@ -265,6 +287,7 @@ fn pslist_from_tasks(
         completed_checks: vec![
             "selected thread-group leaders verified in init_task.tasks; optional thread rows are separately verified through the leader's profile-described thread list".into(),
             "reported Volatility-style PID (TGID), TID, PPID, comm, UID, GID, EUID, EGID, and creation-time fields when timestamps are available".into(),
+            "reported each selected task's user page-table root as a physical DTB address when its mm_struct.pgd was readable".into(),
             if include_threads {
                 "included user-thread task_struct entries only when flags were profile-described and PF_KTHREAD was clear".into()
             } else {
@@ -279,6 +302,7 @@ fn task_entry(
     task: &LinuxTask,
     decorate_comm: bool,
     boot_time_unix_nanoseconds: Option<i64>,
+    dtb: Option<u64>,
 ) -> LinuxPsListEntry {
     let is_thread = task.pid != task.tgid;
     let kernel_thread = task.flags.is_some_and(|flags| flags & PF_KTHREAD != 0);
@@ -299,6 +323,7 @@ fn task_entry(
         offset: task.kernel_virtual_address,
         file_offset: task.file_offset,
         physical_address: task.physical_address,
+        dtb,
         pid: task.tgid,
         tid: task.pid,
         ppid: if is_thread {
