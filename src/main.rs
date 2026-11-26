@@ -44,7 +44,7 @@ use mae::linux_kthreads::scan_linux_kthreads;
 use mae::linux_ldrmodules::scan_linux_ldrmodules;
 use mae::linux_lime_info::scan_linux_lime_info;
 use mae::linux_list_raw::scan_linux_list_raw;
-use mae::linux_malfind::scan_linux_malfind;
+use mae::linux_malfind::scan_linux_malfind_with_dump;
 use mae::linux_memory_regions::{
     dump_linux_memory_map, scan_linux_apihooks, scan_linux_library_list, scan_linux_librarydump,
     scan_linux_memmap, scan_linux_memory_regions, scan_linux_plthook, scan_linux_procdump,
@@ -1638,6 +1638,8 @@ enum Command {
         pid: Option<u32>,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
+        #[arg(long, value_name = "DIR")]
+        dump_directory: Option<PathBuf>,
         #[arg(long)]
         json: bool,
     },
@@ -8406,16 +8408,29 @@ fn run_cli() -> Result<()> {
             image,
             pid,
             max_results,
+            dump_directory,
             json,
         } => {
             let image = MemoryImage::open(image)?;
             let tasks = scan_linux_processes(&image, 100_000)?;
-            let report = scan_linux_malfind(&image, &tasks, pid, max_results)?;
+            let report = scan_linux_malfind_with_dump(
+                &image,
+                &tasks,
+                pid,
+                max_results,
+                dump_directory.as_deref(),
+            )?;
             if json {
                 emit(&report, true)?;
             } else {
                 println!("Status: {}", report.status);
                 println!("Findings: {}", report.finding_count);
+                if report.dump_requested {
+                    println!(
+                        "Dumps: {} complete, {} incomplete",
+                        report.dump_count, report.dump_failures
+                    );
+                }
                 for finding in report.findings {
                     println!(
                         "PID {} ({}) 0x{:x}-0x{:x} {} evidence={} suspicious=0x{:x}+0x{:x}",
@@ -8430,6 +8445,21 @@ fn run_cli() -> Result<()> {
                     );
                     if let Some(preview) = finding.preview_hex {
                         println!("  preview: {preview}");
+                    }
+                    for instruction in finding.disassembly {
+                        println!("  {instruction}");
+                    }
+                    if let Some(dump) = finding.dump {
+                        println!(
+                            "  dump: {} status={} bytes={} sha256={}",
+                            dump.destination.display(),
+                            dump.status,
+                            dump.bytes_written,
+                            dump.sha256.as_deref().unwrap_or("unavailable")
+                        );
+                        if let Some(diagnostic) = dump.diagnostic {
+                            println!("  dump diagnostic: {diagnostic}");
+                        }
                     }
                 }
                 for limitation in report.limitations {

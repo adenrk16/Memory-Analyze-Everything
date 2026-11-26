@@ -47,7 +47,7 @@ use crate::linux_kthreads::scan_linux_kthreads;
 use crate::linux_ldrmodules::scan_linux_ldrmodules;
 use crate::linux_lime_info::scan_linux_lime_info;
 use crate::linux_list_raw::scan_linux_list_raw;
-use crate::linux_malfind::scan_linux_malfind;
+use crate::linux_malfind::scan_linux_malfind_with_dump;
 use crate::linux_memory_regions::{
     dump_linux_memory_map, scan_linux_apihooks, scan_linux_library_list, scan_linux_librarydump,
     scan_linux_memmap, scan_linux_memory_regions, scan_linux_plthook, scan_linux_procdump,
@@ -1250,8 +1250,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_malfind",
-            "Find active Linux process mappings flagged by Volatility's RWX, anonymous RX, or executable dirty-page checks. Returns mapping bounds, evidence type, up to 64 bytes of hex preview, and up to 12 x86/x64 instructions decoded using the matched profile width. Incomplete page-table or VMA reads remain explicit; region dumping and image comparison remain pending.",
-            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+            "Find active Linux process mappings flagged by Volatility's RWX, anonymous RX, or executable dirty-page checks. Returns mapping bounds, evidence type, up to 64 bytes of hex preview, up to 12 x86/x64 instructions decoded using the matched profile width, and optional VMA/page dumps with SHA-256 and read-status manifests. Dumps are capped at 256 MiB and require all bytes to be captured; missing pages are reported. Image comparison remains pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000},"dump_directory":{"type":"string","description":"Optional directory for suspicious mapping dumps; existing filenames are not overwritten"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_check_idt",
@@ -4390,9 +4390,19 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .and_then(Value::as_u64)
                 .unwrap_or(10_000)
                 .clamp(1, 100_000) as usize;
+            let dump_directory = args
+                .get("dump_directory")
+                .and_then(Value::as_str)
+                .map(std::path::Path::new);
             let image = MemoryImage::open(path)?;
             let tasks = scan_linux_processes(&image, 100_000)?;
-            serde_json::to_value(scan_linux_malfind(&image, &tasks, pid, max_results)?)?
+            serde_json::to_value(scan_linux_malfind_with_dump(
+                &image,
+                &tasks,
+                pid,
+                max_results,
+                dump_directory,
+            )?)?
         }
         "mae_linux_check_idt" => {
             let path = required_str(&args, "path")?;

@@ -828,6 +828,156 @@ pub fn dump_linux_memory_map(
     }))
 }
 
+/// Export a set of suspicious Linux process-memory ranges with one profile
+/// resolution. Each output is a new file and fails closed on unreadable pages.
+pub fn dump_linux_memory_ranges(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    ranges: &[(u32, u64, u64)],
+    output_directory: impl AsRef<Path>,
+) -> Result<Vec<LinuxMemoryMapDumpResult>> {
+    if ranges.is_empty() {
+        return Ok(Vec::new());
+    }
+    let output_directory = output_directory.as_ref().to_path_buf();
+    let destination_for = |pid: u32, start: u64, end: u64| {
+        output_directory.join(format!("pid.{pid}.vma.{start:x}-{end:x}.dmp"))
+    };
+    if let Err(error) = std::fs::create_dir_all(&output_directory) {
+        return Ok(ranges
+            .iter()
+            .map(|(pid, start, end)| {
+                map_dump_result(
+                    *pid,
+                    tasks
+                        .tasks
+                        .iter()
+                        .find(|task| task.pid == *pid && task.pid == task.tgid)
+                        .map(|task| task.comm.clone()),
+                    *start,
+                    Some(*end),
+                    destination_for(*pid, *start, *end),
+                    tasks.profile_source.clone(),
+                    "incomplete",
+                    &format!("cannot create output directory: {error}"),
+                )
+            })
+            .collect());
+    }
+    let Some(release) = tasks.kernel_release.as_deref() else {
+        return Ok(ranges
+            .iter()
+            .map(|(pid, start, end)| {
+                map_dump_result(
+                    *pid,
+                    None,
+                    *start,
+                    Some(*end),
+                    destination_for(*pid, *start, *end),
+                    tasks.profile_source.clone(),
+                    "blocked",
+                    "Linux kernel release is unavailable",
+                )
+            })
+            .collect());
+    };
+    let banners = extract_linux_banners(image, 100)?;
+    let Some(banner) = banners.banners.first() else {
+        return Ok(ranges
+            .iter()
+            .map(|(pid, start, end)| {
+                map_dump_result(
+                    *pid,
+                    None,
+                    *start,
+                    Some(*end),
+                    destination_for(*pid, *start, *end),
+                    tasks.profile_source.clone(),
+                    "blocked",
+                    "Linux kernel banner is unavailable",
+                )
+            })
+            .collect());
+    };
+    let mut results = None;
+    visit_linux_profiles_with(
+        release,
+        &banner.banner,
+        parse_region_layout,
+        |profile, layout| {
+            if tasks.profile_source.as_deref() != Some(profile.source.as_str()) {
+                return Ok(false);
+            }
+            let mut reports = Vec::with_capacity(ranges.len());
+            for (pid, start, end) in ranges {
+                let destination = destination_for(*pid, *start, *end);
+                let Some(task) = tasks
+                    .tasks
+                    .iter()
+                    .find(|task| task.pid == *pid && task.pid == task.tgid)
+                else {
+                    reports.push(map_dump_result(
+                        *pid,
+                        None,
+                        *start,
+                        Some(*end),
+                        destination,
+                        Some(profile.source.clone()),
+                        "incomplete",
+                        "process leader was not recovered",
+                    ));
+                    continue;
+                };
+                let length = end
+                    .checked_sub(*start)
+                    .and_then(|n| usize::try_from(n).ok());
+                if length.is_none_or(|length| length == 0 || length > MAX_DUMP_MAP_BYTES) {
+                    reports.push(map_dump_result(
+                        *pid,
+                        Some(task.comm.clone()),
+                        *start,
+                        Some(*end),
+                        destination,
+                        Some(profile.source.clone()),
+                        "incomplete",
+                        "suspicious range is invalid or exceeds the 256 MiB dump limit",
+                    ));
+                    continue;
+                }
+                reports.push(dump_map_with_profile(
+                    image,
+                    tasks,
+                    task,
+                    &layout,
+                    &profile.source,
+                    *start,
+                    *end,
+                    destination,
+                ));
+            }
+            results = Some(reports);
+            Ok(true)
+        },
+    )?;
+    Ok(results.unwrap_or_else(|| {
+        ranges
+            .iter()
+            .map(|(pid, start, end)| {
+                map_dump_result(
+                    *pid,
+                    None,
+                    *start,
+                    Some(*end),
+                    destination_for(*pid, *start, *end),
+                    tasks.profile_source.clone(),
+                    "unsupported",
+                    "the selected profile does not expose a compatible process page-table layout",
+                )
+            })
+            .collect()
+    }))
+}
+
 fn dump_map_with_profile(
     image: &MemoryImage,
     tasks: &LinuxProcessResult,

@@ -1,9 +1,13 @@
 use anyhow::Result;
 use iced_x86::{Decoder, DecoderOptions, Formatter, IntelFormatter};
 use serde::Serialize;
+use std::path::Path;
 
 use crate::image::MemoryImage;
-use crate::linux_memory_regions::{LinuxMemoryRegionResult, scan_linux_memory_regions_for_malfind};
+use crate::linux_memory_regions::{
+    LinuxMemoryMapDumpResult, LinuxMemoryRegionResult, dump_linux_memory_ranges,
+    scan_linux_memory_regions_for_malfind,
+};
 use crate::linux_processes::LinuxProcessResult;
 
 #[derive(Clone, Debug, Serialize)]
@@ -20,6 +24,7 @@ pub struct LinuxMalfindFinding {
     pub evidence: &'static str,
     pub preview_hex: Option<String>,
     pub disassembly: Vec<String>,
+    pub dump: Option<LinuxMemoryMapDumpResult>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -32,6 +37,9 @@ pub struct LinuxMalfindResult {
     pub active_list_count: Option<usize>,
     pub pid_filter: Option<u32>,
     pub findings: Vec<LinuxMalfindFinding>,
+    pub dump_requested: bool,
+    pub dump_count: usize,
+    pub dump_failures: usize,
     pub finding_count: usize,
     pub processes_checked: usize,
     pub result_limit: usize,
@@ -47,16 +55,36 @@ pub fn scan_linux_malfind(
     pid_filter: Option<u32>,
     max_results: usize,
 ) -> Result<LinuxMalfindResult> {
+    scan_linux_malfind_with_dump(image, tasks, pid_filter, max_results, None)
+}
+
+pub fn scan_linux_malfind_with_dump(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    pid_filter: Option<u32>,
+    max_results: usize,
+    dump_directory: Option<&Path>,
+) -> Result<LinuxMalfindResult> {
     let max_results = max_results.clamp(1, 100_000);
     let regions = scan_linux_memory_regions_for_malfind(image, tasks, pid_filter, 100_000)?;
-    Ok(build_result(regions, pid_filter, max_results))
+    build_result(
+        image,
+        tasks,
+        regions,
+        pid_filter,
+        max_results,
+        dump_directory,
+    )
 }
 
 fn build_result(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
     regions: LinuxMemoryRegionResult,
     pid_filter: Option<u32>,
     result_limit: usize,
-) -> LinuxMalfindResult {
+    dump_directory: Option<&Path>,
+) -> Result<LinuxMalfindResult> {
     let bitness = regions.pointer_width.and_then(|width| match width {
         4 => Some(32),
         8 => Some(64),
@@ -121,6 +149,7 @@ fn build_result(
                     .map(|hex| disassemble_preview(hex, suspicious_address, bitness))
                     .unwrap_or_default(),
                 preview_hex,
+                dump: None,
             });
         }
         if truncated {
@@ -128,7 +157,7 @@ fn build_result(
         }
     }
     let finding_count = findings.len();
-    let status = if truncated {
+    let mut status = if truncated {
         "partial"
     } else if regions.active_list_status != "complete"
         || regions.truncated
@@ -146,6 +175,7 @@ fn build_result(
         "Dirty-page detection reads x86/x86_64 leaf dirty bits. Ambiguous paging mode, unavailable page tables, and bounded walks are reported incomplete.".into(),
         "Hex previews are limited to 64 bytes and disassembly to 12 instructions; decoding uses the profile pointer width and is illustrative, not control-flow validation.".into(),
         "Image comparison with Volatility is pending.".into(),
+        "Optional mapping dumps are capped at 256 MiB and require every requested byte to be captured; missing pages are reported instead of zero-filled.".into(),
     ];
     if regions.active_list_status != "complete" || regions.truncated || process_incomplete {
         limitations.push("One or more active process VMA walks were incomplete, so the findings do not cover every mapped range.".into());
@@ -153,7 +183,50 @@ fn build_result(
     if truncated {
         limitations.push(format!("The finding limit {result_limit} was reached."));
     }
-    LinuxMalfindResult {
+    let (dump_count, dump_failures) = if let Some(directory) = dump_directory {
+        let ranges = findings
+            .iter()
+            .map(|finding| {
+                (
+                    finding.pid,
+                    finding.suspicious_address,
+                    finding
+                        .suspicious_address
+                        .checked_add(finding.suspicious_size)
+                        .unwrap_or(finding.suspicious_address),
+                )
+            })
+            .collect::<Vec<_>>();
+        let reports = dump_linux_memory_ranges(image, tasks, &ranges, directory)?;
+        let mut complete = 0usize;
+        let mut failed = 0usize;
+        for (finding, report) in findings.iter_mut().zip(reports) {
+            if report.status == "complete" {
+                complete = complete.saturating_add(1);
+            } else {
+                failed = failed.saturating_add(1);
+            }
+            finding.dump = Some(report);
+        }
+        (complete, failed)
+    } else {
+        (0, 0)
+    };
+    if dump_failures > 0 && !truncated {
+        status = "incomplete";
+    }
+    let mut completed_checks = vec![
+        "enumerated mappings from verified active Linux process leaders".into(),
+        "checked executable mappings for RWX permissions, anonymous RX mappings, and dirty page-table leaf entries".into(),
+        "decoded bounded machine-code previews using the matched profile architecture".into(),
+    ];
+    if dump_directory.is_some() {
+        completed_checks.push(
+            "attempted candidate mapping dumps with per-range read status and SHA-256 results"
+                .into(),
+        );
+    }
+    Ok(LinuxMalfindResult {
         extractor: "linux_malfind",
         status,
         kernel_release: regions.kernel_release,
@@ -162,17 +235,16 @@ fn build_result(
         active_list_count: regions.active_list_count,
         pid_filter,
         findings,
+        dump_requested: dump_directory.is_some(),
+        dump_count,
+        dump_failures,
         finding_count,
         processes_checked,
         result_limit,
         truncated,
-        completed_checks: vec![
-            "enumerated mappings from verified active Linux process leaders".into(),
-            "checked executable mappings for RWX permissions, anonymous RX mappings, and dirty page-table leaf entries".into(),
-            "decoded bounded machine-code previews using the matched profile architecture".into(),
-        ],
+        completed_checks,
         limitations,
-    }
+    })
 }
 
 fn disassemble_preview(hex: &str, address: u64, bitness: Option<u32>) -> Vec<String> {

@@ -383,7 +383,7 @@ Linux process cross-view inspection compares physical `task_struct` candidates w
 
 Linux credential-sharing extraction groups active tasks by their profile-described `task_struct.cred` pointer. Use `mae linux-check-creds IMAGE`. Shared credential objects can be normal for threads or deliberately shared processes, so a group is a lead for review rather than evidence of compromise. Only active tasks are checked, and image comparison with Volatility remains pending.
 
-Linux `malfind` checks active process mappings for RWX permissions, anonymous RX mappings, and the first dirty page in other executable mappings. Use `mae linux-malfind IMAGE [--pid PID]`. It returns mapping bounds, evidence type, a 64-byte hex preview, and up to 12 x86/x64 instructions decoded using the matched profile width. Dirty-bit reads require supported process page tables and an unambiguous paging mode; incomplete reads are reported. Region dumps and image comparison with Volatility remain pending.
+Linux `malfind` checks active process mappings for RWX permissions, anonymous RX mappings, and the first dirty page in other executable mappings. Use `mae linux-malfind IMAGE [--pid PID]`. It returns mapping bounds, evidence type, a 64-byte hex preview, and up to 12 x86/x64 instructions decoded using the matched profile width. Pass `--dump-directory DIR` to export suspicious mappings; dirty-page findings dump the suspicious page, while RWX and anonymous RX findings dump the VMA. Dumps are capped at 256 MiB, require every byte to be readable, and include SHA-256 or an incomplete diagnostic. Dirty-bit reads require supported process page tables and an unambiguous paging mode; image comparison with Volatility remains pending.
 
 Linux IDT inspection reads vectors 0–19 and 128 from the relocated `idt_table`, decodes handler addresses, and matches exact addresses against core kernel symbols. Unresolved handlers are attributed to unique validated module ranges and exact module kallsyms when available. Use `mae linux-check-idt IMAGE`. The current reader supports x86_64 and requires a profile plus validated kernel page tables. Handler offsets inside functions remain unresolved; unresolved rows are clues for review, not proof of hooking. Image comparison with Volatility remains pending.
 
@@ -462,6 +462,7 @@ target/release/mae linux-modules /path/to/linux-memory.raw --max-results 10000
 target/release/mae linux-tcp /path/to/linux-memory.raw --max-results 10000
 target/release/mae linux-udp /path/to/linux-memory.raw --max-results 10000
 target/release/mae linux-unix-sockets /path/to/linux-memory.raw --max-results 10000
+target/release/mae linux-malfind /path/to/linux-memory.raw --dump-directory /path/to/malfind-dumps
 target/release/mae windows-modules /path/to/windows-memory.raw --pid 1944
 target/release/mae windows-kernel-modules /path/to/windows-memory.raw --max-results 5000
 target/release/mae windows-memory-regions /path/to/windows-memory.raw --pid 1944

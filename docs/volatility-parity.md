@@ -157,7 +157,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.library_list.LibraryList` | Partial (ELF dynamic-table/link_map traversal; no image comparison) | `linux-library-list` |
 | `linux.lsmod.Lsmod` | Partial | `linux-modules` |
 | `linux.lsof.Lsof` | Partial | `linux-files` |
-| `linux.malfind.Malfind` | Partial (RWX, anonymous RX, and first executable dirty page; 64-byte previews with bounded x86/x64 disassembly; region dumps and image comparison pending) | `linux-malfind` |
+| `linux.malfind.Malfind` | Partial (RWX, anonymous RX, and first executable dirty page; 64-byte previews with bounded x86/x64 disassembly; optional bounded VMA/page dumps; image comparison pending) | `linux-malfind` |
 | `linux.malware.check_afinfo.Check_afinfo` | Partial (modern x86_64 seq_operations globals; exact module kallsyms when readable; older afinfo layouts and image comparison pending) | `linux-check-afinfo` |
 | `linux.malware.check_creds.Check_creds` | Partial (active-task shared credential pointers; no image comparison) | `linux-check-creds` |
 | `linux.malware.check_idt.Check_idt` | Partial (x86_64 IDT handler decoding and exact core-symbol matches; no module lookup or image comparison) | `linux-check-idt` |
@@ -165,7 +165,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.malware.check_syscall.Check_syscall` | Partial (x86_64 syscall handlers checked against exact core symbols and validated visible/unlisted module core ranges; exact module kallsyms and names parsed from matching captured resident unistd headers with handler-symbol prefix fallback; x86 tables, non-exact core function addresses, and image comparison pending) | `linux-check-syscall; mae_linux_check_syscall` |
 | `linux.malware.hidden_modules.Hidden_modules` | Partial (validated candidates absent from the active list; Volatility module-allocation bounds/alignment and image comparison are pending) | `linux-hidden-modules` |
 | `linux.malware.keyboard_notifiers.Keyboard_notifiers` | Partial (x86_64 atomic notifier chain walk, exact core symbols, and exact module kallsyms when readable; image comparison pending) | `linux-keyboard-notifiers` |
-| `linux.malware.malfind.Malfind` | Partial (RWX, anonymous RX, and first executable dirty page; 64-byte previews with bounded x86/x64 disassembly; region dumps and image comparison pending) | `linux-malfind` |
+| `linux.malware.malfind.Malfind` | Partial (RWX, anonymous RX, and first executable dirty page; 64-byte previews with bounded x86/x64 disassembly; optional bounded VMA/page dumps; image comparison pending) | `linux-malfind` |
 | `linux.malware.modxview.Modxview` | Partial | `linux-modules` (active-list cross-check; not kallsyms cross-view) |
 | `linux.malware.netfilter.Netfilter` | Partial (modern x86_64 IPv4/IPv6 per-network-namespace hook arrays; older layouts, ARP, bridge, DECnet, NETDEV hooks, and image comparison are pending) | `linux-netfilter` |
 | `linux.malware.process_spoofing.ProcessSpoofing` | Partial (exact-profile executable path, argv[0], and comm comparisons for active leaders; mount namespace path semantics and image comparison pending) | `linux-process-spoofing` |
@@ -395,7 +395,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/lsmod.linux_lsmod` | Partial | `linux-modules` |
 | `linux/lsmod.linux_moddump` | Partial (reconstructs a bounded ELF64 section image from profile-described section addresses; inferred size bounds, missing symbol/relocation reconstruction, x86 layouts, and image comparison remain pending) | `linux-moddump` |
 | `linux/lsof.linux_lsof` | Partial | `linux-files` |
-| `linux/malfind.linux_malfind` | Partial (RWX, anonymous RX, and first executable dirty page; 64-byte previews with bounded x86/x64 disassembly; region dumps and image comparison pending) | `linux-malfind` |
+| `linux/malfind.linux_malfind` | Partial (RWX, anonymous RX, and first executable dirty page; 64-byte previews with bounded x86/x64 disassembly; optional bounded VMA/page dumps; image comparison pending) | `linux-malfind` |
 | `linux/mount.linux_mount` | Partial | `linux-find-files (mount-related paths)` |
 | `linux/mount_cache.linux_mount_cache` | Partial (enumerates allocated and optional unallocated mount/vfsmount objects from legacy SLAB caches; reconstructs mount paths and read-only state when profile fields and pages are available; namespace views and image comparison pending) | `linux-mount-cache` |
 | `linux/netfilter.linux_netfilter` | Partial (modern x86_64 IPv4/IPv6 per-network-namespace hook arrays; older layouts, ARP, bridge, DECnet, NETDEV hooks, and image comparison are pending) | `linux-netfilter` |

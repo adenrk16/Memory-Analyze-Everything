@@ -340,15 +340,18 @@ pub use linux_lime_info::{LinuxLimeInfoResult, LinuxLimeSegment, scan_linux_lime
 pub use linux_list_raw::{
     LinuxListRawResult, LinuxRawSocket, LinuxRawSocketOwner, scan_linux_list_raw,
 };
-pub use linux_malfind::{LinuxMalfindFinding, LinuxMalfindResult, scan_linux_malfind};
+pub use linux_malfind::{
+    LinuxMalfindFinding, LinuxMalfindResult, scan_linux_malfind, scan_linux_malfind_with_dump,
+};
 pub use linux_memory_regions::{
     LinuxApiHook, LinuxApiHooksResult, LinuxLibraryDumpFile, LinuxLibraryDumpResult,
     LinuxLibraryListResult, LinuxLibraryMap, LinuxLibraryProcessScan, LinuxMemmapProcessScan,
     LinuxMemmapResult, LinuxMemoryMapDumpResult, LinuxMemoryRegion, LinuxMemoryRegionResult,
     LinuxPageMapping, LinuxPltHook, LinuxPltHookProcess, LinuxPltHookResult, LinuxProcessRegexScan,
     LinuxProcessRegionScan, LinuxVmaRegexHit, LinuxVmaRegexScanResult, dump_linux_memory_map,
-    scan_linux_apihooks, scan_linux_library_list, scan_linux_librarydump, scan_linux_memmap,
-    scan_linux_memory_regions, scan_linux_plthook, scan_linux_procdump, scan_linux_vma_regex,
+    dump_linux_memory_ranges, scan_linux_apihooks, scan_linux_library_list, scan_linux_librarydump,
+    scan_linux_memmap, scan_linux_memory_regions, scan_linux_plthook, scan_linux_procdump,
+    scan_linux_vma_regex,
 };
 pub use linux_module_extract::{
     LinuxModuleElfResult, LinuxModuleElfSection, LinuxModuleExtractResult, dump_linux_module_elf,
