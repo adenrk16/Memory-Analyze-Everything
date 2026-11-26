@@ -173,7 +173,7 @@ use crate::windows_auditpol::scan_windows_auditpol;
 use crate::windows_bigpools::scan_windows_bigpools_with_pdb;
 use crate::windows_bioskbd::scan_windows_bios_keyboard;
 use crate::windows_cachedump::scan_windows_cachedump;
-use crate::windows_callbacks::scan_windows_callbacks;
+use crate::windows_callbacks::scan_windows_callbacks_with_pdb;
 use crate::windows_certificates::scan_windows_certificates;
 use crate::windows_clipboard::scan_windows_clipboard;
 use crate::windows_command_history::scan_windows_command_history;
@@ -906,8 +906,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_callbacks",
-            "List AMD64 Windows image/thread/process notification routines, linked bugcheck and registry registrations, and IoFs/IoSh/Cbrb/DbCb/Pnp pool callbacks from an identity-matched kernel PDB. Returns callback address, source file/physical offset for pool rows, owning loaded module and exact PDB symbol when available, pool scan counts, registration detail, and diagnostics. Pool allocations may be stale or freed; x86 and image comparison are pending.",
-            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+            "List AMD64 Windows image/thread/process notification routines, linked bugcheck and registry registrations, and IoFs/IoSh/Cbrb/DbCb/Pnp pool callbacks from an identity-matched kernel PDB. Returns callback address, source file/physical offset for pool rows, owning loaded module and exact PDB symbol when available, pool scan counts, registration detail, and diagnostics. Pool allocations may be stale or freed; x86 and image comparison are pending. A supplied PDB is used only after CodeView identity verification.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pdb_path":{"type":"string","description":"Optional local AMD64 kernel PDB; used only after CodeView identity verification"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_services",
@@ -3316,13 +3316,21 @@ fn call_tool(params: &Value) -> Result<Value> {
         }
         "mae_windows_callbacks" => {
             let path = required_str(&args, "path")?;
+            let pdb_path = args
+                .get("pdb_path")
+                .and_then(Value::as_str)
+                .map(std::path::Path::new);
             let max_results = args
                 .get("max_results")
                 .and_then(Value::as_u64)
                 .unwrap_or(10_000)
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_windows_callbacks(&image, max_results)?)?
+            serde_json::to_value(scan_windows_callbacks_with_pdb(
+                &image,
+                max_results,
+                pdb_path,
+            )?)?
         }
         "mae_windows_services" => {
             let path = required_str(&args, "path")?;

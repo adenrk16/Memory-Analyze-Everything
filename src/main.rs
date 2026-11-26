@@ -171,7 +171,7 @@ use mae::windows_auditpol::scan_windows_auditpol;
 use mae::windows_bigpools::scan_windows_bigpools_with_pdb;
 use mae::windows_bioskbd::scan_windows_bios_keyboard;
 use mae::windows_cachedump::scan_windows_cachedump;
-use mae::windows_callbacks::scan_windows_callbacks;
+use mae::windows_callbacks::scan_windows_callbacks_with_pdb;
 use mae::windows_certificates::scan_windows_certificates;
 use mae::windows_clipboard::scan_windows_clipboard;
 use mae::windows_command_history::scan_windows_command_history;
@@ -2867,6 +2867,8 @@ enum Command {
     #[command(alias = "callbacks")]
     WindowsCallbacks {
         image: PathBuf,
+        #[arg(long, value_name = "PDB")]
+        pdb: Option<PathBuf>,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -13850,11 +13852,12 @@ fn run_cli() -> Result<()> {
         }
         Command::WindowsCallbacks {
             image,
+            pdb,
             max_results,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_windows_callbacks(&image, max_results)?;
+            let report = scan_windows_callbacks_with_pdb(&image, max_results, pdb.as_deref())?;
             if json {
                 emit(&report, true)?;
             } else {

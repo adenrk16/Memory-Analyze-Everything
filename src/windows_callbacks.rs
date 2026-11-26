@@ -76,7 +76,19 @@ pub fn scan_windows_callbacks(
     image: &MemoryImage,
     max_results: usize,
 ) -> Result<WindowsCallbacksResult> {
-    let processes = scan_windows_processes(image, 100_000)?;
+    scan_windows_callbacks_with_pdb(image, max_results, None)
+}
+
+pub fn scan_windows_callbacks_with_pdb(
+    image: &MemoryImage,
+    max_results: usize,
+    pdb_path: Option<&Path>,
+) -> Result<WindowsCallbacksResult> {
+    let processes = if let Some(path) = pdb_path {
+        crate::windows_processes::scan_windows_processes_with_pdb(image, 100_000, path)?
+    } else {
+        scan_windows_processes(image, 100_000)?
+    };
     extract_windows_callbacks(image, &processes, max_results)
 }
 

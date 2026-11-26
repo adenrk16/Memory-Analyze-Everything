@@ -1347,7 +1347,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_callbacks",
             description: "Enumerate Windows kernel notification and bugcheck callback registrations.",
             state: ExtractorState::Implemented,
-            limitations: "Matching AMD64 PDB-backed process/thread/image notification arrays, bugcheck and legacy/modern registry callbacks, plus bounded IoFs/IoSh/Cbrb/DbCb/Pnp pool scans. DbgkLkmdRegisterCallback, x86 layouts, and image comparison are pending. Pool rows can be stale/freed and do not establish behavior or execution.",
+            limitations: "Matching AMD64 PDB-backed process/thread/image notification arrays, bugcheck and legacy/modern registry callbacks, plus bounded IoFs/IoSh/Cbrb/DbCb/Pnp pool scans. The standalone CLI and MCP accept a PDB only after CodeView identity verification. DbgkLkmdRegisterCallback, x86 layouts, and image comparison are pending. Pool rows can be stale/freed and do not establish behavior or execution.",
         },
         ExtractorDescriptor {
             id: "windows_joblinks",
