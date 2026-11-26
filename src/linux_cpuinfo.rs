@@ -3,7 +3,9 @@ use serde::Serialize;
 
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
-use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_dmesg::{
+    read_kernel_virtual_range, resolve_kernel_symbol_runtime, resolve_kernel_symbol_runtime_x86,
+};
 use crate::linux_process_memory::{
     infer_direct_map_base, isf_member_offset, isf_structure_size, read_pointer,
 };
@@ -11,6 +13,7 @@ use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, isf_pointer_width, linux_symbol_address,
     parse_task_layout_from_profile, scan_linux_processes, visit_linux_profiles_with,
 };
+use crate::x86_paging::read_virtual_range_x86_auto;
 
 const MAX_CPUS: usize = 256;
 const VENDOR_BYTES: usize = 16;
@@ -125,7 +128,7 @@ fn parse_cpuinfo_layout(profile: &LinuxProfile) -> Option<CpuInfoLayout> {
         .as_ref()
         .and_then(isf_pointer_width)
         .or_else(|| parse_task_layout_from_profile(profile).map(|layout| layout.pointer_width))?;
-    if pointer_width != 8 {
+    if !matches!(pointer_width, 4 | 8) {
         return None;
     }
     let (size, vendor, model) = if let Some(isf) = profile.isf.as_ref() {
@@ -176,9 +179,18 @@ fn scan_profile(
             "profile init_task symbol is unavailable",
         );
     };
-    let Some((root, runtime_init_task)) =
+    let resolved = if layout.pointer_width == 4 {
+        resolve_kernel_symbol_runtime_x86(
+            image,
+            profile,
+            &tasks.tasks,
+            Some(direct_map),
+            "init_task",
+        )
+    } else {
         resolve_kernel_symbol_runtime(image, profile, &tasks.tasks, Some(direct_map), "init_task")
-    else {
+    };
+    let Some((root, runtime_init_task)) = resolved else {
         return empty(
             tasks,
             result_limit,
@@ -219,15 +231,17 @@ fn scan_profile(
     let cpu_limit = if online_symbol == "__cpu_present_mask" {
         MAX_CPUS
     } else {
-        32
+        layout.pointer_width * 8
     };
-    let Some(bitmap) = read_kernel_virtual_range(
+    let bitmap = read_kernel_range_for_arch(
         image,
         root,
-        Some(direct_map),
+        direct_map,
+        layout.pointer_width,
         online_address,
         cpu_limit.div_ceil(8),
-    ) else {
+    );
+    let Some(bitmap) = bitmap else {
         return empty(
             tasks,
             result_limit,
@@ -279,10 +293,11 @@ fn scan_profile(
                 "per-CPU offset table size overflowed",
             );
         };
-        let Some(offset_bytes) = read_kernel_virtual_range(
+        let Some(offset_bytes) = read_kernel_range_for_arch(
             image,
             root,
-            Some(direct_map),
+            direct_map,
+            layout.pointer_width,
             offsets_runtime,
             offset_bytes_len,
         ) else {
@@ -352,7 +367,7 @@ fn scan_profile(
             format!("read the online processor bitmap from {online_symbol}"),
         ],
         limitations: vec![
-            "Currently supports x86_64 profiles with cpuinfo_x86 vendor and model fields.".into(),
+            "Supports x86 and x86_64 profiles with cpuinfo_x86 vendor and model fields.".into(),
             "The online bitmap scan is bounded to 256 processor IDs, and per-CPU extraction requires __per_cpu_offset.".into(),
             "When only boot_cpu_data is available, Volatility's single-CPU path is reproduced and only processor 0 is returned.".into(),
             "Image comparison with Volatility remains pending.".into(),
@@ -368,9 +383,14 @@ fn read_cpu(
     processor: usize,
     layout: CpuInfoLayout,
 ) -> LinuxCpuInfo {
-    let Some(bytes) =
-        read_kernel_virtual_range(image, root, Some(direct_map), address, layout.size)
-    else {
+    let Some(bytes) = read_kernel_range_for_arch(
+        image,
+        root,
+        direct_map,
+        layout.pointer_width,
+        address,
+        layout.size,
+    ) else {
         return unavailable_cpu(processor, "cpuinfo_x86 bytes are unreadable");
     };
     let vendor = bytes
@@ -386,6 +406,21 @@ fn read_cpu(
         cpuinfo_kernel_address: Some(address),
         status: "found",
         diagnostic: None,
+    }
+}
+
+fn read_kernel_range_for_arch(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: u64,
+    pointer_width: usize,
+    address: u64,
+    length: usize,
+) -> Option<Vec<u8>> {
+    if pointer_width == 4 {
+        read_virtual_range_x86_auto(image, root, address, length).ok()
+    } else {
+        read_kernel_virtual_range(image, root, Some(direct_map), address, length)
     }
 }
 

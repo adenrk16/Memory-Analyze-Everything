@@ -210,6 +210,7 @@ The first working slice provides:
 - Linux `linux_info_regs` extraction of profile-described saved x86 and x86_64 context-switch registers below `thread_struct.sp0`; these are saved task registers, not live CPU state, and image comparison remains pending;
 - Linux IPv4 and IPv6 neighbor-cache traversal for x86 and x86_64 profiles, using profile-described hash tables and validated kernel page tables; image comparison remains pending;
 - Linux current-working-directory recovery for x86 and x86_64 tasks through profile-described `fs_struct.pwd` and resident dentry/mount paths; image comparison remains pending;
+- Linux online CPU and x86 vendor/model recovery from profile-described `cpuinfo_x86` structures on x86 and x86_64; image comparison remains pending;
 - Linux `linux_aslr_shift` virtual and physical relocation calculations for validated x86 and x86_64 `init_task` mappings; x86 profiles use the conventional `0xc0000000` kernel virtual base, and image comparison remains pending;
 - Linux namespace-scoped interface extraction for Volatility `ip.Link`, `ip.Addr`, and Volatility 2 `linux_ifconfig`, including flags, MAC addresses, qdisc data, IPv4/IPv6 addresses, and list diagnostics; the current exact-ISF reader is x86_64-only and has not yet been image-compared;
 - Linux fbdev metadata and optional raw framebuffer dumps from exact-profile registered framebuffer records; PNG conversion and device-name recovery are not included;
@@ -317,7 +318,7 @@ Linux file-descriptor extraction follows each process leader's `task_struct.file
 
 Linux current-working-directory extraction reads each recovered task's `fs_struct.pwd` and reconstructs the path through its dentry and mount chain. Use `mae linux-getcwd IMAGE`. It requires an exact x86_64 profile and direct-map kernel objects; missing links or pages leave that row unresolved. Recovered candidates retain their active-list membership state, and image comparison with Volatility is pending.
 
-Linux CPU information extraction reads the online processor bitmap and profile-described `cpuinfo_x86.x86_vendor_id` and `x86_model_id` fields. Use `mae linux-cpuinfo IMAGE`. It follows Volatility's per-CPU `cpu_info` plus `__per_cpu_offset` path when available, or reads `boot_cpu_data` for processor 0. The bitmap scan is capped at 256 CPU IDs, and image comparison with Volatility is pending.
+Linux CPU information extraction reads the online processor bitmap and profile-described `cpuinfo_x86.x86_vendor_id` and `x86_model_id` fields on x86 and x86_64. Use `mae linux-cpuinfo IMAGE`. It follows Volatility's per-CPU `cpu_info` plus `__per_cpu_offset` path when available, or reads `boot_cpu_data` for processor 0. The bitmap scan is capped at 256 CPU IDs, and image comparison with Volatility is pending.
 
 Linux ARP and neighbor-cache extraction walks profile-described `neigh_tables` and neighbor hash buckets, returning IPv4/IPv6 addresses, device names, and hardware addresses. Use `mae linux-arp IMAGE`. It supports x86_64 linked table lists and the legacy four-pointer table array. Bucket and chain traversal is bounded; unreadable or unsupported tables remain in diagnostics. Image comparison with Volatility is pending.
 

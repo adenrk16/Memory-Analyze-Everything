@@ -1071,7 +1071,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_cpuinfo",
             description: "Report online Linux processor vendor and model identifiers from profile-described cpuinfo_x86 data.",
             state: ExtractorState::Implemented,
-            limitations: "Currently supports x86_64 exact profiles with cpuinfo_x86 vendor/model fields and a validated kernel page-table root. Per-CPU extraction requires cpu_info and __per_cpu_offset; otherwise boot_cpu_data returns only processor 0. CPU bitmap handling is bounded and image comparison with Volatility is pending.",
+            limitations: "Supports x86 and x86_64 exact profiles with cpuinfo_x86 vendor/model fields and a validated kernel page-table root. Per-CPU extraction requires cpu_info and __per_cpu_offset; otherwise boot_cpu_data returns only processor 0. CPU bitmap handling is bounded and image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
             id: "linux_find_file",
