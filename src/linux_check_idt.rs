@@ -4,7 +4,9 @@ use std::collections::HashMap;
 
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
-use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_dmesg::{
+    read_kernel_virtual_range, resolve_kernel_symbol_runtime, resolve_kernel_symbol_runtime_x86,
+};
 use crate::linux_kthreads::resolve_linux_module_symbol_names;
 use crate::linux_modules::scan_linux_modules;
 use crate::linux_process_memory::{
@@ -15,6 +17,7 @@ use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, linux_symbol_address, parse_task_layout_from_profile,
     scan_linux_processes, visit_linux_profiles_with,
 };
+use crate::x86_paging::read_virtual_range_x86_auto;
 
 const IDT_ENTRY_COUNT: usize = 256;
 const CHECKED_IDT_INDICES: [usize; 21] = [
@@ -151,22 +154,23 @@ fn scan_with_profile(
             "kernel direct-map base could not be inferred",
         ));
     };
-    if layout.pointer_width != 8 {
-        return Ok(unsupported(
-            tasks,
+    let resolved = if layout.pointer_width == 4 {
+        resolve_kernel_symbol_runtime_x86(
+            image,
             profile,
-            layout,
-            "this IDT reader currently supports x86_64 runtime kernel page tables",
-        ));
-    }
-    let Some((root, runtime_address)) =
+            &tasks.tasks,
+            Some(direct_map),
+            "idt_table",
+        )
+    } else {
         resolve_kernel_symbol_runtime(image, profile, &tasks.tasks, Some(direct_map), "idt_table")
-    else {
+    };
+    let Some((root, runtime_address)) = resolved else {
         return Ok(unsupported(
             tasks,
             profile,
             layout,
-            "idt_table could not be relocated through validated x86_64 kernel page tables",
+            "idt_table could not be relocated through validated kernel page tables",
         ));
     };
     let Some(table_bytes_len) = layout.entry_size.checked_mul(IDT_ENTRY_COUNT) else {
@@ -177,10 +181,11 @@ fn scan_with_profile(
             "IDT table size overflowed",
         ));
     };
-    let Some(table) = read_kernel_virtual_range(
+    let Some(table) = read_kernel_range_for_arch(
         image,
         root,
         Some(direct_map),
+        layout.pointer_width,
         runtime_address,
         table_bytes_len,
     ) else {
@@ -192,7 +197,7 @@ fn scan_with_profile(
         ));
     };
     let slide = linux_symbol_address(profile, "idt_table")
-        .and_then(|symbol| runtime_address.checked_sub(symbol));
+        .and_then(|symbol| signed_delta(runtime_address, symbol));
     let symbols = profile_symbols(profile, slide);
     let mut entries = Vec::with_capacity(CHECKED_IDT_INDICES.len());
     let mut unresolved_handler_count = 0usize;
@@ -275,7 +280,9 @@ fn scan_with_profile(
                     .filter(|entry| entry.handler_module.is_some())
                     .map(|entry| entry.handler_address)
                     .collect::<Vec<_>>();
-                if !module_addresses.is_empty() {
+                if !module_addresses.is_empty() && layout.pointer_width == 4 {
+                    module_symbol_status = "unsupported_architecture";
+                } else if !module_addresses.is_empty() {
                     if let Some(module_symbols) = resolve_linux_module_symbol_names(
                         image,
                         root,
@@ -323,7 +330,7 @@ fn scan_with_profile(
         ));
     }
     let mut limitations = vec![
-        "This implementation currently supports x86_64; 32-bit IDT layout and relocation support are pending.".into(),
+        "Supports profile-described x86 and x86_64 IDT gates; exact module kallsyms name resolution is currently available only on x86_64.".into(),
         "Exact core and module symbol names are reported; handler addresses inside a function body may remain unresolved. Unresolved does not by itself prove hooking.".into(),
         "The checked index set matches Volatility's first 20 gates plus vector 128; image comparison with Volatility is pending.".into(),
     ];
@@ -340,6 +347,11 @@ fn scan_with_profile(
             "The matched profile does not describe the module kallsyms layout needed to resolve module handler names.".into(),
         );
     }
+    if module_symbol_status == "unsupported_architecture" {
+        limitations.push(
+            "Module core ranges are available, but module kallsyms name resolution is currently supported only on x86_64.".into(),
+        );
+    }
     Ok(LinuxCheckIdtResult {
         extractor: "linux_check_idt",
         status: if entries.len() == CHECKED_IDT_INDICES.len() {
@@ -349,7 +361,11 @@ fn scan_with_profile(
         },
         kernel_release: tasks.kernel_release.clone(),
         profile_source: Some(profile.source.clone()),
-        architecture: Some("x86_64"),
+        architecture: Some(if layout.pointer_width == 4 {
+            "x86"
+        } else {
+            "x86_64"
+        }),
         idt_runtime_address: Some(runtime_address),
         idt_type: Some(layout.type_name.clone()),
         entry_count: entries.len(),
@@ -479,7 +495,7 @@ fn decode_handler(entry: &[u8], layout: &IdtLayout) -> Option<u64> {
     Some((high << 32) | (middle << 16) | low)
 }
 
-fn profile_symbols(profile: &LinuxProfile, slide: Option<u64>) -> HashMap<u64, String> {
+fn profile_symbols(profile: &LinuxProfile, slide: Option<i64>) -> HashMap<u64, String> {
     let mut symbols = HashMap::new();
     let Some(slide) = slide else {
         return symbols;
@@ -493,7 +509,7 @@ fn profile_symbols(profile: &LinuxProfile, slide: Option<u64>) -> HashMap<u64, S
                 continue;
             };
             if let Ok(address) = u64::from_str_radix(address, 16)
-                && let Some(runtime) = address.checked_add(slide)
+                && let Some(runtime) = apply_delta(address, slide)
             {
                 symbols.entry(runtime).or_insert_with(|| name.to_string());
             }
@@ -509,13 +525,44 @@ fn profile_symbols(profile: &LinuxProfile, slide: Option<u64>) -> HashMap<u64, S
             let Some(address) = symbol.get("address").and_then(serde_json::Value::as_u64) else {
                 continue;
             };
-            let Some(runtime) = address.checked_add(slide) else {
+            let Some(runtime) = apply_delta(address, slide) else {
                 continue;
             };
             symbols.entry(runtime).or_insert_with(|| name.clone());
         }
     }
     symbols
+}
+
+fn read_kernel_range_for_arch(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: Option<u64>,
+    pointer_width: usize,
+    address: u64,
+    length: usize,
+) -> Option<Vec<u8>> {
+    if pointer_width == 4 {
+        read_virtual_range_x86_auto(image, root, address, length).ok()
+    } else {
+        read_kernel_virtual_range(image, root, direct_map, address, length)
+    }
+}
+
+fn signed_delta(left: u64, right: u64) -> Option<i64> {
+    if left >= right {
+        i64::try_from(left.checked_sub(right)?).ok()
+    } else {
+        i64::try_from(right.checked_sub(left)?).ok()?.checked_neg()
+    }
+}
+
+fn apply_delta(address: u64, delta: i64) -> Option<u64> {
+    if delta >= 0 {
+        address.checked_add(delta as u64)
+    } else {
+        address.checked_sub(delta.unsigned_abs())
+    }
 }
 
 fn read_u16(bytes: &[u8], offset: usize) -> Option<u16> {
