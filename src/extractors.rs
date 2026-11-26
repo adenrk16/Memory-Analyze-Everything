@@ -1377,7 +1377,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_sids",
             description: "Recover process primary-token user and group SIDs with raw group attributes.",
             state: ExtractorState::Implemented,
-            limitations: "Requires a matching AMD64 kernel PDB and readable process token mappings; validated on Windows 10 builds 17134 and 19041 and Windows 11 build 26100. When an EPROCESS virtual address is unavailable, the token fast reference can be read from the validated process candidate's file offset. Well-known SID names and common domain RID names are included; ProfileList user names are resolved when SOFTWARE hive cells are readable; custom service and group names may remain unknown. Primary-token groups do not establish thread impersonation identity, and processes outside a complete active-process list may be stale.",
+            limitations: "Fixed layouts cover Windows 7 SP1 x64 and XP SP2/SP3 x86; other AMD64 builds require a matching kernel PDB. XP validates PAE/non-PAE mode from the KPCR self pointer. When an EPROCESS virtual address is unavailable, the token fast reference can be read from the validated process candidate's file offset. Well-known SID names and common domain RID names are included; ProfileList user names are resolved when SOFTWARE hive cells are readable; custom service and group names may remain unknown. Primary-token groups do not establish thread impersonation identity, and processes outside a complete active-process list may be stale. PDB-derived layouts were validated on Windows 10 builds 17134 and 19041 and Windows 11 build 26100; fixed-layout image comparison remains pending.",
         },
         ExtractorDescriptor {
             id: "windows_shutdown_time",

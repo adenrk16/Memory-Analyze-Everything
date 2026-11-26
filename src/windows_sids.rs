@@ -10,8 +10,14 @@ use crate::windows_registry_hives::{WindowsRegistryHiveResult, extract_windows_r
 use crate::windows_service_sids::extract_windows_service_sids_from_services;
 use crate::windows_services::extract_windows_services_with_hives;
 use crate::windows_symbols::read_windows_pdb_type_layouts;
+use crate::windows_x86_paging::{
+    WindowsX86PagingMode, detect_xp_paging_mode, read_xp_range, translate_xp_address,
+};
 use crate::x86_paging::{read_virtual_range_windows_x86_64, translate_windows_x86_64};
 
+const WIN7_X64: &str = "Windows 6.1.7601 x64";
+const XP_SP2_X86: &str = "Windows XP SP2 x86";
+const XP_SP3_X86: &str = "Windows XP SP3 x86";
 const MAX_GROUPS_PER_TOKEN: usize = 1024;
 const MAX_SID_SUBAUTHORITIES: usize = 15;
 
@@ -70,6 +76,7 @@ struct SidLayout {
     sid_count: u64,
     sid_authority: u64,
     sid_subauthority: u64,
+    pointer_width: usize,
     fast_ref_count_mask: u64,
 }
 
@@ -100,16 +107,56 @@ pub fn extract_windows_sids_with_hives(
 ) -> Result<WindowsSidsResult> {
     let max_results = max_results.clamp(1, 100_000);
     let mut result = base_result(processes, max_results);
-    let Some(pdb_path) = processes.symbol_source.as_deref() else {
-        result.status = "blocked";
-        result
-            .limitations
-            .push("Process SID extraction requires a matching AMD64 kernel PDB.");
-        return Ok(result);
+    let selected_layout = processes.selected_layout.unwrap_or_default();
+    let is_xp = matches!(selected_layout, XP_SP2_X86 | XP_SP3_X86);
+    let paging_mode = if is_xp {
+        let Some(system_dtb) = processes
+            .processes
+            .iter()
+            .find(|process| process.pid == 4)
+            .map(|process| process.directory_table_base)
+            .filter(|dtb| *dtb != 0)
+        else {
+            result.status = "blocked";
+            result
+                .limitations
+                .push("XP SID reads require the System process paging root.");
+            return Ok(result);
+        };
+        match detect_xp_paging_mode(image, system_dtb) {
+            Ok(mode) => Some(mode),
+            Err(_) => {
+                result.status = "blocked";
+                result.limitations.push(
+                    "XP PAE or non-PAE mode could not be uniquely validated from the KPCR self pointer.",
+                );
+                return Ok(result);
+            }
+        }
+    } else {
+        None
     };
-    let Some(layout) = read_sid_layout(Path::new(pdb_path))? else {
+    let layout = if selected_layout == WIN7_X64 {
+        Some(win7_x64_sid_layout())
+    } else if is_xp {
+        Some(xp_sp3_x86_sid_layout())
+    } else if selected_layout == "PDB-derived AMD64 EPROCESS" {
+        let Some(pdb_path) = processes.symbol_source.as_deref() else {
+            result.status = "blocked";
+            result.limitations.push(
+                "PDB-derived AMD64 SID extraction requires the verified kernel PDB used to describe EPROCESS and token fields.",
+            );
+            return Ok(result);
+        };
+        read_sid_layout(Path::new(pdb_path))?
+    } else {
+        None
+    };
+    let Some(layout) = layout else {
         result.status = "blocked";
-        result.limitations.push("The verified kernel PDB does not expose the required token, SID, and fast-reference fields.");
+        result.limitations.push(
+            "SID decoding supports Windows 7 SP1 x64, XP SP2/SP3 x86, or AMD64 layouts described by a matching PDB.",
+        );
         return Ok(result);
     };
 
@@ -137,34 +184,37 @@ pub fn extract_windows_sids_with_hives(
             diagnostic: None,
             sids: Vec::new(),
         };
-        if layout.eprocess_token.saturating_add(8) > layout.eprocess_size {
-            row.diagnostic =
-                Some("The token field exceeds the PDB-derived EPROCESS layout.".into());
+        let pointer_width = layout.pointer_width as u64;
+        if layout.eprocess_token.saturating_add(pointer_width) > layout.eprocess_size {
+            row.diagnostic = Some("The token field exceeds the selected EPROCESS layout.".into());
             output.push(row);
             continue;
         }
         let token_reference_file_offset = process
             .file_offset
             .checked_add(layout.eprocess_token)
-            .filter(|offset| offset.saturating_add(8) <= image.len());
+            .filter(|offset| offset.saturating_add(pointer_width) <= image.len());
         let token_ref = process
             .kernel_virtual_address
             .and_then(|process_address| process_address.checked_add(layout.eprocess_token))
             .and_then(|token_field| {
-                read_virtual_range_windows_x86_64(
+                read_process_range(
                     image,
                     process.directory_table_base,
                     token_field,
-                    8,
+                    layout.pointer_width,
+                    paging_mode,
                 )
                 .ok()
-                .filter(|bytes| bytes.len() == 8)
+                .filter(|bytes| bytes.len() == layout.pointer_width)
             });
         let (token_ref, token_reference_source) = if let Some(bytes) = token_ref {
             (bytes, "translated_eprocess_virtual_address")
         } else if let Some(offset) = token_reference_file_offset {
-            match image.read_file_range(offset, 8) {
-                Ok(bytes) if bytes.len() == 8 => (bytes.to_vec(), "process_candidate_file_offset"),
+            match image.read_file_range(offset, layout.pointer_width) {
+                Ok(bytes) if bytes.len() == layout.pointer_width => {
+                    (bytes.to_vec(), "process_candidate_file_offset")
+                }
                 Ok(_) => {
                     row.diagnostic = Some(
                         "The EPROCESS token fast-reference field was partially readable by file offset."
@@ -186,11 +236,18 @@ pub fn extract_windows_sids_with_hives(
             output.push(row);
             continue;
         };
-        let fast_ref = u64::from_le_bytes(token_ref.try_into().expect("checked width"));
+        let fast_ref =
+            read_pointer(&token_ref, layout.pointer_width).expect("checked token pointer width");
         row.token_reference_file_offset = token_reference_file_offset;
         row.token_reference_source = Some(token_reference_source);
         let token = fast_ref & !layout.fast_ref_count_mask;
-        if token < 0xffff_8000_0000_0000 || token & 0xf != 0 {
+        let kernel_minimum = if layout.pointer_width == 8 {
+            0xffff_8000_0000_0000
+        } else {
+            0x8000_0000
+        };
+        let token_alignment_mask = if layout.pointer_width == 8 { 0xf } else { 0x7 };
+        if token < kernel_minimum || token & token_alignment_mask != 0 {
             row.diagnostic = Some(
                 "The token fast reference does not contain an aligned kernel token address.".into(),
             );
@@ -199,18 +256,19 @@ pub fn extract_windows_sids_with_hives(
         }
         row.token_kernel_address = Some(token);
         if layout.token_group_count.saturating_add(4) > layout.token_size
-            || layout.token_groups.saturating_add(8) > layout.token_size
+            || layout.token_groups.saturating_add(pointer_width) > layout.token_size
         {
             row.diagnostic =
-                Some("The user/group fields exceed the PDB-derived _TOKEN layout.".into());
+                Some("The user/group fields exceed the selected _TOKEN layout.".into());
             output.push(row);
             continue;
         }
-        let token_fields = read_virtual_range_windows_x86_64(
+        let token_fields = read_process_range(
             image,
             process.directory_table_base,
             token,
             layout.token_size as usize,
+            paging_mode,
         );
         let token_fields = match token_fields {
             Ok(bytes) if bytes.len() == layout.token_size as usize => bytes,
@@ -226,9 +284,13 @@ pub fn extract_windows_sids_with_hives(
             }
         };
         let count = read_u32(&token_fields, layout.token_group_count as usize)
-            .context("PDB-derived token group count is out of range")? as usize;
-        let groups = read_u64(&token_fields, layout.token_groups as usize)
-            .context("PDB-derived token group pointer is out of range")?;
+            .context("token group count is out of range")? as usize;
+        let groups = read_pointer_at(
+            &token_fields,
+            layout.token_groups as usize,
+            layout.pointer_width,
+        )
+        .context("token group pointer is out of range")?;
         if count > MAX_GROUPS_PER_TOKEN {
             row.diagnostic = Some(format!(
                 "Token reports {count} groups, exceeding the safety bound of {MAX_GROUPS_PER_TOKEN}."
@@ -236,7 +298,8 @@ pub fn extract_windows_sids_with_hives(
             output.push(row);
             continue;
         }
-        if count > 0 && (groups < 0xffff_8000_0000_0000 || groups & 7 != 0) {
+        let group_array_alignment_mask = if layout.pointer_width == 8 { 7 } else { 3 };
+        if count > 0 && (groups < kernel_minimum || groups & group_array_alignment_mask != 0) {
             row.diagnostic = Some(
                 "The token user/group array pointer is not a canonical aligned kernel address."
                     .into(),
@@ -252,13 +315,19 @@ pub fn extract_windows_sids_with_hives(
                 row.diagnostic = Some("SID rows reached the configured result limit.".into());
                 break;
             }
-            let group_address =
-                groups.saturating_add((index as u64).saturating_mul(layout.group_size));
-            let group_bytes = match read_virtual_range_windows_x86_64(
+            let Some(group_address) =
+                groups.checked_add((index as u64).saturating_mul(layout.group_size))
+            else {
+                row.status = "partial";
+                row.diagnostic = Some(format!("Token group {index} address overflowed."));
+                break;
+            };
+            let group_bytes = match read_process_range(
                 image,
                 process.directory_table_base,
                 group_address,
                 layout.group_size as usize,
+                paging_mode,
             ) {
                 Ok(bytes) if bytes.len() == layout.group_size as usize => bytes,
                 Ok(_) => {
@@ -272,11 +341,21 @@ pub fn extract_windows_sids_with_hives(
                     break;
                 }
             };
-            let sid_address = read_u64(&group_bytes, layout.group_sid as usize)
-                .context("PDB-derived group SID pointer is out of range")?;
+            let sid_address = read_pointer_at(
+                &group_bytes,
+                layout.group_sid as usize,
+                layout.pointer_width,
+            )
+            .context("group SID pointer is out of range")?;
             let attributes = read_u32(&group_bytes, layout.group_attributes as usize)
                 .context("PDB-derived group attributes are out of range")?;
-            match read_sid(image, process.directory_table_base, sid_address, &layout) {
+            match read_sid(
+                image,
+                process.directory_table_base,
+                sid_address,
+                &layout,
+                paging_mode,
+            ) {
                 Ok((sid, file_offset)) => {
                     row.sids.push(WindowsSid {
                         name: known_sid_name(&sid).map(str::to_string),
@@ -355,8 +434,18 @@ pub fn extract_windows_sids_with_hives(
     };
     result.completed_checks.extend([
         "Process candidates and active-list status came from the Windows process scanner.".into(),
-        "Primary-token user/group SIDs and attributes were decoded using matching PDB structure layouts.".into(),
+        "Primary-token user/group SIDs and attributes were decoded using a fixed supported profile or matching PDB structure layouts.".into(),
     ]);
+    if let Some(mode) = paging_mode {
+        result.completed_checks.push(format!(
+            "XP page-table mode was uniquely validated as {} from the KPCR self pointer.",
+            if mode == WindowsX86PagingMode::Pae {
+                "PAE"
+            } else {
+                "non-PAE"
+            }
+        ));
+    }
     Ok(result)
 }
 
@@ -494,9 +583,15 @@ fn read_sid(
     dtb: u64,
     address: u64,
     layout: &SidLayout,
+    paging_mode: Option<WindowsX86PagingMode>,
 ) -> Result<(String, Option<u64>)> {
+    let kernel_minimum = if layout.pointer_width == 8 {
+        0xffff_8000_0000_0000
+    } else {
+        0x8000_0000
+    };
     anyhow::ensure!(
-        address >= 0xffff_8000_0000_0000 && address & 3 == 0,
+        address >= kernel_minimum && address & 3 == 0,
         "SID pointer is not an aligned kernel address"
     );
     anyhow::ensure!(
@@ -504,9 +599,9 @@ fn read_sid(
             && layout.sid_count < layout.sid_size
             && layout.sid_authority.saturating_add(6) <= layout.sid_size
             && layout.sid_subauthority.saturating_add(4) <= layout.sid_size,
-        "SID fields exceed the PDB-derived _SID layout"
+        "SID fields exceed the selected _SID layout"
     );
-    let header = read_virtual_range_windows_x86_64(image, dtb, address, layout.sid_size as usize)?;
+    let header = read_process_range(image, dtb, address, layout.sid_size as usize, paging_mode)?;
     anyhow::ensure!(
         header.len() == layout.sid_size as usize,
         "SID header is partially readable"
@@ -530,7 +625,7 @@ fn read_sid(
     let length = (layout.sid_subauthority as usize)
         .checked_add(count.checked_mul(4).context("SID length overflow")?)
         .context("SID length overflow")?;
-    let bytes = read_virtual_range_windows_x86_64(image, dtb, address, length)?;
+    let bytes = read_process_range(image, dtb, address, length, paging_mode)?;
     anyhow::ensure!(bytes.len() == length, "SID body is partially readable");
     let mut sid = format!("S-{revision}-{authority}");
     for index in 0..count {
@@ -538,10 +633,11 @@ fn read_sid(
         let value = read_u32(&bytes, offset).context("SID subauthority offset out of range")?;
         sid.push_str(&format!("-{value}"));
     }
-    let file_offset = translate_windows_x86_64(image, dtb, address)
-        .ok()
-        .flatten()
-        .and_then(|physical| image.physical_to_file_offset(physical));
+    let file_offset =
+        translate_process_address(image, dtb, address, layout.pointer_width, paging_mode)
+            .ok()
+            .flatten()
+            .and_then(|physical| image.physical_to_file_offset(physical));
     Ok((sid, file_offset))
 }
 
@@ -626,18 +722,100 @@ fn read_sid_layout(path: &Path) -> Result<Option<SidLayout>> {
         sid_count,
         sid_authority,
         sid_subauthority,
+        pointer_width: 8,
         fast_ref_count_mask: (1u64 << ref_width) - 1,
     }))
+}
+
+fn win7_x64_sid_layout() -> SidLayout {
+    SidLayout {
+        eprocess_size: 0x210,
+        eprocess_token: 0x208,
+        token_size: 0x310,
+        token_group_count: 0x78,
+        token_groups: 0x90,
+        group_size: 0x10,
+        group_sid: 0,
+        group_attributes: 8,
+        sid_size: 0xc,
+        sid_revision: 0,
+        sid_count: 1,
+        sid_authority: 2,
+        sid_subauthority: 8,
+        pointer_width: 8,
+        fast_ref_count_mask: 0xf,
+    }
+}
+
+fn xp_sp3_x86_sid_layout() -> SidLayout {
+    SidLayout {
+        eprocess_size: 0xcc,
+        eprocess_token: 0xc8,
+        token_size: 0xa8,
+        token_group_count: 0x4c,
+        token_groups: 0x68,
+        group_size: 8,
+        group_sid: 0,
+        group_attributes: 4,
+        sid_size: 0xc,
+        sid_revision: 0,
+        sid_count: 1,
+        sid_authority: 2,
+        sid_subauthority: 8,
+        pointer_width: 4,
+        fast_ref_count_mask: 0x7,
+    }
+}
+
+fn read_process_range(
+    image: &MemoryImage,
+    dtb: u64,
+    address: u64,
+    length: usize,
+    paging_mode: Option<WindowsX86PagingMode>,
+) -> Result<Vec<u8>> {
+    match paging_mode {
+        Some(mode) => read_xp_range(image, dtb, mode, address, length),
+        None => read_virtual_range_windows_x86_64(image, dtb, address, length),
+    }
+}
+
+fn translate_process_address(
+    image: &MemoryImage,
+    dtb: u64,
+    address: u64,
+    pointer_width: usize,
+    paging_mode: Option<WindowsX86PagingMode>,
+) -> Result<Option<u64>> {
+    if pointer_width == 4 {
+        translate_xp_address(
+            image,
+            dtb,
+            paging_mode.context("XP paging mode was not validated")?,
+            address,
+        )
+    } else {
+        translate_windows_x86_64(image, dtb, address)
+    }
+}
+
+fn read_pointer(bytes: &[u8], pointer_width: usize) -> Option<u64> {
+    match pointer_width {
+        4 => Some(u64::from(u32::from_le_bytes(
+            bytes.get(..4)?.try_into().ok()?,
+        ))),
+        8 => Some(u64::from_le_bytes(bytes.get(..8)?.try_into().ok()?)),
+        _ => None,
+    }
+}
+
+fn read_pointer_at(bytes: &[u8], offset: usize, pointer_width: usize) -> Option<u64> {
+    read_pointer(bytes.get(offset..)?, pointer_width)
 }
 
 fn read_u32(bytes: &[u8], offset: usize) -> Option<u32> {
     Some(u32::from_le_bytes(
         bytes.get(offset..offset.checked_add(4)?)?.try_into().ok()?,
-    ))
-}
-fn read_u64(bytes: &[u8], offset: usize) -> Option<u64> {
-    Some(u64::from_le_bytes(
-        bytes.get(offset..offset.checked_add(8)?)?.try_into().ok()?,
     ))
 }
 fn sid_attribute_flags(value: u32) -> Vec<&'static str> {
@@ -791,7 +969,7 @@ fn base_result(processes: &WindowsProcessResult, max_results: usize) -> WindowsS
         limitations: vec![
             "SIDs describe the process primary token; an impersonation token can give a thread a different identity.",
             "Volatility 2's built-in SID labels and common domain RID labels are resolved; ProfileList user names and NT SERVICE names are looked up from recovered hives when available. Custom domain group names may remain unresolved.",
-            "Extraction requires a matching AMD64 kernel PDB and readable token memory.",
+            "Fixed layouts cover Windows 7 SP1 x64 and XP SP2/SP3 x86; other AMD64 layouts require a matching kernel PDB and readable token memory.",
             "Processes outside a complete active-process list may be stale; active-list membership is preserved per row.",
         ],
     }
