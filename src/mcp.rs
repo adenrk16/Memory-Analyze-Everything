@@ -1547,7 +1547,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_macos_pstree",
-            "Render macOS allproc records as a bounded parent/child tree. Reports kernel addresses, duplicate or missing PID relationships, cycles, symbol source, and source list status; unresolved entries remain visible with diagnostics.",
+            "Render macOS allproc records as a bounded parent/child tree. Each row includes PID, PPID, process-group ID, UID, and GID, plus its kernel address. Reports duplicate or missing PID relationships, cycles, symbol source, and source list status; unresolved entries remain visible with diagnostics.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

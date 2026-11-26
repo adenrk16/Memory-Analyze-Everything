@@ -15371,7 +15371,7 @@ fn emit_process_tree(report: &ProcessTreeResult, json: bool) -> Result<()> {
             .or(entry.file_offset)
             .map_or_else(|| "unavailable".to_string(), |value| format!("0x{value:x}"));
         println!(
-            "{}{} pid={}{} ppid={} offset={} active={} threads={} handles={} session={} wow64={} create_time={} exit_time={} audit={} cmd={:?} path={:?}{}",
+            "{}{} pid={}{} ppid={} pgid={} uid={} gid={} offset={} active={} threads={} handles={} session={} wow64={} create_time={} exit_time={} audit={} cmd={:?} path={:?}{}",
             "  ".repeat(entry.level),
             entry.name,
             entry.pid,
@@ -15382,6 +15382,15 @@ fn emit_process_tree(report: &ProcessTreeResult, json: bool) -> Result<()> {
             entry
                 .parent_pid
                 .map_or_else(|| "unknown".to_string(), |pid| pid.to_string()),
+            entry
+                .process_group_id
+                .map_or_else(|| "unavailable".to_string(), |pid| pid.to_string()),
+            entry
+                .user_id
+                .map_or_else(|| "unavailable".to_string(), |uid| uid.to_string()),
+            entry
+                .group_id
+                .map_or_else(|| "unavailable".to_string(), |gid| gid.to_string()),
             offset,
             active,
             entry

@@ -217,7 +217,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `mac.proc_maps.Maps` | Partial | `macos-memory-regions` |
 | `mac.psaux.Psaux` | Partial | `macos-process-arguments; macos-process-environment` |
 | `mac.pslist.PsList` | Partial | `macos-processes` |
-| `mac.pstree.PsTree` | Partial | `macos-pstree` (tree view; Volatility's extra UID/GID fields are not all present) |
+| `mac.pstree.PsTree` | Partial (tree rows include process-group ID, UID, and GID from the macOS process scan; tree behavior and image comparison remain pending) | `macos-pstree` |
 | `mac.socket_filters.Socket_filters` | Partial (ISF-described filter callbacks; kext attribution and image comparison pending) | `macos-socket-filters` |
 | `mac.timers.Timers` | Partial (ISF-described per-CPU clock queues; kext attribution and image comparison pending) | `macos-timers` |
 | `mac.trustedbsd.Trustedbsd` | Partial (ISF-described policy callback tables; kext attribution and image comparison pending) | `macos-trustedbsd` |
@@ -495,7 +495,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/psenv.mac_psenv` | Partial | `macos-process-environment (initial stack only)` |
 | `mac/pslist.mac_pslist` | Partial | `macos-processes` |
 | `mac/pstasks.mac_tasks` | Partial (independent global tasks queue with BSD process fields and link validation; standalone tasks, other releases, and image comparison pending) | `macos-tasks` |
-| `mac/pstree.mac_pstree` | Partial | `macos-pstree` (tree view; Volatility's UID/GID columns are not all present) |
+| `mac/pstree.mac_pstree` | Partial (tree rows include process-group ID, UID, and GID from the macOS process scan; tree behavior and image comparison remain pending) | `macos-pstree` |
 | `mac/psxview.mac_psxview` | Partial (allproc, global task-queue, PID-hash, process-group-hash, and session-leader cross-view with metadata conflicts; image comparison pending) | `macos-psxview` |
 | `mac/recover_filesystem.mac_recover_filesystem` | Partial (recreates safe paths for active mounted vnodes and exports regular-file UBC cache pages; missing pages are zero-filled and reported; resource forks, metadata, other releases, and image comparison pending) | `macos-recover-filesystem` |
 | `mac/route.mac_route` | Partial (ISF-described IPv4 radix tree, route keys, gateways, interface names, packet counters, and raw XNU time fields; IPv6 routes, formatted time/expiry/delta, broader releases, and image comparison pending) | `macos-routes` |
