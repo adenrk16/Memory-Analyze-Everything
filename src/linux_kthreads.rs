@@ -6,10 +6,12 @@ use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
 use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
 use crate::linux_modules::{LinuxModuleResult, scan_linux_modules};
-use crate::linux_process_memory::{isf_member_offset, isf_structure_size, read_pointer};
+use crate::linux_process_memory::{
+    dwarf_member_offset, dwarf_structure_size, isf_member_offset, isf_structure_size, read_pointer,
+};
 use crate::linux_processes::{
-    LinuxProcessResult, LinuxProfile, is_kernel_pointer, isf_pointer_width, linux_symbol_address,
-    scan_linux_processes, visit_linux_profiles_with,
+    LinuxProcessResult, LinuxProfile, is_kernel_pointer, linux_symbol_address,
+    parse_task_layout_from_profile, scan_linux_processes, visit_linux_profiles_with,
 };
 
 const MAX_KTHREAD_NAME_BYTES: usize = 256;
@@ -175,7 +177,7 @@ pub(crate) fn scan_linux_kthreads_with_context(
             process_scan.profile_source.clone(),
             process_scan,
             max_results,
-            "no exact-release ISF exposes task_struct.mm and kthread.threadfn layouts",
+            "no exact-release ISF or DWARF profile exposes task_struct.mm and kthread.threadfn layouts",
         )
     }))
 }
@@ -862,26 +864,42 @@ fn read_i32(bytes: &[u8], offset: usize) -> Option<i32> {
     ))
 }
 
+fn profile_member_offset(profile: &LinuxProfile, structure: &str, member: &str) -> Option<usize> {
+    profile
+        .isf
+        .as_ref()
+        .and_then(|isf| isf_member_offset(isf, structure, member))
+        .or_else(|| dwarf_member_offset(&profile.dwarf, structure, member))
+}
+
+fn profile_structure_size(profile: &LinuxProfile, structure: &str) -> Option<usize> {
+    profile
+        .isf
+        .as_ref()
+        .and_then(|isf| isf_structure_size(isf, structure))
+        .or_else(|| dwarf_structure_size(&profile.dwarf, structure))
+}
+
 fn parse_layout(profile: &LinuxProfile) -> Option<KthreadLayout> {
-    let isf = profile.isf.as_ref()?;
-    let pointer_width = isf_pointer_width(isf)?;
+    let task = parse_task_layout_from_profile(profile)?;
+    let pointer_width = task.pointer_width;
     if pointer_width != 8 {
         return None;
     }
-    let task_size = isf_structure_size(isf, "task_struct")?;
-    let task_mm = isf_member_offset(isf, "task_struct", "mm")?;
+    let task_size = task.size;
+    let task_mm = profile_member_offset(profile, "task_struct", "mm")?;
     let (task_kthread_pointer_member, task_kthread_pointer) =
-        if let Some(offset) = isf_member_offset(isf, "task_struct", "worker_private") {
+        if let Some(offset) = profile_member_offset(profile, "task_struct", "worker_private") {
             ("worker_private", offset)
         } else {
             (
                 "set_child_tid",
-                isf_member_offset(isf, "task_struct", "set_child_tid")?,
+                profile_member_offset(profile, "task_struct", "set_child_tid")?,
             )
         };
-    let kthread_size = isf_structure_size(isf, "kthread")?;
-    let kthread_threadfn = isf_member_offset(isf, "kthread", "threadfn")?;
-    let kthread_full_name = isf_member_offset(isf, "kthread", "full_name");
+    let kthread_size = profile_structure_size(profile, "kthread")?;
+    let kthread_threadfn = profile_member_offset(profile, "kthread", "threadfn")?;
+    let kthread_full_name = profile_member_offset(profile, "kthread", "full_name");
     let module_symbols = parse_module_symbol_layout(profile);
     if task_mm.checked_add(pointer_width)? > task_size
         || task_kthread_pointer.checked_add(pointer_width)? > task_size
@@ -908,9 +926,8 @@ fn parse_layout(profile: &LinuxProfile) -> Option<KthreadLayout> {
 }
 
 fn parse_module_symbol_layout(profile: &LinuxProfile) -> Option<ModuleSymbolLayout> {
-    let isf = profile.isf.as_ref()?;
-    let member = |structure: &str, field: &str| isf_member_offset(isf, structure, field);
-    let size = |structure: &str| isf_structure_size(isf, structure);
+    let member = |structure: &str, field: &str| profile_member_offset(profile, structure, field);
+    let size = |structure: &str| profile_structure_size(profile, structure);
     let layout = ModuleSymbolLayout {
         module_size: size("module")?,
         module_kallsyms: member("module", "kallsyms")?,
@@ -1279,7 +1296,7 @@ fn scan_with_profile(
         result_limit: max_results,
         truncated,
         completed_checks: vec![
-            "task_struct.mm was checked using the exact-release ISF".into(),
+            "task_struct.mm was checked using the exact-release ISF or DWARF profile".into(),
             "kthread.threadfn was read through the captured kernel page tables when available"
                 .into(),
             "handler addresses were checked against relocated core symbols and validated module core ranges".into(),

@@ -153,7 +153,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.kallsyms.Kallsyms` | Partial (core symbols, loaded-module names/addresses/sizes/types/export flags when described, ftrace module-map/trampoline symbols, and modern `bpf_ksym` plus legacy `bpf_prog_aux` entries; supports Volatility-style source selection and per-source result limits; image comparison pending) | `linux-kallsyms` |
 | `linux.keyboard_notifiers.Keyboard_notifiers` | Partial (x86_64 atomic notifier chain walk, exact core symbols, and exact module kallsyms when readable; image comparison pending) | `linux-keyboard-notifiers` |
 | `linux.kmsg.Kmsg` | Partial | `linux-dmesg` |
-| `linux.kthreads.Kthreads` | Partial (x86_64 exact core/module symbol matches, containing module-function resolution when ELF sizes are available, and validated module-range attribution; symbol scans capped at 4,096 entries and image comparison pending) | `linux-kthreads` |
+| `linux.kthreads.Kthreads` | Partial (x86_64 exact-release ISF or DWARF layouts; exact core/module symbol matches, containing module-function resolution when ELF sizes are available, and validated module-range attribution; symbol scans capped at 4,096 entries and image comparison pending) | `linux-kthreads` |
 | `linux.library_list.LibraryList` | Partial (ELF dynamic-table/link_map traversal; no image comparison) | `linux-library-list` |
 | `linux.lsmod.Lsmod` | Partial | `linux-modules` |
 | `linux.lsof.Lsof` | Partial | `linux-files` |

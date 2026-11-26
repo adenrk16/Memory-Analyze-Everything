@@ -651,7 +651,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_kthreads",
             description: "Recover Linux kernel-thread candidates and profile-described kthread handler addresses.",
             state: ExtractorState::Implemented,
-            limitations: "Currently uses x86_64 exact-release ISFs with task_struct.mm and kthread.threadfn layouts. Core symbols require exact address matches; module ELF symbols also resolve handlers inside nonzero profile-described function sizes. Module symbol tables are bounded to 4,096 entries. Candidate versus active-list membership is reported, and image comparison with Volatility is pending.",
+            limitations: "Currently uses x86_64 exact-release ISF or DWARF profiles with task_struct.mm and kthread.threadfn layouts. Core symbols require exact address matches; module ELF symbols also resolve handlers inside nonzero profile-described function sizes. Module symbol tables are bounded to 4,096 entries. Candidate versus active-list membership is reported, and image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
             id: "linux_kallsyms",
