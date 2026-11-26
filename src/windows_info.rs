@@ -29,6 +29,8 @@ pub struct WindowsInfoResult {
     pub directory_table_base: Option<u64>,
     pub symbol_source: Option<PathBuf>,
     pub kdbg_address: Option<u64>,
+    pub nt_build_lab: Option<String>,
+    pub csd_version: Option<u32>,
     pub kd_version_block: Option<u64>,
     pub major_version: Option<u32>,
     pub minor_version: Option<u32>,
@@ -125,9 +127,13 @@ fn extract_windows_info(
     result.kdbg_loaded_module_list = module_scan.loaded_module_list;
     let kdbg =
         read_virtual_range_windows_x86_64(image, system.directory_table_base, kdbg_address, 0x50)?;
-    if read_u32(&kdbg, 0x10) != Some(u32::from_le_bytes(*b"KDBG"))
-        || read_u32(&kdbg, 0x14).is_none_or(|size| size < 0x50)
-    {
+    let Some(kdbg_size) = read_u32(&kdbg, 0x14).filter(|size| *size >= 0x50) else {
+        result
+            .diagnostics
+            .push("KDBG owner tag or structure size is invalid.".into());
+        return Ok(finish(result));
+    };
+    if read_u32(&kdbg, 0x10) != Some(u32::from_le_bytes(*b"KDBG")) {
         result
             .diagnostics
             .push("KDBG owner tag or structure size is invalid.".into());
@@ -145,6 +151,23 @@ fn extract_windows_info(
         "validated KDBG owner tag, size, kernel base, and PsLoadedModuleList through PID 4 page tables"
             .into(),
     );
+
+    if let Ok(types) = read_windows_pdb_type_layouts(pdb_path, &["_KDDEBUGGER_DATA64"])
+        && let Some(kdbg_layout) = types.get("_KDDEBUGGER_DATA64")
+    {
+        read_kdbg_version_fields(
+            image,
+            system.directory_table_base,
+            kdbg_address,
+            kdbg_size,
+            kdbg_layout,
+            &mut result,
+        );
+    } else {
+        result
+            .diagnostics
+            .push("The matching PDB does not describe _KDDEBUGGER_DATA64 version fields.".into());
+    }
 
     let types = read_windows_pdb_type_layouts(pdb_path, &["_KUSER_SHARED_DATA"])?;
     if let Some(shared_layout) = types.get("_KUSER_SHARED_DATA") {
@@ -259,6 +282,53 @@ fn read_shared_data(
     }
 }
 
+fn read_kdbg_version_fields(
+    image: &MemoryImage,
+    dtb: u64,
+    kdbg_address: u64,
+    kdbg_size: u32,
+    layout: &crate::windows_symbols::WindowsPdbNamedTypeLayout,
+    result: &mut WindowsInfoResult,
+) {
+    let read_global_address = |name: &str| -> Option<u64> {
+        let offset = usize::try_from(*layout.members.get(name)?).ok()?;
+        if offset.checked_add(8)? > usize::try_from(layout.size).ok()?
+            || offset.checked_add(8)? > usize::try_from(kdbg_size).ok()?
+        {
+            return None;
+        }
+        let address = kdbg_address.checked_add(offset as u64)?;
+        let bytes = read_virtual_range_windows_x86_64(image, dtb, address, 8).ok()?;
+        let target = read_u64(&bytes, 0)?;
+        (target >= 0xffff_8000_0000_0000).then_some(target)
+    };
+
+    if let Some(address) = read_global_address("NtBuildLab")
+        && let Ok(bytes) = read_virtual_range_windows_x86_64(image, dtb, address, 32)
+    {
+        let bytes = bytes
+            .iter()
+            .copied()
+            .take_while(|byte| *byte != 0)
+            .collect::<Vec<_>>();
+        if !bytes.is_empty() && bytes.iter().all(|byte| (0x20..=0x7e).contains(byte)) {
+            result.nt_build_lab = Some(String::from_utf8_lossy(&bytes).into_owned());
+        }
+    }
+
+    if let Some(address) = read_global_address("CmNtCSDVersion")
+        && let Ok(bytes) = read_virtual_range_windows_x86_64(image, dtb, address, 4)
+    {
+        result.csd_version = read_u32(&bytes, 0).map(|value| (value >> 8) & 0xffff_ffff);
+    }
+    if result.nt_build_lab.is_some() || result.csd_version.is_some() {
+        result.completed_checks.push(
+            "read NTBuildLab and CSDVersion through identity-matched _KDDEBUGGER_DATA64 PDB member offsets"
+                .into(),
+        );
+    }
+}
+
 fn read_kernel_pe(image: &MemoryImage, dtb: u64, kernel_base: u64, result: &mut WindowsInfoResult) {
     let Ok(dos) = read_virtual_range_windows_x86_64(image, dtb, kernel_base, 0x40) else {
         result
@@ -332,6 +402,8 @@ fn empty_result(image: &MemoryImage, layout: Option<&'static str>) -> WindowsInf
         directory_table_base: None,
         symbol_source: None,
         kdbg_address: None,
+        nt_build_lab: None,
+        csd_version: None,
         kd_version_block: None,
         major_version: None,
         minor_version: None,
