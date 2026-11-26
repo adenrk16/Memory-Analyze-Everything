@@ -795,7 +795,7 @@ fn scan_with_profile(
         limitations: vec![
             "Core symbols include addresses, types, sizes, and export flags. Module type data comes from the profile-described typetab or st_info; export flags are set only when the module kernel_symbol export table can be read. Missing metadata remains null.".into(),
             "BPF symbols support the modern profile-described bpf_ksym list and the legacy bpf_prog_aux list, including JIT allocation size recovery. Older programs without an aux name are returned with name=null. Ftrace module-map and trampoline symbols are included when their profile layouts are available.".into(),
-            "Core kallsyms supports x86 and x86_64 exact-release ISFs. Module ELF32 enumeration requires profile-described Elf32_Sym and kallsyms layouts; x86 module export flags are not currently decoded.".into(),
+            "Core kallsyms supports x86 and x86_64 exact-release ISFs. Module ELF32 enumeration and export flags require profile-described Elf32_Sym, kernel_symbol, and kallsyms layouts.".into(),
             "The result has not yet been image-compared with pinned Volatility output.".into(),
             "The configured result limit applies independently to each selected source.".into(),
             if truncated {

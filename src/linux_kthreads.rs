@@ -93,6 +93,17 @@ struct ModuleSymbolLayout {
     kernel_symbol_value_offset: Option<usize>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct X86ModuleExportLayout {
+    exports: usize,
+    count: usize,
+    symbol_size: usize,
+    symbol_name: Option<usize>,
+    symbol_value: Option<usize>,
+    symbol_name_offset: Option<usize>,
+    symbol_value_offset: Option<usize>,
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct LinuxModuleKallsymsSymbol {
     pub address: u64,
@@ -921,6 +932,52 @@ fn enumerate_linux_module_symbols_x86(
     let symbol_value = member("Elf32_Sym", "st_value")?;
     let symbol_len = member("Elf32_Sym", "st_size")?;
     let typetab_offset = member("mod_kallsyms", "typetab");
+    let export_layout = size("kernel_symbol")
+        .and_then(|symbol_size| {
+            Some(X86ModuleExportLayout {
+                exports: member("module", "syms")?,
+                count: member("module", "num_syms")?,
+                symbol_size,
+                symbol_name: member("kernel_symbol", "name"),
+                symbol_value: member("kernel_symbol", "value"),
+                symbol_name_offset: member("kernel_symbol", "name_offset"),
+                symbol_value_offset: member("kernel_symbol", "value_offset"),
+            })
+        })
+        .filter(|layout| {
+            layout.symbol_size > 0
+                && layout.symbol_size <= 4096
+                && layout
+                    .exports
+                    .checked_add(4)
+                    .is_some_and(|end| end <= module_size)
+                && layout
+                    .count
+                    .checked_add(4)
+                    .is_some_and(|end| end <= module_size)
+                && (layout.symbol_name.is_some() || layout.symbol_name_offset.is_some())
+                && (layout.symbol_value.is_some() || layout.symbol_value_offset.is_some())
+                && layout.symbol_name.is_none_or(|offset| {
+                    offset
+                        .checked_add(4)
+                        .is_some_and(|end| end <= layout.symbol_size)
+                })
+                && layout.symbol_value.is_none_or(|offset| {
+                    offset
+                        .checked_add(4)
+                        .is_some_and(|end| end <= layout.symbol_size)
+                })
+                && layout.symbol_name_offset.is_none_or(|offset| {
+                    offset
+                        .checked_add(4)
+                        .is_some_and(|end| end <= layout.symbol_size)
+                })
+                && layout.symbol_value_offset.is_none_or(|offset| {
+                    offset
+                        .checked_add(4)
+                        .is_some_and(|end| end <= layout.symbol_size)
+                })
+        });
     if module_size == 0
         || module_size > 1024 * 1024
         || kallsyms_size == 0
@@ -953,6 +1010,7 @@ fn enumerate_linux_module_symbols_x86(
     }
     let mut symbol_bytes_read = 0usize;
     let mut name_bytes_read = 0usize;
+    let mut export_bytes_read = 0usize;
     for module in modules.modules.iter().filter(|module| {
         module.validation == "structure_validated" && module.active_list_member == Some(true)
     }) {
@@ -1029,6 +1087,23 @@ fn enumerate_linux_module_symbols_x86(
         if typetab_offset.is_some() && typetab.is_none() {
             result.incomplete = true;
         }
+        let exported_symbols = if let Some(layout) = export_layout {
+            match read_module_export_symbols_x86(
+                image,
+                root,
+                &module_bytes,
+                layout,
+                &mut export_bytes_read,
+            ) {
+                Some(exports) => Some(exports),
+                None => {
+                    result.incomplete = true;
+                    None
+                }
+            }
+        } else {
+            None
+        };
         result.scanned_module_count += 1;
         symbol_bytes_read += bytes_length + if typetab.is_some() { count } else { 0 };
         for index in 0..count {
@@ -1067,6 +1142,14 @@ fn enumerate_linux_module_symbols_x86(
                 result.incomplete = true;
                 continue;
             };
+            let exported = exported_symbols
+                .as_ref()
+                .map(|exports| exports.contains(&(name.clone(), address as u64)));
+            let symbol_type = symbol_type.map(|kind| match exported {
+                Some(true) => kind.to_ascii_uppercase(),
+                Some(false) => kind.to_ascii_lowercase(),
+                None => kind,
+            });
             if name_bytes_read.saturating_add(name.len()) > MAX_MODULE_SYMBOL_NAMES_BYTES_TOTAL {
                 result.truncated = true;
                 break;
@@ -1076,7 +1159,7 @@ fn enumerate_linux_module_symbols_x86(
                 address: address as u64,
                 size: size as u64,
                 symbol_type,
-                exported: None,
+                exported,
                 module_name: module.name.clone(),
                 name,
             });
@@ -1138,6 +1221,55 @@ fn read_module_export_symbols(
             return None;
         }
         let name = read_kernel_c_string(image, root, direct_map, name_address, 256)?;
+        exports.insert((name, value));
+    }
+    Some(exports)
+}
+
+fn read_module_export_symbols_x86(
+    image: &MemoryImage,
+    root: u64,
+    module_bytes: &[u8],
+    layout: X86ModuleExportLayout,
+    bytes_read: &mut usize,
+) -> Option<HashSet<(String, u64)>> {
+    let export_count = read_u32(module_bytes, layout.count)? as usize;
+    if export_count == 0 {
+        return Some(HashSet::new());
+    }
+    if export_count > MAX_MODULE_EXPORT_SYMBOLS {
+        return None;
+    }
+    let exports_address = read_pointer(module_bytes, layout.exports, 4)?;
+    if !is_kernel_pointer(exports_address, 4) {
+        return None;
+    }
+    let byte_length = export_count.checked_mul(layout.symbol_size)?;
+    if bytes_read.saturating_add(byte_length) > MAX_MODULE_EXPORT_BYTES_TOTAL {
+        return None;
+    }
+    let bytes = read_virtual_range_x86_auto(image, root, exports_address, byte_length).ok()?;
+    *bytes_read += byte_length;
+    let mut exports = HashSet::new();
+    for index in 0..export_count {
+        let offset = index.checked_mul(layout.symbol_size)?;
+        let entry_address = exports_address.checked_add(offset as u64)?;
+        let name_address = if let Some(name_offset) = layout.symbol_name_offset {
+            let relative = read_i32(&bytes, offset.checked_add(name_offset)?)?;
+            entry_address.checked_add_signed(i64::from(relative))?
+        } else {
+            read_pointer(&bytes, offset.checked_add(layout.symbol_name?)?, 4)?
+        };
+        let value = if let Some(value_offset) = layout.symbol_value_offset {
+            let relative = read_i32(&bytes, offset.checked_add(value_offset)?)?;
+            entry_address.checked_add_signed(i64::from(relative))?
+        } else {
+            read_pointer(&bytes, offset.checked_add(layout.symbol_value?)?, 4)?
+        };
+        if !is_kernel_pointer(name_address, 4) || !is_kernel_pointer(value, 4) {
+            return None;
+        }
+        let name = read_kernel_c_string_for_arch(image, root, None, 4, name_address, 256)?;
         exports.insert((name, value));
     }
     Some(exports)
