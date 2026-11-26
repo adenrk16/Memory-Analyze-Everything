@@ -798,6 +798,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses MAE's module structure scan and active-list comparison; Volatility's module-allocation bounds and cache-line alignment filters are not yet reproduced. Stale or freed structures can appear, and image comparison is pending.",
         },
         ExtractorDescriptor {
+            id: "linux_modxview",
+            description: "Compare Linux module candidates across the memory scan, active list, and sysfs.",
+            state: ExtractorState::Implemented,
+            limitations: "Combines memory-scanned module structures, their active-list membership, and sysfs module names. Views are correlated by module name because the sysfs scan does not yet return module object addresses. Module taint decoding, broader profile coverage, and image comparison remain pending; stale module structures may appear.",
+        },
+        ExtractorDescriptor {
             id: "linux_check_modules",
             description: "Compare Linux sysfs module kobjects with the validated active modules list.",
             state: ExtractorState::Implemented,

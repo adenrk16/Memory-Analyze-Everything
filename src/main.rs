@@ -56,6 +56,7 @@ use mae::linux_memory_regions::{
 };
 use mae::linux_module_extract::{dump_linux_module_elf, export_linux_module_core};
 use mae::linux_modules::scan_linux_modules;
+use mae::linux_modxview::scan_linux_modxview;
 use mae::linux_mount_cache::scan_linux_mount_cache;
 use mae::linux_netfilter::scan_linux_netfilter;
 use mae::linux_netstat::scan_linux_netstat;
@@ -1996,6 +1997,14 @@ enum Command {
     LinuxModules {
         image: PathBuf,
         #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Compare Linux module candidates across the memory scan, active list, and sysfs.
+    LinuxModxview {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -10314,6 +10323,61 @@ fn run_cli() -> Result<()> {
                 println!("Format: {}", report.output_format);
                 println!("Output: {}", report.output_path.display());
                 println!("SHA-256: {}", report.output_sha256);
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxModxview {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_modxview(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                println!(
+                    "Memory scan: {} ({} candidates)",
+                    report.memory_scan_status, report.memory_scan_candidate_count
+                );
+                println!(
+                    "Active list: {} ({})",
+                    report.active_list_status,
+                    report
+                        .active_list_count
+                        .map_or_else(|| "unknown".into(), |count| count.to_string())
+                );
+                println!(
+                    "Sysfs: {} ({} modules)",
+                    report.sysfs_list_status, report.sysfs_module_count
+                );
+                println!("Cross-view discrepancies: {}", report.discrepancy_count);
+                println!("Name                 Scan Candidates Active Sysfs State");
+                for row in report.rows {
+                    println!(
+                        "{:<20} {:<4} {:<10} {:<6} {:<5} {}",
+                        row.name,
+                        row.memory_scan_candidate,
+                        row.memory_candidate_count,
+                        row.active_list_member.map_or("?", |member| if member {
+                            "yes"
+                        } else {
+                            "no"
+                        }),
+                        row.sysfs_member
+                            .map_or("?", |member| if member { "yes" } else { "no" }),
+                        row.view_state
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
                 }

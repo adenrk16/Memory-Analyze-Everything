@@ -59,6 +59,7 @@ use crate::linux_memory_regions::{
 };
 use crate::linux_module_extract::{dump_linux_module_elf, export_linux_module_core};
 use crate::linux_modules::scan_linux_modules;
+use crate::linux_modxview::scan_linux_modxview;
 use crate::linux_mount_cache::scan_linux_mount_cache;
 use crate::linux_netfilter::scan_linux_netfilter;
 use crate::linux_netstat::scan_linux_netstat;
@@ -1954,6 +1955,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_modules",
             "Scan for Linux kernel module structures using an exact-release local DWARF/ISF profile or an exact-banner x86/x86_64 ISF acquired from the MAE remote index. Returns module names, states, offsets, active-list membership, and profile-described section names/virtual addresses when the section layout and address translation validate. Partial or unavailable section records and candidate-scan limits remain explicit.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_modxview",
+            "Compare Linux module candidates across the memory scan, active module list, and sysfs. Returns per-view status, name-correlated membership, candidate counts, and cross-view disagreements. Incomplete view membership remains unknown; taint decoding and object-address correlation are not included.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         write_tool(
             "mae_linux_module_extract",
@@ -6400,6 +6406,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_linux_modules(&image, max_results)?)?
+        }
+        "mae_linux_modxview" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_modxview(&image, max_results)?)?
         }
         "mae_linux_module_extract" => {
             let path = required_str(&args, "path")?;

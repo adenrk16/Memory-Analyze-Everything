@@ -30,6 +30,7 @@ pub struct LinuxCheckModulesResult {
     pub active_module_count: Option<usize>,
     pub sysfs_list_status: &'static str,
     pub sysfs_module_count: usize,
+    pub sysfs_module_names: Vec<String>,
     pub unreadable_name_count: usize,
     pub unlisted_sysfs_modules: Vec<String>,
     pub candidate_count: usize,
@@ -442,6 +443,8 @@ fn scan_with_profile(
         .cloned()
         .collect::<Vec<_>>();
     candidates.sort();
+    let mut sysfs_module_names = sysfs_names.iter().cloned().collect::<Vec<_>>();
+    sysfs_module_names.sort();
     let candidate_count = candidates.len();
     let truncated = candidate_count > result_limit;
     candidates.truncate(result_limit);
@@ -486,6 +489,7 @@ fn scan_with_profile(
         active_module_count: modules.active_list_count,
         sysfs_list_status: if complete { "complete" } else { "incomplete" },
         sysfs_module_count: sysfs_names.len(),
+        sysfs_module_names,
         unreadable_name_count,
         unlisted_sysfs_modules: candidates,
         candidate_count,
@@ -601,6 +605,7 @@ fn incomplete(
         extractor: "linux_check_modules", status: "incomplete", kernel_release: processes.kernel_release.clone(),
         profile_source: Some(profile.source.clone()), active_list_status: modules.active_list_status,
         active_module_count: modules.active_list_count, sysfs_list_status: list_status, sysfs_module_count: sysfs_count,
+        sysfs_module_names: Vec::new(),
         unreadable_name_count: 0,
         unlisted_sysfs_modules: candidates, candidate_count: count, result_limit: limit, truncated: false,
         diagnostic: Some(diagnostic.into()), completed_checks: Vec::new(), limitations: vec!["No module-list comparison is reported unless both list sources are sufficiently validated.".into()],
@@ -619,6 +624,7 @@ fn result_base(
         extractor: "linux_check_modules", status, kernel_release: processes.kernel_release.clone(),
         profile_source: processes.profile_source.clone(), active_list_status: modules.active_list_status,
         active_module_count: modules.active_list_count, sysfs_list_status: sysfs_status, sysfs_module_count: 0,
+        sysfs_module_names: Vec::new(),
         unreadable_name_count: 0,
         unlisted_sysfs_modules: Vec::new(), candidate_count: 0, result_limit: limit, truncated: false,
         diagnostic: Some(diagnostic.into()), completed_checks: Vec::new(), limitations: vec!["Linux sysfs module comparison requires a compatible x86 or x86_64 kernel profile and validated virtual-memory mappings.".into()],
