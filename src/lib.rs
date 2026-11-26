@@ -65,6 +65,7 @@ pub mod linux_pkt_queues;
 pub mod linux_process_hollow;
 pub mod linux_process_memory;
 pub mod linux_process_spoofing;
+pub mod linux_process_stack;
 pub mod linux_processes;
 pub mod linux_psaux;
 pub mod linux_pscallstack;
@@ -398,6 +399,9 @@ pub use linux_process_memory::{
 };
 pub use linux_process_spoofing::{
     LinuxProcessSpoofingFinding, LinuxProcessSpoofingResult, scan_linux_process_spoofing,
+};
+pub use linux_process_stack::{
+    LinuxProcessStack, LinuxProcessStackResult, scan_linux_process_stack,
 };
 pub use linux_processes::{
     LinuxProcessResult, LinuxTask, scan_linux_processes, scan_linux_processes_with_threads,

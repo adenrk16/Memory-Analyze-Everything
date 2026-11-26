@@ -69,6 +69,7 @@ use mae::linux_pkt_queues::scan_linux_pkt_queues;
 use mae::linux_process_hollow::scan_linux_process_hollow;
 use mae::linux_process_memory::scan_linux_process_memory;
 use mae::linux_process_spoofing::scan_linux_process_spoofing;
+use mae::linux_process_stack::scan_linux_process_stack;
 use mae::linux_processes::scan_linux_processes;
 use mae::linux_psaux::scan_linux_psaux;
 use mae::linux_pscallstack::scan_linux_pscallstack;
@@ -1938,6 +1939,17 @@ enum Command {
         pid: Option<u32>,
         #[arg(long)]
         unresolved: bool,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover user-mode stack frames using frame pointers and bounded direct-call scanning.
+    #[command(alias = "linux_process_stack")]
+    LinuxProcessStack {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u32>,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -10054,6 +10066,47 @@ fn run_cli() -> Result<()> {
                 }
                 for diagnostic in report.diagnostics {
                     println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxProcessStack {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_process_stack(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Processes: {}", report.process_count);
+                println!("Frames: {}", report.frame_count);
+                for process in report.processes {
+                    println!(
+                        "PID {} {} [{}]",
+                        process.pid, process.comm, process.recovery_status
+                    );
+                    if let Some(ip) = process.instruction_pointer {
+                        println!("  IP 0x{ip:x}");
+                    }
+                    for frame in process.frames {
+                        let mapping = frame.executable_mapping.as_deref().unwrap_or("?");
+                        println!(
+                            "  stack 0x{:x} frame {:?} <- 0x{:x} ({}) {mapping}",
+                            frame.stack_slot,
+                            frame.frame_pointer,
+                            frame.return_address,
+                            frame.recovery_method
+                        );
+                    }
+                    if let Some(diagnostic) = process.diagnostic {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

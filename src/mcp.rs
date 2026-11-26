@@ -72,6 +72,7 @@ use crate::linux_pkt_queues::scan_linux_pkt_queues;
 use crate::linux_process_hollow::scan_linux_process_hollow;
 use crate::linux_process_memory::scan_linux_process_memory;
 use crate::linux_process_spoofing::scan_linux_process_spoofing;
+use crate::linux_process_stack::scan_linux_process_stack;
 use crate::linux_processes::scan_linux_processes;
 use crate::linux_psaux::scan_linux_psaux;
 use crate::linux_pscallstack::scan_linux_pscallstack;
@@ -1905,6 +1906,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_info_regs",
             "Read saved x86_64 context-switch register slots below each recovered task's thread_struct.sp0 using exact profile offsets and validated kernel page tables. These are saved task registers, not live CPU state. Returns per-task registers, active-list membership, and read diagnostics.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_process_stack",
+            "Recover bounded user-mode frames for active Linux process leaders. Reads saved user register frames and user stacks through profile-backed page tables, follows preserved frame pointers, and falls back to validating direct E8 call return addresses in executable mappings. Results are bounded and PID-filterable; user threads, full disassembly, symbols, and Volatility's broader stack heuristics are not included.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process leader PID filter"},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":10000}} ,"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_fbdev",
@@ -6271,6 +6277,21 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_linux_info_regs(&image, max_results)?)?
+        }
+        "mae_linux_process_stack" => {
+            let path = required_str(&args, "path")?;
+            let pid = args
+                .get("pid")
+                .and_then(Value::as_u64)
+                .map(|pid| u32::try_from(pid).context("pid must fit in an unsigned 32-bit integer"))
+                .transpose()?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 10_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_process_stack(&image, pid, max_results)?)?
         }
         "mae_linux_fbdev" => {
             let path = required_str(&args, "path")?;

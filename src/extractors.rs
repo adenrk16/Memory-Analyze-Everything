@@ -1080,6 +1080,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Scans x86_64 task stacks for process leaders and recovered user threads from profile-described thread_struct.sp through an inferred 16, 32, or 64 KiB aligned stack window. Recovered core, module, BPF, and ftrace kallsyms are merged by address before lookup. This is not a complete unwinder; values may be data or stale. Nonstandard stack layouts and image comparison with Volatility remain pending.",
         },
         ExtractorDescriptor {
+            id: "linux_process_stack",
+            description: "Recover bounded user-mode frame-pointer chains from saved Linux process registers and user stacks.",
+            state: ExtractorState::Implemented,
+            limitations: "Supports active x86/x86_64 process leaders with recovered saved user registers, user page tables, and a stack VMA. It follows preserved frame pointers and falls back to a bounded scan for direct E8 call return addresses. Indirect calls, full disassembly, symbolization, separate user-thread stacks, Volatility's full stack heuristics, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "linux_route_cache",
             description: "Recover IPv4 destinations, gateways, and devices from the legacy Linux route cache.",
             state: ExtractorState::Implemented,
