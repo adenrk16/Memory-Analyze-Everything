@@ -1065,7 +1065,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_route_cache",
             description: "Recover IPv4 destinations, gateways, and devices from the legacy Linux route cache.",
             state: ExtractorState::Implemented,
-            limitations: "Only kernels exposing rt_hash_mask and rt_hash_table are supported; Linux removed the route cache in kernel 3.6. The x86_64 traversal is bounded and optional DNS resolution is not performed. Image comparison with Volatility is pending.",
+            limitations: "Only kernels exposing rt_hash_mask and rt_hash_table are supported; Linux removed the route cache in kernel 3.6. The x86 and x86_64 traversal is bounded and optional DNS resolution is not performed. Image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
             id: "linux_cpuinfo",

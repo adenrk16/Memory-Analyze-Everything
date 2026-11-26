@@ -5,7 +5,9 @@ use std::net::Ipv4Addr;
 
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
-use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_dmesg::{
+    read_kernel_virtual_range, resolve_kernel_symbol_runtime, resolve_kernel_symbol_runtime_x86,
+};
 use crate::linux_process_memory::{
     dwarf_member_offset, dwarf_structure_size, infer_direct_map_base, isf_member_offset,
     isf_structure_size, read_pointer,
@@ -14,6 +16,7 @@ use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, isf_pointer_width, linux_symbol_address,
     parse_task_layout_from_profile, scan_linux_processes, visit_linux_profiles_with,
 };
+use crate::x86_paging::read_virtual_range_x86_auto;
 
 const MAX_BUCKETS: usize = 50_000;
 const MAX_ROUTES_PER_BUCKET: usize = 4096;
@@ -129,7 +132,7 @@ fn parse_layout(profile: &LinuxProfile) -> Option<RouteLayout> {
         .as_ref()
         .and_then(isf_pointer_width)
         .or_else(|| parse_task_layout_from_profile(profile).map(|layout| layout.pointer_width))?;
-    if pointer_width != 8
+    if !matches!(pointer_width, 4 | 8)
         || linux_symbol_address(profile, "rt_hash_mask").is_none()
         || linux_symbol_address(profile, "rt_hash_table").is_none()
     {
@@ -192,13 +195,24 @@ fn scan_profile(
     direct_map: u64,
     result_limit: usize,
 ) -> LinuxRouteCacheResult {
-    let Some((root, table_symbol_runtime)) = resolve_kernel_symbol_runtime(
-        image,
-        profile,
-        &tasks.tasks,
-        Some(direct_map),
-        "rt_hash_table",
-    ) else {
+    let resolved = if layout.pointer_width == 4 {
+        resolve_kernel_symbol_runtime_x86(
+            image,
+            profile,
+            &tasks.tasks,
+            Some(direct_map),
+            "rt_hash_table",
+        )
+    } else {
+        resolve_kernel_symbol_runtime(
+            image,
+            profile,
+            &tasks.tasks,
+            Some(direct_map),
+            "rt_hash_table",
+        )
+    };
+    let Some((root, table_symbol_runtime)) = resolved else {
         return empty(
             tasks,
             result_limit,
@@ -232,8 +246,14 @@ fn scan_profile(
             "rt_hash_mask symbol is unavailable or could not be relocated",
         );
     };
-    let Some(mask_bytes) = read_kernel_virtual_range(image, root, Some(direct_map), mask_symbol, 4)
-    else {
+    let Some(mask_bytes) = read_kernel_range_for_arch(
+        image,
+        root,
+        Some(direct_map),
+        layout.pointer_width,
+        mask_symbol,
+        4,
+    ) else {
         return empty(
             tasks,
             result_limit,
@@ -258,10 +278,11 @@ fn scan_profile(
             "rt_hash_mask is outside the supported bucket bound",
         );
     }
-    let Some(table_pointer_bytes) = read_kernel_virtual_range(
+    let Some(table_pointer_bytes) = read_kernel_range_for_arch(
         image,
         root,
         Some(direct_map),
+        layout.pointer_width,
         table_symbol_runtime,
         layout.pointer_width,
     ) else {
@@ -272,8 +293,8 @@ fn scan_profile(
             "rt_hash_table pointer is unreadable",
         );
     };
-    let Some(table_address) =
-        read_pointer(&table_pointer_bytes, 0, layout.pointer_width).filter(|p| *p != 0)
+    let Some(table_address) = read_pointer(&table_pointer_bytes, 0, layout.pointer_width)
+        .filter(|p| is_kernel_pointer(*p, layout.pointer_width))
     else {
         return empty(
             tasks,
@@ -290,10 +311,11 @@ fn scan_profile(
             "route-cache bucket array size overflowed",
         );
     };
-    let Some(bucket_bytes) = read_kernel_virtual_range(
+    let Some(bucket_bytes) = read_kernel_range_for_arch(
         image,
         root,
         Some(direct_map),
+        layout.pointer_width,
         table_address,
         bucket_bytes_len,
     ) else {
@@ -320,9 +342,18 @@ fn scan_profile(
             ));
             continue;
         };
+        if route_address != 0 && !is_kernel_pointer(route_address, layout.pointer_width) {
+            diagnostics.push(format!(
+                "route-cache bucket {bucket} has an invalid chain pointer"
+            ));
+            continue;
+        }
         let mut chain_length = 0usize;
         while route_address != 0 {
             if !seen_routes.insert(route_address) {
+                diagnostics.push(format!(
+                    "route-cache traversal encountered a repeated route at 0x{route_address:x}"
+                ));
                 break;
             }
             if chain_length >= MAX_ROUTES_PER_BUCKET || entries.len() >= result_limit {
@@ -330,19 +361,31 @@ fn scan_profile(
                 break;
             }
             chain_length += 1;
-            let Some(route) = read_kernel_virtual_range(
+            let Some(route) = read_kernel_range_for_arch(
                 image,
                 root,
                 Some(direct_map),
+                layout.pointer_width,
                 route_address,
                 layout.route_size,
             ) else {
                 diagnostics.push(format!("route entry 0x{route_address:x} is unreadable"));
                 break;
             };
-            let next = read_pointer(&route, layout.route_next, layout.pointer_width).unwrap_or(0);
-            let device_address =
-                read_pointer(&route, layout.route_device, layout.pointer_width).unwrap_or(0);
+            let Some(next) = read_pointer(&route, layout.route_next, layout.pointer_width) else {
+                diagnostics.push(format!(
+                    "route entry 0x{route_address:x} has a malformed next pointer"
+                ));
+                break;
+            };
+            let Some(device_address) =
+                read_pointer(&route, layout.route_device, layout.pointer_width)
+            else {
+                diagnostics.push(format!(
+                    "route entry 0x{route_address:x} has a malformed device pointer"
+                ));
+                break;
+            };
             let destination = route.get(layout.route_destination..layout.route_destination + 4);
             let gateway = route.get(layout.route_gateway..layout.route_gateway + 4);
             if let (Some(destination), Some(gateway)) = (destination, gateway) {
@@ -350,11 +393,17 @@ fn scan_profile(
                 let gateway: [u8; 4] = gateway.try_into().unwrap_or_default();
                 let device = if device_address == 0 {
                     None
+                } else if !is_kernel_pointer(device_address, layout.pointer_width) {
+                    diagnostics.push(format!(
+                        "route entry 0x{route_address:x} has an invalid device pointer"
+                    ));
+                    None
                 } else {
-                    read_kernel_virtual_range(
+                    let device = read_kernel_range_for_arch(
                         image,
                         root,
                         Some(direct_map),
+                        layout.pointer_width,
                         device_address,
                         layout.device_size,
                     )
@@ -362,7 +411,13 @@ fn scan_profile(
                         device
                             .get(layout.device_name..layout.device_name + layout.device_name_len)
                             .map(decode_c_string)
-                    })
+                    });
+                    if device.is_none() {
+                        diagnostics.push(format!(
+                            "route entry 0x{route_address:x} device name is unreadable"
+                        ));
+                    }
+                    device
                 };
                 entries.push(LinuxRouteCacheEntry {
                     device,
@@ -375,6 +430,12 @@ fn scan_profile(
                 diagnostics.push(format!(
                     "route entry 0x{route_address:x} has malformed addresses"
                 ));
+            }
+            if next != 0 && !is_kernel_pointer(next, layout.pointer_width) {
+                diagnostics.push(format!(
+                    "route entry 0x{route_address:x} has an invalid next pointer"
+                ));
+                break;
             }
             route_address = next;
         }
@@ -406,7 +467,7 @@ fn scan_profile(
         ],
         limitations: vec![
             "Linux removed the routing cache in kernel 3.6; modern profiles return unsupported because the symbols are absent.".into(),
-            "Currently supports x86_64 exact profiles with rt_hash_bucket and rtable layouts.".into(),
+            "Supports x86 and x86_64 exact profiles with rt_hash_bucket and rtable layouts.".into(),
             "This returns IPv4 destinations, gateways, and device names; optional DNS resolution from Volatility is not performed.".into(),
             "Image comparison with Volatility remains pending.".into(),
         ],
@@ -419,6 +480,29 @@ fn signed_delta(left: u64, right: u64) -> Option<i64> {
 
 fn apply_delta(address: u64, delta: i64) -> Option<u64> {
     u64::try_from(i128::from(address) + i128::from(delta)).ok()
+}
+
+fn is_kernel_pointer(address: u64, pointer_width: usize) -> bool {
+    match pointer_width {
+        4 => (0x8000_0000..=u32::MAX as u64).contains(&address),
+        8 => address >= 0xffff_8000_0000_0000,
+        _ => false,
+    }
+}
+
+fn read_kernel_range_for_arch(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: Option<u64>,
+    pointer_width: usize,
+    address: u64,
+    length: usize,
+) -> Option<Vec<u8>> {
+    if pointer_width == 4 {
+        read_virtual_range_x86_auto(image, root, address, length).ok()
+    } else {
+        read_kernel_virtual_range(image, root, direct_map, address, length)
+    }
 }
 
 fn read_u32(bytes: &[u8], offset: usize) -> Option<u32> {
