@@ -4,7 +4,9 @@ use std::collections::{HashMap, HashSet};
 
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
-use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_dmesg::{
+    read_kernel_virtual_range, resolve_kernel_symbol_runtime, resolve_kernel_symbol_runtime_x86,
+};
 use crate::linux_modules::{LinuxModuleResult, scan_linux_modules};
 use crate::linux_process_memory::{
     dwarf_member_offset, dwarf_structure_size, isf_member_offset, isf_structure_size, read_pointer,
@@ -13,6 +15,7 @@ use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, is_kernel_pointer, isf_pointer_width, linux_symbol_address,
     scan_linux_processes, visit_linux_profiles_with,
 };
+use crate::x86_paging::read_virtual_range_x86_auto;
 
 const MAX_NETWORK_NAMESPACES: usize = 65_536;
 const MAX_HOOKS_PER_CHAIN: usize = 4_096;
@@ -142,7 +145,9 @@ fn parse_netfilter_layout(profile: &LinuxProfile) -> Option<NetfilterLayout> {
         crate::linux_processes::parse_task_layout_from_profile(profile)
             .map(|layout| layout.pointer_width)
     })?;
-    if pointer_width != 8 || linux_symbol_address(profile, "net_namespace_list").is_none() {
+    if !matches!(pointer_width, 4 | 8)
+        || linux_symbol_address(profile, "net_namespace_list").is_none()
+    {
         return None;
     }
     let member = |structure: &str, field: &str| {
@@ -229,23 +234,35 @@ fn scan_with_profile(
             "kernel direct-map base could not be inferred",
         );
     };
-    let Some((root, list_head)) = resolve_kernel_symbol_runtime(
-        image,
-        profile,
-        &tasks.tasks,
-        Some(direct_map),
-        "net_namespace_list",
-    ) else {
+    let resolved = if layout.pointer_width == 4 {
+        resolve_kernel_symbol_runtime_x86(
+            image,
+            profile,
+            &tasks.tasks,
+            Some(direct_map),
+            "net_namespace_list",
+        )
+    } else {
+        resolve_kernel_symbol_runtime(
+            image,
+            profile,
+            &tasks.tasks,
+            Some(direct_map),
+            "net_namespace_list",
+        )
+    };
+    let Some((root, list_head)) = resolved else {
         return unsupported(
             tasks,
             result_limit,
             "net_namespace_list could not be relocated through validated kernel page tables",
         );
     };
-    let Some(head_bytes) = read_kernel_virtual_range(
+    let Some(head_bytes) = read_kernel_range_for_arch(
         image,
         root,
         Some(direct_map),
+        layout.pointer_width,
         list_head,
         layout.pointer_width * 2,
     ) else {
@@ -268,7 +285,7 @@ fn scan_with_profile(
         );
     }
     let slide = linux_symbol_address(profile, "net_namespace_list")
-        .and_then(|static_address| list_head.checked_sub(static_address));
+        .and_then(|static_address| signed_delta(list_head, static_address));
     let core_symbols = slide
         .map(|slide| profile_symbols(profile, slide))
         .unwrap_or_default();
@@ -297,9 +314,14 @@ fn scan_with_profile(
             diagnostics.push("net.list container address underflowed".into());
             break;
         };
-        let Some(net) =
-            read_kernel_virtual_range(image, root, Some(direct_map), net_address, layout.net_size)
-        else {
+        let Some(net) = read_kernel_range_for_arch(
+            image,
+            root,
+            Some(direct_map),
+            layout.pointer_width,
+            net_address,
+            layout.net_size,
+        ) else {
             diagnostics.push(format!(
                 "network namespace net object at 0x{net_address:x} is unreadable"
             ));
@@ -341,10 +363,11 @@ fn scan_with_profile(
                     net_complete = false;
                     continue;
                 }
-                let Some(entries_header) = read_kernel_virtual_range(
+                let Some(entries_header) = read_kernel_range_for_arch(
                     image,
                     root,
                     Some(direct_map),
+                    layout.pointer_width,
                     entries_address,
                     layout.entries_size,
                 ) else {
@@ -394,10 +417,11 @@ fn scan_with_profile(
                     net_complete = false;
                     continue;
                 };
-                let Some(orig_ops) = read_kernel_virtual_range(
+                let Some(orig_ops) = read_kernel_range_for_arch(
                     image,
                     root,
                     Some(direct_map),
+                    layout.pointer_width,
                     orig_ops_address,
                     pointer_array_size,
                 ) else {
@@ -431,10 +455,11 @@ fn scan_with_profile(
                         net_complete = false;
                         continue;
                     }
-                    let Some(ops) = read_kernel_virtual_range(
+                    let Some(ops) = read_kernel_range_for_arch(
                         image,
                         root,
                         Some(direct_map),
+                        layout.pointer_width,
                         ops_address,
                         layout.hook_ops_size,
                     ) else {
@@ -498,10 +523,11 @@ fn scan_with_profile(
             }
         }
         namespaces += 1;
-        let Some(links) = read_kernel_virtual_range(
+        let Some(links) = read_kernel_range_for_arch(
             image,
             root,
             Some(direct_map),
+            layout.pointer_width,
             current,
             layout.pointer_width * 2,
         ) else {
@@ -588,7 +614,7 @@ fn scan_with_profile(
     }
 }
 
-fn profile_symbols(profile: &LinuxProfile, slide: u64) -> HashMap<u64, String> {
+fn profile_symbols(profile: &LinuxProfile, slide: i64) -> HashMap<u64, String> {
     let mut symbols = HashMap::new();
     if let Some(isf_symbols) = profile
         .isf
@@ -600,7 +626,7 @@ fn profile_symbols(profile: &LinuxProfile, slide: u64) -> HashMap<u64, String> {
             if let Some(address) = symbol
                 .get("address")
                 .and_then(serde_json::Value::as_u64)
-                .and_then(|address| address.checked_add(slide))
+                .and_then(|address| apply_delta(address, slide))
             {
                 symbols.entry(address).or_insert_with(|| name.clone());
             }
@@ -615,13 +641,44 @@ fn profile_symbols(profile: &LinuxProfile, slide: u64) -> HashMap<u64, String> {
                 continue;
             };
             if let Ok(address) = u64::from_str_radix(address, 16)
-                && let Some(runtime) = address.checked_add(slide)
+                && let Some(runtime) = apply_delta(address, slide)
             {
                 symbols.entry(runtime).or_insert_with(|| name.to_string());
             }
         }
     }
     symbols
+}
+
+fn read_kernel_range_for_arch(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: Option<u64>,
+    pointer_width: usize,
+    address: u64,
+    length: usize,
+) -> Option<Vec<u8>> {
+    if pointer_width == 4 {
+        read_virtual_range_x86_auto(image, root, address, length).ok()
+    } else {
+        read_kernel_virtual_range(image, root, direct_map, address, length)
+    }
+}
+
+fn signed_delta(left: u64, right: u64) -> Option<i64> {
+    if left >= right {
+        i64::try_from(left.checked_sub(right)?).ok()
+    } else {
+        i64::try_from(right.checked_sub(left)?).ok()?.checked_neg()
+    }
+}
+
+fn apply_delta(address: u64, delta: i64) -> Option<u64> {
+    if delta >= 0 {
+        address.checked_add(delta as u64)
+    } else {
+        address.checked_sub(delta.unsigned_abs())
+    }
 }
 
 fn resolve_handler(

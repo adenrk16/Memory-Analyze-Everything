@@ -1927,7 +1927,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_netfilter",
-            "Enumerate modern per-network-namespace IPv4/IPv6 Linux netfilter hook registrations and resolve exact core symbols or validated module core ranges. Older global/list layouts, ARP, bridge, DECnet, and per-device NETDEV hooks are unsupported; unresolved handlers are investigative leads, not proof of malicious activity.",
+            "Enumerate modern per-network-namespace IPv4/IPv6 Linux netfilter hook registrations on x86 and x86_64, resolving exact core symbols or validated module core ranges. Older global/list layouts, ARP, bridge, DECnet, and per-device NETDEV hooks are unsupported; unresolved handlers are investigative leads, not proof of malicious activity.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

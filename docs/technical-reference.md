@@ -422,7 +422,7 @@ Linux hidden-module inspection lists validated module structures that are absent
 
 Linux module cross-view inspection compares names in the active `modules` list with sysfs `module_kset`. Use `mae linux-check-modules IMAGE`. It requires a complete active-list walk and a supported x86_64 profile. It applies the same kobject reference-count threshold as Volatility; a sysfs-only name is still a candidate for review, not proof of concealment.
 
-Linux netfilter inspection walks modern per-network-namespace IPv4 and IPv6 hook arrays and reports hook priority, handler address, and exact core-symbol or validated module-range attribution. Use `mae linux-netfilter IMAGE`. Older kernel layouts, ARP, bridge, DECnet, and per-device NETDEV hooks are not covered yet. Unresolved handlers are leads for review, not proof of hooking; image comparison with Volatility remains pending.
+Linux netfilter inspection supports 32-bit x86 and x86_64 profiles and walks modern per-network-namespace IPv4 and IPv6 hook arrays and reports hook priority, handler address, and exact core-symbol or validated module-range attribution. Use `mae linux-netfilter IMAGE`. Older kernel layouts, ARP, bridge, DECnet, and per-device NETDEV hooks are not covered yet. Unresolved handlers are leads for review, not proof of hooking; image comparison with Volatility remains pending.
 
 Linux process-spoofing inspection compares each active process leader's executable path, first command-line argument, and `comm` value. Use `mae linux-process-spoofing IMAGE`, optionally with `--pid PID`. Name mismatches are leads for review, not proof of malicious behavior. Current path reconstruction does not fully model each process's mount namespace or root directory.
 

@@ -167,13 +167,13 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.malware.keyboard_notifiers.Keyboard_notifiers` | Partial (x86 and x86_64 atomic notifier chain walks, exact core symbols, and module core-range attribution; exact module kallsyms on x86_64 when readable; image comparison pending) | `linux-keyboard-notifiers` |
 | `linux.malware.malfind.Malfind` | Partial (RWX, anonymous RX, and first executable dirty page; 64-byte previews with bounded x86/x64 disassembly; optional bounded VMA/page dumps; image comparison pending) | `linux-malfind` |
 | `linux.malware.modxview.Modxview` | Partial | `linux-modules` (active-list cross-check; not kallsyms cross-view) |
-| `linux.malware.netfilter.Netfilter` | Partial (modern x86_64 IPv4/IPv6 per-network-namespace hook arrays; older layouts, ARP, bridge, DECnet, NETDEV hooks, and image comparison are pending) | `linux-netfilter` |
+| `linux.malware.netfilter.Netfilter` | Partial (modern x86 and x86_64 IPv4/IPv6 per-network-namespace hook arrays; older layouts, ARP, bridge, DECnet, NETDEV hooks, and image comparison are pending) | `linux-netfilter` |
 | `linux.malware.process_spoofing.ProcessSpoofing` | Partial (exact-profile executable path, argv[0], and comm comparisons for active leaders; mount namespace path semantics and image comparison pending) | `linux-process-spoofing` |
 | `linux.malware.tty_check.Tty_Check` | Partial (enumerates configured TTYs and reports `receive_buf`, driver/module attribution, and exact core/module symbol matches; module symbols require profile-described kallsyms and are capped at 4,096 entries per module; x86 layouts and image comparison pending) | `linux-check-tty` |
 | `linux.module_extract.ModuleExtract` | Partial (raw core-allocation export; ELF and symbol reconstruction pending) | `linux-module-extract` |
 | `linux.modxview.Modxview` | Partial | `linux-modules` (active-list cross-check; not kallsyms cross-view) |
 | `linux.mountinfo.MountInfo` | Partial | `linux-find-files` |
-| `linux.netfilter.Netfilter` | Partial (modern x86_64 IPv4/IPv6 per-network-namespace hook arrays; older layouts, ARP, bridge, DECnet, NETDEV hooks, and image comparison are pending) | `linux-netfilter` |
+| `linux.netfilter.Netfilter` | Partial (modern x86 and x86_64 IPv4/IPv6 per-network-namespace hook arrays; older layouts, ARP, bridge, DECnet, NETDEV hooks, and image comparison are pending) | `linux-netfilter` |
 | `linux.pagecache.Files` | Partial | `linux-page-cache; linux-export-cached-file` |
 | `linux.pagecache.InodePages` | Partial | `linux-page-cache` |
 | `linux.pagecache.RecoverFs` | Partial (mounted regular files only; symlinks, metadata, and image comparison pending) | `linux-recover-fs` |
@@ -398,7 +398,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/malfind.linux_malfind` | Partial (RWX, anonymous RX, and first executable dirty page; 64-byte previews with bounded x86/x64 disassembly; optional bounded VMA/page dumps; image comparison pending) | `linux-malfind` |
 | `linux/mount.linux_mount` | Partial | `linux-find-files (mount-related paths)` |
 | `linux/mount_cache.linux_mount_cache` | Partial (enumerates allocated and optional unallocated mount/vfsmount objects from legacy SLAB caches; reconstructs mount paths and read-only state when profile fields and pages are available; namespace views and image comparison pending) | `linux-mount-cache` |
-| `linux/netfilter.linux_netfilter` | Partial (modern x86_64 IPv4/IPv6 per-network-namespace hook arrays; older layouts, ARP, bridge, DECnet, NETDEV hooks, and image comparison are pending) | `linux-netfilter` |
+| `linux/netfilter.linux_netfilter` | Partial (modern x86 and x86_64 IPv4/IPv6 per-network-namespace hook arrays; older layouts, ARP, bridge, DECnet, NETDEV hooks, and image comparison are pending) | `linux-netfilter` |
 | `linux/netscan.linux_netscan` | Partial (combined `linux-netscan` CLI and `mae_linux_netscan` MCP tool expose one-pass IPv4/IPv6 TCP, UDP, and non-TCP/UDP Internet socket candidates with endpoint and owner data; TCP/UDP active-table data is included; AF_UNIX/packet sockets are outside this plugin and image comparison remains pending) | `linux-netscan; mae_linux_netscan` |
 | `linux/netstat.linux_netstat` | Partial (combined `linux-netstat` CLI and `mae_linux_netstat` MCP view share process and descriptor data across TCP, UDP, Unix, and legacy global packet-socket scans; per-network-namespace packet lists and image comparison remain pending) | `linux-netstat; mae_linux_netstat` |
 | `linux/pidhashtable.linux_pidhashtable` | Partial (profile-selected XArray initial PID namespace IDR or legacy `pid_hash`/`pidhash_shift` buckets with parent PID and optional exact-profile `group_leader` pointers; radix-tree IDR, nested namespaces, and image comparison pending) | `linux-pid-hash-table` |

@@ -795,7 +795,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_netfilter",
             description: "Enumerate modern Linux IPv4/IPv6 network-namespace netfilter hook registrations.",
             state: ExtractorState::Implemented,
-            limitations: "Currently supports x86_64 exact-release profiles with modern per-network-namespace netfilter hook arrays. Older global/list layouts, ARP, bridge, DECnet, and per-device NETDEV hooks are unsupported. Exact core symbols and validated module core ranges are resolved; image comparison with Volatility is pending. An unresolved handler is an investigative lead, not proof of malicious activity.",
+            limitations: "Currently supports x86 and x86_64 exact-release profiles with modern per-network-namespace netfilter hook arrays. Older global/list layouts, ARP, bridge, DECnet, and per-device NETDEV hooks are unsupported. Exact core symbols and validated module core ranges are resolved; image comparison with Volatility is pending. An unresolved handler is an investigative lead, not proof of malicious activity.",
         },
         ExtractorDescriptor {
             id: "linux_process_spoofing",
