@@ -13,6 +13,7 @@ const MAX_TREE_ROWS: usize = 100_000;
 pub struct ProcessTreeEntry {
     pub level: usize,
     pub pid: i64,
+    pub tid: Option<i64>,
     pub parent_pid: Option<i64>,
     pub name: String,
     pub kernel_virtual_address: Option<u64>,
@@ -40,7 +41,10 @@ pub struct ProcessTreeResult {
 
 #[derive(Clone)]
 struct ProcessNode {
+    tree_id: i64,
+    parent_id: Option<i64>,
     pid: i64,
+    tid: Option<i64>,
     parent_pid: Option<i64>,
     name: String,
     kernel_virtual_address: Option<u64>,
@@ -53,8 +57,19 @@ pub fn scan_linux_process_tree(
     image: &MemoryImage,
     max_results: usize,
 ) -> Result<ProcessTreeResult> {
+    scan_linux_process_tree_with_options(image, max_results, &[], false, false)
+}
+
+/// Render Linux process and optional user-thread rows in a parent/child tree.
+pub fn scan_linux_process_tree_with_options(
+    image: &MemoryImage,
+    max_results: usize,
+    pid_filter: &[u32],
+    include_threads: bool,
+    decorate_comm: bool,
+) -> Result<ProcessTreeResult> {
     let max_results = max_results.clamp(1, MAX_TREE_ROWS);
-    let source = scan_linux_processes(image, max_results)?;
+    let source = scan_linux_processes(image, MAX_TREE_ROWS)?;
     let limitations = source
         .limitations
         .iter()
@@ -63,17 +78,41 @@ pub fn scan_linux_process_tree(
     let mut nodes = source
         .tasks
         .iter()
-        .filter(|task| task.pid == task.tgid)
-        .map(|task| ProcessNode {
-            pid: i64::from(task.pid),
-            parent_pid: task.parent_pid.map(i64::from),
-            name: task.comm.clone(),
-            kernel_virtual_address: task.kernel_virtual_address,
-            file_offset: Some(task.file_offset),
-            active_list_member: task.active_list_member,
+        .filter(|task| task.pid == task.tgid || include_threads && task.tgid != 0)
+        .filter(|task| {
+            pid_filter.is_empty()
+                || pid_filter.contains(&task.pid)
+                || include_threads && pid_filter.contains(&task.tgid)
+        })
+        .map(|task| {
+            let thread = task.pid != task.tgid;
+            let name = if decorate_comm && thread {
+                format!("{{{}}}", task.comm)
+            } else {
+                task.comm.clone()
+            };
+            ProcessNode {
+                tree_id: i64::from(task.pid),
+                parent_id: if thread {
+                    Some(i64::from(task.tgid))
+                } else {
+                    task.parent_pid.map(i64::from)
+                },
+                pid: i64::from(task.tgid),
+                tid: Some(i64::from(task.pid)),
+                parent_pid: if thread {
+                    Some(i64::from(task.tgid))
+                } else {
+                    task.parent_pid.map(i64::from)
+                },
+                name,
+                kernel_virtual_address: task.kernel_virtual_address,
+                file_offset: Some(task.file_offset),
+                active_list_member: task.active_list_member,
+            }
         })
         .collect::<Vec<_>>();
-    nodes.sort_by_key(|node| (node.pid, node.file_offset));
+    nodes.sort_by_key(|node| (node.pid, node.tid, node.file_offset));
     let source_truncated = source.truncated;
     let source_status = source.status;
     let mut result = build_tree(
@@ -96,6 +135,18 @@ pub fn scan_linux_process_tree(
             result.status = "incomplete";
         }
     }
+    if include_threads {
+        result.completed_checks.push("included recovered user-thread task_struct entries and attached each to its TGID leader".into());
+    }
+    if !pid_filter.is_empty() {
+        result
+            .completed_checks
+            .push("applied the requested PID filter to recovered task candidates".into());
+    }
+    if decorate_comm {
+        result.limitations.push("Only recovered user threads are decorated in curly braces; kernel-thread decoration is not derived because task_struct.mm is not included in the process record.".into());
+        result.status = "incomplete";
+    }
     Ok(result)
 }
 
@@ -115,7 +166,10 @@ pub fn scan_windows_process_tree(
         .processes
         .iter()
         .map(|process| ProcessNode {
+            tree_id: process.pid as i64,
+            parent_id: Some(process.parent_pid as i64),
             pid: process.pid as i64,
+            tid: None,
             parent_pid: Some(process.parent_pid as i64),
             name: process.image_name.clone(),
             kernel_virtual_address: process.kernel_virtual_address,
@@ -149,7 +203,10 @@ pub fn scan_macos_process_tree(
         .processes
         .iter()
         .map(|process| ProcessNode {
+            tree_id: i64::from(process.pid),
+            parent_id: Some(i64::from(process.parent_pid)),
             pid: i64::from(process.pid),
+            tid: None,
             parent_pid: Some(i64::from(process.parent_pid)),
             name: process.name.clone(),
             kernel_virtual_address: Some(process.kernel_virtual_address),
@@ -184,7 +241,7 @@ fn build_tree(
     let candidate_count = nodes.len();
     let mut pid_indexes: HashMap<i64, Vec<usize>> = HashMap::new();
     for (index, node) in nodes.iter().enumerate() {
-        pid_indexes.entry(node.pid).or_default().push(index);
+        pid_indexes.entry(node.tree_id).or_default().push(index);
     }
     for (pid, indexes) in &pid_indexes {
         if indexes.len() > 1 {
@@ -197,7 +254,7 @@ fn build_tree(
     let mut children: Vec<Vec<usize>> = vec![Vec::new(); nodes.len()];
     let mut roots = Vec::new();
     for (index, node) in nodes.iter().enumerate() {
-        let Some(parent_pid) = node.parent_pid else {
+        let Some(parent_pid) = node.parent_id else {
             roots.push(index);
             limitations.push(format!(
                 "PID {} parent PID could not be recovered; shown as a root",
@@ -205,7 +262,7 @@ fn build_tree(
             ));
             continue;
         };
-        if parent_pid == 0 || parent_pid == node.pid {
+        if parent_pid == 0 || parent_pid == node.tree_id {
             roots.push(index);
             continue;
         }
@@ -247,6 +304,7 @@ fn build_tree(
         entries.push(ProcessTreeEntry {
             level,
             pid: node.pid,
+            tid: node.tid,
             parent_pid: node.parent_pid,
             name: node.name.clone(),
             kernel_virtual_address: node.kernel_virtual_address,
@@ -283,6 +341,7 @@ fn build_tree(
             entries.push(ProcessTreeEntry {
                 level,
                 pid: node.pid,
+                tid: node.tid,
                 parent_pid: node.parent_pid,
                 name: node.name.clone(),
                 kernel_virtual_address: node.kernel_virtual_address,

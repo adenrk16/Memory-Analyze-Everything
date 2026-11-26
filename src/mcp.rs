@@ -153,7 +153,7 @@ use crate::macos_version::scan_macos_version;
 use crate::macos_vfsevents::scan_macos_vfsevents;
 use crate::patcher::{DEFAULT_MAX_PAGES, scan_patcher};
 use crate::process_tree::{
-    scan_linux_process_tree, scan_macos_process_tree, scan_windows_process_tree,
+    scan_linux_process_tree_with_options, scan_macos_process_tree, scan_windows_process_tree,
 };
 use crate::regex_scan::regex_scan_image;
 use crate::search::{SearchEncoding, search_image};
@@ -1485,8 +1485,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_pstree",
-            "Render recovered Linux process leaders as a bounded parent/child tree. Reports candidate offsets, active-list membership, duplicate or missing PID relationships, cycles, and source scan status; unknown parents are shown as roots with diagnostics.",
-            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+            "Render recovered Linux process leaders as a bounded parent/child tree. Optional pid filters task IDs; threads includes recovered user threads beneath their TGID leader, and decorate_comm marks those rows with braces. Reports active-list membership and ambiguous or missing relationships.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000},"pid":{"type":"array","items":{"type":"integer","minimum":0,"maximum":4294967295u64},"description":"Optional task ID filter; repeatable PID selection, matching Volatility"},"threads":{"type":"boolean","default":false},"decorate_comm":{"type":"boolean","default":false}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_pstree",
@@ -4153,8 +4153,33 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .and_then(Value::as_u64)
                 .unwrap_or(10_000)
                 .clamp(1, 100_000) as usize;
+            let pids = args
+                .get("pid")
+                .and_then(Value::as_array)
+                .map(|values| {
+                    values
+                        .iter()
+                        .filter_map(Value::as_u64)
+                        .filter_map(|value| u32::try_from(value).ok())
+                        .collect::<Vec<_>>()
+                })
+                .unwrap_or_default();
+            let threads = args
+                .get("threads")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let decorate_comm = args
+                .get("decorate_comm")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_linux_process_tree(&image, max_results)?)?
+            serde_json::to_value(scan_linux_process_tree_with_options(
+                &image,
+                max_results,
+                &pids,
+                threads,
+                decorate_comm,
+            )?)?
         }
         "mae_windows_pstree" => {
             let path = required_str(&args, "path")?;

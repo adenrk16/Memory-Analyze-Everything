@@ -145,9 +145,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "linux_pstree",
-            description: "Render recovered Linux process leaders as a parent/child tree.",
+            description: "Render recovered Linux process leaders or optional user-thread rows as a parent/child tree with PID filtering.",
             state: ExtractorState::Implemented,
-            limitations: "Uses exact-release process candidates and their recovered real-parent PID. Threads are omitted to match the default Volatility 3 pstree view. Missing parents, duplicate PIDs, cycles, candidate truncation, and uncertain active-task membership remain visible in diagnostics.",
+            limitations: "Uses exact-release process candidates and recovered real-parent PIDs. User threads can be included and decorated, and task IDs can be filtered. Kernel-thread name decoration is unavailable because task_struct.mm is not currently included in the process record. Missing parents, duplicate IDs, cycles, candidate truncation, and uncertain active-task membership remain visible in diagnostics.",
         },
         ExtractorDescriptor {
             id: "macos_pstree",

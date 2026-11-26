@@ -151,7 +151,8 @@ use mae::macos_vfsevents::scan_macos_vfsevents;
 use mae::patcher::scan_patcher;
 use mae::process_memory_read::read_process_memory;
 use mae::process_tree::{
-    ProcessTreeResult, scan_linux_process_tree, scan_macos_process_tree, scan_windows_process_tree,
+    ProcessTreeResult, scan_linux_process_tree_with_options, scan_macos_process_tree,
+    scan_windows_process_tree,
 };
 use mae::regex_scan::regex_scan_image;
 use mae::search::{SearchEncoding, search_image};
@@ -563,6 +564,12 @@ enum Command {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
+        #[arg(long, value_delimiter = ',')]
+        pid: Vec<u32>,
+        #[arg(long)]
+        threads: bool,
+        #[arg(long)]
+        decorate_comm: bool,
         #[arg(long)]
         json: bool,
     },
@@ -4224,10 +4231,19 @@ fn run_cli() -> Result<()> {
         Command::LinuxPstree {
             image,
             max_results,
+            pid,
+            threads,
+            decorate_comm,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_linux_process_tree(&image, max_results)?;
+            let report = scan_linux_process_tree_with_options(
+                &image,
+                max_results,
+                &pid,
+                threads,
+                decorate_comm,
+            )?;
             emit_process_tree(&report, json)?;
         }
         Command::MacosProcesses {
@@ -13996,10 +14012,14 @@ fn emit_process_tree(report: &ProcessTreeResult, json: bool) -> Result<()> {
             .active_list_member
             .map_or_else(|| "unknown".to_string(), |value| value.to_string());
         println!(
-            "{}{} pid={} ppid={} active={}{}",
+            "{}{} pid={}{} ppid={} active={}{}",
             "  ".repeat(entry.level),
             entry.name,
             entry.pid,
+            entry
+                .tid
+                .map(|tid| format!(" tid={tid}"))
+                .unwrap_or_default(),
             entry
                 .parent_pid
                 .map_or_else(|| "unknown".to_string(), |pid| pid.to_string()),
