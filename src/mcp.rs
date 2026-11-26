@@ -1963,8 +1963,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         write_tool(
             "mae_linux_module_extract",
-            "Export a validated Linux module candidate's loaded core allocation as raw bytes using profile-derived kernel mappings. Provide a core_base from mae_linux_modules. The output is not an ELF reconstruction: section tables, symbols, relocations, and normalized symbol values are not restored. Existing destination paths are rejected.",
-            json!({"type":"object","properties":{"path":{"type":"string"},"core_base":{"type":"string","description":"Module core base address from mae_linux_modules (hex or decimal)"},"destination":{"type":"string","description":"New local raw output file path; existing paths are rejected"}},"required":["path","core_base","destination"],"additionalProperties":false}),
+            "Reconstruct a validated Linux module as an ELF file by default, using profile-derived kernel mappings. Provide a core_base from mae_linux_modules. Set format to raw to export the loaded core allocation instead. ELF section boundaries are inferred; symbols and relocations are not rebuilt. Existing destination paths are rejected.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"core_base":{"type":"string","description":"Module core base address from mae_linux_modules (hex or decimal)"},"destination":{"type":"string","description":"New local ELF or raw output file path; existing paths are rejected"},"format":{"type":"string","enum":["elf","raw"],"default":"elf","description":"Output format; defaults to ELF reconstruction"}},"required":["path","core_base","destination"],"additionalProperties":false}),
         ),
         write_tool(
             "mae_linux_moddump",
@@ -6443,8 +6443,17 @@ fn call_tool(params: &Value) -> Result<Value> {
             let path = required_str(&args, "path")?;
             let core_base = parse_address(required_str(&args, "core_base")?)?;
             let destination = required_str(&args, "destination")?;
+            let format = args.get("format").and_then(Value::as_str).unwrap_or("elf");
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(export_linux_module_core(&image, core_base, destination)?)?
+            match format {
+                "elf" => {
+                    serde_json::to_value(dump_linux_module_elf(&image, core_base, destination)?)?
+                }
+                "raw" => {
+                    serde_json::to_value(export_linux_module_core(&image, core_base, destination)?)?
+                }
+                _ => anyhow::bail!("format must be either elf or raw"),
+            }
         }
         "mae_linux_moddump" => {
             let path = required_str(&args, "path")?;

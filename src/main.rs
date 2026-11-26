@@ -2009,7 +2009,7 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Export a module's loaded core allocation as raw bytes.
+    /// Reconstruct a Linux module ELF, or export its raw core allocation.
     LinuxModuleExtract {
         image: PathBuf,
         /// Core base address from `mae linux-modules` (decimal or 0x-prefixed hex).
@@ -2017,6 +2017,9 @@ enum Command {
         core_base: String,
         #[arg(long)]
         destination: PathBuf,
+        /// Output format: elf (default) or raw.
+        #[arg(long, default_value = "elf")]
+        format: String,
         #[arg(long)]
         json: bool,
     },
@@ -10291,24 +10294,48 @@ fn run_cli() -> Result<()> {
             image,
             core_base,
             destination,
+            format,
             json,
         } => {
             let core_base = parse_file_offset(&core_base)?;
             let image = MemoryImage::open(image)?;
-            let report = export_linux_module_core(&image, core_base, destination)?;
-            if json {
-                emit(&report, true)?;
-            } else {
-                println!("Status: {}", report.status);
-                println!("Module: {}", report.module_name);
-                println!("Core base: 0x{:016x}", report.base_address);
-                println!("Bytes written: {}", report.bytes_written);
-                println!("Format: {}", report.output_format);
-                println!("Output: {}", report.output_path.display());
-                println!("SHA-256: {}", report.output_sha256);
-                for limitation in report.limitations {
-                    println!("Limitation: {limitation}");
+            match format.as_str() {
+                "elf" => {
+                    let report = dump_linux_module_elf(&image, core_base, destination)?;
+                    if json {
+                        emit(&report, true)?;
+                    } else {
+                        println!("Status: {}", report.status);
+                        println!("Module: {}", report.module_name);
+                        println!("Core base: 0x{:016x}", report.base_address);
+                        println!("Sections: {}", report.section_count);
+                        println!("Bytes written: {}", report.bytes_written);
+                        println!("Format: {}", report.output_format);
+                        println!("Output: {}", report.output_path.display());
+                        println!("SHA-256: {}", report.output_sha256);
+                        for limitation in report.limitations {
+                            println!("Limitation: {limitation}");
+                        }
+                    }
                 }
+                "raw" => {
+                    let report = export_linux_module_core(&image, core_base, destination)?;
+                    if json {
+                        emit(&report, true)?;
+                    } else {
+                        println!("Status: {}", report.status);
+                        println!("Module: {}", report.module_name);
+                        println!("Core base: 0x{:016x}", report.base_address);
+                        println!("Bytes written: {}", report.bytes_written);
+                        println!("Format: {}", report.output_format);
+                        println!("Output: {}", report.output_path.display());
+                        println!("SHA-256: {}", report.output_sha256);
+                        for limitation in report.limitations {
+                            println!("Limitation: {limitation}");
+                        }
+                    }
+                }
+                _ => anyhow::bail!("format must be either elf or raw"),
             }
         }
         Command::LinuxModdump {
