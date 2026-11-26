@@ -38,7 +38,7 @@ use mae::linux_ftrace::scan_linux_ftrace;
 use mae::linux_getcwd::scan_linux_getcwd;
 use mae::linux_hidden_modules::scan_linux_hidden_modules;
 use mae::linux_info_regs::scan_linux_info_regs;
-use mae::linux_iomem::scan_linux_iomem;
+use mae::linux_iomem::{scan_linux_iomem, scan_linux_iomem_volatility2};
 use mae::linux_kallsyms::{LinuxKallsymsSources, scan_linux_kallsyms_with_sources};
 use mae::linux_kernel_opened_files::scan_linux_kernel_opened_files;
 use mae::linux_keyboard_notifiers::scan_linux_keyboard_notifiers;
@@ -553,6 +553,11 @@ enum Command {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
+        #[arg(
+            long,
+            help = "Omit the iomem_resource root row for Volatility 2-style output"
+        )]
+        volatility2: bool,
         #[arg(long)]
         json: bool,
     },
@@ -4541,10 +4546,15 @@ fn run_cli() -> Result<()> {
         Command::LinuxIoMem {
             image,
             max_results,
+            volatility2,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_linux_iomem(&image, max_results)?;
+            let report = if volatility2 {
+                scan_linux_iomem_volatility2(&image, max_results)?
+            } else {
+                scan_linux_iomem(&image, max_results)?
+            };
             if json {
                 emit(&report, true)?;
             } else {

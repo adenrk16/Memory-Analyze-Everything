@@ -72,11 +72,30 @@ pub fn scan_linux_iomem(image: &MemoryImage, max_results: usize) -> Result<Linux
     scan_linux_iomem_with_tasks(image, &process_scan, max_results)
 }
 
+/// Recover the tree using Volatility 2's historical convention of omitting the
+/// `iomem_resource` root row.
+pub fn scan_linux_iomem_volatility2(
+    image: &MemoryImage,
+    max_results: usize,
+) -> Result<LinuxIoMemResult> {
+    let process_scan = scan_linux_processes(image, 100_000)?;
+    scan_linux_iomem_with_tasks_mode(image, &process_scan, max_results, false)
+}
+
 /// Reuse a Linux process/profile scan when the caller already has one.
 pub fn scan_linux_iomem_with_tasks(
     image: &MemoryImage,
     process_scan: &LinuxProcessResult,
     max_results: usize,
+) -> Result<LinuxIoMemResult> {
+    scan_linux_iomem_with_tasks_mode(image, process_scan, max_results, true)
+}
+
+fn scan_linux_iomem_with_tasks_mode(
+    image: &MemoryImage,
+    process_scan: &LinuxProcessResult,
+    max_results: usize,
+    include_root: bool,
 ) -> Result<LinuxIoMemResult> {
     let max_results = max_results.clamp(1, MAX_RESOURCES);
     let Some(release) = process_scan.kernel_release.clone() else {
@@ -113,6 +132,7 @@ pub fn scan_linux_iomem_with_tasks(
             &layout,
             &release,
             max_results,
+            include_root,
         );
         let retry = result.status == "unsupported";
         selected = Some(result);
@@ -217,6 +237,7 @@ fn extract_resources(
     layout: &ResourceLayout,
     release: &str,
     max_results: usize,
+    include_root: bool,
 ) -> LinuxIoMemResult {
     let symbol = linux_symbol_address(profile, "iomem_resource");
     let resolved = symbol.and_then(|_| {
@@ -254,8 +275,6 @@ fn extract_resources(
     };
     let mut resources = Vec::new();
     let mut limitations = Vec::new();
-    // Volatility's linux_iomem reports iomem_resource.child, not the root
-    // resource itself. Its children therefore begin at depth zero.
     let root_bytes = match read_virtual(symbol_runtime, layout.size) {
         Some(bytes) => bytes,
         None => {
@@ -287,11 +306,32 @@ fn extract_resources(
             vec!["matched the exact Linux release profile".into()],
         );
     };
+    if include_root {
+        let name = if root_fields.name == 0 {
+            None
+        } else {
+            read_c_string(&read_virtual, root_fields.name)
+        };
+        if root_fields.name != 0 && name.is_none() {
+            limitations.push(format!(
+                "iomem_resource name pointer 0x{:x} is unreadable",
+                root_fields.name
+            ));
+        }
+        resources.push(LinuxIoResource {
+            kernel_virtual_address: symbol_runtime,
+            name,
+            start: root_fields.start,
+            end: root_fields.end,
+            depth: 0,
+        });
+    }
     let mut seen = std::collections::HashSet::new();
+    let child_depth = usize::from(include_root);
     let mut pending = if root_fields.child == 0 {
         Vec::new()
     } else {
-        vec![(root_fields.child, 0usize)]
+        vec![(root_fields.child, child_depth)]
     };
     let mut truncated = false;
     let mut visited_nodes = 0usize;

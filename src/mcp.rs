@@ -41,7 +41,7 @@ use crate::linux_ftrace::scan_linux_ftrace;
 use crate::linux_getcwd::scan_linux_getcwd;
 use crate::linux_hidden_modules::scan_linux_hidden_modules;
 use crate::linux_info_regs::scan_linux_info_regs;
-use crate::linux_iomem::scan_linux_iomem;
+use crate::linux_iomem::{scan_linux_iomem, scan_linux_iomem_volatility2};
 use crate::linux_kallsyms::{LinuxKallsymsSources, scan_linux_kallsyms_with_sources};
 use crate::linux_kernel_opened_files::scan_linux_kernel_opened_files;
 use crate::linux_keyboard_notifiers::scan_linux_keyboard_notifiers;
@@ -1197,8 +1197,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_iomem",
-            "Recover Linux kernel I/O resource ranges similar to /proc/iomem using the exact-release profile and relocated iomem_resource symbol. Returns the resource hierarchy, start/end addresses, profile source, and bounded cycle/read diagnostics. Requires a supported x86_64 kernel page-table path.",
-            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+            "Recover the profile-described Linux I/O resource tree, including the iomem_resource root row (Volatility 3 default). Set volatility2: true to omit that root row for Volatility 2-style output. Returns start/end addresses, profile source, and bounded cycle/read diagnostics.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000},"volatility2":{"type":"boolean","default":false,"description":"Omit the iomem_resource root row for Volatility 2-style output"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_svc_diff",
@@ -4295,8 +4295,17 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .and_then(Value::as_u64)
                 .unwrap_or(10_000)
                 .clamp(1, 100_000) as usize;
+            let volatility2 = args
+                .get("volatility2")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_linux_iomem(&image, max_results)?)?
+            let report = if volatility2 {
+                scan_linux_iomem_volatility2(&image, max_results)?
+            } else {
+                scan_linux_iomem(&image, max_results)?
+            };
+            serde_json::to_value(report)?
         }
         "mae_linux_network_interfaces" => {
             let path = required_str(&args, "path")?;
