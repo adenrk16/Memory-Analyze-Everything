@@ -5,7 +5,9 @@ use std::collections::HashMap;
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
 use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_find_file::scan_linux_find_files;
 use crate::linux_modules::{LinuxModule, scan_linux_modules};
+use crate::linux_page_cache::{LinuxPageCacheResult, scan_linux_page_cache};
 use crate::linux_process_memory::infer_direct_map_base;
 use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, linux_symbol_address, parse_task_layout_from_profile,
@@ -22,6 +24,7 @@ pub struct LinuxSyscallHandler {
     pub handler_address: u64,
     pub handler_symbol: Option<String>,
     pub syscall_name: Option<String>,
+    pub syscall_name_source: Option<&'static str>,
     pub handler_module: Option<String>,
     pub module_active_list_member: Option<bool>,
     pub module_offset: Option<u64>,
@@ -50,6 +53,7 @@ pub struct LinuxCheckSyscallResult {
     pub unresolved_handler_count: usize,
     pub module_attributed_handler_count: usize,
     pub module_scan_status: &'static str,
+    pub syscall_names_status: &'static str,
     pub diagnostics: Vec<String>,
     pub completed_checks: Vec<String>,
     pub limitations: Vec<String>,
@@ -145,6 +149,7 @@ fn blocked(tasks: &LinuxProcessResult, diagnostic: &'static str) -> LinuxCheckSy
         unresolved_handler_count: 0,
         module_attributed_handler_count: 0,
         module_scan_status: "not_attempted",
+        syscall_names_status: "not_attempted",
         diagnostics: vec![diagnostic.into()],
         completed_checks: vec![diagnostic.into()],
         limitations: vec!["Syscall handlers are not assessed without an exact profile and validated runtime kernel mapping.".into()],
@@ -335,6 +340,10 @@ fn scan_with_profile(
                 index,
                 handler_address,
                 syscall_name: handler_symbol.as_deref().and_then(infer_syscall_name),
+                syscall_name_source: handler_symbol
+                    .as_deref()
+                    .and_then(infer_syscall_name)
+                    .map(|_| "handler_symbol"),
                 handler_symbol,
                 handler_module: None,
                 module_active_list_member: None,
@@ -411,6 +420,25 @@ fn scan_with_profile(
             }
         }
     }
+    let (header_names, mut syscall_names_status, name_diagnostics) =
+        recover_syscall_names(image, tasks, profile, &tables);
+    diagnostics.extend(name_diagnostics);
+    for table in &mut tables {
+        for handler in &mut table.handlers {
+            if let Some(name) = header_names.get(&(table.abi.to_string(), handler.index)) {
+                handler.syscall_name = Some(name.clone());
+                handler.syscall_name_source = Some("captured_unistd_header");
+            }
+        }
+    }
+    if syscall_names_status == "not_found"
+        && tables
+            .iter()
+            .flat_map(|table| &table.handlers)
+            .any(|handler| handler.syscall_name_source == Some("handler_symbol"))
+    {
+        syscall_names_status = "inferred";
+    }
     let mut completed_checks = vec![
         "relocated sys_call_table through a validated x86_64 kernel page-table root".into(),
         "bounded table length using exact-profile __syscall_meta__ count and the next kernel symbol".into(),
@@ -421,6 +449,9 @@ fn scan_with_profile(
             "attempted module core-range attribution; module scan status is {module_scan_status}"
         ));
     }
+    completed_checks.push(format!(
+        "syscall index-name mapping status is {syscall_names_status}"
+    ));
     LinuxCheckSyscallResult {
         extractor: "linux_check_syscall",
         status: if partial { "incomplete" } else { "partial" },
@@ -432,6 +463,7 @@ fn scan_with_profile(
         unresolved_handler_count: unresolved,
         module_attributed_handler_count,
         module_scan_status,
+        syscall_names_status,
         diagnostics,
         completed_checks,
         limitations: vec![
@@ -460,6 +492,206 @@ fn infer_syscall_name(symbol: &str) -> Option<String> {
         .then(|| suffix.to_string())
 }
 
+fn recover_syscall_names(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    profile: &LinuxProfile,
+    tables: &[LinuxSyscallTable],
+) -> (HashMap<(String, usize), String>, &'static str, Vec<String>) {
+    const X64_HEADERS: &[&str] = &[
+        "/usr/include/x86_64-linux-gnu/asm/unistd_64.h",
+        "/usr/include/asm/unistd_64.h",
+    ];
+    const IA32_HEADERS: &[&str] = &[
+        "/usr/include/x86_64-linux-gnu/asm/unistd_32.h",
+        "/usr/include/asm/unistd_32.h",
+    ];
+    let mut names = HashMap::new();
+    let mut diagnostics = Vec::new();
+    let mut found_header_count = 0usize;
+    let mut requested_abi_count = 0usize;
+    for abi in tables
+        .iter()
+        .map(|table| table.abi)
+        .collect::<std::collections::BTreeSet<_>>()
+    {
+        requested_abi_count += 1;
+        let paths = if abi == "64bit" {
+            X64_HEADERS
+        } else {
+            IA32_HEADERS
+        };
+        for path in paths {
+            let files = match scan_linux_find_files(image, tasks, 16, Some(path)) {
+                Ok(files) => files,
+                Err(error) => {
+                    diagnostics.push(format!(
+                        "captured syscall header path {path} could not be searched: {error:#}"
+                    ));
+                    continue;
+                }
+            };
+            if files.profile_source.as_deref() != Some(profile.source.as_str()) {
+                diagnostics.push(format!("file scan profile {:?} differs from syscall profile {} while looking for {path}", files.profile_source, profile.source));
+                continue;
+            }
+            let Some(file) = files
+                .files
+                .iter()
+                .find(|file| file.path.as_deref() == Some(path))
+            else {
+                continue;
+            };
+            let Some(size) = file
+                .size_bytes
+                .filter(|size| *size > 0 && *size <= MAX_SYSCALL_HEADER_BYTES as u64)
+            else {
+                diagnostics.push(format!(
+                    "captured syscall header {path} has an unavailable or out-of-bound size"
+                ));
+                break;
+            };
+            let page_count = size.div_ceil(4096) as usize;
+            if page_count == 0 || page_count > MAX_SYSCALL_HEADER_PAGES {
+                diagnostics.push(format!(
+                    "captured syscall header {path} exceeds the page bound"
+                ));
+                break;
+            }
+            let cache =
+                match scan_linux_page_cache(image, tasks, file.inode_kernel_address, page_count) {
+                    Ok(cache) => cache,
+                    Err(error) => {
+                        diagnostics.push(format!(
+                            "resident page-cache scan for {path} failed: {error:#}"
+                        ));
+                        break;
+                    }
+                };
+            if cache.profile_source.as_deref() != Some(profile.source.as_str()) {
+                diagnostics.push(format!(
+                    "page-cache profile {:?} differs from syscall profile {} for {path}",
+                    cache.profile_source, profile.source
+                ));
+                break;
+            }
+            let Some(contents) = assemble_complete_file(&cache, size, page_count) else {
+                diagnostics.push(format!(
+                    "captured syscall header {path} is not fully resident and readable"
+                ));
+                break;
+            };
+            let parsed = parse_syscall_header(&contents);
+            if parsed.is_empty() {
+                diagnostics.push(format!(
+                    "captured syscall header {path} contains no parseable __NR_ definitions"
+                ));
+                break;
+            }
+            names.extend(
+                parsed
+                    .into_iter()
+                    .map(|(index, name)| ((abi.to_string(), index), name)),
+            );
+            found_header_count += 1;
+            break;
+        }
+    }
+    let status = if !diagnostics.is_empty() {
+        "incomplete"
+    } else if found_header_count == requested_abi_count && found_header_count > 0 {
+        "found"
+    } else if found_header_count > 0 {
+        "partial"
+    } else {
+        "not_found"
+    };
+    (names, status, diagnostics)
+}
+
+const MAX_SYSCALL_HEADER_BYTES: usize = 4 * 1024 * 1024;
+const MAX_SYSCALL_HEADER_PAGES: usize = 1024;
+
+fn assemble_complete_file(
+    cache: &LinuxPageCacheResult,
+    file_size: u64,
+    expected_pages: usize,
+) -> Option<Vec<u8>> {
+    if cache.truncated || cache.unreadable_page_count > 0 || cache.status == "blocked" {
+        return None;
+    }
+    let file_size = usize::try_from(file_size).ok()?;
+    let mut output = vec![0u8; file_size];
+    let mut seen = vec![false; expected_pages];
+    for page in &cache.cached_pages {
+        let index = usize::try_from(page.index).ok()?;
+        if index >= expected_pages {
+            continue;
+        }
+        let start = index.checked_mul(4096)?;
+        let length = (file_size - start).min(4096);
+        if page.data.len() < length {
+            return None;
+        }
+        output[start..start + length].copy_from_slice(&page.data[..length]);
+        seen[index] = true;
+    }
+    seen.iter().all(|present| *present).then_some(output)
+}
+
+fn parse_syscall_header(contents: &[u8]) -> HashMap<usize, String> {
+    let text = String::from_utf8_lossy(contents);
+    let mut known = HashMap::<String, usize>::new();
+    let mut by_index = HashMap::<usize, String>::new();
+    for line in text.lines() {
+        let line = line.split("//").next().unwrap_or_default();
+        let line = line.split("/*").next().unwrap_or_default();
+        let mut fields = line.split_whitespace();
+        if fields.next() != Some("#define") {
+            continue;
+        }
+        let Some(name) = fields.next().and_then(|value| value.strip_prefix("__NR_")) else {
+            continue;
+        };
+        if name.is_empty() || name.starts_with('(') || name == "syscalls" {
+            continue;
+        }
+        let expression = fields.collect::<Vec<_>>().join("");
+        let Some(index) = resolve_syscall_index(&expression, &known) else {
+            continue;
+        };
+        if index >= MAX_SYSCALLS_PER_TABLE {
+            continue;
+        }
+        known.entry(name.into()).or_insert(index);
+        by_index.entry(index).or_insert_with(|| name.into());
+    }
+    by_index
+}
+
+fn resolve_syscall_index(expression: &str, known: &HashMap<String, usize>) -> Option<usize> {
+    let expression = expression.trim().trim_matches(|ch| ch == '(' || ch == ')');
+    if let Some((symbol, offset)) = expression.split_once('+') {
+        let symbol = symbol.trim().strip_prefix("__NR_").unwrap_or(symbol.trim());
+        let offset = parse_c_integer(offset.trim())?;
+        return known.get(symbol)?.checked_add(offset);
+    }
+    if let Some(symbol) = expression.strip_prefix("__NR_") {
+        return known.get(symbol.trim()).copied();
+    }
+    parse_c_integer(expression)
+}
+
+fn parse_c_integer(text: &str) -> Option<usize> {
+    let text = text.trim().trim_matches(|ch| ch == '(' || ch == ')');
+    let text = text.trim_end_matches(['u', 'U', 'l', 'L']);
+    if let Some(hex) = text.strip_prefix("0x").or_else(|| text.strip_prefix("0X")) {
+        usize::from_str_radix(hex, 16).ok()
+    } else {
+        text.parse().ok()
+    }
+}
+
 fn unsupported(
     tasks: &LinuxProcessResult,
     profile: &LinuxProfile,
@@ -476,6 +708,7 @@ fn unsupported(
         unresolved_handler_count: 0,
         module_attributed_handler_count: 0,
         module_scan_status: "not_attempted",
+        syscall_names_status: "not_attempted",
         diagnostics: vec![diagnostic.into()],
         completed_checks: vec![diagnostic.into()],
         limitations: vec!["Syscall table output is withheld unless table symbols and kernel page-table mappings are validated.".into()],
