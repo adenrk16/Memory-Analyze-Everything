@@ -5613,10 +5613,15 @@ fn run_cli() -> Result<()> {
                     println!("Symbols: {source}");
                 }
                 println!("allproc records: {}", report.allproc_count);
+                println!("allproc view status: {}", report.allproc_status);
                 println!("task-list records: {}", report.task_view_count);
+                println!("task-list view status: {}", report.task_view_status);
                 println!("PID hash records: {}", report.pid_hash_count);
+                println!("PID hash view status: {}", report.pid_hash_status);
                 println!("Process-group hash records: {}", report.pgrp_hash_count);
+                println!("Process-group view status: {}", report.pgrp_hash_status);
                 println!("Session leaders: {}", report.session_leader_count);
+                println!("Session view status: {}", report.session_view_status);
                 println!("Discrepancies: {}", report.discrepancy_count);
                 println!(
                     "Address           PID      Process          allproc tasks pid-hash pgrp-hash session metadata-conflict"
@@ -5627,11 +5632,23 @@ fn run_cli() -> Result<()> {
                         process.process_address,
                         process.process_id,
                         process.process_name,
-                        process.in_allproc,
-                        process.in_tasks,
-                        process.in_pid_hash,
-                        process.in_pgrp_hash,
-                        process.in_sessions,
+                        process
+                            .in_allproc
+                            .map_or("?", |member| if member { "yes" } else { "no" }),
+                        process
+                            .in_tasks
+                            .map_or("?", |member| if member { "yes" } else { "no" }),
+                        process
+                            .in_pid_hash
+                            .map_or("?", |member| if member { "yes" } else { "no" }),
+                        process.in_pgrp_hash.map_or("?", |member| if member {
+                            "yes"
+                        } else {
+                            "no"
+                        }),
+                        process
+                            .in_sessions
+                            .map_or("?", |member| if member { "yes" } else { "no" }),
                         process.metadata_conflict
                     );
                 }

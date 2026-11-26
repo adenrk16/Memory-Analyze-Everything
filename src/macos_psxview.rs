@@ -17,11 +17,11 @@ pub struct MacosProcessView {
     pub process_address: u64,
     pub process_id: i32,
     pub process_name: String,
-    pub in_allproc: bool,
-    pub in_tasks: bool,
-    pub in_pid_hash: bool,
-    pub in_pgrp_hash: bool,
-    pub in_sessions: bool,
+    pub in_allproc: Option<bool>,
+    pub in_tasks: Option<bool>,
+    pub in_pid_hash: Option<bool>,
+    pub in_pgrp_hash: Option<bool>,
+    pub in_sessions: Option<bool>,
     pub metadata_conflict: bool,
 }
 
@@ -32,10 +32,15 @@ pub struct MacosPsxviewResult {
     pub kernel_banner: Option<String>,
     pub symbol_source: Option<String>,
     pub allproc_count: usize,
+    pub allproc_status: &'static str,
     pub task_view_count: usize,
+    pub task_view_status: &'static str,
     pub pid_hash_count: usize,
+    pub pid_hash_status: &'static str,
     pub pgrp_hash_count: usize,
+    pub pgrp_hash_status: &'static str,
     pub session_leader_count: usize,
+    pub session_view_status: &'static str,
     pub discrepancy_count: usize,
     pub result_limit: usize,
     pub truncated: bool,
@@ -93,6 +98,23 @@ pub fn scan_macos_psxview(
     let pid_hash_count = hash_scan.processes.len();
     let pgrp_hash_count = pgrp_scan.processes.len();
     let session_leader_count = session_scan.leader_count;
+    let allproc_complete = process_scan.status == "complete" && !process_scan.truncated;
+    let task_view_complete = matches!(
+        task_scan.status,
+        "complete" | "not_found_after_completed_checks"
+    ) && !task_scan.truncated;
+    let pid_hash_complete = matches!(
+        hash_scan.status,
+        "found" | "not_found_after_completed_checks"
+    ) && !hash_scan.truncated;
+    let pgrp_hash_complete = matches!(
+        pgrp_scan.status,
+        "found" | "not_found_after_completed_checks"
+    ) && !pgrp_scan.truncated;
+    let session_view_complete = matches!(
+        session_scan.status,
+        "found" | "not_found_after_completed_checks"
+    ) && !session_scan.truncated;
     let truncated = process_scan.truncated
         || task_scan.truncated
         || hash_scan.truncated
@@ -119,16 +141,15 @@ pub fn scan_macos_psxview(
                 }
             }
         }
-        let primary_visible_count = [
-            allproc.is_some(),
-            tasks.is_some(),
-            pid_hash.is_some(),
-            pgrp_hash.is_some(),
-        ]
-        .into_iter()
-        .filter(|visible| *visible)
-        .count();
-        let discrepancy = primary_visible_count != 3 || metadata_conflict;
+        let memberships = [
+            membership(allproc.is_some(), allproc_complete),
+            membership(tasks.is_some(), task_view_complete),
+            membership(pid_hash.is_some(), pid_hash_complete),
+            membership(pgrp_hash.is_some(), pgrp_hash_complete),
+        ];
+        let has_present = memberships.contains(&Some(true));
+        let has_absent = memberships.contains(&Some(false));
+        let discrepancy = (has_present && has_absent) || metadata_conflict;
         if discrepancy {
             discrepancy_count += 1;
         }
@@ -143,11 +164,11 @@ pub fn scan_macos_psxview(
             process_address: address,
             process_id: pid,
             process_name: name,
-            in_allproc: allproc.is_some(),
-            in_tasks: tasks.is_some(),
-            in_pid_hash: pid_hash.is_some(),
-            in_pgrp_hash: pgrp_hash.is_some(),
-            in_sessions: sessions.is_some(),
+            in_allproc: membership(allproc.is_some(), allproc_complete),
+            in_tasks: membership(tasks.is_some(), task_view_complete),
+            in_pid_hash: membership(pid_hash.is_some(), pid_hash_complete),
+            in_pgrp_hash: membership(pgrp_hash.is_some(), pgrp_hash_complete),
+            in_sessions: membership(sessions.is_some(), session_view_complete),
             metadata_conflict,
         });
     }
@@ -198,10 +219,15 @@ pub fn scan_macos_psxview(
         kernel_banner: process_scan.kernel_banner.clone(),
         symbol_source: process_scan.symbol_source.clone(),
         allproc_count,
+        allproc_status: process_scan.status,
         task_view_count,
+        task_view_status: task_scan.status,
         pid_hash_count,
+        pid_hash_status: hash_scan.status,
         pgrp_hash_count,
+        pgrp_hash_status: pgrp_scan.status,
         session_leader_count,
+        session_view_status: session_scan.status,
         discrepancy_count,
         result_limit: max_results,
         truncated,
@@ -210,7 +236,17 @@ pub fn scan_macos_psxview(
         limitations: vec![
             "Cross-checks allproc, the global task queue, PID hash, process-group hash, and session leaders.",
             "Only active task records with a non-null BSD process pointer are compared; exited, detached, and historical process objects are not recovered.",
-            "A one-view process or metadata disagreement is a review lead, not proof of concealment; image comparison remains pending.",
+            "A confirmed membership disagreement or metadata conflict is a review lead, not proof of concealment; incomplete views remain unknown and image comparison remains pending.",
         ],
     })
+}
+
+fn membership(found: bool, view_complete: bool) -> Option<bool> {
+    if found {
+        Some(true)
+    } else if view_complete {
+        Some(false)
+    } else {
+        None
+    }
 }

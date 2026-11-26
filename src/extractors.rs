@@ -435,7 +435,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "macos_psxview",
             description: "Compare active macOS process visibility across allproc and kernel hash/list views.",
             state: ExtractorState::Implemented,
-            limitations: "Cross-checks process-structure addresses from allproc, the global tasks queue, the PID hash table, the process-group hash table, and session leaders. Other releases and image comparison remain pending; discrepancies are review leads rather than proof of concealment.",
+            limitations: "Cross-checks process-structure addresses from allproc, the global tasks queue, the PID hash table, the process-group hash table, and session leaders. Membership is unknown when a view is incomplete, and per-view status is reported; discrepancy counts include only established membership disagreements or metadata conflicts. Other releases and image comparison remain pending; discrepancies are review leads rather than proof of concealment.",
         },
         ExtractorDescriptor {
             id: "macos_pid_hash",
