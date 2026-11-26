@@ -5,6 +5,8 @@ use std::collections::{HashMap, HashSet};
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
 use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_kthreads::resolve_linux_module_symbol_names;
+use crate::linux_modules::scan_linux_modules;
 use crate::linux_process_memory::{
     dwarf_member_offset, dwarf_structure_size, infer_direct_map_base, isf_member_offset,
     isf_structure_size,
@@ -22,6 +24,9 @@ pub struct LinuxKeyboardNotifier {
     pub notifier_address: u64,
     pub callback_address: u64,
     pub callback_symbol: Option<String>,
+    pub callback_symbol_source: Option<&'static str>,
+    pub handler_module: Option<String>,
+    pub module_offset: Option<u64>,
     pub resolution: &'static str,
 }
 
@@ -37,6 +42,10 @@ pub struct LinuxKeyboardNotifiersResult {
     pub notifiers: Vec<LinuxKeyboardNotifier>,
     pub notifier_count: usize,
     pub unresolved_callback_count: usize,
+    pub module_attributed_callback_count: usize,
+    pub module_symbol_callback_count: usize,
+    pub module_scan_status: &'static str,
+    pub module_symbol_status: &'static str,
     pub result_limit: usize,
     pub truncated: bool,
     pub diagnostic: Option<String>,
@@ -105,7 +114,7 @@ pub(crate) fn scan_linux_keyboard_notifiers_with_tasks(
                 &profile,
                 layout,
                 max_results,
-            ));
+            )?);
             Ok(true)
         },
     )?;
@@ -134,6 +143,10 @@ fn blocked(
         notifiers: Vec::new(),
         notifier_count: 0,
         unresolved_callback_count: 0,
+        module_attributed_callback_count: 0,
+        module_symbol_callback_count: 0,
+        module_scan_status: "not_attempted",
+        module_symbol_status: "not_attempted",
         result_limit,
         truncated: false,
         diagnostic: Some(diagnostic.into()),
@@ -202,14 +215,14 @@ fn scan_with_profile(
     profile: &LinuxProfile,
     layout: KeyboardNotifierLayout,
     result_limit: usize,
-) -> LinuxKeyboardNotifiersResult {
+) -> Result<LinuxKeyboardNotifiersResult> {
     let Some(direct_map) = infer_direct_map_base(&tasks.tasks) else {
-        return unsupported(
+        return Ok(unsupported(
             tasks,
             profile,
             result_limit,
             "kernel direct-map base could not be inferred",
-        );
+        ));
     };
     let Some((root, runtime_address)) = resolve_kernel_symbol_runtime(
         image,
@@ -218,12 +231,12 @@ fn scan_with_profile(
         Some(direct_map),
         "keyboard_notifier_list",
     ) else {
-        return unsupported(
+        return Ok(unsupported(
             tasks,
             profile,
             result_limit,
             "keyboard_notifier_list could not be relocated through validated kernel page tables",
-        );
+        ));
     };
     let Some(head_bytes) = read_kernel_virtual_range(
         image,
@@ -232,24 +245,24 @@ fn scan_with_profile(
         runtime_address,
         layout.atomic_head_size,
     ) else {
-        return unsupported(
+        return Ok(unsupported(
             tasks,
             profile,
             result_limit,
             "atomic notifier head is unreadable",
-        );
+        ));
     };
     let Some(mut current) = read_pointer(
         &head_bytes,
         layout.atomic_head_pointer,
         layout.pointer_width,
     ) else {
-        return unsupported(
+        return Ok(unsupported(
             tasks,
             profile,
             result_limit,
             "atomic_notifier_head.head is unreadable",
-        );
+        ));
     };
     let core_symbols = profile_symbols(
         profile,
@@ -310,6 +323,11 @@ fn scan_with_profile(
                 notifier_address: current,
                 callback_address: callback,
                 callback_symbol,
+                callback_symbol_source: (callback != 0)
+                    .then_some("core_profile_symbol")
+                    .filter(|_| core_symbols.contains_key(&callback)),
+                handler_module: None,
+                module_offset: None,
                 resolution,
             });
         }
@@ -317,6 +335,99 @@ fn scan_with_profile(
         current = next;
     }
     let truncated = total > notifiers.len();
+    let mut module_attributed_callback_count = 0usize;
+    let mut module_symbol_callback_count = 0usize;
+    let mut module_scan_status = "not_needed";
+    let mut module_symbol_status = "not_attempted";
+    if unresolved_callback_count > 0 {
+        match scan_linux_modules(image, 100_000) {
+            Ok(modules) if modules.profile_source.as_deref() == Some(profile.source.as_str()) => {
+                module_scan_status = if modules.status == "found"
+                    && modules.active_list_status == "complete"
+                    && !modules.truncated
+                {
+                    "complete"
+                } else {
+                    "incomplete"
+                };
+                for notifier in &mut notifiers {
+                    if notifier.callback_address == 0 || notifier.callback_symbol.is_some() {
+                        continue;
+                    }
+                    let matching_modules = modules
+                        .modules
+                        .iter()
+                        .filter(|module| {
+                            module.validation == "structure_validated"
+                                && module.active_list_member.is_some()
+                        })
+                        .filter_map(|module| {
+                            let base = module.core_base?;
+                            let end = base.checked_add(module.core_size?)?;
+                            (notifier.callback_address >= base && notifier.callback_address < end)
+                                .then(|| (module.name.clone(), base))
+                        })
+                        .collect::<Vec<_>>();
+                    if let [(name, base)] = matching_modules.as_slice() {
+                        notifier.handler_module = Some(name.clone());
+                        notifier.module_offset = notifier.callback_address.checked_sub(*base);
+                        notifier.resolution = "module_core_range";
+                        module_attributed_callback_count += 1;
+                    }
+                }
+                let module_addresses = notifiers
+                    .iter()
+                    .filter(|notifier| notifier.handler_module.is_some())
+                    .map(|notifier| notifier.callback_address)
+                    .collect::<Vec<_>>();
+                if !module_addresses.is_empty() {
+                    if let Some(symbols) = resolve_linux_module_symbol_names(
+                        image,
+                        root,
+                        direct_map,
+                        profile,
+                        &modules,
+                        &module_addresses,
+                    ) {
+                        module_symbol_status = "attempted";
+                        for notifier in &mut notifiers {
+                            if let Some(symbol) = symbols.get(&notifier.callback_address) {
+                                notifier.callback_symbol = Some(symbol.clone());
+                                notifier.callback_symbol_source = Some("module_kallsyms");
+                                notifier.resolution = "module_symbol";
+                                unresolved_callback_count =
+                                    unresolved_callback_count.saturating_sub(1);
+                                module_symbol_callback_count += 1;
+                            }
+                        }
+                    } else {
+                        module_symbol_status = "unsupported_layout";
+                    }
+                }
+                if module_scan_status != "complete" && diagnostic.is_none() {
+                    diagnostic = modules
+                        .active_list_diagnostic
+                        .clone()
+                        .or_else(|| Some("Linux module attribution scan was incomplete".into()));
+                }
+            }
+            Ok(modules) => {
+                module_scan_status = "incompatible_profile";
+                if diagnostic.is_none() {
+                    diagnostic = Some(format!(
+                        "module scan profile {:?} differs from notifier profile {}",
+                        modules.profile_source, profile.source
+                    ));
+                }
+            }
+            Err(error) => {
+                module_scan_status = "unavailable";
+                if diagnostic.is_none() {
+                    diagnostic = Some(format!("module attribution scan failed: {error:#}"));
+                }
+            }
+        }
+    }
     let status = if diagnostic.is_some() {
         "incomplete"
     } else if truncated {
@@ -327,13 +438,13 @@ fn scan_with_profile(
         "partial"
     };
     let mut limitations = vec![
-        "Callback symbol resolution uses exact core kernel symbols. Module callbacks and function interior addresses remain unresolved; unresolved does not by itself prove hooking.".into(),
+        "Callback symbols use exact core profile or module kallsyms addresses. Function interior addresses remain unresolved; unresolved does not by itself prove hooking.".into(),
         "Volatility module lookup and image comparison are pending.".into(),
     ];
     if truncated {
         limitations.push(format!("The result limit {result_limit} was reached."));
     }
-    LinuxKeyboardNotifiersResult {
+    Ok(LinuxKeyboardNotifiersResult {
         extractor: "linux_keyboard_notifiers",
         status,
         kernel_release: tasks.kernel_release.clone(),
@@ -350,6 +461,10 @@ fn scan_with_profile(
         ),
         notifier_count: total,
         unresolved_callback_count,
+        module_attributed_callback_count,
+        module_symbol_callback_count,
+        module_scan_status,
+        module_symbol_status,
         result_limit,
         truncated,
         diagnostic,
@@ -358,9 +473,15 @@ fn scan_with_profile(
             format!("relocated keyboard_notifier_list at 0x{runtime_address:x}"),
             "walked the atomic notifier chain with pointer validation and cycle detection".into(),
             "matched callback addresses against exact core kernel symbol addresses".into(),
+            format!(
+                "module range scan status is {module_scan_status}; attributed {module_attributed_callback_count} callbacks"
+            ),
+            format!(
+                "module kallsyms status is {module_symbol_status}; resolved {module_symbol_callback_count} callbacks"
+            ),
         ],
         limitations,
-    }
+    })
 }
 
 fn unsupported(
@@ -380,6 +501,10 @@ fn unsupported(
         notifiers: Vec::new(),
         notifier_count: 0,
         unresolved_callback_count: 0,
+        module_attributed_callback_count: 0,
+        module_symbol_callback_count: 0,
+        module_scan_status: "not_attempted",
+        module_symbol_status: "not_attempted",
         result_limit,
         truncated: false,
         diagnostic: Some(diagnostic.into()),

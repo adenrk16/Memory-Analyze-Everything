@@ -151,7 +151,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.ip.Addr` | Partial (x86_64 ISF path; no image comparison yet) | `linux-network-interfaces` |
 | `linux.ip.Link` | Partial (x86_64 ISF path; no image comparison yet) | `linux-network-interfaces` |
 | `linux.kallsyms.Kallsyms` | Partial (core symbols only; no module/BPF/ftrace symbols or image comparison) | `linux-kallsyms` |
-| `linux.keyboard_notifiers.Keyboard_notifiers` | Partial (x86_64 atomic notifier chain walk and exact core-symbol matches; no module lookup or image comparison) | `linux-keyboard-notifiers` |
+| `linux.keyboard_notifiers.Keyboard_notifiers` | Partial (x86_64 atomic notifier chain walk, exact core symbols, and exact module kallsyms when readable; image comparison pending) | `linux-keyboard-notifiers` |
 | `linux.kmsg.Kmsg` | Partial | `linux-dmesg` |
 | `linux.kthreads.Kthreads` | Partial (x86_64 exact core/module symbol matches and validated module-range attribution; symbol scans capped at 4,096 entries, function-interior resolution and image comparison pending) | `linux-kthreads` |
 | `linux.library_list.LibraryList` | Partial (ELF dynamic-table/link_map traversal; no image comparison) | `linux-library-list` |
@@ -164,7 +164,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.malware.check_modules.Check_modules` | Partial (x86_64 module_kset walk with Volatility's kobject reference-count threshold, compared by name with a complete active module list; image comparison pending) | `linux-check-modules` |
 | `linux.malware.check_syscall.Check_syscall` | Partial (x86_64 syscall handlers checked against exact core symbols and validated visible/unlisted module core ranges; exact module kallsyms and names parsed from matching captured resident unistd headers with handler-symbol prefix fallback; x86 tables, non-exact core function addresses, and image comparison pending) | `linux-check-syscall; mae_linux_check_syscall` |
 | `linux.malware.hidden_modules.Hidden_modules` | Partial (validated candidates absent from the active list; Volatility module-allocation bounds/alignment and image comparison are pending) | `linux-hidden-modules` |
-| `linux.malware.keyboard_notifiers.Keyboard_notifiers` | Partial (x86_64 atomic notifier chain walk and exact core-symbol matches; no module lookup or image comparison) | `linux-keyboard-notifiers` |
+| `linux.malware.keyboard_notifiers.Keyboard_notifiers` | Partial (x86_64 atomic notifier chain walk, exact core symbols, and exact module kallsyms when readable; image comparison pending) | `linux-keyboard-notifiers` |
 | `linux.malware.malfind.Malfind` | Partial (RWX, anonymous RX, and first executable dirty page; no disassembly/dump or image comparison) | `linux-malfind` |
 | `linux.malware.modxview.Modxview` | Partial | `linux-modules` (active-list cross-check; not kallsyms cross-view) |
 | `linux.malware.netfilter.Netfilter` | Partial (modern x86_64 IPv4/IPv6 per-network-namespace hook arrays; older layouts, ARP, bridge, DECnet, NETDEV hooks, and image comparison are pending) | `linux-netfilter` |
@@ -380,7 +380,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/info_regs.linux_info_regs` | Partial (x86_64 saved context-switch register slots read below profile-described `thread_struct.sp0`; x86 layout and image comparison pending) | `linux-info-regs` |
 | `linux/iomem.linux_iomem` | Partial (x86_64 only; i386 layout is unsupported) | `linux-iomem` |
 | `linux/kernel_opened_files.linux_kernel_opened_files` | Partial (lists process file-descriptor references; global dentry-cache comparison, VMA-backed file references, Volatility dentry filters, and image comparison pending) | `linux-kernel-opened-files` |
-| `linux/keyboard_notifiers.linux_keyboard_notifiers` | Partial (x86_64 atomic notifier chain walk and exact core-symbol matches; no module lookup or image comparison) | `linux-keyboard-notifiers` |
+| `linux/keyboard_notifiers.linux_keyboard_notifiers` | Partial (x86_64 atomic notifier chain walk, exact core symbols, and exact module kallsyms when readable; image comparison pending) | `linux-keyboard-notifiers` |
 | `linux/ld_env.linux_dynamic_env` | Partial (process `mm_struct.env_start/env_end` extraction through supported user page tables; Volatility's Bash-specific helper and image comparison pending) | `linux-dynamic-env` |
 | `linux/ldrmodules.linux_ldrmodules` | Partial (x86/x86_64 ELF-at-VMA-start view compared with dynamic-loader link_map by process/load address; image comparison pending) | `linux-ldr-modules` |
 | `linux/libc_env.linux_bash_env` | Partial (process `mm_struct.env_start/env_end` extraction through supported user page tables; Volatility's Bash-specific helper and image comparison pending) | `linux-bash-env` |

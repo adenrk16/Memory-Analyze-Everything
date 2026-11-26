@@ -1275,7 +1275,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_keyboard_notifiers",
-            "Walk the x86_64 Linux keyboard_notifier_list and report notifier addresses, callback addresses, and exact core kernel symbol matches. Unresolved callbacks can belong to modules and are not by themselves proof of hooking.",
+            "Walk the x86_64 Linux keyboard_notifier_list and report notifier/callback addresses, exact core symbols, module-range attribution, and exact module kallsyms names when available. Module attribution requires a matching profile and validated unique range; unresolved callbacks are not proof of hooking.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

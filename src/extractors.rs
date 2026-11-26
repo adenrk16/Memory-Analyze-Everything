@@ -751,9 +751,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "linux_keyboard_notifiers",
-            description: "Walk the Linux keyboard notifier chain and resolve callback addresses.",
+            description: "Walk the Linux keyboard notifier chain and resolve core and module callback symbols.",
             state: ExtractorState::Implemented,
-            limitations: "Currently supports x86_64 atomic notifier layouts and exact core-symbol matches. Module callback lookup, x86 support, and image comparison are pending; unresolved callbacks do not by themselves prove hooking.",
+            limitations: "Currently supports x86_64 atomic notifier layouts and exact core/module symbol matches when matching module kallsyms are readable. Function interior addresses, x86 support, and image comparison remain pending; unresolved callbacks do not by themselves prove hooking.",
         },
         ExtractorDescriptor {
             id: "linux_check_creds",

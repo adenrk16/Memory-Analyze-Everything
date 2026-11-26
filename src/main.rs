@@ -8592,12 +8592,26 @@ fn run_cli() -> Result<()> {
                 println!("Status: {}", report.status);
                 println!("Notifier entries: {}", report.notifier_count);
                 println!("Unresolved callbacks: {}", report.unresolved_callback_count);
+                println!(
+                    "Module-attributed callbacks: {} ({})",
+                    report.module_attributed_callback_count, report.module_scan_status
+                );
+                println!(
+                    "Module symbols: {} ({})",
+                    report.module_symbol_callback_count, report.module_symbol_status
+                );
                 for notifier in report.notifiers {
                     println!(
-                        "notifier=0x{:x} callback=0x{:x} {} {}",
+                        "notifier=0x{:x} callback=0x{:x} {} symbol_source={} module={} offset={} {}",
                         notifier.notifier_address,
                         notifier.callback_address,
                         notifier.resolution,
+                        notifier.callback_symbol_source.unwrap_or("unresolved"),
+                        notifier.handler_module.as_deref().unwrap_or("unknown"),
+                        notifier.module_offset.map_or_else(
+                            || "unknown".to_string(),
+                            |offset| format!("0x{offset:x}")
+                        ),
                         notifier.callback_symbol.as_deref().unwrap_or("unknown")
                     );
                 }
