@@ -10970,10 +10970,14 @@ fn run_cli() -> Result<()> {
                     println!("Profile: {source}");
                 }
                 println!(
-                    "Sockets: {} (inet scan: {}, Unix scan: {}){}",
+                    "Sockets: {} (inet: {}, Unix: {}, packet: {}, descriptors: {}, destructor signatures: {} / {}){}",
                     report.socket_count,
                     report.tcp_udp_raw_status,
                     report.unix_status,
+                    report.packet_status,
+                    report.descriptor_status,
+                    report.signature_scan_status,
+                    report.signature_candidate_count,
                     if report.truncated { " (truncated)" } else { "" }
                 );
                 println!(

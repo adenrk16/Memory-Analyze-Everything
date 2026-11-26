@@ -2027,7 +2027,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_sockscan",
-            "Scan Linux memory for profile-described TCP, UDP, raw-IP, Unix-domain, and legacy global packet sockets in one table. The inet scan searches memory beyond process file descriptors; Unix and packet sockets use validated kernel tables, and other families are included when process descriptors expose them. Rows include endpoints when available, state, owners, filters, active-table membership, and scan source. A packet-list row without a matching descriptor has unknown socket type/protocol. Modern per-network-namespace packet lists and exact image comparison remain pending.",
+            "Scan Linux memory for profile-described TCP, UDP, raw-IP, Unix-domain, and legacy global packet sockets in one table. A profile-relocated sock.sk_destruct signature scan adds validated candidates outside active lists and process descriptors. The inet scan searches memory; Unix and packet sockets use kernel tables, and other families are included when process descriptors expose them. Rows include endpoints when available, state, owners, filters, active-table membership, and scan source. Modern per-network-namespace packet lists and exact image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
