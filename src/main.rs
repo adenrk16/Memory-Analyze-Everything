@@ -122,7 +122,7 @@ use mae::macos_lsmod::scan_macos_lsmod;
 use mae::macos_lsmod_iokit::scan_macos_lsmod_iokit;
 use mae::macos_lsof::scan_macos_lsof;
 use mae::macos_machine_info::scan_macos_machine_info;
-use mae::macos_malfind::scan_macos_malfind;
+use mae::macos_malfind::scan_macos_malfind_with_dump;
 use mae::macos_memdump::dump_macos_process_memory;
 use mae::macos_memory_regions::scan_macos_memory_regions;
 use mae::macos_moddump::dump_macos_modules;
@@ -1204,6 +1204,8 @@ enum Command {
         pid: Option<i32>,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
+        #[arg(long, value_name = "DIR")]
+        dump_directory: Option<PathBuf>,
         #[arg(long)]
         json: bool,
     },
@@ -6581,10 +6583,17 @@ fn run_cli() -> Result<()> {
             image,
             pid,
             max_results,
+            dump_directory,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_macos_malfind(&image, pid, max_results, None)?;
+            let report = scan_macos_malfind_with_dump(
+                &image,
+                pid,
+                max_results,
+                None,
+                dump_directory.as_deref(),
+            )?;
             if json {
                 emit(&report, true)?;
             } else {
@@ -6594,6 +6603,12 @@ fn run_cli() -> Result<()> {
                 }
                 println!("Processes: {}", report.process_count);
                 println!("Candidates: {}", report.candidate_count);
+                if report.dump_requested {
+                    println!(
+                        "Dumps: {} complete, {} unavailable",
+                        report.dump_count, report.dump_errors
+                    );
+                }
                 for candidate in report.candidates {
                     println!(
                         "PID {} {} 0x{:x}-0x{:x} {} [{} / {} / {}]",
@@ -6614,6 +6629,18 @@ fn run_cli() -> Result<()> {
                     }
                     for instruction in candidate.disassembly {
                         println!("  {instruction}");
+                    }
+                    if let Some(dump) = candidate.dump {
+                        println!(
+                            "  Dump: {} status={} bytes={} sha256={}",
+                            dump.output_path.display(),
+                            dump.status,
+                            dump.bytes_written,
+                            dump.sha256.as_deref().unwrap_or("unavailable")
+                        );
+                        if let Some(diagnostic) = dump.diagnostic {
+                            println!("  Dump diagnostic: {diagnostic}");
+                        }
                     }
                     if let Some(diagnostic) = candidate.diagnostic {
                         println!("  Diagnostic: {diagnostic}");

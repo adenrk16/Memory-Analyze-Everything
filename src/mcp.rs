@@ -125,7 +125,7 @@ use crate::macos_lsmod::scan_macos_lsmod;
 use crate::macos_lsmod_iokit::scan_macos_lsmod_iokit;
 use crate::macos_lsof::scan_macos_lsof;
 use crate::macos_machine_info::scan_macos_machine_info;
-use crate::macos_malfind::scan_macos_malfind;
+use crate::macos_malfind::scan_macos_malfind_with_dump;
 use crate::macos_memdump::dump_macos_process_memory;
 use crate::macos_memory_regions::scan_macos_memory_regions;
 use crate::macos_moddump::dump_macos_modules;
@@ -1645,8 +1645,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_macos_malfind",
-            "Find executable macOS process mappings, resolve vnode-pager backing paths, and read up to 64 sample bytes through each process's x86_64 page tables. Writable executable mappings are flagged, and samples include up to 12 x86_64 disassembled instructions. Requires an exact-banner macOS ISF. Non-vnode pager attribution, other releases, and image comparison remain pending.",
-            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+            "Find executable macOS process mappings, resolve vnode-pager backing paths, and read up to 64 sample bytes through each process's x86_64 page tables. Writable executable mappings are flagged, and samples include up to 12 x86_64 disassembled instructions. An optional dump_directory exports each candidate mapping up to 256 MiB, with a SHA-256 and read-status result; existing files are not overwritten. Requires an exact-banner macOS ISF. Non-vnode pager attribution, other releases, and image comparison remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000},"dump_directory":{"type":"string","description":"Optional existing directory for candidate mapping dumps; existing files are never overwritten"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_dyld_maps",
@@ -5444,8 +5444,18 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .and_then(Value::as_u64)
                 .unwrap_or(10_000)
                 .clamp(1, 100_000) as usize;
+            let dump_directory = args
+                .get("dump_directory")
+                .and_then(Value::as_str)
+                .map(std::path::Path::new);
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_macos_malfind(&image, pid, max_results, None)?)?
+            serde_json::to_value(scan_macos_malfind_with_dump(
+                &image,
+                pid,
+                max_results,
+                None,
+                dump_directory,
+            )?)?
         }
         "mae_macos_dyld_maps" => {
             let path = required_str(&args, "path")?;

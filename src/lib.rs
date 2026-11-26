@@ -427,7 +427,8 @@ pub use macos_lsmod::{MacosKernelModule, MacosLsmodResult, scan_macos_lsmod};
 pub use macos_lsmod_iokit::{MacosIokitModule, MacosLsmodIokitResult, scan_macos_lsmod_iokit};
 pub use macos_lsof::{MacosLsofResult, MacosOpenFile, scan_macos_lsof};
 pub use macos_malfind::{
-    MacosMalfindCandidate, MacosMalfindProcess, MacosMalfindResult, scan_macos_malfind,
+    MacosMalfindCandidate, MacosMalfindDump, MacosMalfindProcess, MacosMalfindResult,
+    scan_macos_malfind, scan_macos_malfind_with_dump,
 };
 pub use macos_mounts::{MacosMount, MacosMountsResult, scan_macos_mounts};
 pub use macos_notifiers::{MacosNotifier, MacosNotifiersResult, scan_macos_notifiers};

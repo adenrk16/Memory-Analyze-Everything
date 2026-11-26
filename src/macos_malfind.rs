@@ -2,7 +2,10 @@ use anyhow::{Context, Result, bail};
 use iced_x86::{Decoder, DecoderOptions, Formatter, IntelFormatter};
 use serde::Serialize;
 use serde_json::Value;
-use std::path::Path;
+use sha2::{Digest, Sha256};
+use std::fs::OpenOptions;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 
 use crate::image::MemoryImage;
 use crate::macos_memory_regions::{MacosMemoryRegion, scan_macos_memory_regions};
@@ -11,6 +14,7 @@ use crate::x86_paging::read_virtual_range_x86_64;
 
 const MAX_PROCESSES: usize = 100_000;
 const SAMPLE_BYTES: usize = 64;
+const MAX_DUMP_BYTES: u64 = 256 * 1024 * 1024;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct MacosMalfindCandidate {
@@ -26,6 +30,16 @@ pub struct MacosMalfindCandidate {
     pub disassembly: Vec<String>,
     pub sample_length: usize,
     pub sample_status: &'static str,
+    pub diagnostic: Option<String>,
+    pub dump: Option<MacosMalfindDump>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct MacosMalfindDump {
+    pub output_path: PathBuf,
+    pub bytes_written: u64,
+    pub sha256: Option<String>,
+    pub status: &'static str,
     pub diagnostic: Option<String>,
 }
 
@@ -48,6 +62,9 @@ pub struct MacosMalfindResult {
     pub candidates: Vec<MacosMalfindCandidate>,
     pub processes: Vec<MacosMalfindProcess>,
     pub candidate_count: usize,
+    pub dump_requested: bool,
+    pub dump_count: usize,
+    pub dump_errors: usize,
     pub result_limit: usize,
     pub pid_filter: Option<i32>,
     pub truncated: bool,
@@ -63,16 +80,41 @@ pub fn scan_macos_malfind(
     max_results: usize,
     symbols_path: Option<&Path>,
 ) -> Result<MacosMalfindResult> {
+    scan_macos_malfind_with_dump(image, pid_filter, max_results, symbols_path, None)
+}
+
+pub fn scan_macos_malfind_with_dump(
+    image: &MemoryImage,
+    pid_filter: Option<i32>,
+    max_results: usize,
+    symbols_path: Option<&Path>,
+    dump_directory: Option<&Path>,
+) -> Result<MacosMalfindResult> {
     let max_results = max_results.clamp(1, MAX_PROCESSES);
     let regions = scan_macos_memory_regions(image, pid_filter, MAX_PROCESSES, symbols_path)?;
     let Some(symbol_source) = regions.symbol_source.as_deref() else {
-        return Ok(blocked_result(regions, max_results, pid_filter));
+        return Ok(blocked_result(
+            regions,
+            max_results,
+            pid_filter,
+            dump_directory.is_some(),
+        ));
     };
     let Some(kernel_root) = regions.kernel_page_table_root else {
-        return Ok(blocked_result(regions, max_results, pid_filter));
+        return Ok(blocked_result(
+            regions,
+            max_results,
+            pid_filter,
+            dump_directory.is_some(),
+        ));
     };
     let Some(slide) = regions.kaslr_slide else {
-        return Ok(blocked_result(regions, max_results, pid_filter));
+        return Ok(blocked_result(
+            regions,
+            max_results,
+            pid_filter,
+            dump_directory.is_some(),
+        ));
     };
     let isf = load_isf(Path::new(symbol_source))?;
     let map_entry_fields = type_fields(&isf, "vm_map_entry")?;
@@ -219,6 +261,12 @@ pub fn scan_macos_malfind(
                 (Some(message), None) | (None, Some(message)) => Some(message),
                 (None, None) => None,
             };
+            let dump = dump_directory.map(|directory| {
+                dump_candidate_region(image, user_root, process.pid, region, directory)
+            });
+            if dump.as_ref().is_some_and(|dump| dump.status != "complete") {
+                saw_partial = true;
+            }
             if backing.status == "unknown" {
                 saw_partial = true;
             }
@@ -242,6 +290,7 @@ pub fn scan_macos_malfind(
                 sample_length,
                 sample_status,
                 diagnostic,
+                dump,
             });
             per_process_count += 1;
             candidate_count += 1;
@@ -269,6 +318,7 @@ pub fn scan_macos_malfind(
         "The initial exact-symbol path supports the validated macOS Mavericks 10.9.3 x86_64 profile; other releases are not validated.".to_string(),
         "Only vnode-pager file backing is resolved; other pager types remain classified as executable mappings without a vnode path.".to_string(),
         "Samples are limited to 64 bytes and disassembly to 12 x86_64 instructions; decoding is illustrative, not control-flow validation.".to_string(),
+        "Optional candidate dumps are capped at 256 MiB, require all bytes to be readable, and never overwrite an existing output file.".to_string(),
         "Image-backed comparison against Volatility Malfind remains pending.".to_string(),
     ];
     if truncated {
@@ -276,6 +326,24 @@ pub fn scan_macos_malfind(
             "result limit {max_results} truncated candidate output"
         ));
     }
+    let dump_count = results
+        .iter()
+        .filter(|candidate| {
+            candidate
+                .dump
+                .as_ref()
+                .is_some_and(|dump| dump.status == "complete")
+        })
+        .count();
+    let dump_errors = results
+        .iter()
+        .filter(|candidate| {
+            candidate
+                .dump
+                .as_ref()
+                .is_some_and(|dump| dump.status != "complete")
+        })
+        .count();
     Ok(MacosMalfindResult {
         extractor: "macos-malfind",
         status,
@@ -285,6 +353,9 @@ pub fn scan_macos_malfind(
         candidates: results,
         processes: process_results,
         candidate_count,
+        dump_requested: dump_directory.is_some(),
+        dump_count,
+        dump_errors,
         result_limit: max_results,
         pid_filter,
         truncated,
@@ -297,6 +368,73 @@ pub fn scan_macos_malfind(
         ],
         limitations,
     })
+}
+
+fn dump_candidate_region(
+    image: &MemoryImage,
+    user_root: u64,
+    pid: i32,
+    region: &MacosMemoryRegion,
+    output_directory: &Path,
+) -> MacosMalfindDump {
+    let output_path = output_directory.join(format!(
+        "pid.{pid}.vma.{:x}-{:x}.dmp",
+        region.start, region.end
+    ));
+    let fail = |diagnostic: String| MacosMalfindDump {
+        output_path: output_path.clone(),
+        bytes_written: 0,
+        sha256: None,
+        status: "unavailable",
+        diagnostic: Some(diagnostic),
+    };
+    if !output_directory.is_dir() {
+        return fail(format!(
+            "output directory does not exist: {}",
+            output_directory.display()
+        ));
+    }
+    let Some(length) = region
+        .end
+        .checked_sub(region.start)
+        .filter(|length| *length > 0 && *length <= MAX_DUMP_BYTES)
+        .and_then(|length| usize::try_from(length).ok())
+    else {
+        return fail("candidate mapping is invalid or exceeds the 256 MiB dump limit".into());
+    };
+    let bytes = match read_virtual_range_x86_64(image, user_root, region.start, length) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            return fail(format!(
+                "candidate mapping is not fully readable: {error:#}"
+            ));
+        }
+    };
+    let mut output = match OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&output_path)
+    {
+        Ok(output) => output,
+        Err(error) => return fail(format!("cannot create dump without overwriting: {error}")),
+    };
+    if let Err(error) = output.write_all(&bytes).and_then(|_| output.sync_all()) {
+        let _ = std::fs::remove_file(&output_path);
+        return MacosMalfindDump {
+            output_path,
+            bytes_written: 0,
+            sha256: None,
+            status: "unavailable",
+            diagnostic: Some(format!("failed to write candidate dump: {error}")),
+        };
+    }
+    MacosMalfindDump {
+        output_path,
+        bytes_written: bytes.len() as u64,
+        sha256: Some(format!("{:x}", Sha256::digest(&bytes))),
+        status: "complete",
+        diagnostic: None,
+    }
 }
 
 fn disassemble_sample(hex: &str, address: u64) -> Vec<String> {
@@ -687,6 +825,7 @@ fn blocked_result(
     regions: crate::macos_memory_regions::MacosMemoryRegionsResult,
     max: usize,
     pid: Option<i32>,
+    dump_requested: bool,
 ) -> MacosMalfindResult {
     MacosMalfindResult {
         extractor: "macos-malfind",
@@ -697,6 +836,9 @@ fn blocked_result(
         candidates: Vec::new(),
         processes: Vec::new(),
         candidate_count: 0,
+        dump_requested,
+        dump_count: 0,
+        dump_errors: 0,
         result_limit: max,
         pid_filter: pid,
         truncated: regions.truncated,

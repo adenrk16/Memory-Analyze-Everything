@@ -211,7 +211,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `mac.list_files.List_Files` | Partial (ISF-described mount vnode lists and parent paths; image comparison pending) | `macos-list-files` |
 | `mac.lsmod.Lsmod` | Partial (ISF-described kmod list; no image comparison) | `macos-lsmod` |
 | `mac.lsof.Lsof` | Partial (ISF-described descriptor table and vnode path traversal; image comparison pending) | `macos-lsof` |
-| `mac.malfind.Malfind` | Partial (ISF-described executable mappings, vnode-pager backing paths, 64-byte process-page samples, and bounded x86_64 disassembly; non-vnode pager attribution and image comparison pending) | `macos-malfind` |
+| `mac.malfind.Malfind` | Partial (ISF-described executable mappings, vnode-pager backing paths, 64-byte process-page samples, bounded x86_64 disassembly, and optional bounded candidate dumps; non-vnode pager attribution and image comparison pending) | `macos-malfind` |
 | `mac.mount.Mount` | Partial (ISF-described mountlist TAILQ; no image comparison) | `macos-mounts` |
 | `mac.netstat.Netstat` | Partial | `macos-network` |
 | `mac.proc_maps.Maps` | Partial | `macos-memory-regions` |
@@ -476,7 +476,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/mac_volshell.mac_volshell` | Partial (shared interactive raw shell with x86_64 four-level virtual reads; macOS profile object access pending) | `mac-volshell` alias |
 | `mac/mac_yarascan.mac_yarascan` | Partial (YARA-X scan over mapped image chunks; process-VMA semantics and image comparison pending) | `yara-scan` |
 | `mac/machine_info.mac_machine_info` | Partial (kernel version, RAM size, and CPU counts from exact-banner ISF-described `machine_info`; initial Mavericks x64 path only, image comparison pending) | `macos-machine-info` |
-| `mac/malfind.mac_malfind` | Partial (ISF-described executable mappings, vnode-pager backing paths, 64-byte process-page samples, and bounded x86_64 disassembly; non-vnode pager attribution and image comparison pending) | `macos-malfind` |
+| `mac/malfind.mac_malfind` | Partial (ISF-described executable mappings, vnode-pager backing paths, 64-byte process-page samples, bounded x86_64 disassembly, and optional bounded candidate dumps; non-vnode pager attribution and image comparison pending) | `macos-malfind` |
 | `mac/memdump.mac_memdump` | Partial (exports readable x86_64 process vm_map pages into per-process dumps with segment maps; unreadable pages omitted, per-process bounds, other architectures, and image comparison pending) | `macos-memdump` |
 | `mac/moddump.mac_moddump` | Partial (linked kexts selected by name regex and dumped from kmod_info address/size; unreadable pages zero-filled and reported; unlinked kexts, reconstructed Mach-O, broader releases, and image comparison pending) | `macos-moddump` |
 | `mac/mount.mac_mount` | Partial (ISF-described mountlist TAILQ; no image comparison) | `macos-mounts` |
