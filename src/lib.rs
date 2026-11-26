@@ -50,6 +50,7 @@ pub mod linux_module_extract;
 pub mod linux_modules;
 pub mod linux_mount_cache;
 pub mod linux_netfilter;
+pub mod linux_netstat;
 pub mod linux_network;
 pub mod linux_network_interfaces;
 pub mod linux_page_cache;
@@ -360,6 +361,7 @@ pub use linux_module_extract::{
 pub use linux_modules::{LinuxModule, LinuxModuleResult, scan_linux_modules};
 pub use linux_mount_cache::{LinuxMountCacheEntry, LinuxMountCacheResult, scan_linux_mount_cache};
 pub use linux_netfilter::{LinuxNetfilterHook, LinuxNetfilterResult, scan_linux_netfilter};
+pub use linux_netstat::{LinuxNetstatResult, scan_linux_netstat};
 pub use linux_network::{
     LinuxNetworkResult, LinuxTcpResult, LinuxTcpSocket, LinuxUdpResult, LinuxUdpSocket,
     scan_linux_network, scan_linux_tcp, scan_linux_udp,

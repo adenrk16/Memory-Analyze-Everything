@@ -462,6 +462,7 @@ target/release/mae linux-modules /path/to/linux-memory.raw --max-results 10000
 target/release/mae linux-tcp /path/to/linux-memory.raw --max-results 10000
 target/release/mae linux-udp /path/to/linux-memory.raw --max-results 10000
 target/release/mae linux-netscan /path/to/linux-memory.raw --max-results 10000
+target/release/mae linux-netstat /path/to/linux-memory.raw --max-results 10000
 target/release/mae linux-unix-sockets /path/to/linux-memory.raw --max-results 10000
 target/release/mae linux-malfind /path/to/linux-memory.raw --dump-directory /path/to/malfind-dumps
 target/release/mae windows-modules /path/to/windows-memory.raw --pid 1944
@@ -499,6 +500,8 @@ target/release/mae windows-cachedump /path/to/windows-memory.raw
 `linux-udp` reports active membership after it validates the full UDP table for the matched kernel layout. On Debian 2.6.26, MAE infers 128 buckets from adjacent exact `System.map` symbols and validates all four candidate memberships. On Ubuntu 6.5 x86_64, it reads the exact-profile `udp_table` symbol, obtains the bucket count from `mask`, and walks both the local-port and local-port/address arrays; all 12 recovered UDP candidates are linked. Profiles without a validated table layout keep membership unknown.
 
 `linux-netscan` runs the combined TCP/UDP extraction once and returns separate protocol rows with endpoint, owner, and active-table data. Its result limit is applied independently to TCP and UDP. It is MAE's combined counterpart to Volatility 2 `linux_netscan`; AF_UNIX and packet sockets have separate extractors, and full image comparison remains pending.
+
+`linux-netstat` shares process and descriptor recovery across the TCP, UDP, and Unix-domain socket scans, then returns each protocol in a separate result list. The result limit applies independently to each list; packet sockets and full image comparison remain pending.
 
 `linux-unix-sockets` scans profile-described `unix_sock` structures and reports AF_UNIX socket type, state, local and optional peer pathnames, matched process owners and descriptor numbers, and file/physical offsets. Exact-release DWARF or exact-banner ISF layouts are required. An owner is linked only when a recovered open file descriptor's `socket.sk` pointer exactly matches the candidate's embedded `sock`; unreadable descriptor tables and unmatched candidates remain disclosed. Active-table membership is reported only when the exact table symbol, inferred bucket extent, and reciprocal hlist traversal validate; on the Debian 5 image, six linked sockets are distinguished from two unlinked candidates. Stale/zero-reference candidates remain incomplete evidence.
 

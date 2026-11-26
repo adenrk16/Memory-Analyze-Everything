@@ -54,6 +54,7 @@ use mae::linux_module_extract::{dump_linux_module_elf, export_linux_module_core}
 use mae::linux_modules::scan_linux_modules;
 use mae::linux_mount_cache::scan_linux_mount_cache;
 use mae::linux_netfilter::scan_linux_netfilter;
+use mae::linux_netstat::scan_linux_netstat;
 use mae::linux_network::{scan_linux_network, scan_linux_tcp, scan_linux_udp};
 use mae::linux_network_interfaces::scan_linux_network_interfaces;
 use mae::linux_page_cache::{export_linux_page_cache, scan_linux_page_cache};
@@ -1934,6 +1935,15 @@ enum Command {
     /// Recover Linux TCP and UDP socket candidates in one image pass (Volatility netscan).
     #[command(name = "linux-netscan")]
     LinuxNetscan {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List Linux TCP, UDP, and Unix-domain socket candidates together.
+    #[command(name = "linux-netstat")]
+    LinuxNetstat {
         image: PathBuf,
         #[arg(long, default_value_t = 1000)]
         max_results: usize,
@@ -9914,6 +9924,87 @@ fn run_cli() -> Result<()> {
                             .collect::<Vec<_>>()
                             .join(","),
                         socket.owner_status
+                    );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxNetstat {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_netstat(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release.as_deref() {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source.as_deref() {
+                    println!("Profile: {source}");
+                }
+                println!("Recovered processes: {}", report.process_count);
+                println!("Recovered file descriptors: {}", report.descriptor_count);
+                println!(
+                    "TCP sockets: {}{}",
+                    report.tcp_sockets.len(),
+                    if report.tcp_truncated {
+                        " (truncated)"
+                    } else {
+                        ""
+                    }
+                );
+                for socket in &report.tcp_sockets {
+                    println!(
+                        "TCP 0x{:016x} {:<14} {}:{} -> {}:{}",
+                        socket.file_offset,
+                        socket.state,
+                        socket.local_address,
+                        socket.local_port,
+                        socket.remote_address,
+                        socket.remote_port
+                    );
+                }
+                println!(
+                    "UDP sockets: {}{}",
+                    report.udp_sockets.len(),
+                    if report.udp_truncated {
+                        " (truncated)"
+                    } else {
+                        ""
+                    }
+                );
+                for socket in &report.udp_sockets {
+                    println!(
+                        "UDP 0x{:016x} {:<14} {}:{} -> {}:{}",
+                        socket.file_offset,
+                        socket.state,
+                        socket.local_address,
+                        socket.local_port,
+                        socket.remote_address,
+                        socket.remote_port
+                    );
+                }
+                println!(
+                    "Unix sockets: {}{}",
+                    report.unix_sockets.len(),
+                    if report.unix_truncated {
+                        " (truncated)"
+                    } else {
+                        ""
+                    }
+                );
+                for socket in &report.unix_sockets {
+                    println!(
+                        "UNIX 0x{:016x} {:<14} {}",
+                        socket.file_offset,
+                        socket.state,
+                        socket.path.as_deref().unwrap_or("<unnamed>")
                     );
                 }
                 for limitation in report.limitations {

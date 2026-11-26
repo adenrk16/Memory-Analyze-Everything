@@ -888,6 +888,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses exact-release profile-described inet_sock layouts and optional TCP/UDP active-table validation, with process descriptor ownership when available. Covers IPv4/IPv6 endpoints on supported layouts; does not include AF_UNIX or packet sockets. Result caps apply independently to TCP and UDP, and image comparison with Volatility 2 linux_netscan is pending.",
         },
         ExtractorDescriptor {
+            id: "linux_netstat",
+            description: "Combine TCP, UDP, and Unix-domain socket candidates into one Linux network view.",
+            state: ExtractorState::Implemented,
+            limitations: "Shares one recovered process and descriptor scan across profile-described TCP/UDP and Unix socket extraction. Result caps apply independently to each socket type; packet sockets and other network objects are omitted. Volatility 2 linux_netstat image comparison is pending.",
+        },
+        ExtractorDescriptor {
             id: "process_memory_read",
             description: "Read a bounded process virtual-address range through supported Linux or Windows process page tables.",
             state: ExtractorState::Implemented,
