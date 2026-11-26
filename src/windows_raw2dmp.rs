@@ -21,7 +21,7 @@ const CONTEXT_RECORD_OFFSET: usize = 0x348;
 const KUSER_SHARED_DATA: u64 = 0xffff_f780_0000_0000;
 const PHYSICAL_CHUNK_SIZE: usize = 1024 * 1024;
 const MAX_OUTPUT_BYTES: u64 = 1 << 40;
-const MAX_RUNS: usize = (DUMP_HEADER_SIZE - (DUMP_RUN_TABLE + 0x10)) / 0x10;
+const MAX_RUNS: usize = (CONTEXT_RECORD_OFFSET - (DUMP_RUN_TABLE + 0x10)) / 0x10;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct WindowsRaw2DmpResult {
@@ -137,8 +137,10 @@ pub fn convert_windows_raw_to_dmp(
         !kpcrs.processors.is_empty(),
         "no processor KPCR was recovered for the dump header"
     );
-    let version_address = kpcrs.processors[0]
-        .kd_version_block
+    let version_address = kpcrs
+        .processors
+        .iter()
+        .find_map(|processor| processor.kd_version_block)
         .context("no KPCR exposed KdVersionBlock")?;
     let version = read_virtual_range_windows_x86_64(
         image,
