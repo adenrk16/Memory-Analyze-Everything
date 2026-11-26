@@ -209,6 +209,7 @@ The first working slice provides:
 - Linux `linux_iomem` traversal of the profile-described `iomem_resource` child/sibling tree through a relocated kernel symbol and captured x86_64 or validated x86 32-bit PAE/non-PAE page tables; this extractor is implemented but has not yet been image-compared with Volatility;
 - Linux `linux_info_regs` extraction of profile-described saved x86 and x86_64 context-switch registers below `thread_struct.sp0`; these are saved task registers, not live CPU state, and image comparison remains pending;
 - Linux IPv4 and IPv6 neighbor-cache traversal for x86 and x86_64 profiles, using profile-described hash tables and validated kernel page tables; image comparison remains pending;
+- Linux current-working-directory recovery for x86 and x86_64 tasks through profile-described `fs_struct.pwd` and resident dentry/mount paths; image comparison remains pending;
 - Linux `linux_aslr_shift` virtual and physical relocation calculations for validated x86 and x86_64 `init_task` mappings; x86 profiles use the conventional `0xc0000000` kernel virtual base, and image comparison remains pending;
 - Linux namespace-scoped interface extraction for Volatility `ip.Link`, `ip.Addr`, and Volatility 2 `linux_ifconfig`, including flags, MAC addresses, qdisc data, IPv4/IPv6 addresses, and list diagnostics; the current exact-ISF reader is x86_64-only and has not yet been image-compared;
 - Linux fbdev metadata and optional raw framebuffer dumps from exact-profile registered framebuffer records; PNG conversion and device-name recovery are not included;

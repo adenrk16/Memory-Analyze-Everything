@@ -132,7 +132,7 @@ fn parse_getcwd_layout(profile: &LinuxProfile) -> Option<GetcwdLayout> {
         .as_ref()
         .and_then(isf_pointer_width)
         .or_else(|| parse_task_layout_from_profile(profile).map(|layout| layout.pointer_width))?;
-    if pointer_width != 8 {
+    if !matches!(pointer_width, 4 | 8) {
         return None;
     }
     let (task_size, task_fs, fs_size, fs_pwd, path_size, path_mount, path_dentry) =
@@ -221,9 +221,13 @@ fn scan_profile(
         completed_checks: vec![
             "matched the process scan's exact-release profile".into(),
             "read task_struct.fs and fs_struct.pwd using profile offsets".into(),
+            format!(
+                "reconstructed dentry and mount paths using x86{} pointer layouts",
+                if layout.pointer_width == 4 { " 32-bit" } else { "_64" }
+            ),
         ],
         limitations: vec![
-            "Currently supports x86_64 profiles with direct-map task and mount objects.".into(),
+            "Supports x86 and x86_64 profiles when task, filesystem, dentry, and mount objects are resident in the inferred direct map.".into(),
             "Paths depend on captured dentry and mount objects; unavailable pages and malformed links remain unresolved.".into(),
             "The scan includes recovered task candidates, including candidates whose active-list membership is unknown.".into(),
             "Image comparison with Volatility remains pending.".into(),

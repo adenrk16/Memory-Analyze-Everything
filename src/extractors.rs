@@ -1047,7 +1047,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_getcwd",
             description: "Recover each Linux task's current working directory from profile-described fs_struct.pwd.",
             state: ExtractorState::Implemented,
-            limitations: "Currently supports x86_64 exact profiles with direct-map task and mount objects. Recovered task candidates include rows with unknown active-list membership, and missing dentry/mount pages leave paths unresolved; image comparison with Volatility is pending.",
+            limitations: "Supports x86 and x86_64 exact profiles with direct-map task and mount objects. Recovered task candidates include rows with unknown active-list membership, and missing dentry/mount pages leave paths unresolved; image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
             id: "linux_info_regs",

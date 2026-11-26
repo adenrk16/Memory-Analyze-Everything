@@ -374,7 +374,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/elfs.linux_elfs` | Partial (validates PT_LOAD/PT_DYNAMIC, emits ELF load extents and runtime SONAME/DT_NEEDED data; malformed/read-unavailable metadata is counted; mapped-file dump and image comparison pending) | `linux-elfs; mae_linux_elfs` |
 | `linux/enumerate_files.linux_enumerate_files` | Partial | `linux-find-files` |
 | `linux/find_file.linux_find_file` | Partial | `linux-find-files` |
-| `linux/getcwd.linux_getcwd` | Partial (x86_64 exact-profile `task_struct.fs` and `fs_struct.pwd` paths for recovered task candidates; image comparison pending) | `linux-getcwd` |
+| `linux/getcwd.linux_getcwd` | Partial (x86 and x86_64 exact-profile `task_struct.fs` and `fs_struct.pwd` paths for recovered task candidates; image comparison pending) | `linux-getcwd` |
 | `linux/hidden_modules.linux_hidden_modules` | Partial (validated candidates absent from the active list; Volatility module-allocation bounds/alignment and image comparison are pending) | `linux-hidden-modules` |
 | `linux/ifconfig.linux_ifconfig` | Partial (x86_64 ISF path; no image comparison yet) | `linux-network-interfaces` |
 | `linux/info_regs.linux_info_regs` | Partial (x86 and x86_64 saved context-switch register slots read below profile-described `thread_struct.sp0`; image comparison pending) | `linux-info-regs` |
