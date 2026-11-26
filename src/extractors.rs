@@ -1075,9 +1075,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "linux_pscallstack",
-            description: "Resolve saved Linux kernel-stack values against core kallsyms.",
+            description: "Resolve saved Linux kernel-stack values against core and recovered module, BPF, and ftrace kallsyms.",
             state: ExtractorState::Implemented,
-            limitations: "Scans x86_64 task stacks from profile-described thread_struct.sp through an inferred 16, 32, or 64 KiB aligned stack window and resolves values against core kallsyms. This is not a complete unwinder; module, BPF, and ftrace symbols are not resolved, and values may be data or stale. Nonstandard stack layouts and image comparison with Volatility remain pending.",
+            limitations: "Scans x86_64 task stacks for process leaders and recovered user threads from profile-described thread_struct.sp through an inferred 16, 32, or 64 KiB aligned stack window. Recovered core, module, BPF, and ftrace kallsyms are merged by address before lookup. This is not a complete unwinder; values may be data or stale. Nonstandard stack layouts and image comparison with Volatility remain pending.",
         },
         ExtractorDescriptor {
             id: "linux_route_cache",

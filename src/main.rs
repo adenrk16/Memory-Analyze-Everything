@@ -1920,7 +1920,7 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Resolve kernel stack values against core kallsyms for Linux tasks.
+    /// Resolve Linux task kernel-stack values against available kallsyms sources.
     LinuxPsCallStack {
         image: PathBuf,
         #[arg(long)]

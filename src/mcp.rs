@@ -1918,7 +1918,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_pscallstack",
-            "Scan saved x86_64 task kernel stacks from thread_struct.sp to the inferred stack-window end and resolve pointer-sized values against exact-profile core kallsyms. Accepts an optional PID filter, unresolved-value switch, and result bound. This is a bounded value scan rather than an architecture-aware unwinder; stack values may be data or stale, and module/BPF/ftrace symbols are not resolved.",
+            "Scan saved x86_64 task kernel stacks for leaders and recovered user threads from thread_struct.sp to the inferred stack-window end. Resolve pointer-sized values against available exact-profile core, loaded-module, BPF, and ftrace kallsyms, and return module attribution when available. Accepts an optional PID filter, unresolved-value switch, and result bound. This is a bounded value scan rather than an architecture-aware unwinder; stack values may be data or stale.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional task PID filter"},"include_unresolved":{"type":"boolean","default":false},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

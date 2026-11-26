@@ -9,7 +9,7 @@ use crate::linux_process_memory::{
 };
 use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, LinuxTask, isf_pointer_width, parse_task_layout_from_profile,
-    scan_linux_processes, visit_linux_profiles_with,
+    scan_linux_processes_with_threads, visit_linux_profiles_with,
 };
 
 const MAX_TASKS: usize = 100_000;
@@ -28,6 +28,7 @@ pub struct LinuxCallStackEntry {
     pub value: u64,
     pub symbol_name: Option<String>,
     pub symbol_type: Option<char>,
+    pub module_name: Option<String>,
     pub symbol_offset: Option<u64>,
 }
 
@@ -76,7 +77,7 @@ pub fn scan_linux_pscallstack(
     max_results: usize,
 ) -> Result<LinuxCallStackResult> {
     let max_results = max_results.clamp(1, MAX_RESULTS);
-    let process_scan = scan_linux_processes(image, MAX_TASKS)?;
+    let process_scan = scan_linux_processes_with_threads(image, MAX_TASKS)?;
     let Some(release) = process_scan.kernel_release.clone() else {
         return Ok(empty_result(
             &process_scan,
@@ -87,8 +88,8 @@ pub fn scan_linux_pscallstack(
             "Linux kernel release is unavailable",
         ));
     };
-    let symbols = scan_linux_kallsyms_with_tasks(image, &process_scan, 2_000_000)?;
-    if symbols.profile_source.is_none() || symbols.symbols.is_empty() {
+    let symbol_scan = scan_linux_kallsyms_with_tasks(image, &process_scan, 2_000_000)?;
+    if symbol_scan.profile_source.is_none() || symbol_scan.symbols.is_empty() {
         return Ok(empty_result(
             &process_scan,
             pid_filter,
@@ -113,10 +114,26 @@ pub fn scan_linux_pscallstack(
         ));
     };
     let direct_map = infer_direct_map_base(&process_scan.tasks);
+    let mut symbols = symbol_scan.symbols;
+    // kallsyms appends module, BPF, and ftrace symbols after core symbols.
+    // Address lookup uses binary search, so merge all sources into address order.
+    symbols.sort_by_key(|symbol| symbol.address);
+    let mut symbol_source_diagnostics = Vec::new();
+    for (source, status) in [
+        ("module", symbol_scan.module_symbol_status),
+        ("BPF", symbol_scan.bpf_symbol_status),
+        ("ftrace", symbol_scan.ftrace_symbol_status),
+    ] {
+        if !matches!(status, "found" | "not_found" | "not_requested") {
+            symbol_source_diagnostics.push(format!(
+                "{source} kallsyms status is {status}; some stack values may lack names"
+            ));
+        }
+    }
     let mut selected = None;
     visit_linux_profiles_with(&release, &banner.banner, parse_layout, |profile, layout| {
         if process_scan.profile_source.as_deref() != Some(profile.source.as_str())
-            || symbols.profile_source.as_deref() != Some(profile.source.as_str())
+            || symbol_scan.profile_source.as_deref() != Some(profile.source.as_str())
         {
             return Ok(false);
         }
@@ -144,17 +161,26 @@ pub fn scan_linux_pscallstack(
             layout,
             root,
             direct_map,
-            &symbols.symbols,
+            &symbols,
             pid_filter,
             include_unresolved,
             max_results,
         );
-        if symbols.truncated {
+        if symbol_scan.truncated {
             result.status = "incomplete";
             result.truncated = true;
             result
                 .diagnostics
-                .push("core kallsyms results reached the 2,000,000-symbol bound".into());
+                .push("kallsyms results reached the 2,000,000-symbol bound".into());
+        }
+        if !symbol_source_diagnostics.is_empty() {
+            result.status = "incomplete";
+            result
+                .diagnostics
+                .extend(symbol_source_diagnostics.iter().cloned());
+            result
+                .limitations
+                .extend(symbol_source_diagnostics.iter().cloned());
         }
         selected = Some(result);
         Ok(true)
@@ -216,9 +242,30 @@ fn scan_tasks(
 ) -> LinuxCallStackResult {
     let mut tasks = Vec::new();
     let mut diagnostics = Vec::new();
+    if process_scan.active_list_status != "complete" {
+        diagnostics.push(format!(
+            "active task-list traversal is {}: {}",
+            process_scan.active_list_status,
+            process_scan
+                .active_list_diagnostic
+                .as_deref()
+                .unwrap_or("no traversal diagnostic")
+        ));
+    }
+    if process_scan.thread_list_status != "complete" {
+        diagnostics.push(format!(
+            "user thread-list traversal is {}: {}",
+            process_scan.thread_list_status,
+            process_scan
+                .thread_list_diagnostic
+                .as_deref()
+                .unwrap_or("no traversal diagnostic")
+        ));
+    }
     let candidates = process_scan
         .tasks
         .iter()
+        .filter(|task| task.active_list_member == Some(true))
         .filter(|task| pid_filter.is_none_or(|pid| pid == task.pid))
         .collect::<Vec<_>>();
     let mut remaining = max_results;
@@ -250,7 +297,8 @@ fn scan_tasks(
         }
     }
     let stack_entry_count = tasks.iter().map(|task| task.entries.len()).sum();
-    let incomplete = process_scan.status != "complete"
+    let incomplete = process_scan.active_list_status != "complete"
+        || process_scan.thread_list_status != "complete"
         || truncated
         || tasks.iter().any(|task| task.status != "complete");
     let status = if incomplete {
@@ -275,7 +323,7 @@ fn scan_tasks(
         diagnostics,
         limitations: vec![
             "Only x86_64 tasks with a profile-described task_struct.stack and saved thread_struct.sp are covered; the stack window defaults to 16 KiB and is capped at 64 KiB. KASAN or nonstandard THREAD_SIZE layouts may differ.",
-            "Symbol names come from core kallsyms only. Module, BPF, and ftrace symbols are not resolved; unresolved values are omitted unless requested.",
+            "Symbol names use recovered core, loaded-module, BPF, and ftrace kallsyms. An unavailable or incomplete source can leave stack values unresolved; unresolved values are omitted unless requested.",
             "This is a scan of pointer-sized values from the saved stack pointer to the stack window end, not a complete architecture-aware unwinder. Values can be data rather than return addresses, and stack frames can be stale.",
             "Image comparison with Volatility PsCallStack is pending.",
         ]
@@ -379,6 +427,8 @@ fn scan_task(
             value,
             symbol_name: symbol.and_then(|entry| entry.name.clone()),
             symbol_type: symbol.and_then(|entry| entry.symbol_type),
+            module_name: symbol
+                .and_then(|entry| (entry.subsystem != "core").then(|| entry.module_name.clone())),
             symbol_offset: symbol.and_then(|entry| value.checked_sub(entry.address)),
         });
     }
