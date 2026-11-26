@@ -215,7 +215,7 @@ use crate::windows_kernel_modules::{
 };
 use crate::windows_kpcrs::scan_windows_kpcrs;
 use crate::windows_lsadump::scan_windows_lsadump;
-use crate::windows_malfind::scan_windows_malfind;
+use crate::windows_malfind::scan_windows_malfind_with_dump;
 use crate::windows_mbrscan::scan_windows_mbrs;
 use crate::windows_memmap::scan_windows_memmap_with_dump;
 use crate::windows_memory_regions::scan_windows_memory_regions_filtered;
@@ -1085,8 +1085,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_malfind",
-            "Scan Windows 7/XP fixed process VAD layouts or AMD64 VAD layouts derived from the matching kernel PDB using Volatility-style RWX and dirty executable-page heuristics. Returns process/VAD addresses, evidence type and dirty page, protection, private/committed metadata, a bounded 64-byte sample, sample notes, x86/x64 disassembly, possible wiped-PE-header evidence, page-frame source, and incomplete checks. Dirty-bit and nonzero-content scans are capped at 65,536 pages per VAD. This heuristic flags investigation candidates and does not prove malicious injection.",
-            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
+            "Scan Windows 7/XP fixed process VAD layouts or AMD64 VAD layouts derived from the matching kernel PDB using Volatility-style RWX and dirty executable-page heuristics. Returns process/VAD addresses, evidence type and dirty page, protection, private/committed metadata, a bounded 64-byte sample, sample notes, x86/x64 disassembly, possible wiped-PE-header evidence, optional per-candidate VAD dumps, page-frame source, and incomplete checks. Dirty-bit and nonzero-content scans are capped at 65,536 pages per VAD; dumps are capped at 1 GiB each and never overwrite existing files. This heuristic flags investigation candidates and does not prove malicious injection.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000},"dump_directory":{"type":"string","description":"Optional directory for candidate VAD dumps; existing filenames are never overwritten"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_network",
@@ -3825,8 +3825,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .and_then(Value::as_u64)
                 .unwrap_or(1000)
                 .clamp(1, 100_000) as usize;
+            let dump_directory = args
+                .get("dump_directory")
+                .and_then(Value::as_str)
+                .map(std::path::Path::new);
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_windows_malfind(&image, max_results)?)?
+            serde_json::to_value(scan_windows_malfind_with_dump(
+                &image,
+                max_results,
+                dump_directory,
+            )?)?
         }
         "mae_windows_network" | "mae_windows_netscan" | "mae_windows_netstat" => {
             let path = required_str(&args, "path")?;

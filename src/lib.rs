@@ -548,7 +548,8 @@ pub use windows_kpcrs::{WindowsKpcr, WindowsKpcrsResult, scan_windows_kpcrs};
 pub use windows_lsadump::{WindowsLsaDumpResult, WindowsLsaSecret, scan_windows_lsadump};
 pub use windows_malfind::{
     WindowsMalfindCandidate, WindowsMalfindResult, extract_windows_malfind,
-    extract_windows_malfind_from_regions, scan_windows_malfind,
+    extract_windows_malfind_from_regions, extract_windows_malfind_from_regions_with_dump,
+    scan_windows_malfind, scan_windows_malfind_with_dump,
 };
 pub use windows_mbrscan::{
     WindowsMbrCandidate, WindowsMbrPartition, WindowsMbrScanResult, scan_windows_mbrs,

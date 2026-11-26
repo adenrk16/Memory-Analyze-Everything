@@ -211,7 +211,7 @@ use mae::windows_kernel_modules::{
 };
 use mae::windows_kpcrs::scan_windows_kpcrs;
 use mae::windows_lsadump::scan_windows_lsadump;
-use mae::windows_malfind::scan_windows_malfind;
+use mae::windows_malfind::scan_windows_malfind_with_dump;
 use mae::windows_mbrscan::scan_windows_mbrs;
 use mae::windows_memmap::{scan_windows_memmap, scan_windows_memmap_with_dump};
 use mae::windows_memory_regions::scan_windows_memory_regions_filtered;
@@ -3162,6 +3162,8 @@ enum Command {
         image: PathBuf,
         #[arg(long, default_value_t = 1000)]
         max_results: usize,
+        #[arg(long, value_name = "DIR")]
+        dump_directory: Option<PathBuf>,
         #[arg(long)]
         json: bool,
     },
@@ -12278,10 +12280,12 @@ fn run_cli() -> Result<()> {
         Command::WindowsMalfind {
             image,
             max_results,
+            dump_directory,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_windows_malfind(&image, max_results)?;
+            let report =
+                scan_windows_malfind_with_dump(&image, max_results, dump_directory.as_deref())?;
             emit(&report, json)?;
         }
         Command::WindowsNetwork {

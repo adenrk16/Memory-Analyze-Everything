@@ -19,7 +19,7 @@ use crate::x86_paging::translate_windows_x86_64;
 const PAGE_SIZE: u64 = 4096;
 const MAX_VAD_SIZE: u64 = 1024 * 1024 * 1024;
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, PartialEq, Eq)]
 pub struct WindowsVadDump {
     pub pid: u64,
     pub process_name: String,
@@ -315,6 +315,24 @@ pub fn dump_windows_mapped_files_from_processes(
             "Supports Windows 7 SP1 x64, XP SP3 x86, and supported PDB-derived AMD64 VAD layouts. Output is a memory-range dump, not reconstructed from original file offsets.",
         ],
     })
+}
+
+pub(crate) fn dump_windows_vad_region(
+    image: &MemoryImage,
+    processes: &WindowsProcessResult,
+    process: &WindowsProcess,
+    region: &WindowsMemoryRegion,
+    directory: impl AsRef<Path>,
+    max_vad_size: u64,
+) -> Result<WindowsVadDump> {
+    write_vad_region(
+        image,
+        processes,
+        process,
+        region,
+        directory.as_ref(),
+        max_vad_size,
+    )
 }
 
 fn write_vad_region(

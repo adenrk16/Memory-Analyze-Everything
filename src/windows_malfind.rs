@@ -2,12 +2,14 @@ use anyhow::Result;
 use iced_x86::{Decoder, DecoderOptions, Formatter, IntelFormatter};
 use serde::Serialize;
 use std::collections::HashMap;
+use std::path::Path;
 
 use crate::image::MemoryImage;
 use crate::windows_memory_regions::{
     WindowsMemoryRegion, WindowsMemoryRegionResult, extract_windows_memory_regions,
 };
 use crate::windows_processes::{WindowsProcessResult, scan_windows_processes};
+use crate::windows_vad_dump::{WindowsVadDump, dump_windows_vad_region};
 use crate::windows_x86_paging::{
     WindowsX86PagingMode, detect_xp_paging_mode, read_xp_range, translate_xp_address, xp_page_dirty,
 };
@@ -18,6 +20,7 @@ const XP: &str = "Windows XP SP3 x86";
 const MAX_CANDIDATES: usize = 100_000;
 const MAX_EMPTY_CHECK_PAGES: u64 = 65_536;
 const MAX_DIRTY_SCAN_PAGES: u64 = 65_536;
+const MAX_DUMP_SIZE: u64 = 1024 * 1024 * 1024;
 const PAGE_SIZE: u64 = 0x1000;
 
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
@@ -42,6 +45,8 @@ pub struct WindowsMalfindCandidate {
     pub disassembly: Vec<String>,
     pub content_status: &'static str,
     pub possible_wiped_pe_header: bool,
+    pub dump: Option<WindowsVadDump>,
+    pub dump_error: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -54,6 +59,9 @@ pub struct WindowsMalfindResult {
     pub executable_write_vads: usize,
     pub dirty_executable_vads: usize,
     pub dirty_page_scans_incomplete: usize,
+    pub dump_requested: bool,
+    pub dump_errors: usize,
+    pub partial_dumps: usize,
     pub empty_vads: usize,
     pub unreadable_or_bounded_vads: usize,
     pub result_limit: usize,
@@ -66,9 +74,23 @@ pub fn scan_windows_malfind(
     image: &MemoryImage,
     max_results: usize,
 ) -> Result<WindowsMalfindResult> {
+    scan_windows_malfind_with_dump(image, max_results, None)
+}
+
+pub fn scan_windows_malfind_with_dump(
+    image: &MemoryImage,
+    max_results: usize,
+    dump_directory: Option<&Path>,
+) -> Result<WindowsMalfindResult> {
     let processes = scan_windows_processes(image, 100_000)?;
     let regions = extract_windows_memory_regions(image, &processes, None, 100_000)?;
-    extract_windows_malfind_from_regions(image, &processes, &regions, max_results)
+    extract_windows_malfind_from_regions_with_dump(
+        image,
+        &processes,
+        &regions,
+        max_results,
+        dump_directory,
+    )
 }
 
 pub fn extract_windows_malfind(
@@ -86,12 +108,23 @@ pub fn extract_windows_malfind_from_regions(
     regions: &WindowsMemoryRegionResult,
     max_results: usize,
 ) -> Result<WindowsMalfindResult> {
+    extract_windows_malfind_from_regions_with_dump(image, processes, regions, max_results, None)
+}
+
+pub fn extract_windows_malfind_from_regions_with_dump(
+    image: &MemoryImage,
+    processes: &WindowsProcessResult,
+    regions: &WindowsMemoryRegionResult,
+    max_results: usize,
+    dump_directory: Option<&Path>,
+) -> Result<WindowsMalfindResult> {
     let max_results = max_results.clamp(1, MAX_CANDIDATES);
     let Some(layout) = processes.selected_layout else {
         return Ok(blocked_result(
             image,
             None,
             max_results,
+            dump_directory.is_some(),
             "Windows build context did not select a supported process layout.",
         ));
     };
@@ -105,6 +138,7 @@ pub fn extract_windows_malfind_from_regions(
             image,
             Some(layout),
             max_results,
+            dump_directory.is_some(),
             "Malfind scanning requires Windows 7/XP fixed layouts or a bounded AMD64 PDB-derived VAD layout.",
         ));
     }
@@ -120,6 +154,7 @@ pub fn extract_windows_malfind_from_regions(
                 image,
                 Some(layout),
                 max_results,
+                dump_directory.is_some(),
                 "System process directory-table base is unavailable for XP paging-mode validation.",
             ));
         };
@@ -130,6 +165,7 @@ pub fn extract_windows_malfind_from_regions(
                     image,
                     Some(layout),
                     max_results,
+                    dump_directory.is_some(),
                     "XP KPCR did not validate uniquely under PAE or non-PAE page tables.",
                 ));
             }
@@ -147,6 +183,8 @@ pub fn extract_windows_malfind_from_regions(
     let mut executable_write_vads = 0usize;
     let mut dirty_executable_vads = 0usize;
     let mut dirty_page_scans_incomplete = 0usize;
+    let mut dump_errors = 0usize;
+    let mut partial_dumps = 0usize;
     let mut empty_vads = 0usize;
     let mut unreadable_or_bounded_vads = 0usize;
     let mut truncated = regions.truncated || processes.truncated;
@@ -247,6 +285,29 @@ pub fn extract_windows_malfind_from_regions(
             .as_deref()
             .map(|bytes| disassemble_sample(bytes, data_start_address, bitness))
             .unwrap_or_default();
+        let (dump, dump_error) = if let Some(directory) = dump_directory {
+            match dump_windows_vad_region(
+                image,
+                processes,
+                process,
+                region,
+                directory,
+                MAX_DUMP_SIZE,
+            ) {
+                Ok(dump) => {
+                    if dump.status != "complete" {
+                        partial_dumps = partial_dumps.saturating_add(1);
+                    }
+                    (Some(dump), None)
+                }
+                Err(error) => {
+                    dump_errors = dump_errors.saturating_add(1);
+                    (None, Some(format!("{error:#}")))
+                }
+            }
+        } else {
+            (None, None)
+        };
         candidates.push(WindowsMalfindCandidate {
             pid: region.pid,
             process_image_name: region.process_image_name.clone(),
@@ -272,12 +333,16 @@ pub fn extract_windows_malfind_from_regions(
             disassembly,
             content_status,
             possible_wiped_pe_header: wiped,
+            dump,
+            dump_error,
         });
     }
     let status = if truncated
         || regions.status != "found"
         || processes.status != "found"
         || dirty_page_scans_incomplete > 0
+        || dump_errors > 0
+        || partial_dumps > 0
         || unreadable_or_bounded_vads > 0
     {
         "incomplete"
@@ -296,6 +361,11 @@ pub fn extract_windows_malfind_from_regions(
     completed_checks
         .push("VAD protection, executable dirty-page bits, and private-memory injection heuristics were checked".into());
     completed_checks.push("candidate page readability and bounded content samples were checked through process page tables".into());
+    if dump_directory.is_some() {
+        completed_checks.push(
+            "candidate VAD dumps were requested and each dump result records missing pages and a content hash".into(),
+        );
+    }
     if let Some(mode) = paging_mode {
         completed_checks.push(format!(
             "validated XP paging mode: {}",
@@ -315,6 +385,9 @@ pub fn extract_windows_malfind_from_regions(
         executable_write_vads,
         dirty_executable_vads,
         dirty_page_scans_incomplete,
+        dump_requested: dump_directory.is_some(),
+        dump_errors,
+        partial_dumps,
         empty_vads,
         unreadable_or_bounded_vads,
         result_limit: max_results,
@@ -326,6 +399,7 @@ pub fn extract_windows_malfind_from_regions(
             "Non-writable executable VADs are selected when a present page-table entry has its dirty bit set; dirty-bit scans stop after 65,536 pages and incomplete walks are reported.",
             "Only the first 64 bytes of each candidate VAD are returned, except a possible wiped-header sample begins at the next page.",
             "Notes and x86/x64 disassembly are derived from the bounded sample; disassembly is illustrative and is not control-flow validation.",
+            "Optional candidate VAD dumps are capped at 1 GiB each, create new files without overwriting, and include missing-page ranges and SHA-256; failed or partial dumps are reported per candidate.",
             "Memory contents are unavailable when process pages are absent; a candidate address alone does not establish captured bytes.",
             "Fixed layouts cover Windows 7 SP1 x64 and XP SP3 x86; other AMD64 builds require matching PDB VAD types. XP flat VMware reads without sidecar metadata are a disclosed hypothesis.",
         ],
@@ -510,6 +584,7 @@ fn blocked_result(
     image: &MemoryImage,
     selected_layout: Option<&'static str>,
     result_limit: usize,
+    dump_requested: bool,
     diagnostic: &'static str,
 ) -> WindowsMalfindResult {
     WindowsMalfindResult {
@@ -521,6 +596,9 @@ fn blocked_result(
         executable_write_vads: 0,
         dirty_executable_vads: 0,
         dirty_page_scans_incomplete: 0,
+        dump_requested,
+        dump_errors: 0,
+        partial_dumps: 0,
         empty_vads: 0,
         unreadable_or_bounded_vads: 0,
         result_limit,

@@ -1729,9 +1729,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "windows_malfind",
-            description: "Scan executable-and-writable Windows process VADs for injection candidates and sample their memory.",
+            description: "Scan Windows process VADs for writable-executable or dirty executable-page candidates, with optional bounded dumps.",
             state: ExtractorState::Implemented,
-            limitations: "Windows 7 SP1 x64 and XP SP3 x86 fixed layouts plus supported AMD64 VAD layouts from a matching kernel PDB; XP selects PAE or non-PAE only after validating the KPCR self pointer. Reports RWX and dirty executable-page evidence, Volatility-style sample notes, and bounded x86/x64 disassembly. Dirty-page and nonzero-content scans stop at 65,536 pages per VAD; incomplete walks are reported. This protection heuristic identifies candidates, not malicious injection. Samples are bounded to 64 bytes; absent pages and very large regions remain incomplete. VAD dumps and image comparison remain pending; XP flat VMware offsets without snapshot metadata are a disclosed hypothesis.",
+            limitations: "Windows 7 SP1 x64 and XP SP3 x86 fixed layouts plus supported AMD64 VAD layouts from a matching kernel PDB; XP selects PAE or non-PAE only after validating the KPCR self pointer. Reports RWX and dirty executable-page evidence, Volatility-style sample notes, bounded x86/x64 disassembly, and optional per-candidate VAD dumps. Dirty-page and nonzero-content scans stop at 65,536 pages per VAD; dumps are capped at 1 GiB each and report missing pages. This protection heuristic identifies candidates, not malicious injection. Samples are bounded to 64 bytes; absent pages and very large regions remain incomplete. Image comparison remains pending; XP flat VMware offsets without snapshot metadata are a disclosed hypothesis.",
         },
         ExtractorDescriptor {
             id: "windows_netscan",

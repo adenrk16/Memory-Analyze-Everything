@@ -466,6 +466,7 @@ target/release/mae windows-modules /path/to/windows-memory.raw --pid 1944
 target/release/mae windows-kernel-modules /path/to/windows-memory.raw --max-results 5000
 target/release/mae windows-memory-regions /path/to/windows-memory.raw --pid 1944
 target/release/mae windows-malfind /path/to/windows-memory.raw
+target/release/mae windows-malfind /path/to/windows-memory.raw --dump-directory /path/to/malfind-dumps
 target/release/mae windows-envars /path/to/windows-memory.raw --pid 1944
 target/release/mae windows-privileges /path/to/windows-memory.raw --pid 4
 target/release/mae windows-registry /path/to/windows-memory.raw --hive SOFTWARE --key 'Microsoft\Windows NT\CurrentVersion'
@@ -517,7 +518,7 @@ Run `tests/corpus/smoke-windows-command-lines.sh` to check PEB and page-table co
 
 Run `tests/corpus/smoke-windows-memory-regions.sh` to check Windows 7 and XP VAD extraction and its general-analysis summary.
 
-Run `tests/corpus/smoke-windows-malfind.sh` to compare VAD candidates and their 64-byte samples with Volatility 2 `malfind` on the Windows 7 and XP captures. Output includes RWX and dirty executable-page evidence, Volatility-style sample notes, and bounded x86/x64 disassembly. Dirty-bit and nonzero-content scans stop at 65,536 pages per VAD; larger or unreadable scans remain incomplete. VAD dumps and comparison against Volatility 3 remain pending. This protection heuristic flags regions for investigation; it does not establish malicious injection.
+Run `tests/corpus/smoke-windows-malfind.sh` to compare VAD candidates and their 64-byte samples with Volatility 2 `malfind` on the Windows 7 and XP captures. Output includes RWX and dirty executable-page evidence, Volatility-style sample notes, and bounded x86/x64 disassembly. Pass `--dump-directory DIR` to export each candidate VAD; each dump is capped at 1 GiB, does not overwrite existing files, and reports missing pages and a SHA-256 hash. Dirty-bit and nonzero-content scans stop at 65,536 pages per VAD; larger or unreadable scans remain incomplete. Image comparison against Volatility 3 remains pending. This protection heuristic flags regions for investigation; it does not establish malicious injection.
 
 Run `tests/corpus/smoke-windows-network.sh` to check Windows 7 SP1 x64 pool scanning, representative TCP/UDP rows, and the general-analysis summary. All 95 returned rows match Volatility 2 `netscan` on the supplied capture; three malformed Volatility-only CLOSED rows are rejected.
 
