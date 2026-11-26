@@ -897,7 +897,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_iomem",
             description: "Walk the Linux kernel iomem_resource tree to report memory and I/O resource ranges.",
             state: ExtractorState::Implemented,
-            limitations: "Requires an exact-release profile with the iomem_resource symbol and resource layout, plus a supported x86_64 kernel page-table root and KASLR slide. The walk is bounded and detects repeated pointers; other architectures and layout families are not covered yet.",
+            limitations: "Requires an exact-release profile with the iomem_resource symbol and resource layout. Supports x86_64 and x86 32-bit PAE/non-PAE page walks; the x86 path validates its root against the recovered init_task bytes. The walk is bounded and detects repeated pointers; image comparison and other architectures remain pending.",
         },
         ExtractorDescriptor {
             id: "linux_network_interfaces",
