@@ -235,7 +235,9 @@ use crate::windows_mftscan::scan_windows_mft_with_options;
 use crate::windows_modules::scan_windows_modules_with_pdb;
 use crate::windows_multiscan::scan_windows_multiscan;
 use crate::windows_mutants::scan_windows_mutants;
-use crate::windows_network::scan_windows_network;
+use crate::windows_network::{
+    scan_windows_connections, scan_windows_connscan, scan_windows_network,
+};
 use crate::windows_notepad::scan_windows_notepad;
 use crate::windows_objtypescan::scan_windows_objtypescan;
 use crate::windows_orphan_kernel_threads::scan_windows_orphan_kernel_threads;
@@ -1146,6 +1148,16 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_netstat",
             "Volatility-compatible alias for Windows network extraction. XP SP3 x86 actively checks recovered TCP endpoints against tcpip.sys connection and address-object tables; Windows 7 and Windows 11 currently use the pool-scan path. This is partial NetStat parity; image comparison with Volatility 3 is pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional owner process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_connections",
+            "Recover active Windows XP SP3 x86 TCP connections by intersecting TCPT pool records with the live tcpip.sys connection table, following Volatility 2 connections semantics. Other Windows layouts return blocked with the selected layout.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_connscan",
+            "Scan Windows XP SP3 x86 memory for structurally validated legacy TCPT TCP connection pool records, following Volatility 2 connscan semantics. MAE retains active-table membership as additional evidence; other Windows layouts return blocked.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_threads",
@@ -4052,6 +4064,20 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_network(&image, pid, max_results)?)?
+        }
+        "mae_windows_connections" | "mae_windows_connscan" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(5000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            if name == "mae_windows_connections" {
+                serde_json::to_value(scan_windows_connections(&image, max_results)?)?
+            } else {
+                serde_json::to_value(scan_windows_connscan(&image, max_results)?)?
+            }
         }
         "mae_linux_threads" => {
             let path = required_str(&args, "path")?;

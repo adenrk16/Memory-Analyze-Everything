@@ -76,6 +76,91 @@ pub fn scan_windows_network(
     extract_windows_network(image, &process_result, pid_filter, max_results)
 }
 
+/// Recover only active Windows XP TCP connections, matching Volatility 2's
+/// `connections` view. Pool candidates must also be reachable from tcpip.sys's
+/// active TCP control-block table.
+pub fn scan_windows_connections(
+    image: &MemoryImage,
+    max_results: usize,
+) -> Result<WindowsNetworkResult> {
+    let mut report = scan_windows_network(image, None, 100_000)?;
+    report.extractor = "windows_connections";
+    if report.selected_layout != Some("Windows XP SP3 x86") {
+        report.status = "blocked";
+        report.strategy = "unsupported_layout";
+        report.endpoints.clear();
+        report.completed_checks.clear();
+        report.limitations.push(
+            "Volatility 2 connections compatibility currently supports Windows XP SP3 x86 only.",
+        );
+        report.result_limit = max_results.clamp(1, 100_000);
+        report.truncated = false;
+        return Ok(report);
+    }
+    report.endpoints.retain(|endpoint| {
+        endpoint.pool_tag == "TCPT" && endpoint.active_table_member == Some(true)
+    });
+    report.active_socket_table_status = "not_applicable";
+    report.strategy = "windows_xp_active_tcp_connection_table";
+    report.status = if report.active_tcp_table_status == "found" {
+        "found"
+    } else {
+        "incomplete"
+    };
+    report
+        .completed_checks
+        .push("returned only TCPT pool records confirmed in the active tcpip.sys connection table");
+    report.limitations.push(
+        "This Volatility 2 connections view is limited to Windows XP SP3 x86; Windows 2003 and other XP profiles are not yet handled.",
+    );
+    limit_network_report(&mut report, max_results);
+    Ok(report)
+}
+
+/// Recover Windows XP TCP connection pool candidates, matching Volatility 2's
+/// `connscan` view while retaining MAE's active-table cross-check as evidence.
+pub fn scan_windows_connscan(
+    image: &MemoryImage,
+    max_results: usize,
+) -> Result<WindowsNetworkResult> {
+    let mut report = scan_windows_network(image, None, 100_000)?;
+    report.extractor = "windows_connscan";
+    if report.selected_layout != Some("Windows XP SP3 x86") {
+        report.status = "blocked";
+        report.strategy = "unsupported_layout";
+        report.endpoints.clear();
+        report.completed_checks.clear();
+        report.limitations.push(
+            "Volatility 2 connscan compatibility currently supports Windows XP SP3 x86 only.",
+        );
+        report.result_limit = max_results.clamp(1, 100_000);
+        report.truncated = false;
+        return Ok(report);
+    }
+    report
+        .endpoints
+        .retain(|endpoint| endpoint.pool_tag == "TCPT");
+    report.strategy = "windows_xp_tcp_connection_pool_scan";
+    report
+        .completed_checks
+        .push("returned only structurally validated legacy TCPT TCP connection pool records");
+    report.limitations.push(
+        "This Volatility 2 connscan compatibility currently supports Windows XP SP3 x86 only; Windows 2003 and other XP profiles are not yet handled.",
+    );
+    limit_network_report(&mut report, max_results);
+    Ok(report)
+}
+
+fn limit_network_report(report: &mut WindowsNetworkResult, max_results: usize) {
+    let max_results = max_results.clamp(1, 100_000);
+    report.result_limit = max_results;
+    if report.endpoints.len() > max_results {
+        report.endpoints.truncate(max_results);
+        report.truncated = true;
+        report.status = "incomplete";
+    }
+}
+
 /// Run the Windows network pool scanner using an existing EPROCESS scan.
 pub fn extract_windows_network(
     image: &MemoryImage,

@@ -1866,6 +1866,18 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Aliases windows_network. XP SP3 x86 endpoint candidates are checked against active tcpip.sys tables; Windows 7 and Windows 11 currently use the pool-scanning path. Full Volatility 3 NetStat parity and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "windows_connections",
+            description: "List active Windows XP TCP connections confirmed by the tcpip.sys connection table.",
+            state: ExtractorState::Implemented,
+            limitations: "Windows XP SP3 x86 only. Returns TCPT pool records that are confirmed in the active TCP table; Windows 2003 and other XP profiles remain unsupported.",
+        },
+        ExtractorDescriptor {
+            id: "windows_connscan",
+            description: "Scan Windows XP memory for legacy TCP connection pool records.",
+            state: ExtractorState::Implemented,
+            limitations: "Windows XP SP3 x86 only. Returns structurally validated TCPT pool candidates and retains active-table membership as additional evidence; Windows 2003 and other XP profiles remain unsupported.",
+        },
+        ExtractorDescriptor {
             id: "windows_network",
             description: "Recover Windows TCP and UDP endpoint candidates from kernel pool allocations.",
             state: ExtractorState::Implemented,

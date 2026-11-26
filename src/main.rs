@@ -231,7 +231,7 @@ use mae::windows_mftscan::scan_windows_mft_with_options;
 use mae::windows_modules::scan_windows_modules_with_pdb;
 use mae::windows_multiscan::scan_windows_multiscan;
 use mae::windows_mutants::scan_windows_mutants;
-use mae::windows_network::scan_windows_network;
+use mae::windows_network::{scan_windows_connections, scan_windows_connscan, scan_windows_network};
 use mae::windows_notepad::scan_windows_notepad;
 use mae::windows_objtypescan::scan_windows_objtypescan;
 use mae::windows_orphan_kernel_threads::scan_windows_orphan_kernel_threads;
@@ -3424,6 +3424,24 @@ enum Command {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u64>,
+        #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List active Windows XP TCP connections through the live tcpip.sys table.
+    #[command(alias = "connections")]
+    WindowsConnections {
+        image: PathBuf,
+        #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan Windows XP memory for legacy TCPT TCP connection pool records.
+    #[command(alias = "connscan")]
+    WindowsConnscan {
+        image: PathBuf,
         #[arg(long, default_value_t = 5000)]
         max_results: usize,
         #[arg(long)]
@@ -13643,6 +13661,24 @@ fn run_cli() -> Result<()> {
                     println!("Limitation: {limitation}");
                 }
             }
+        }
+        Command::WindowsConnections {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_connections(&image, max_results)?;
+            emit(&report, json)?;
+        }
+        Command::WindowsConnscan {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_connscan(&image, max_results)?;
+            emit(&report, json)?;
         }
         Command::WindowsKernelModules {
             image,

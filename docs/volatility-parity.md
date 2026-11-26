@@ -236,8 +236,8 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `bigpagepools.BigPools` | Partial (legacy `bigpagepools` CLI and `mae_bigpagepools` tool names enumerate allocated and freed PoolBigPageTable entries with tag filters; AMD64 matched-PDB layouts only, while legacy profile-distance discovery and x86 layouts remain pending) | `bigpagepools; mae_bigpagepools` |
 | `bioskbd.BiosKbd` | Partial (reads queued BIOS keyboard ring entries from physical address 0x417 and returns ASCII/scan codes; consumed input and image comparison remain pending) | `windows-bioskbd` |
 | `cmdline.Cmdline` | Partial | `windows-command-lines` |
-| `connections.Connections` | Partial | `windows-network` |
-| `connscan.ConnScan` | Partial | `windows-network` |
+| `connections.Connections` | Partial (dedicated `windows-connections` and `mae_windows_connections` views return active TCPT records confirmed in the tcpip.sys table; on Cridex XP SP3 x86, the single endpoint and all fields match Volatility 2.6.1; MAE reports a file offset because the capture lacks a VMware snapshot map, while Volatility reports the virtual address; other layouts remain unsupported) | `windows-connections; connections; mae_windows_connections` |
+| `connscan.ConnScan` | Partial (dedicated `windows-connscan` and `mae_windows_connscan` views return validated TCPT pool candidates and retain active-table membership as extra evidence; on Cridex XP SP3 x86, both rows match Volatility 2.6.1 by offset and endpoint fields, including one inactive record; other layouts remain unsupported) | `windows-connscan; connscan; mae_windows_connscan` |
 | `crashinfo.CrashInfo` | Partial (Windows crash-dump version, architecture, dump type, DTB, and KDBG metadata; bugcheck and timestamp fields pending) | `inspect` |
 | `dlldump.DLLDump` | Partial (discovers loader-listed DLLs and reconstructs in-memory PEs for supported AMD64 processes; x86, manually mapped/unlinked DLLs, and disk-image comparison pending) | `dlldump` |
 | `drivermodule.drivermodule` | Partial (associates supported Driver object candidates with linked kernel-module ranges by DriverStart; pool candidates can be stale, broader layouts and image comparison remain pending) | `windows-driver-module` |
@@ -513,7 +513,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 
 ## Immediate gaps
 
-1. Expand Linux `iomem` comparisons across x86_64 profiles; expand network-interface comparison across x86_64 profiles and IPv6 layouts, then compare macOS `dmesg`/`ifconfig` on the Mavericks capture.
+1. Expand Linux `iomem` comparisons across x86_64 profiles; expand network-interface comparison across x86_64 profiles and IPv6 layouts; validate macOS `dmesg` and `ifconfig` beyond the Mavericks 10.9.3 capture.
 2. Compare the remaining Linux cross-view sources with Volatility 2 and image-compare Windows/macOS hidden-process checks; reduce false positives in candidate scans and improve process-tree field parity.
 3. Fill common absent Windows, Linux, and macOS plugins, then keep this table synchronized with each release baseline.
 4. Continue mapping and implementing Volatility 2.6.1 plugins separately; matching Volatility 3 functionality does not prove legacy parity.

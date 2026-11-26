@@ -601,7 +601,8 @@ pub use windows_mutants::{
     WindowsMutantCandidate, WindowsMutantResult, extract_windows_mutants, scan_windows_mutants,
 };
 pub use windows_network::{
-    WindowsNetworkEndpoint, WindowsNetworkResult, extract_windows_network, scan_windows_network,
+    WindowsNetworkEndpoint, WindowsNetworkResult, extract_windows_network,
+    scan_windows_connections, scan_windows_connscan, scan_windows_network,
 };
 pub use windows_notepad::{
     WindowsNotepadProcess, WindowsNotepadResult, WindowsNotepadText, extract_windows_notepad,
