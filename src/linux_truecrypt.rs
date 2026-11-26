@@ -146,7 +146,7 @@ pub fn scan_linux_truecrypt_passphrases(
         &tasks,
         None,
         Some(&scan_filter),
-        &mut |pid, _tgid, comm, start, bytes| {
+        &mut |pid, _tgid, comm, start, _run_start, bytes| {
             let Some((heap_start, heap_end)) = heap_by_pid.get(&pid).copied() else {
                 return true;
             };

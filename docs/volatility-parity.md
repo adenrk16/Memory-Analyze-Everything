@@ -193,7 +193,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.tty_check.tty_check` | Partial (deprecated alias; x86 and x86_64 configured TTY/line-discipline walks report `receive_buf`, exact core symbols, and validated module ranges; profile-described `Elf32_Sym`/`Elf64_Sym` layouts enable exact or function-range module symbol names; image comparison pending) | `linux-check-tty` |
 | `linux.vmaregexscan.VmaRegExScan` | Partial (Rust regex syntax; 64 MiB per-VMA scan cap; no image comparison) | `linux-vma-regex-scan` |
 | `linux.vmcoreinfo.VMCoreInfo` | Partial (validated ELF-note scan; file offsets, no image comparison) | `linux-vmcoreinfo` |
-| `linux.vmayarascan` | Partial (YARA-X scans readable process VMAs through supported x86/x86_64 page tables; oversize/unreadable VMAs, broader layouts, and image comparison pending) | `linux-vma-yara-scan` |
+| `linux.vmayarascan` | Partial (YARA-X scans readable runs in supported x86/x86_64 process VMAs and marks incomplete coverage around unreadable pages; VMA size bound, broader layouts, and image comparison pending) | `linux-vma-yara-scan` |
 
 ## Mac plugins (23)
 

@@ -1448,7 +1448,7 @@ pub(crate) fn scan_linux_memory_regions_for_yara(
     image: &MemoryImage,
     tasks: &LinuxProcessResult,
     pid_filter: Option<u32>,
-    scan_vma: &mut dyn FnMut(u32, u32, &str, u64, &[u8]) -> bool,
+    scan_vma: &mut dyn FnMut(u32, u32, &str, u64, u64, &[u8]) -> bool,
 ) -> Result<LinuxMemoryRegionResult> {
     scan_linux_memory_regions_for_yara_filtered(image, tasks, pid_filter, None, scan_vma)
 }
@@ -1458,7 +1458,7 @@ pub(crate) fn scan_linux_memory_regions_for_yara_filtered(
     tasks: &LinuxProcessResult,
     pid_filter: Option<u32>,
     scan_filter: Option<&dyn Fn(u32, u64, u64) -> bool>,
-    scan_vma: &mut dyn FnMut(u32, u32, &str, u64, &[u8]) -> bool,
+    scan_vma: &mut dyn FnMut(u32, u32, &str, u64, u64, &[u8]) -> bool,
 ) -> Result<LinuxMemoryRegionResult> {
     let scan_vma = RefCell::new(scan_vma);
     scan_linux_memory_regions_inner(
@@ -1475,6 +1475,64 @@ pub(crate) fn scan_linux_memory_regions_for_yara_filtered(
         false,
         false,
     )
+}
+
+fn read_user_range_runs(
+    image: &MemoryImage,
+    root: u64,
+    pointer_width: usize,
+    start: u64,
+    end: u64,
+    known_kernel_mapping: Option<(u64, u64)>,
+) -> (Vec<(u64, Vec<u8>)>, usize) {
+    const PAGE_BYTES: usize = 4096;
+    let Some(length) = end
+        .checked_sub(start)
+        .and_then(|length| usize::try_from(length).ok())
+    else {
+        return (Vec::new(), 0);
+    };
+    let mut runs = Vec::new();
+    let mut run_start = None;
+    let mut run_bytes = Vec::new();
+    let mut unreadable_pages = 0usize;
+    let mut offset = 0usize;
+    while offset < length {
+        let Some(address) = start.checked_add(offset as u64) else {
+            unreadable_pages = unreadable_pages.saturating_add(1);
+            break;
+        };
+        let page_remaining = PAGE_BYTES - (address as usize & (PAGE_BYTES - 1));
+        let amount = (length - offset).min(page_remaining);
+        let page_end = address.checked_add(amount as u64);
+        let bytes = page_end.and_then(|page_end| {
+            read_user_range(
+                image,
+                root,
+                pointer_width,
+                address,
+                page_end,
+                amount,
+                known_kernel_mapping,
+            )
+        });
+        if let Some(bytes) = bytes {
+            if run_start.is_none() {
+                run_start = Some(address);
+            }
+            run_bytes.extend_from_slice(&bytes);
+        } else {
+            unreadable_pages = unreadable_pages.saturating_add(1);
+            if let Some(start) = run_start.take() {
+                runs.push((start, std::mem::take(&mut run_bytes)));
+            }
+        }
+        offset += amount;
+    }
+    if let Some(start) = run_start {
+        runs.push((start, run_bytes));
+    }
+    (runs, unreadable_pages)
 }
 
 /// Walk VMAs once while collecting both ELF-at-start and loader link-map views.
@@ -3271,7 +3329,7 @@ fn scan_linux_memory_regions_inner(
     inspect_library_maps: bool,
     regex_scan: Option<(&Regex, usize, usize)>,
     inspect_malfind: bool,
-    scan_vma: Option<&RefCell<&mut dyn FnMut(u32, u32, &str, u64, &[u8]) -> bool>>,
+    scan_vma: Option<&RefCell<&mut dyn FnMut(u32, u32, &str, u64, u64, &[u8]) -> bool>>,
     scan_vma_filter: Option<&dyn Fn(u32, u64, u64) -> bool>,
     force_rb_tree: bool,
     force_legacy_list: bool,
@@ -3700,7 +3758,7 @@ fn scan_process_regions(
     regex_scan: Option<(&Regex, usize)>,
     remaining_regex_hits: &mut Option<usize>,
     inspect_malfind: bool,
-    scan_vma: Option<&RefCell<&mut dyn FnMut(u32, u32, &str, u64, &[u8]) -> bool>>,
+    scan_vma: Option<&RefCell<&mut dyn FnMut(u32, u32, &str, u64, u64, &[u8]) -> bool>>,
     scan_vma_filter: Option<&dyn Fn(u32, u64, u64) -> bool>,
     force_rb_tree: bool,
     force_legacy_list: bool,
@@ -4181,28 +4239,60 @@ fn scan_process_regions(
                 continue;
             };
             let size = usize::try_from(end - start).ok();
-            let bytes = size
-                .filter(|size| *size <= MAX_REGEX_VMA_BYTES)
-                .and_then(|size| {
-                    read_user_range(
-                        image,
-                        root,
-                        layout.pointer_width,
-                        start,
-                        end,
-                        size,
-                        task.kernel_virtual_address.zip(task.physical_address),
-                    )
-                });
-            let Some(bytes) = bytes else {
+            let Some(size) = size.filter(|size| *size <= MAX_REGEX_VMA_BYTES) else {
                 diagnostic.get_or_insert_with(|| {
-                    format!("VMA 0x{start:x}-0x{end:x} is unreadable or exceeds the 64 MiB YARA scan bound")
+                    format!("VMA 0x{start:x}-0x{end:x} exceeds the 64 MiB YARA scan bound")
                 });
                 continue;
             };
-            if !scan_vma.is_some_and(|callback| {
-                (callback.borrow_mut())(task.pid, task.tgid, &task.comm, start, &bytes)
-            }) {
+            let full_range = read_user_range(
+                image,
+                root,
+                layout.pointer_width,
+                start,
+                end,
+                size,
+                task.kernel_virtual_address.zip(task.physical_address),
+            );
+            let (runs, unreadable_pages) = if let Some(bytes) = full_range {
+                (vec![(start, bytes)], 0)
+            } else if scan_vma_filter.is_some() {
+                diagnostic.get_or_insert_with(|| {
+                    format!("VMA 0x{start:x}-0x{end:x} is not fully readable for the selected-range analysis")
+                });
+                continue;
+            } else {
+                read_user_range_runs(
+                    image,
+                    root,
+                    layout.pointer_width,
+                    start,
+                    end,
+                    task.kernel_virtual_address.zip(task.physical_address),
+                )
+            };
+            if unreadable_pages > 0 {
+                diagnostic.get_or_insert_with(|| {
+                    format!("VMA 0x{start:x}-0x{end:x} has {unreadable_pages} unreadable pages; readable runs were scanned separately")
+                });
+            }
+            if runs.is_empty() {
+                diagnostic.get_or_insert_with(|| {
+                    format!("VMA 0x{start:x}-0x{end:x} has no readable pages")
+                });
+            }
+            let mut stop_scan = false;
+            for (run_start, bytes) in runs {
+                if !scan_vma.is_some_and(|callback| {
+                    (callback.borrow_mut())(
+                        task.pid, task.tgid, &task.comm, start, run_start, &bytes,
+                    )
+                }) {
+                    stop_scan = true;
+                    break;
+                }
+            }
+            if stop_scan {
                 diagnostic.get_or_insert_with(|| {
                     "YARA scan stopped at its result or timeout bound".into()
                 });

@@ -218,7 +218,7 @@ pub fn scan_linux_process_hollow(
         &tasks,
         pid_filter,
         Some(&scan_filter),
-        &mut |pid, _tgid, _comm, start, bytes| {
+        &mut |pid, _tgid, _comm, start, _run_start, bytes| {
             captured_bytes = captured_bytes.saturating_add(bytes.len() as u64);
             if captured_bytes > MAX_SELECTED_VMA_BYTES {
                 truncated = true;

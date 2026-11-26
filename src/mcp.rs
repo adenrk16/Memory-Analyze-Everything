@@ -1243,7 +1243,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_vmayarascan",
-            "Compile YARA rules with YARA-X and scan readable Linux process VMAs through exact-profile x86/x86_64 page tables. Returns PID, rule/pattern, virtual address, per-process scan coverage and diagnostics. VMAs larger than 64 MiB are skipped as incomplete; chunk-boundary matches require sufficient overlap, and timeout applies per chunk.",
+            "Compile YARA rules with YARA-X and scan Linux process VMAs through exact-profile x86/x86_64 page tables. Returns PID, rule/pattern, virtual address, per-process scan coverage and diagnostics. Readable runs in partially unreadable VMAs are scanned separately; VMAs larger than 64 MiB are skipped as incomplete. Chunk-boundary matches require sufficient overlap, and timeout applies per chunk.",
             json!({"type":"object","properties":{"path":{"type":"string"},"rules":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000},"overlap":{"type":"integer","minimum":1,"maximum":16777216,"default":1048576},"timeout_ms":{"type":"integer","minimum":1,"maximum":600000,"default":30000}},"required":["path","rules"],"additionalProperties":false}),
         ),
         tool(

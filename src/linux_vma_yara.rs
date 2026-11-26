@@ -89,7 +89,7 @@ pub fn scan_linux_vma_yara(
         .max_matches_per_pattern(100_000);
 
     let mut hits_by_pid: HashMap<u32, Vec<LinuxVmaYaraHit>> = HashMap::new();
-    let mut scanned_vmas: HashMap<u32, usize> = HashMap::new();
+    let mut scanned_vma_starts: HashMap<u32, std::collections::HashSet<u64>> = HashMap::new();
     let mut bytes_scanned: HashMap<u32, u64> = HashMap::new();
     let mut diagnostics_by_pid: HashMap<u32, Vec<String>> = HashMap::new();
     let mut global_diagnostics = Vec::new();
@@ -97,45 +97,28 @@ pub fn scan_linux_vma_yara(
     let mut timed_out = false;
     let mut truncated = false;
 
-    let mut scan_vma = |pid: u32, _tgid: u32, _comm: &str, start: u64, bytes: &[u8]| {
-        *scanned_vmas.entry(pid).or_default() += 1;
-        *bytes_scanned.entry(pid).or_default() += bytes.len() as u64;
-        let mut chunk_start = 0usize;
-        while chunk_start < bytes.len() {
-            let owned_end = chunk_start.saturating_add(CHUNK_BYTES).min(bytes.len());
-            let window_start = chunk_start.saturating_sub(overlap);
-            let window_end = owned_end.saturating_add(overlap).min(bytes.len());
-            let owned_start_in_window = chunk_start - window_start;
-            let window = &bytes[window_start..window_end];
-            let results = match scanner.scan(window) {
-                Ok(results) => results,
-                Err(error) => {
-                    let timed_out_here = matches!(error, yara_x::ScanError::Timeout);
-                    timed_out |= timed_out_here;
-                    truncated = true;
-                    let message = if timed_out_here {
-                        format!("YARA scan timed out in PID {pid} VMA at 0x{start:x}")
-                    } else {
-                        format!("YARA scan failed in PID {pid} VMA at 0x{start:x}: {error}")
-                    };
-                    diagnostics_by_pid
-                        .entry(pid)
-                        .or_default()
-                        .push(message.clone());
-                    global_diagnostics.push(message);
-                    return false;
-                }
-            };
-            for rule in results.matching_rules() {
-                for pattern in rule.patterns().include_private(true) {
-                    let pattern_matches = pattern.matches();
-                    if pattern_matches.len() == 100_000 {
+    let mut scan_vma =
+        |pid: u32, _tgid: u32, _comm: &str, vma_start: u64, run_start: u64, bytes: &[u8]| {
+            scanned_vma_starts.entry(pid).or_default().insert(vma_start);
+            *bytes_scanned.entry(pid).or_default() += bytes.len() as u64;
+            let mut chunk_start = 0usize;
+            while chunk_start < bytes.len() {
+                let owned_end = chunk_start.saturating_add(CHUNK_BYTES).min(bytes.len());
+                let window_start = chunk_start.saturating_sub(overlap);
+                let window_end = owned_end.saturating_add(overlap).min(bytes.len());
+                let owned_start_in_window = chunk_start - window_start;
+                let window = &bytes[window_start..window_end];
+                let results = match scanner.scan(window) {
+                    Ok(results) => results,
+                    Err(error) => {
+                        let timed_out_here = matches!(error, yara_x::ScanError::Timeout);
+                        timed_out |= timed_out_here;
                         truncated = true;
-                        let message = format!(
-                            "YARA pattern {} in rule {} reached the per-chunk match limit",
-                            pattern.identifier(),
-                            rule.identifier()
-                        );
+                        let message = if timed_out_here {
+                            format!("YARA scan timed out in PID {pid} VMA at 0x{vma_start:x}")
+                        } else {
+                            format!("YARA scan failed in PID {pid} VMA at 0x{vma_start:x}: {error}")
+                        };
                         diagnostics_by_pid
                             .entry(pid)
                             .or_default()
@@ -143,37 +126,55 @@ pub fn scan_linux_vma_yara(
                         global_diagnostics.push(message);
                         return false;
                     }
-                    for found in pattern_matches {
-                        let range = found.range();
-                        if range.start < owned_start_in_window
-                            || range.start >= owned_start_in_window + (owned_end - chunk_start)
-                        {
-                            continue;
-                        }
-                        if hit_count >= max_results {
+                };
+                for rule in results.matching_rules() {
+                    for pattern in rule.patterns().include_private(true) {
+                        let pattern_matches = pattern.matches();
+                        if pattern_matches.len() == 100_000 {
                             truncated = true;
-                            global_diagnostics.push(format!(
-                                "YARA VMA scan reached the global {max_results}-hit result limit"
-                            ));
+                            let message = format!(
+                                "YARA pattern {} in rule {} reached the per-chunk match limit",
+                                pattern.identifier(),
+                                rule.identifier()
+                            );
+                            diagnostics_by_pid
+                                .entry(pid)
+                                .or_default()
+                                .push(message.clone());
+                            global_diagnostics.push(message);
                             return false;
                         }
-                        hits_by_pid.entry(pid).or_default().push(LinuxVmaYaraHit {
-                            rule: rule.identifier().to_string(),
-                            namespace: rule.namespace().to_string(),
-                            pattern: pattern.identifier().to_string(),
-                            virtual_address: start
-                                .saturating_add(window_start as u64)
-                                .saturating_add(range.start as u64),
-                            match_length: range.end.saturating_sub(range.start),
-                        });
-                        hit_count += 1;
+                        for found in pattern_matches {
+                            let range = found.range();
+                            if range.start < owned_start_in_window
+                                || range.start >= owned_start_in_window + (owned_end - chunk_start)
+                            {
+                                continue;
+                            }
+                            if hit_count >= max_results {
+                                truncated = true;
+                                global_diagnostics.push(format!(
+                                "YARA VMA scan reached the global {max_results}-hit result limit"
+                            ));
+                                return false;
+                            }
+                            hits_by_pid.entry(pid).or_default().push(LinuxVmaYaraHit {
+                                rule: rule.identifier().to_string(),
+                                namespace: rule.namespace().to_string(),
+                                pattern: pattern.identifier().to_string(),
+                                virtual_address: run_start
+                                    .saturating_add(window_start as u64)
+                                    .saturating_add(range.start as u64),
+                                match_length: range.end.saturating_sub(range.start),
+                            });
+                            hit_count += 1;
+                        }
                     }
                 }
+                chunk_start = owned_end;
             }
-            chunk_start = owned_end;
-        }
-        true
-    };
+            true
+        };
 
     let regions: LinuxMemoryRegionResult =
         scan_linux_memory_regions_for_yara(image, tasks, pid_filter, &mut scan_vma)?;
@@ -181,7 +182,9 @@ pub fn scan_linux_vma_yara(
     let mut processes = Vec::new();
     for process in regions.processes {
         let hits = hits_by_pid.remove(&process.pid).unwrap_or_default();
-        let scanned_vma_count = scanned_vmas.remove(&process.pid).unwrap_or(0);
+        let scanned_vma_count = scanned_vma_starts
+            .remove(&process.pid)
+            .map_or(0, |starts| starts.len());
         let bytes = bytes_scanned.remove(&process.pid).unwrap_or(0);
         let mut diagnostics = diagnostics_by_pid.remove(&process.pid).unwrap_or_default();
         if let Some(diagnostic) = process.diagnostic.as_ref() {
@@ -226,7 +229,7 @@ pub fn scan_linux_vma_yara(
     diagnostics.extend(global_diagnostics);
     let mut limitations = vec![
         "Only VMAs recovered by the supported exact-profile process and memory-map walkers are scanned; hidden processes or unsupported VMA layouts are not covered.",
-        "A VMA must be fully readable and no larger than 64 MiB; unreadable or larger VMAs remain incomplete and are skipped.",
+        "A VMA larger than 64 MiB remains incomplete and is skipped; unreadable pages split supported VMAs into readable runs that are scanned separately.",
         "Matches do not cross VMA boundaries. Matches crossing chunk boundaries require a span no larger than the configured overlap.",
         "Timeout applies per chunk, so total runtime can exceed the configured timeout for large address spaces.",
         "The Linux VMA path currently uses the x86/x86_64 page-table layouts supported by MAE; Volatility image comparison remains pending.",

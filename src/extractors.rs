@@ -1023,7 +1023,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_vma_yara_scan",
             description: "Scan bounded, readable Linux process VMAs using compiled YARA-X rules.",
             state: ExtractorState::Implemented,
-            limitations: "Requires a supported exact-release x86/x86_64 process and VMA layout. VMAs larger than 64 MiB or with unreadable pages are skipped and marked incomplete; matches do not cross VMAs and chunk-boundary matches depend on overlap. Image comparison with Volatility is pending.",
+            limitations: "Requires a supported exact-release x86/x86_64 process and VMA layout. VMAs larger than 64 MiB are skipped; readable runs in partially unreadable VMAs are scanned independently and marked incomplete. Matches do not cross VMA or unreadable-page boundaries, and chunk-boundary matches depend on overlap. Image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
             id: "linux_dump_map",
