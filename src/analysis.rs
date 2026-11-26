@@ -67,6 +67,7 @@ use crate::windows_consoles::extract_windows_consoles_with_handles;
 use crate::windows_driver_irp::extract_windows_driver_irp_from_scans;
 use crate::windows_driver_objects::extract_windows_driver_objects;
 use crate::windows_envars::extract_windows_envars;
+use crate::windows_event_hooks::scan_windows_event_hooks;
 use crate::windows_files::extract_windows_files;
 use crate::windows_gahti::extract_windows_gahti;
 use crate::windows_gdi_timers::scan_windows_gdi_timers;
@@ -2565,6 +2566,18 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                     .map(|limitation| (*limitation).to_string())
                     .chain(gdi_timers.diagnostics.iter().cloned())
                     .collect(),
+            });
+            let event_hooks = scan_windows_event_hooks(&image, 10_000)?;
+            completed_checks.extend(event_hooks.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: event_hooks.extractor.to_string(),
+                status: event_hooks.status.to_string(),
+                count: event_hooks.entries.len(),
+                partial_count: event_hooks.entries.iter().filter(|hook| hook.status != "complete").count(),
+                truncated: event_hooks.truncated,
+                profile_source: event_hooks.selected_layout.map(str::to_string),
+                examples: event_hooks.entries.iter().take(10).map(|hook| format!("handle=0x{:x} owner={} pid={} events=0x{:x}-0x{:x} offPfn=0x{:x}", hook.handle_value, hook.owner_process_name.as_deref().unwrap_or("unknown"), hook.owner_process_id.map_or_else(|| "unknown".into(), |pid| pid.to_string()), hook.event_min.unwrap_or(0), hook.event_max.unwrap_or(0), hook.callback_offset.unwrap_or(0))).collect(),
+                limitations: event_hooks.limitations.iter().map(|limitation| (*limitation).to_string()).chain(event_hooks.diagnostics.iter().cloned()).collect(),
             });
             let userassist = extract_windows_userassist_from_hives(
                 &image,

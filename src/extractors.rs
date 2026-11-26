@@ -1350,6 +1350,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Windows 7 SP1 x64 session-zero USER handle table only. Reads TYPE_TIMER objects using the identity-matched tagTIMER, tagTHREADINFO, and tagPROCESSINFO layouts. Reports GUI-thread pointers but not thread IDs; process ownership is limited to recovered EPROCESS objects. Other sessions, freed timer recovery, and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "windows_eventhooks",
+            description: "Enumerate WinEvent hooks, callback offsets, targets, and recovered owners.",
+            state: ExtractorState::Implemented,
+            limitations: "Windows 7 SP1 x64 session-zero USER handle table only. Reads TYPE_WINEVENTHOOK objects and their tagTHREADINFO owners from identity-matched PDB layouts; owner IDs require the matching kernel PDB and recovered process list. Global atom module names, other sessions, freed handle recovery, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_bigpools",
             description: "Enumerate Windows big-page pool allocations from PoolBigPageTable.",
             state: ExtractorState::Implemented,

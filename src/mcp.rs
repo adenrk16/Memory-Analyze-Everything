@@ -184,6 +184,7 @@ use crate::windows_driver_objects::scan_windows_driver_objects;
 use crate::windows_dumpcerts::scan_windows_dumpcerts;
 use crate::windows_envars::scan_windows_envars;
 use crate::windows_etwpatch::scan_windows_etwpatch;
+use crate::windows_event_hooks::scan_windows_event_hooks;
 use crate::windows_evtlogs::scan_windows_evtlogs;
 use crate::windows_files::scan_windows_files;
 use crate::windows_gahti::scan_windows_gahti;
@@ -934,6 +935,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_windows_gditimers",
             "Enumerate Windows 7 SP1 x64 session-zero TYPE_TIMER USER handles and decode tagTIMER IDs, rates, countdowns, callback addresses, GUI-thread pointers, and recovered process owners using identity-matched win32k PDB layouts. Other sessions, thread-ID resolution, freed timers, and image comparison remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_eventhooks",
+            "Enumerate Windows 7 SP1 x64 session-zero TYPE_WINEVENTHOOK handles. Decodes target event ranges, flags, offPfn callback offsets, target process/thread IDs, module indexes, and recovered owner thread/process IDs through identity-matched win32k and kernel PDB layouts. Other sessions and global atom module names remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -3221,6 +3227,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_gdi_timers(&image, max_results)?)?
+        }
+        "mae_windows_eventhooks" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_event_hooks(&image, max_results)?)?
         }
         "mae_windows_bigpools" | "mae_bigpagepools" => {
             let path = required_str(&args, "path")?;

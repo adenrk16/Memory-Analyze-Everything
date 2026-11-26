@@ -255,7 +255,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `gui/clipboard.Clipboard` | Partial (Windows 7 SP1 x64 session-zero clipboard formats linked to `TYPE_CLIPDATA` USER handles; bounded raw content and text decoding; other sessions and image comparison pending) | `windows-clipboard` |
 | `gui/desktops.DeskScan` | Partial (Windows 7 SP1 x64 `Desk` pool candidates with desktop/station names, session, and first recovered PtiList process owner; other sessions and image comparison pending) | `windows-deskscan` |
 | `gui/editbox.Editbox` | Missing | `—` |
-| `gui/eventhooks.EventHooks` | Missing | `—` |
+| `gui/eventhooks.EventHooks` | Partial (Windows 7 SP1 x64 session-zero `TYPE_WINEVENTHOOK` objects with event ranges, callback offsets, targets, and recovered owner IDs; other sessions, module-name resolution, and image comparison pending) | `windows-eventhooks` |
 | `gui/gahti.Gahti` | Partial (Windows 7 SP1 x64 GAHTI entries via identity-matched win32k PDB and PID 4; other sessions and image comparison pending) | `windows-gahti` |
 | `gui/gditimers.GDITimers` | Partial (Windows 7 SP1 x64 session-zero `TYPE_TIMER` USER objects with PDB-described timer fields, callbacks, and recovered process owners; thread IDs, other sessions, and image comparison pending) | `windows-gditimers` |
 | `gui/messagehooks.MessageHooks` | Missing | `—` |

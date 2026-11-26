@@ -177,6 +177,7 @@ pub mod windows_driver_objects;
 pub mod windows_dumpcerts;
 pub mod windows_envars;
 pub mod windows_etwpatch;
+pub mod windows_event_hooks;
 pub mod windows_evtlogs;
 pub mod windows_files;
 pub mod windows_gahti;

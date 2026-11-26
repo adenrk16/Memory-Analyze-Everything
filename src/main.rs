@@ -180,6 +180,7 @@ use mae::windows_driver_objects::scan_windows_driver_objects;
 use mae::windows_dumpcerts::scan_windows_dumpcerts;
 use mae::windows_envars::scan_windows_envars;
 use mae::windows_etwpatch::scan_windows_etwpatch;
+use mae::windows_event_hooks::scan_windows_event_hooks;
 use mae::windows_evtlogs::scan_windows_evtlogs;
 use mae::windows_files::scan_windows_files;
 use mae::windows_gahti::scan_windows_gahti;
@@ -2606,6 +2607,15 @@ enum Command {
     /// Enumerate Windows 7 x64 GDI timer objects and callback addresses.
     #[command(name = "windows-gditimers")]
     WindowsGdiTimers {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Enumerate Windows 7 x64 WinEvent hooks and their target ranges.
+    #[command(name = "windows-eventhooks")]
+    WindowsEventHooks {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -12809,6 +12819,15 @@ fn main() -> Result<()> {
         } => {
             let image = MemoryImage::open(image)?;
             let report = scan_windows_gdi_timers(&image, max_results)?;
+            emit(&report, json)?;
+        }
+        Command::WindowsEventHooks {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_event_hooks(&image, max_results)?;
             emit(&report, json)?;
         }
         Command::WindowsDesktops {
