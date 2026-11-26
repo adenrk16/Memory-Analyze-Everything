@@ -1909,7 +1909,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_process_stack",
-            "Recover bounded user-mode frames for active Linux process leaders. Reads saved user register frames and user stacks through profile-backed page tables, follows preserved frame pointers, and falls back to validating direct E8 call return addresses in executable mappings. Results are bounded and PID-filterable; user threads, full disassembly, symbols, and Volatility's broader stack heuristics are not included.",
+            "Recover bounded user-mode frames for active Linux tasks, including recovered user threads. Reads saved register frames and shared process stacks through profile-backed page tables, follows preserved frame pointers, and falls back to validating direct E8 call return addresses in executable mappings. Results are bounded and PID-filterable; full disassembly, symbols, and Volatility's broader stack heuristics are not included.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process leader PID filter"},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":10000}} ,"required":["path"],"additionalProperties":false}),
         ),
         tool(

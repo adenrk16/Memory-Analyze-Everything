@@ -1081,9 +1081,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "linux_process_stack",
-            description: "Recover bounded user-mode frame-pointer chains from saved Linux process registers and user stacks.",
+            description: "Recover bounded user-mode frames from saved Linux task registers and user stacks.",
             state: ExtractorState::Implemented,
-            limitations: "Supports active x86/x86_64 process leaders with recovered saved user registers, user page tables, and a stack VMA. It follows preserved frame pointers and falls back to a bounded scan for direct E8 call return addresses. Indirect calls, full disassembly, symbolization, separate user-thread stacks, Volatility's full stack heuristics, and image comparison remain pending.",
+            limitations: "Supports active x86/x86_64 tasks with recovered saved user registers, user page tables, and a stack VMA, including threads with recovered group leaders. It follows preserved frame pointers and falls back to a bounded scan for direct E8 call return addresses. Indirect calls, full disassembly, symbolization, and Volatility's full stack heuristics remain pending.",
         },
         ExtractorDescriptor {
             id: "linux_route_cache",

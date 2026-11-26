@@ -6,7 +6,7 @@ use crate::image::MemoryImage;
 use crate::linux_info_regs::{LinuxThreadRegisters, scan_linux_info_regs_with_tasks};
 use crate::linux_maps::{LinuxMapEntry, scan_linux_maps_with_tasks};
 use crate::linux_process_memory::{read_pointer, read_user_range, recover_linux_page_table_roots};
-use crate::linux_processes::{LinuxProcessResult, LinuxTask, scan_linux_processes};
+use crate::linux_processes::{LinuxProcessResult, LinuxTask, scan_linux_processes_with_threads};
 
 const MAX_STACKS: usize = 10_000;
 const MAX_FRAMES: usize = 128;
@@ -45,25 +45,25 @@ pub struct LinuxProcessStackResult {
     pub kernel_release: Option<String>,
     pub profile_source: Option<String>,
     pub pid_filter: Option<u32>,
-    pub process_count: usize,
+    pub task_count: usize,
     pub frame_count: usize,
     pub result_limit: usize,
     pub truncated: bool,
-    pub processes: Vec<LinuxProcessStack>,
+    pub tasks: Vec<LinuxProcessStack>,
     pub completed_checks: Vec<String>,
     pub limitations: Vec<String>,
 }
 
-/// Recover bounded user-mode stack frames for active Linux process leaders.
+/// Recover bounded user-mode stack frames for active Linux tasks.
 ///
-/// This implements the reliable frame-pointer portion of Volatility 2's
-/// `linux_process_stack`; it does not disassemble stack words or symbolize frames.
+/// This implements bounded frame-pointer and direct-call recovery related to
+/// Volatility 2's `linux_process_stack`; it does not fully disassemble or symbolize frames.
 pub fn scan_linux_process_stack(
     image: &MemoryImage,
     pid_filter: Option<u32>,
     max_results: usize,
 ) -> Result<LinuxProcessStackResult> {
-    let tasks = scan_linux_processes(image, 100_000)?;
+    let tasks = scan_linux_processes_with_threads(image, 100_000)?;
     scan_linux_process_stack_with_tasks(image, &tasks, pid_filter, max_results)
 }
 
@@ -90,8 +90,10 @@ pub(crate) fn scan_linux_process_stack_with_tasks(
         .filter(|task| task.pid == task.tgid && task.active_list_member == Some(true))
         .filter(|task| pid_filter.is_none_or(|pid| pid == task.pid))
         .map(|task| task.pid)
+        .collect::<HashSet<_>>()
+        .into_iter()
         .collect::<Vec<_>>();
-    let roots = recover_linux_page_table_roots(image, tasks, &selected_pids, false)?;
+    let roots = recover_linux_page_table_roots(image, tasks, &selected_pids, true)?;
     let pointer_width = info.tasks.iter().find_map(|row| {
         register(row, "rsp", "rsp")
             .map(|_| 8usize)
@@ -105,15 +107,17 @@ pub(crate) fn scan_linux_process_stack_with_tasks(
             "saved register profile did not expose a supported x86 stack pointer",
         ));
     };
-    let leaders = tasks
+    let selected_tasks = tasks
         .tasks
         .iter()
-        .filter(|task| task.pid == task.tgid && task.active_list_member == Some(true))
-        .filter(|task| pid_filter.is_none_or(|pid| pid == task.pid))
+        .filter(|task| {
+            task.active_list_member == Some(true) || task.thread_group_member == Some(true)
+        })
+        .filter(|task| pid_filter.is_none_or(|pid| pid == task.pid || pid == task.tgid))
         .collect::<Vec<_>>();
-    let truncated = leaders.len() > max_results;
-    let mut processes = Vec::with_capacity(leaders.len().min(max_results));
-    for task in leaders.into_iter().take(max_results) {
+    let truncated = selected_tasks.len() > max_results;
+    let mut recovered_tasks = Vec::with_capacity(selected_tasks.len().min(max_results));
+    for task in selected_tasks.into_iter().take(max_results) {
         let registers = info
             .tasks
             .iter()
@@ -121,9 +125,9 @@ pub(crate) fn scan_linux_process_stack_with_tasks(
         let process_maps = maps
             .mappings
             .iter()
-            .filter(|mapping| mapping.pid == task.pid)
+            .filter(|mapping| mapping.pid == task.tgid)
             .collect::<Vec<_>>();
-        processes.push(unwind_process(
+        recovered_tasks.push(unwind_process(
             task,
             registers,
             &process_maps,
@@ -132,18 +136,18 @@ pub(crate) fn scan_linux_process_stack_with_tasks(
             image,
         ));
     }
-    let frame_count = processes.iter().map(|process| process.frames.len()).sum();
+    let frame_count = recovered_tasks.iter().map(|task| task.frames.len()).sum();
     let complete = !truncated
         && info.status == "complete"
         && maps.status == "found"
         && roots.diagnostics.is_empty()
-        && processes.iter().all(|process| {
-            process.recovery_status == "found" || process.recovery_status == "not_found"
-        });
+        && recovered_tasks
+            .iter()
+            .all(|task| task.recovery_status == "found" || task.recovery_status == "not_found");
     let status = if complete { "complete" } else { "partial" };
     let mut limitations = vec![
-        "Only active process leaders are returned; user threads are not unwound separately.".into(),
-        "Frames use the saved x86/x86_64 frame-pointer chain and require frame pointers to be preserved.".into(),
+        "Only active tasks with recovered saved registers are returned; user mappings are shared through the thread group's page table root.".into(),
+        "Frame-pointer walks require frame pointers to be preserved; the fallback recognizes direct E8 near calls only.".into(),
         "Return addresses are checked against executable VMAs but are not disassembled or symbolized.".into(),
         "This does not reproduce Volatility 2's stack-word scanning and heuristic libc/main annotations.".into(),
     ];
@@ -154,9 +158,7 @@ pub(crate) fn scan_linux_process_stack_with_tasks(
         limitations.extend(roots.diagnostics.iter().cloned());
     }
     if truncated {
-        limitations.push(format!(
-            "process output reached its {max_results} row limit"
-        ));
+        limitations.push(format!("task output reached its {max_results} row limit"));
     }
     Ok(LinuxProcessStackResult {
         extractor: "linux_process_stack",
@@ -164,17 +166,16 @@ pub(crate) fn scan_linux_process_stack_with_tasks(
         kernel_release: Some(release),
         profile_source: tasks.profile_source.clone(),
         pid_filter,
-        process_count: processes.len(),
+        task_count: recovered_tasks.len(),
         frame_count,
         result_limit: max_results,
         truncated,
-        processes,
+        tasks: recovered_tasks,
         completed_checks: vec![
-            "matched active process leaders with saved x86/x86_64 register records".into(),
-            "located each saved user stack pointer within a profile-backed VMA".into(),
-            format!(
-                "walked {frame_count} bounded frame-pointer return addresses through user page tables"
-            ),
+            "matched active tasks with saved x86/x86_64 register records".into(),
+            "located each saved user stack pointer within the owning process's profile-backed VMAs"
+                .into(),
+            format!("walked {frame_count} bounded user-stack return addresses across active tasks"),
         ],
         limitations,
     })
@@ -503,11 +504,11 @@ fn empty(
         kernel_release: tasks.kernel_release.clone(),
         profile_source: tasks.profile_source.clone(),
         pid_filter,
-        process_count: 0,
+        task_count: 0,
         frame_count: 0,
         result_limit,
         truncated: false,
-        processes: Vec::new(),
+        tasks: Vec::new(),
         completed_checks: Vec::new(),
         limitations: vec![diagnostic.into()],
     }

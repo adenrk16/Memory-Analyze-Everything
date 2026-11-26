@@ -10084,12 +10084,12 @@ fn run_cli() -> Result<()> {
                 emit(&report, true)?;
             } else {
                 println!("Status: {}", report.status);
-                println!("Processes: {}", report.process_count);
+                println!("Tasks: {}", report.task_count);
                 println!("Frames: {}", report.frame_count);
-                for process in report.processes {
+                for process in report.tasks {
                     println!(
-                        "PID {} {} [{}]",
-                        process.pid, process.comm, process.recovery_status
+                        "PID {} TGID {} {} [{}]",
+                        process.pid, process.tgid, process.comm, process.recovery_status
                     );
                     if let Some(ip) = process.instruction_pointer {
                         println!("  IP 0x{ip:x}");
