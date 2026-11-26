@@ -7729,9 +7729,13 @@ fn run_cli() -> Result<()> {
                 );
                 for entry in report.entries {
                     println!(
-                        "{} {} dev={} fs={} id={} ro={:?} flags={:?} [{}]",
+                        "{} {} mnt_id={:?} parent_id={:?} ns={:?} pids={:?} dev={} fs={} id={} ro={:?} flags={:?} [{}]",
                         entry.mount_address,
                         entry.path.as_deref().unwrap_or("<unknown path>"),
+                        entry.mount_id,
+                        entry.parent_mount_id,
+                        entry.mount_namespace_address,
+                        entry.namespace_process_ids,
                         entry.device_name.as_deref().unwrap_or("<unknown>"),
                         entry.filesystem_type.as_deref().unwrap_or("<unknown>"),
                         entry.filesystem_id.as_deref().unwrap_or("<unknown>"),

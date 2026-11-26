@@ -18,6 +18,10 @@ const MAX_STRING_BYTES: usize = 256;
 pub struct LinuxMountCacheEntry {
     pub mount_address: u64,
     pub vfsmount_address: u64,
+    pub mount_id: Option<u32>,
+    pub parent_mount_id: Option<u32>,
+    pub mount_namespace_address: Option<u64>,
+    pub namespace_process_ids: Vec<u32>,
     pub parent_mount: Option<u64>,
     pub mountpoint_dentry: Option<u64>,
     pub root_dentry: Option<u64>,
@@ -65,6 +69,12 @@ struct MountLayout {
     vfsmount_flags: Option<usize>,
     mount_devname: Option<usize>,
     vfsmount_devname: Option<usize>,
+    mount_id: Option<usize>,
+    mount_namespace: Option<usize>,
+    task_struct_size: Option<usize>,
+    task_nsproxy: Option<usize>,
+    nsproxy_size: Option<usize>,
+    nsproxy_mount_namespace: Option<usize>,
     superblock_size: usize,
     superblock_type: Option<usize>,
     superblock_id: Option<usize>,
@@ -104,6 +114,12 @@ impl MountLayout {
             vfsmount_flags: get("vfsmount", "mnt_flags"),
             mount_devname: get("mount", "mnt_devname"),
             vfsmount_devname: get("vfsmount", "mnt_devname"),
+            mount_id: get("mount", "mnt_id"),
+            mount_namespace: get("mount", "mnt_ns"),
+            task_struct_size: size("task_struct"),
+            task_nsproxy: get("task_struct", "nsproxy"),
+            nsproxy_size: size("nsproxy"),
+            nsproxy_mount_namespace: get("nsproxy", "mnt_ns"),
             superblock_size: size("super_block")?,
             superblock_type: get("super_block", "s_type"),
             superblock_id: get("super_block", "s_id"),
@@ -157,6 +173,14 @@ impl MountLayout {
             )
             || !fits(layout.mount_parent, pointer_width, layout.mount_size)
             || !fits(layout.mount_mountpoint, pointer_width, layout.mount_size)
+            || !fits(layout.mount_id, 4, layout.mount_size)
+            || !fits(layout.mount_namespace, pointer_width, layout.mount_size)
+            || !fits(layout.task_nsproxy, pointer_width, layout.task_struct_size)
+            || !fits(
+                layout.nsproxy_mount_namespace,
+                pointer_width,
+                layout.nsproxy_size,
+            )
             || !fits(layout.mount_devname, pointer_width, layout.mount_size)
             || !fits(
                 layout.superblock_type,
@@ -270,6 +294,7 @@ fn extract_mounts(
         });
     };
     let cache_name = cache.name.clone();
+    let namespace_process_ids = linux_mount_namespace_process_ids(tasks, &layout, &read_virtual);
     let (entries, allocated_count, unallocated_count, truncated, mut diagnostics) =
         read_cache_objects(
             image,
@@ -278,6 +303,7 @@ fn extract_mounts(
             &read_virtual,
             &layout,
             cache,
+            &namespace_process_ids,
             include_unallocated,
             max_results,
         );
@@ -305,7 +331,7 @@ fn extract_mounts(
         completed_checks: vec![
             "enumerated mount or vfsmount objects from the profile-selected legacy SLAB cache"
                 .into(),
-            "recovered profile-available mount, superblock, device, and filesystem metadata".into(),
+            "recovered profile-available mount/parent IDs, namespace process ownership, and superblock/device/filesystem metadata".into(),
         ],
         limitations: limitations(),
     })
@@ -318,6 +344,7 @@ fn read_cache_objects<F>(
     read_virtual: &F,
     layout: &MountLayout,
     cache: &LinuxSlabCache,
+    namespace_process_ids: &std::collections::HashMap<u64, Vec<u32>>,
     include_unallocated: bool,
     max_results: usize,
 ) -> (Vec<LinuxMountCacheEntry>, usize, usize, bool, Vec<String>)
@@ -391,6 +418,24 @@ where
                     .and_then(|bytes| read_pointer(&bytes, offset, layout.pointer_width))
             })
             .filter(|pointer| *pointer != 0);
+        let mount_id = layout.mount_id.and_then(|offset| {
+            mount_bytes
+                .as_ref()
+                .and_then(|bytes| read_uint(bytes, offset, 4))
+                .and_then(|value| u32::try_from(value).ok())
+        });
+        let parent_mount_id = parent_mount.and_then(|parent| {
+            let parent_size = layout.mount_size?;
+            let parent_bytes = read_virtual(parent, parent_size)?;
+            let offset = layout.mount_id?;
+            read_uint(&parent_bytes, offset, 4).and_then(|value| u32::try_from(value).ok())
+        });
+        let mount_namespace_address = layout.mount_namespace.and_then(|offset| {
+            mount_bytes
+                .as_ref()
+                .and_then(|bytes| read_pointer(bytes, offset, layout.pointer_width))
+                .filter(|address| *address != 0)
+        });
         let mountpoint_dentry = mountpoint_offset
             .and_then(|offset| {
                 read_virtual(object, offset.saturating_add(layout.pointer_width))
@@ -487,6 +532,12 @@ where
         entries.push(LinuxMountCacheEntry {
             mount_address: object,
             vfsmount_address,
+            mount_id,
+            parent_mount_id,
+            mount_namespace_address,
+            namespace_process_ids: mount_namespace_address
+                .and_then(|namespace| namespace_process_ids.get(&namespace).cloned())
+                .unwrap_or_default(),
             parent_mount,
             mountpoint_dentry,
             root_dentry,
@@ -508,6 +559,59 @@ where
         truncated,
         diagnostics,
     )
+}
+
+fn linux_mount_namespace_process_ids<F>(
+    tasks: &LinuxProcessResult,
+    layout: &MountLayout,
+    read_virtual: &F,
+) -> std::collections::HashMap<u64, Vec<u32>>
+where
+    F: Fn(u64, usize) -> Option<Vec<u8>>,
+{
+    let mut result = std::collections::HashMap::<u64, Vec<u32>>::new();
+    let (Some(task_size), Some(task_nsproxy), Some(nsproxy_size), Some(nsproxy_mount_namespace)) = (
+        layout.task_struct_size,
+        layout.task_nsproxy,
+        layout.nsproxy_size,
+        layout.nsproxy_mount_namespace,
+    ) else {
+        return result;
+    };
+    for task in tasks.tasks.iter().filter(|task| {
+        task.pid == task.tgid && task.pid != 0 && task.active_list_member == Some(true)
+    }) {
+        let Some(task_address) = task.kernel_virtual_address else {
+            continue;
+        };
+        let Some(task_bytes) = read_virtual(task_address, task_size) else {
+            continue;
+        };
+        let Some(nsproxy_address) = read_pointer(&task_bytes, task_nsproxy, layout.pointer_width)
+            .filter(|address| *address != 0)
+        else {
+            continue;
+        };
+        let Some(nsproxy_bytes) = read_virtual(nsproxy_address, nsproxy_size) else {
+            continue;
+        };
+        let Some(namespace) = read_pointer(
+            &nsproxy_bytes,
+            nsproxy_mount_namespace,
+            layout.pointer_width,
+        )
+        .filter(|address| *address != 0) else {
+            continue;
+        };
+        let process_ids = result.entry(namespace).or_default();
+        if !process_ids.contains(&task.pid) {
+            process_ids.push(task.pid);
+        }
+    }
+    for process_ids in result.values_mut() {
+        process_ids.sort_unstable();
+    }
+    result
 }
 
 fn read_kernel_string<F>(read_virtual: &F, address: u64) -> Option<String>
@@ -577,7 +681,7 @@ fn blocked(
 fn limitations() -> Vec<String> {
     vec![
         "Requires legacy Linux SLAB caches named mount or mnt_cache; SLUB object enumeration is unsupported.".into(),
-        "Mount paths are reconstructed from dentry and parent-mount chains when all required pages are present; namespace visibility is not enumerated.".into(),
-        "Only profile-available device, filesystem, superblock, flags, and parent fields are returned; image comparison with Volatility remains pending.".into(),
+        "Mount namespace pointers are matched to active process leaders when task_struct.nsproxy and mount.mnt_ns fields are available; the mount namespace inode number and namespaces with no active process are not recovered.".into(),
+        "Mount IDs, parent IDs, device/filesystem/superblock fields, flags, and paths are returned only when the exact profile exposes their layouts and the image pages are readable; image comparison with Volatility remains pending.".into(),
     ]
 }
