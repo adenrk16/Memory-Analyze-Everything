@@ -1008,6 +1008,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Requires exact-release DWARF or exact-banner ISF layouts and readable kernel objects; absent or vmalloc-backed tables remain incomplete. Paths follow dentry and mount chains when metadata is available, but process-relative roots may differ and descriptor snapshots may be stale.",
         },
         ExtractorDescriptor {
+            id: "linux_lsof",
+            description: "List process-open files with inode type, permission mode, size, and device metadata.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses exact-release DWARF or exact-banner ISF file-descriptor and inode layouts. The files-only filter includes regular files and retains unresolved inode types as incomplete; per-thread duplicate rows, inode timestamps, and image comparison with Volatility remain pending.",
+        },
+        ExtractorDescriptor {
             id: "linux_kernel_opened_files",
             description: "Expose Linux process file references under the Volatility 2 kernel-opened-files plugin name.",
             state: ExtractorState::Implemented,

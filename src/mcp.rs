@@ -47,6 +47,7 @@ use crate::linux_kthreads::scan_linux_kthreads;
 use crate::linux_ldrmodules::scan_linux_ldrmodules;
 use crate::linux_lime_info::scan_linux_lime_info;
 use crate::linux_list_raw::scan_linux_list_raw;
+use crate::linux_lsof::scan_linux_lsof;
 use crate::linux_malfind::scan_linux_malfind_with_dump;
 use crate::linux_memory_regions::{
     dump_linux_memory_map, dump_linux_process_maps, scan_linux_apihooks, scan_linux_library_list,
@@ -1809,6 +1810,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_file_descriptors",
             "Enumerate open file descriptors for Linux process leaders using exact-profile files_struct and fdtable layouts. Returns FD numbers, file object offsets, optional dentry paths, file flags/mode/position, inode numbers, and per-process traversal status. Accepts an optional PID filter.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_lsof",
+            "List process-visible Linux open files with inode type, permission mode, size, device, path, and file descriptor. Set files_only to retain regular files; optional pid restricts the scan. Inode timestamps, per-thread duplicate rows, and image comparison remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0},"files_only":{"type":"boolean","default":false},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_kernel_opened_files",
@@ -5960,6 +5966,24 @@ fn call_tool(params: &Value) -> Result<Value> {
                 pid,
                 max_results,
             )?)?
+        }
+        "mae_linux_lsof" => {
+            let path = required_str(&args, "path")?;
+            let pid = args
+                .get("pid")
+                .and_then(Value::as_u64)
+                .and_then(|pid| u32::try_from(pid).ok());
+            let files_only = args
+                .get("files_only")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_lsof(&image, pid, files_only, max_results)?)?
         }
         "mae_linux_kernel_opened_files" => {
             let path = required_str(&args, "path")?;

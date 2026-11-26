@@ -44,6 +44,7 @@ use mae::linux_kthreads::scan_linux_kthreads;
 use mae::linux_ldrmodules::scan_linux_ldrmodules;
 use mae::linux_lime_info::scan_linux_lime_info;
 use mae::linux_list_raw::scan_linux_list_raw;
+use mae::linux_lsof::scan_linux_lsof;
 use mae::linux_malfind::scan_linux_malfind_with_dump;
 use mae::linux_memory_regions::{
     dump_linux_memory_map, dump_linux_process_maps, scan_linux_apihooks, scan_linux_library_list,
@@ -1791,6 +1792,19 @@ enum Command {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List open files with inode metadata, optionally restricting to regular files.
+    #[command(name = "linux-lsof")]
+    LinuxLsof {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u32>,
+        #[arg(long)]
+        files_only: bool,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -9351,6 +9365,53 @@ fn run_cli() -> Result<()> {
                     if let Some(diagnostic) = process.diagnostic {
                         println!("PID {}: {diagnostic}", process.pid);
                     }
+                }
+            }
+        }
+        Command::LinuxLsof {
+            image,
+            pid,
+            files_only,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_lsof(&image, pid, files_only, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release.as_deref() {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source.as_deref() {
+                    println!("Profile: {source}");
+                }
+                println!(
+                    "PID      TID      Process              FD       Device     Inode      Type             Mode       Size       Path"
+                );
+                for file in report.files {
+                    println!(
+                        "{:<8} {:<8} {:<20} {:<8} {:<10} {:<10} {:<16} {:<10} {:<10} {}",
+                        file.tgid,
+                        file.pid,
+                        file.process,
+                        file.fd,
+                        file.device.as_deref().unwrap_or("?"),
+                        file.inode
+                            .map_or_else(|| "?".into(), |value| value.to_string()),
+                        file.inode_type.unwrap_or("?"),
+                        file.mode.as_deref().unwrap_or("?"),
+                        file.size
+                            .map_or_else(|| "?".into(), |value| value.to_string()),
+                        file.path.as_deref().unwrap_or("?")
+                    );
+                    if let Some(diagnostic) = file.diagnostic {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
                 }
             }
         }

@@ -44,6 +44,7 @@ pub mod linux_kthreads;
 pub mod linux_ldrmodules;
 pub mod linux_lime_info;
 pub mod linux_list_raw;
+pub mod linux_lsof;
 pub mod linux_malfind;
 pub mod linux_memory_regions;
 pub mod linux_module_extract;
@@ -342,6 +343,7 @@ pub use linux_lime_info::{LinuxLimeInfoResult, LinuxLimeSegment, scan_linux_lime
 pub use linux_list_raw::{
     LinuxListRawResult, LinuxRawSocket, LinuxRawSocketOwner, scan_linux_list_raw,
 };
+pub use linux_lsof::{LinuxLsofEntry, LinuxLsofResult, scan_linux_lsof};
 pub use linux_malfind::{
     LinuxMalfindFinding, LinuxMalfindResult, scan_linux_malfind, scan_linux_malfind_with_dump,
 };
