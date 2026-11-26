@@ -20,6 +20,8 @@ pub struct WindowsMemoryRegion {
     pub process_object_file_offset: u64,
     pub vad_node_virtual_address: u64,
     pub parent_vad_node_virtual_address: Option<u64>,
+    pub left_child_virtual_address: Option<u64>,
+    pub right_child_virtual_address: Option<u64>,
     pub mapped_file_name: Option<String>,
     pub vad_tag: String,
     pub start_address: u64,
@@ -81,6 +83,21 @@ pub fn scan_windows_memory_regions_filtered(
         address_filter,
         max_results,
     )
+}
+
+/// Return VAD tree nodes in the field layout used by Volatility's VadWalk plugin.
+pub fn scan_windows_vad_walk(
+    image: &MemoryImage,
+    pid_filter: Option<u64>,
+    max_results: usize,
+) -> Result<WindowsMemoryRegionResult> {
+    let mut report = scan_windows_memory_regions_filtered(image, pid_filter, None, max_results)?;
+    report.extractor = "windows_vad_walk";
+    report.completed_checks.push(
+        "returned VAD node offsets, masked parent pointers, left/right children, ranges, and pool tags"
+            .into(),
+    );
+    Ok(report)
 }
 
 /// Extract VAD regions from an already completed EPROCESS scan.
@@ -562,6 +579,8 @@ fn walk_process_vads_pdb(
             process_object_file_offset: process.file_offset,
             vad_node_virtual_address: node,
             parent_vad_node_virtual_address: (parent_value & !3 != 0).then_some(parent_value & !3),
+            left_child_virtual_address: (left != 0).then_some(left),
+            right_child_virtual_address: (right != 0).then_some(right),
             mapped_file_name,
             vad_tag,
             start_address,
@@ -892,6 +911,8 @@ fn walk_process_vads(
             process_object_file_offset: process.file_offset,
             vad_node_virtual_address: node,
             parent_vad_node_virtual_address: (parent_value & !3 != 0).then_some(parent_value & !3),
+            left_child_virtual_address: (left != 0).then_some(left),
+            right_child_virtual_address: (right != 0).then_some(right),
             mapped_file_name: if !private_memory && tag.as_slice() != b"VadS" {
                 read_mapped_file_name(image, process, node, x64, paging_mode)
                     .ok()

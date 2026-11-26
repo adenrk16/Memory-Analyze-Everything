@@ -223,7 +223,7 @@ use mae::windows_lsadump::scan_windows_lsadump;
 use mae::windows_malfind::scan_windows_malfind_with_dump;
 use mae::windows_mbrscan::scan_windows_mbrs;
 use mae::windows_memmap::{scan_windows_memmap, scan_windows_memmap_with_dump};
-use mae::windows_memory_regions::scan_windows_memory_regions_filtered;
+use mae::windows_memory_regions::{scan_windows_memory_regions_filtered, scan_windows_vad_walk};
 use mae::windows_message_hooks::scan_windows_message_hooks;
 use mae::windows_mftscan::scan_windows_mft_with_options;
 use mae::windows_modules::scan_windows_modules_with_pdb;
@@ -3206,6 +3206,17 @@ enum Command {
         /// Optional decimal or 0x-prefixed virtual address; return only its containing VAD.
         #[arg(long)]
         address: Option<String>,
+        #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Walk process VAD trees and return node relationships and ranges.
+    #[command(name = "windows-vad-walk")]
+    WindowsVadWalk {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u64>,
         #[arg(long, default_value_t = 5000)]
         max_results: usize,
         #[arg(long)]
@@ -12770,6 +12781,51 @@ fn run_cli() -> Result<()> {
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsVadWalk {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_vad_walk(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                println!(
+                    "PID      Process          Offset             Parent             Left               Right              Start              End                Tag"
+                );
+                for region in &report.regions {
+                    let pointer = |value: Option<u64>| {
+                        value.map_or_else(|| "-".to_string(), |address| format!("0x{address:016x}"))
+                    };
+                    println!(
+                        "{:<8} {:<16} 0x{:016x} {:<18} {:<18} {:<18} 0x{:016x} 0x{:016x} {}",
+                        region.pid,
+                        region.process_image_name,
+                        region.vad_node_virtual_address,
+                        pointer(region.parent_vad_node_virtual_address),
+                        pointer(region.left_child_virtual_address),
+                        pointer(region.right_child_virtual_address),
+                        region.start_address,
+                        region.end_address,
+                        region.vad_tag
+                    );
+                }
+                for process in &report.processes {
+                    if let Some(detail) = &process.detail {
+                        println!("PID {} incomplete: {detail}", process.pid);
+                    }
+                }
+                for check in &report.completed_checks {
+                    println!("Check: {check}");
                 }
             }
         }

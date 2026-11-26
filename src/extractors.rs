@@ -1578,6 +1578,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Windows 6.1.7601 x64 and XP SP3 x86 fixed layouts plus supported AMD64 VAD layouts from a matching kernel PDB; XP PAE/non-PAE mode is selected through unique KPCR self-pointer validation. Mapped FILE_OBJECT.FileName values are optional when the backing-object chain is available, working-set residency is not included, and VAD ranges do not prove captured page contents.",
         },
         ExtractorDescriptor {
+            id: "windows_vad_walk",
+            description: "Walk Windows process VAD trees and return per-node tree pointers and address ranges.",
+            state: ExtractorState::Implemented,
+            limitations: "Returns VAD node offset, parent/left/right pointers, start/end, and pool tag using Windows 7/XP fixed layouts and supported AMD64 PDB layouts. Tree coverage remains subject to process/VAD read limits, and image comparison is pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_statistics",
             description: "Count supported Windows virtual page-table mapping extents and covered 4 KiB pages from the System process page tables.",
             state: ExtractorState::Implemented,
