@@ -1581,7 +1581,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_vad_walk",
             description: "Walk Windows process VAD trees and return per-node tree pointers and address ranges.",
             state: ExtractorState::Implemented,
-            limitations: "Returns VAD node offset, parent/left/right pointers, start/end, and pool tag using Windows 7/XP fixed layouts and supported AMD64 PDB layouts. Tree coverage remains subject to process/VAD read limits, and image comparison is pending.",
+            limitations: "Returns VAD node offset, parent/left/right pointers, computed tree depth when the parent chain is complete, start/end, and pool tag using Windows 7/XP fixed layouts and supported AMD64 PDB layouts. Tree coverage remains subject to process/VAD read limits, and image comparison is pending.",
         },
         ExtractorDescriptor {
             id: "windows_statistics",

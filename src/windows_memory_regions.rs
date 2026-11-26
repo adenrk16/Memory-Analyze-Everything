@@ -22,6 +22,7 @@ pub struct WindowsMemoryRegion {
     pub parent_vad_node_virtual_address: Option<u64>,
     pub left_child_virtual_address: Option<u64>,
     pub right_child_virtual_address: Option<u64>,
+    pub tree_depth: Option<usize>,
     pub mapped_file_name: Option<String>,
     pub vad_tag: String,
     pub start_address: u64,
@@ -93,11 +94,69 @@ pub fn scan_windows_vad_walk(
 ) -> Result<WindowsMemoryRegionResult> {
     let mut report = scan_windows_memory_regions_filtered(image, pid_filter, None, max_results)?;
     report.extractor = "windows_vad_walk";
+    populate_vad_tree_depths(&mut report.regions);
     report.completed_checks.push(
-        "returned VAD node offsets, masked parent pointers, left/right children, ranges, and pool tags"
-            .into(),
+        "returned VAD node offsets, masked parent pointers, left/right children, computed tree depths, ranges, and pool tags".into(),
     );
     Ok(report)
+}
+
+fn populate_vad_tree_depths(regions: &mut [WindowsMemoryRegion]) {
+    let parents = regions
+        .iter()
+        .map(|region| {
+            (
+                (region.pid, region.vad_node_virtual_address),
+                region.parent_vad_node_virtual_address,
+            )
+        })
+        .collect::<std::collections::HashMap<_, _>>();
+    let mut depths = std::collections::HashMap::new();
+    for region in regions.iter() {
+        let start = (region.pid, region.vad_node_virtual_address);
+        if depths.contains_key(&start) {
+            continue;
+        }
+        let mut path = Vec::new();
+        let mut seen = HashSet::new();
+        let mut current = start;
+        let base_depth = loop {
+            if let Some(depth) = depths.get(&current) {
+                break *depth;
+            }
+            if !seen.insert(current) {
+                break None;
+            }
+            let Some(parent) = parents.get(&current) else {
+                break None;
+            };
+            path.push(current);
+            let Some(parent) = parent else {
+                depths.insert(current, Some(0usize));
+                break Some(0usize);
+            };
+            current = (current.0, *parent);
+        };
+        let Some(mut depth) = base_depth else {
+            for node in path {
+                depths.insert(node, None);
+            }
+            continue;
+        };
+        for node in path.into_iter().rev() {
+            if depths.contains_key(&node) {
+                continue;
+            }
+            depth = depth.saturating_add(1);
+            depths.insert(node, Some(depth));
+        }
+    }
+    for region in regions {
+        region.tree_depth = depths
+            .get(&(region.pid, region.vad_node_virtual_address))
+            .copied()
+            .flatten();
+    }
 }
 
 /// Extract VAD regions from an already completed EPROCESS scan.
@@ -581,6 +640,7 @@ fn walk_process_vads_pdb(
             parent_vad_node_virtual_address: (parent_value & !3 != 0).then_some(parent_value & !3),
             left_child_virtual_address: (left != 0).then_some(left),
             right_child_virtual_address: (right != 0).then_some(right),
+            tree_depth: None,
             mapped_file_name,
             vad_tag,
             start_address,
@@ -913,6 +973,7 @@ fn walk_process_vads(
             parent_vad_node_virtual_address: (parent_value & !3 != 0).then_some(parent_value & !3),
             left_child_virtual_address: (left != 0).then_some(left),
             right_child_virtual_address: (right != 0).then_some(right),
+            tree_depth: None,
             mapped_file_name: if !private_memory && tag.as_slice() != b"VadS" {
                 read_mapped_file_name(image, process, node, x64, paging_mode)
                     .ok()

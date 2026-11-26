@@ -1062,7 +1062,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_vad_walk",
-            "Walk supported Windows process VAD trees and return each node's address, masked parent, left/right child pointers, start/end range, and pool tag. Optionally filter by PID. Supports Windows 7/XP fixed layouts and AMD64 layouts described by a matching kernel PDB; incomplete tree walks remain explicit.",
+            "Walk supported Windows process VAD trees and return each node's address, masked parent, left/right child pointers, computed depth, start/end range, and pool tag. Depth is reported as unavailable when a parent is missing or the recovered parent chain is cyclic. Optionally filter by PID. Supports Windows 7/XP fixed layouts and AMD64 layouts described by a matching kernel PDB; incomplete tree walks remain explicit.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

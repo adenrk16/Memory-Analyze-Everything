@@ -12800,15 +12800,18 @@ fn run_cli() -> Result<()> {
                     println!("Layout: {layout}");
                 }
                 println!(
-                    "PID      Process          Offset             Parent             Left               Right              Start              End                Tag"
+                    "PID      Depth Process          Offset             Parent             Left               Right              Start              End                Tag"
                 );
                 for region in &report.regions {
                     let pointer = |value: Option<u64>| {
                         value.map_or_else(|| "-".to_string(), |address| format!("0x{address:016x}"))
                     };
                     println!(
-                        "{:<8} {:<16} 0x{:016x} {:<18} {:<18} {:<18} 0x{:016x} 0x{:016x} {}",
+                        "{:<8} {:>5} {:<16} 0x{:016x} {:<18} {:<18} {:<18} 0x{:016x} 0x{:016x} {}",
                         region.pid,
+                        region
+                            .tree_depth
+                            .map_or_else(|| "?".into(), |depth| depth.to_string()),
                         region.process_image_name,
                         region.vad_node_virtual_address,
                         pointer(region.parent_vad_node_virtual_address),
