@@ -444,7 +444,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `mac/check_sysctl.mac_check_sysctl` | Partial (ISF-described sysctl OID walk and basic values; handler attribution and image comparison pending) | `macos-sysctl` |
 | `mac/check_trap_table.mac_check_trap_table` | Partial (ISF-described Mach trap handlers; kext attribution and image comparison pending) | `macos-kernel-tables` |
 | `mac/classes.mac_kernel_classes` | Partial (walks Mavericks 10.9.3 x64 sAllClassesDict and bounded OSMetaClass vtables, with kernel symbol/kext attribution; other releases and image comparison pending) | `macos-kernel-classes` |
-| `mac/compressed_swap.mac_compressed_swap` | Missing | `—` |
+| `mac/compressed_swap.mac_compressed_swap` | Partial (recovers resident Mavericks 10.9.3 x64 raw and WKdm 4 KiB pages; on-disk segments, other releases/codecs, and image comparison pending) | `macos-compressed-swap` |
 | `mac/contacts.mac_contacts` | Partial (scans writable private x86_64 process mappings for SQLite 3 headers and bounded `:ABPerson` records; backing paths and image comparison pending) | `macos-contacts` |
 | `mac/dead_procs.mac_dead_procs` | Partial (walks free elements in the `proc` zone and reports residual PID/parent/name/state plus UID/GID/PGID and active-list overlap; stale/reused records, broader profiles, and image comparison pending) | `macos-dead-procs` |
 | `mac/dead_sockets.mac_dead_sockets` | Partial (walks free elements in the `socket` zone and decodes AF_UNIX paths and TCP/UDP/Internet PCB endpoints/state; stale/reused structures, broader profiles, and image comparison pending) | `macos-dead-sockets` |

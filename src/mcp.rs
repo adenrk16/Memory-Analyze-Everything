@@ -91,6 +91,7 @@ use crate::macos_calendar::scan_macos_calendar;
 use crate::macos_check_fop::scan_macos_check_fop;
 use crate::macos_check_mig_table::scan_macos_check_mig_table;
 use crate::macos_check_syscall_shadow::scan_macos_check_syscall_shadow;
+use crate::macos_compressed_swap::dump_macos_compressed_swap;
 use crate::macos_contacts::scan_macos_contacts;
 use crate::macos_dead_procs::scan_macos_dead_processes;
 use crate::macos_dead_sockets::scan_macos_dead_sockets;
@@ -1467,6 +1468,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_macos_contacts",
             "Recover :ABPerson contact records from writable private macOS process mappings whose first bytes identify SQLite 3. Uses exact-banner x86_64 ISFs and profile-derived process page tables. Returns PID, process name, user virtual address, contact text, per-process coverage, unreadable-page counts, and bounds. Backing paths are unavailable, so private copy-on-write mappings cannot be fully excluded; SQLite pages are not parsed.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a macOS memory image"},"pid":{"type":"integer","minimum":0,"description":"Optional active process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_macos_compressed_swap",
+            "Recover resident 4 KiB raw or WKdm-compressed pages from Mavericks 10.9.3 x64 XNU compressor segments into create-only files; reports SHA-256 hashes, compressor statistics, traversal diagnostics, and bounds. Segments swapped to disk are skipped; other layouts/codecs and image comparison remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a macOS memory image"},"output_directory":{"type":"string","description":"Existing directory for recovered pages"},"max_pages":{"type":"integer","minimum":1,"maximum":100000,"default":10000},"max_output_bytes":{"type":"integer","minimum":4096,"maximum":1073741824,"default":268435456}},"required":["path","output_directory"],"additionalProperties":false}),
         ),
         tool(
             "mae_macos_notes",
@@ -4580,6 +4586,28 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_macos_contacts(&image, pid, max_results, None)?)?
+        }
+        "mae_macos_compressed_swap" => {
+            let path = required_str(&args, "path")?;
+            let output_directory = Path::new(required_str(&args, "output_directory")?);
+            let max_pages = args
+                .get("max_pages")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let max_output_bytes = args
+                .get("max_output_bytes")
+                .and_then(Value::as_u64)
+                .unwrap_or(268_435_456)
+                .clamp(4096, 1_073_741_824);
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(dump_macos_compressed_swap(
+                &image,
+                output_directory,
+                max_pages,
+                max_output_bytes,
+                None,
+            )?)?
         }
         "mae_macos_notes" => {
             let path = required_str(&args, "path")?;

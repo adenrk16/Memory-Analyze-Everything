@@ -88,6 +88,7 @@ use mae::macos_calendar::scan_macos_calendar;
 use mae::macos_check_fop::scan_macos_check_fop;
 use mae::macos_check_mig_table::scan_macos_check_mig_table;
 use mae::macos_check_syscall_shadow::scan_macos_check_syscall_shadow;
+use mae::macos_compressed_swap::dump_macos_compressed_swap;
 use mae::macos_contacts::scan_macos_contacts;
 use mae::macos_dead_procs::scan_macos_dead_processes;
 use mae::macos_dead_sockets::scan_macos_dead_sockets;
@@ -964,6 +965,19 @@ enum Command {
         pid: Option<i32>,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover resident compressed and raw pages from the macOS memory compressor.
+    #[command(aliases = ["mac-compressed-swap", "mac_compressed_swap"])]
+    MacosCompressedSwap {
+        image: PathBuf,
+        #[arg(long, required = true)]
+        output_dir: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_pages: usize,
+        #[arg(long, default_value_t = 268435456)]
+        max_output_bytes: u64,
         #[arg(long)]
         json: bool,
     },
@@ -5732,6 +5746,51 @@ fn main() -> Result<()> {
                     println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::MacosCompressedSwap {
+            image,
+            output_dir,
+            max_pages,
+            max_output_bytes,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report =
+                dump_macos_compressed_swap(&image, &output_dir, max_pages, max_output_bytes, None)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Pages written: {}  bytes written: {}",
+                    report.pages_written, report.bytes_written
+                );
+                println!(
+                    "Segments scanned: {}  slots scanned: {}",
+                    report.segments_scanned, report.slots_scanned
+                );
+                println!(
+                    "Compressor bytes used: {}",
+                    report
+                        .compressor_bytes_used
+                        .map_or_else(|| "unavailable".into(), |v| v.to_string())
+                );
+                println!("Output directory: {}", output_dir.display());
+                for page in report.pages {
+                    println!(
+                        "{}  {} bytes  SHA-256 {}",
+                        page.output_path.display(),
+                        page.compressed_size,
+                        page.sha256
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
                     println!("Limitation: {limitation}");
                 }
             }

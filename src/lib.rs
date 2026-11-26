@@ -84,6 +84,7 @@ pub mod macos_calendar;
 pub mod macos_check_fop;
 pub mod macos_check_mig_table;
 pub mod macos_check_syscall_shadow;
+pub mod macos_compressed_swap;
 pub mod macos_contacts;
 pub mod macos_dead_procs;
 pub mod macos_dead_sockets;
@@ -370,6 +371,9 @@ pub use linux_unix_sockets::{
     scan_linux_unix_sockets_with_descriptors,
 };
 pub use linux_vma_cache::{LinuxVmaCacheEntry, LinuxVmaCacheResult, scan_linux_vma_cache};
+pub use macos_compressed_swap::{
+    MacosCompressedPage, MacosCompressedSwapResult, dump_macos_compressed_swap,
+};
 pub use macos_dump_file::{MacosDumpFileResult, dump_macos_file};
 pub use macos_dump_map::{MacosMemoryMapDumpResult, dump_macos_memory_map};
 pub use macos_interest_handlers::{

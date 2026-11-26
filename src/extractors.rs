@@ -222,6 +222,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Scans writable private process mappings for SQLite 3 headers and bounded :ABPerson records using exact-banner x86_64 ISFs and validated user page tables. Backing paths are not exposed by the current VM-map reader, so private copy-on-write mappings cannot be fully excluded; SQLite page parsing and image comparison remain pending.",
         },
         ExtractorDescriptor {
+            id: "macos_compressed_swap",
+            description: "Recover resident raw and WKdm-compressed pages from XNU memory compressor segments.",
+            state: ExtractorState::Implemented,
+            limitations: "Walks c_segments and c_slot arrays using the Mavericks 10.9.3 x64 kernel ISF, writes resident 4 KiB pages without overwriting and reports SHA-256 hashes and compressor statistics. On-disk segments and codecs other than WKdm are skipped; broader releases and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_notes",
             description: "Export HTML note records from macOS Notes process memory.",
             state: ExtractorState::Implemented,
