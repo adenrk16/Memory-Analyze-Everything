@@ -58,7 +58,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.malware.processghosting.ProcessGhosting` | Partial (AMD64 PDB-backed EPROCESS.ImageFilePointer and file-backed VAD control-area DeletePending/DeleteOnClose checks; unreadable mappings, other layouts, and image comparison pending) | `windows-processghosting` |
 | `windows.malware.svcdiff.SvcDiff` | Partial (in-memory SCM versus active SYSTEM service registry; differs from Volatility's pool-scan versus active-list comparison) | `windows-svc-diff` |
 | `windows.mbrscan.MBRScan` | Partial (signature/boot-code validation, partition fields and hashes; no disassembly or boot-code dump, image comparison pending) | `windows-mbr-scan` |
-| `windows.memmap.Memmap` | Partial (physical mapping for pages inside recovered VADs; no pages outside VADs, per-process dump output, or image comparison) | `windows-memmap` |
+| `windows.memmap.Memmap` | Partial (AMD64 present/transition page-table mappings across the user address space; XP x86 remains VAD-based; per-process dump output and image comparison pending) | `windows-memmap` |
 | `windows.modscan.ModScan` | Partial | `windows-kernel-modules` |
 | `windows.modules.Modules` | Partial (Windows 7/XP fixed paths and optional identity-matched AMD64 PDB-derived module list; unlinked/unloaded modules and image comparison pending) | `windows-kernel-modules` |
 | `windows.mutantscan.MutantScan` | Partial | `windows-mutants` |

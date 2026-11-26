@@ -13,6 +13,113 @@ pub struct X86PageMapping {
     pub dirty: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct X86VirtualPageMapping {
+    pub virtual_address: u64,
+    pub physical_address: u64,
+    pub page_size: u64,
+    pub transition: bool,
+}
+
+/// Enumerate mapped user virtual ranges in a Windows four-level AMD64 process.
+/// Present pages, large pages, and Windows transition PTEs are included.
+pub fn enumerate_windows_user_mappings_x86_64(
+    image: &MemoryImage,
+    directory_table_base: u64,
+    max_mappings: usize,
+) -> Result<(Vec<X86VirtualPageMapping>, bool)> {
+    let root = directory_table_base & X64_FRAME_MASK;
+    if root == 0 {
+        return Ok((Vec::new(), false));
+    }
+    let mut mappings = Vec::new();
+    let mut visited = HashSet::new();
+    let mut truncated = false;
+    for pml4_index in 0u64..256 {
+        if mappings.len() >= max_mappings {
+            truncated = true;
+            break;
+        }
+        let entry = read_u64(image, root + pml4_index * 8)?;
+        if entry & 1 == 0 || entry & (1 << 7) != 0 {
+            continue;
+        }
+        walk_all_windows_user_tables(
+            image,
+            entry & X64_FRAME_MASK,
+            3,
+            pml4_index << 39,
+            max_mappings,
+            &mut mappings,
+            &mut visited,
+            &mut truncated,
+        )?;
+        if truncated {
+            break;
+        }
+    }
+    Ok((mappings, truncated))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn walk_all_windows_user_tables(
+    image: &MemoryImage,
+    table: u64,
+    level: u8,
+    prefix: u64,
+    max_mappings: usize,
+    mappings: &mut Vec<X86VirtualPageMapping>,
+    visited: &mut HashSet<(u64, u8, u64)>,
+    truncated: &mut bool,
+) -> Result<()> {
+    if table == 0 || !visited.insert((table, level, prefix)) {
+        return Ok(());
+    }
+    let shift = 12 + 9 * (level as u32 - 1);
+    for index in 0..512u64 {
+        if mappings.len() >= max_mappings {
+            *truncated = true;
+            return Ok(());
+        }
+        let entry = read_u64(image, table + index * 8)?;
+        let transition = level == 1 && entry & (1 << 11) != 0 && entry & (1 << 10) == 0;
+        if entry & 1 == 0 && !transition {
+            continue;
+        }
+        let virtual_prefix = prefix | (index << shift);
+        let large_page = entry & (1 << 7) != 0;
+        let leaf = match level {
+            1 => Some((entry & X64_FRAME_MASK, PAGE_SIZE)),
+            2 if large_page => Some((entry & 0x000f_ffff_ffe0_0000, 0x20_0000)),
+            3 if large_page => Some((entry & 0x000f_ffff_c000_0000, 0x4000_0000)),
+            _ => None,
+        };
+        if let Some((physical_address, page_size)) = leaf {
+            mappings.push(X86VirtualPageMapping {
+                virtual_address: virtual_prefix,
+                physical_address,
+                page_size,
+                transition,
+            });
+        } else if level > 1 {
+            walk_all_windows_user_tables(
+                image,
+                entry & X64_FRAME_MASK,
+                level - 1,
+                virtual_prefix,
+                max_mappings,
+                mappings,
+                visited,
+                truncated,
+            )?;
+            if *truncated {
+                return Ok(());
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Inspect a Linux x86 user mapping and report its leaf dirty bit and page size.
 /// `la57` selects five-level paging for 64-bit images.
 pub fn inspect_linux_page_mapping(

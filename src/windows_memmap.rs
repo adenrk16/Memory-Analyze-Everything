@@ -2,14 +2,14 @@ use anyhow::Result;
 use serde::Serialize;
 
 use crate::image::MemoryImage;
-use crate::windows_memory_regions::{extract_windows_memory_regions, pdb_vad_supported};
+use crate::windows_memory_regions::extract_windows_memory_regions;
 use crate::windows_processes::{
     WindowsProcess, WindowsProcessResult, is_windows_xp_x86_layout, scan_windows_processes,
 };
 use crate::windows_x86_paging::{
     WindowsX86PagingMode, detect_xp_paging_mode, translate_xp_address,
 };
-use crate::x86_paging::translate_windows_x86_64;
+use crate::x86_paging::{enumerate_windows_user_mappings_x86_64, translate_windows_x86_64};
 
 const PAGE_SIZE: u64 = 4096;
 const MAX_MAPPINGS: usize = 100_000;
@@ -43,6 +43,7 @@ pub struct WindowsMemmapResult {
     pub extractor: &'static str,
     pub status: &'static str,
     pub selected_layout: Option<&'static str>,
+    pub mapping_source: &'static str,
     pub process_count: usize,
     pub mapping_count: usize,
     pub mapped_count: usize,
@@ -57,9 +58,7 @@ pub struct WindowsMemmapResult {
     pub limitations: Vec<String>,
 }
 
-/// Resolve pages inside recovered process VADs to physical memory and source
-/// image offsets. This is bounded and supports only layouts already handled by
-/// the VAD extractor.
+/// Resolve Windows process virtual mappings to physical memory and source-image offsets.
 pub fn scan_windows_memmap(
     image: &MemoryImage,
     pid_filter: Option<u64>,
@@ -76,7 +75,6 @@ pub fn extract_windows_memmap(
     max_results: usize,
 ) -> Result<WindowsMemmapResult> {
     let max_results = max_results.clamp(1, MAX_MAPPINGS);
-    let vad_scan = extract_windows_memory_regions(image, process_result, pid_filter, 100_000)?;
     let Some(layout) = process_result.selected_layout else {
         return Ok(empty_result(
             max_results,
@@ -85,10 +83,9 @@ pub fn extract_windows_memmap(
         ));
     };
     let x64 = layout == "Windows 6.1.7601 x64" || layout == "PDB-derived AMD64 EPROCESS";
-    let pdb_supported = process_result
-        .vad_layout
-        .as_ref()
-        .is_some_and(pdb_vad_supported);
+    if x64 {
+        return extract_windows_amd64_memmap(image, process_result, pid_filter, max_results);
+    }
     let xp_mode = if is_windows_xp_x86_layout(layout) {
         process_result
             .processes
@@ -98,16 +95,14 @@ pub fn extract_windows_memmap(
     } else {
         None
     };
-    if !(x64 || is_windows_xp_x86_layout(layout))
-        || (layout == "PDB-derived AMD64 EPROCESS" && !pdb_supported)
-        || (is_windows_xp_x86_layout(layout) && xp_mode.is_none())
-    {
+    if !is_windows_xp_x86_layout(layout) || xp_mode.is_none() {
         return Ok(empty_result(
             max_results,
             Some(layout),
-            "VAD page translation requires a supported Windows 7/XP layout or supported PDB-derived AMD64 VAD data; XP paging mode must validate uniquely",
+            "VAD page translation supports XP SP2/SP3 x86 and requires uniquely validated paging mode",
         ));
     }
+    let vad_scan = extract_windows_memory_regions(image, process_result, pid_filter, 100_000)?;
 
     let selected_processes = process_result
         .processes
@@ -248,6 +243,7 @@ pub fn extract_windows_memmap(
         extractor: "windows_memmap",
         status: if incomplete { "incomplete" } else { "complete" },
         selected_layout: Some(layout),
+        mapping_source: "vad_ranges",
         process_count: scans.len(),
         mapping_count: mappings.len(),
         mapped_count,
@@ -268,6 +264,155 @@ pub fn extract_windows_memmap(
             "The result reports source-image offsets and does not create Volatility-style per-process dump files.".into(),
             "Windows 7 SP1 x64, XP SP3 x86, and supported PDB-derived AMD64 VAD layouts are supported; other builds remain unavailable.".into(),
             "PTE translation does not establish that the original process was executing at capture time.".into(),
+        ],
+    })
+}
+
+fn extract_windows_amd64_memmap(
+    image: &MemoryImage,
+    process_result: &WindowsProcessResult,
+    pid_filter: Option<u64>,
+    max_results: usize,
+) -> Result<WindowsMemmapResult> {
+    let mut mappings = Vec::new();
+    let mut scans = Vec::new();
+    let mut diagnostics = Vec::new();
+    let mut truncated = false;
+    let selected = process_result
+        .processes
+        .iter()
+        .filter(|process| pid_filter.is_none_or(|pid| process.pid == pid))
+        .filter(|process| {
+            process_result.active_list_status != "complete"
+                || process.active_list_member == Some(true)
+        })
+        .collect::<Vec<_>>();
+
+    for process in selected {
+        if mappings.len() >= max_results {
+            truncated = true;
+            break;
+        }
+        let before = mappings.len();
+        let mut process_diagnostic = None;
+        if process.directory_table_base == 0 {
+            process_diagnostic = Some("process has no usable page-table root".to_string());
+        } else {
+            let remaining = max_results.saturating_sub(mappings.len());
+            match enumerate_windows_user_mappings_x86_64(
+                image,
+                process.directory_table_base,
+                remaining,
+            ) {
+                Ok((page_mappings, page_truncated)) => {
+                    truncated |= page_truncated;
+                    for page in page_mappings {
+                        let file_offset = image.physical_to_file_offset(page.physical_address);
+                        mappings.push(WindowsPageMapping {
+                            pid: process.pid,
+                            process_image_name: process.image_name.clone(),
+                            virtual_address: page.virtual_address,
+                            physical_address: Some(page.physical_address),
+                            page_size: page.page_size,
+                            image_file_offset: file_offset,
+                            captured: Some(file_offset.is_some()),
+                        });
+                        if mappings.len() >= max_results {
+                            break;
+                        }
+                    }
+                    if page_truncated {
+                        process_diagnostic = Some(
+                            "page-table mapping count reached the configured result bound".into(),
+                        );
+                    }
+                }
+                Err(error) => {
+                    process_diagnostic = Some(format!("page-table walk failed: {error}"));
+                }
+            }
+        }
+        if let Some(detail) = process_diagnostic.as_ref() {
+            diagnostics.push(format!("PID {}: {detail}", process.pid));
+        }
+        let process_mappings = &mappings[before..];
+        let mapped_count = process_mappings
+            .iter()
+            .filter(|mapping| mapping.physical_address.is_some())
+            .count();
+        let captured_count = process_mappings
+            .iter()
+            .filter(|mapping| mapping.captured == Some(true))
+            .count();
+        scans.push(WindowsMemmapProcessScan {
+            pid: process.pid,
+            process_image_name: process.image_name.clone(),
+            status: if process_diagnostic.is_some()
+                || process_result.active_list_status != "complete"
+            {
+                "incomplete"
+            } else {
+                "complete"
+            },
+            mapping_count: process_mappings.len(),
+            mapped_count,
+            captured_count,
+            unmapped_count: process_mappings.len().saturating_sub(mapped_count),
+            diagnostic: process_diagnostic,
+        });
+        if truncated {
+            break;
+        }
+    }
+
+    let mapped_count = mappings
+        .iter()
+        .filter(|mapping| mapping.physical_address.is_some())
+        .count();
+    let captured_count = mappings
+        .iter()
+        .filter(|mapping| mapping.captured == Some(true))
+        .count();
+    let active_list_incomplete = process_result.active_list_status != "complete";
+    if active_list_incomplete {
+        diagnostics.push(format!(
+            "active process-list validation is {}",
+            process_result.active_list_status
+        ));
+    }
+    if truncated {
+        diagnostics.push(format!(
+            "mapping output reached the {max_results} result limit"
+        ));
+    }
+    let incomplete = truncated
+        || process_result.status != "found"
+        || active_list_incomplete
+        || scans.iter().any(|scan| scan.status == "incomplete");
+    Ok(WindowsMemmapResult {
+        extractor: "windows_memmap",
+        status: if incomplete { "incomplete" } else { "complete" },
+        selected_layout: process_result.selected_layout,
+        mapping_source: "process_page_tables",
+        process_count: scans.len(),
+        mapping_count: mappings.len(),
+        mapped_count,
+        captured_count,
+        unmapped_count: mappings.len().saturating_sub(mapped_count),
+        mappings,
+        processes: scans,
+        result_limit: max_results,
+        truncated,
+        diagnostics,
+        completed_checks: vec![
+            "enumerated present and transition user-space mappings from each selected AMD64 process page table".into(),
+            "checked mapped physical ranges against captured image segments".into(),
+        ],
+        limitations: vec![
+            "Windows 7 SP1 x64 and supported PDB-derived AMD64 process layouts are enumerated across the full user address space; XP remains VAD-based.".into(),
+            "Large pages are returned as mapping extents; captured indicates whether the extent's first physical address is in the image.".into(),
+            "The result reports source-image offsets and does not create Volatility-style per-process dump files.".into(),
+            "A mapped page-table entry does not establish that the original process was executing at capture time.".into(),
         ],
     })
 }
@@ -304,6 +449,7 @@ fn empty_result(
         extractor: "windows_memmap",
         status: "blocked",
         selected_layout,
+        mapping_source: "none",
         process_count: 0,
         mapping_count: 0,
         mapped_count: 0,

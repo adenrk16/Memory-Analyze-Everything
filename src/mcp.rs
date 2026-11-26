@@ -1030,8 +1030,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_memmap",
-            "Translate pages inside recovered Windows process VADs through supported x86/x64 page tables. Returns virtual and physical page addresses, source-image file offsets when captured, and per-process coverage. Supports Windows 7 SP1 x64, XP SP3 x86, and supported PDB-derived AMD64 VAD layouts; it does not create dump files or enumerate pages outside VAD ranges.",
-            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+            "Map Windows process virtual memory to physical page frames and source-image offsets. AMD64 enumerates present and transition PTEs across the user address space; XP x86 remains VAD-based. Supports PID filters and bounded results; this does not create per-process dump files.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":100000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_strings",
@@ -3614,7 +3614,7 @@ fn call_tool(params: &Value) -> Result<Value> {
             let max_results = args
                 .get("max_results")
                 .and_then(Value::as_u64)
-                .unwrap_or(10_000)
+                .unwrap_or(100_000)
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_memmap(&image, pid, max_results)?)?

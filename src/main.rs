@@ -3028,12 +3028,12 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Resolve pages in Windows process VADs to physical and image-file offsets.
+    /// Map Windows process virtual memory to physical and image-file offsets.
     WindowsMemmap {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u64>,
-        #[arg(long, default_value_t = 10000)]
+        #[arg(long, default_value_t = 100000)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -11809,26 +11809,28 @@ fn run_cli() -> Result<()> {
                 if let Some(layout) = report.selected_layout {
                     println!("Layout: {layout}");
                 }
+                println!("Mapping source: {}", report.mapping_source);
                 println!("Processes: {}", report.process_count);
                 println!(
-                    "Pages: {} (mapped={}, captured={}, unmapped={})",
+                    "Mappings: {} (physical={}, captured={}, unmapped={})",
                     report.mapping_count,
                     report.mapped_count,
                     report.captured_count,
                     report.unmapped_count
                 );
                 println!(
-                    "PID      Image name       Virtual            Physical           Image offset"
+                    "PID      Image name       Virtual            Physical           Size       Image offset"
                 );
                 for mapping in &report.mappings {
                     println!(
-                        "{:<8} {:<16} 0x{:016x} {} {}",
+                        "{:<8} {:<16} 0x{:016x} {} 0x{:x} {}",
                         mapping.pid,
                         mapping.process_image_name,
                         mapping.virtual_address,
                         mapping
                             .physical_address
                             .map_or_else(|| "unmapped".into(), |value| format!("0x{value:016x}")),
+                        mapping.page_size,
                         mapping
                             .image_file_offset
                             .map_or_else(|| "not-captured".into(), |value| format!("0x{value:x}"))
