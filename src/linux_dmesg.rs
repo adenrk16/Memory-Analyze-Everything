@@ -317,7 +317,19 @@ fn extract_with_profile(
         );
     };
     if let Some(record) = &layout.log_record {
-        let (records, complete) = decode_legacy_records(&bytes, record);
+        let ring_indices = read_legacy_ring_indices(
+            image,
+            profile,
+            tasks,
+            direct_map,
+            layout.pointer_width,
+            length as usize,
+        );
+        let (records, complete) = if let Some((first, next)) = ring_indices {
+            decode_legacy_record_ring(&bytes, record, first, next)
+        } else {
+            decode_legacy_records(&bytes, record)
+        };
         let count = records.len();
         let text = records
             .iter()
@@ -338,7 +350,7 @@ fn extract_with_profile(
             completed_checks: vec![
                 "exact-release profile supplied log_buf symbols and struct log layout".into(),
                 "log_buf and log_buf_len were mapped through the validated kernel mapping".into(),
-                format!("read {} bytes from the captured printk buffer", bytes.len()),
+                format!("read {} bytes from the captured printk buffer", length),
             ],
             limitations: if complete {
                 vec![
@@ -351,7 +363,20 @@ fn extract_with_profile(
             },
         }
     } else {
-        let raw_text = String::from_utf8_lossy(&bytes)
+        let mut ordered_bytes = bytes;
+        if let Some(log_end) = read_profile_u32_symbol(
+            image,
+            profile,
+            tasks,
+            direct_map,
+            layout.pointer_width,
+            "log_end",
+        ) && log_end as usize > length as usize
+        {
+            let start = (log_end as usize - length as usize) % length as usize;
+            ordered_bytes.rotate_left(start);
+        }
+        let raw_text = String::from_utf8_lossy(&ordered_bytes)
             .trim_matches(char::from(0))
             .to_string();
         let records = decode_legacy_char_buffer(&raw_text);
@@ -376,13 +401,54 @@ fn extract_with_profile(
                 "exact-release profile supplied log_buf and log_buf_len symbols".into(),
                 "symbol addresses and buffer pointer were mapped through validated kernel evidence"
                     .into(),
-                format!("read {} bytes from the captured printk buffer", bytes.len()),
+                format!("read {} bytes from the captured printk buffer", length),
             ],
             limitations: vec![
                 "The legacy character buffer is returned in captured order; overwritten circular-buffer history is unavailable.",
             ],
         }
     }
+}
+
+fn read_profile_u32_symbol(
+    image: &MemoryImage,
+    profile: &LinuxProfile,
+    tasks: &[LinuxTask],
+    direct_map: Option<u64>,
+    pointer_width: usize,
+    name: &str,
+) -> Option<u32> {
+    let symbol = linux_symbol_address(profile, name)?;
+    let physical = symbol_to_physical(symbol, profile, tasks, direct_map, pointer_width)?;
+    let bytes = image.read_physical_range(physical, 4).ok()?;
+    Some(u32::from_le_bytes(bytes.try_into().ok()?))
+}
+
+fn read_legacy_ring_indices(
+    image: &MemoryImage,
+    profile: &LinuxProfile,
+    tasks: &[LinuxTask],
+    direct_map: Option<u64>,
+    pointer_width: usize,
+    ring_length: usize,
+) -> Option<(usize, usize)> {
+    let first = read_profile_u32_symbol(
+        image,
+        profile,
+        tasks,
+        direct_map,
+        pointer_width,
+        "log_first_idx",
+    )? as usize;
+    let next = read_profile_u32_symbol(
+        image,
+        profile,
+        tasks,
+        direct_map,
+        pointer_width,
+        "log_next_idx",
+    )? as usize;
+    (first < ring_length && next < ring_length).then_some((first, next))
 }
 
 fn symbol_to_physical(
@@ -1219,6 +1285,24 @@ fn decode_legacy_records(
         position = end;
     }
     (output, position == bytes.len())
+}
+
+fn decode_legacy_record_ring(
+    bytes: &[u8],
+    layout: &LogRecordLayout,
+    first: usize,
+    next: usize,
+) -> (Vec<LinuxKernelMessage>, bool) {
+    if first >= bytes.len() || next >= bytes.len() {
+        return (Vec::new(), false);
+    }
+    if first < next {
+        return decode_legacy_records(&bytes[first..next], layout);
+    }
+    let (mut records, first_complete) = decode_legacy_records(&bytes[first..], layout);
+    let (mut wrapped_records, wrapped_complete) = decode_legacy_records(&bytes[..next], layout);
+    records.append(&mut wrapped_records);
+    (records, first_complete && wrapped_complete)
 }
 
 fn decode_legacy_char_buffer(buffer: &str) -> Vec<LinuxKernelMessage> {

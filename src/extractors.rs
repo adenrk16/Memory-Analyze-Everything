@@ -897,7 +897,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_dmesg",
             description: "Recover Linux kernel messages from the profile-described printk buffer.",
             state: ExtractorState::Implemented,
-            limitations: "Uses exact-release DWARF or exact-banner ISF symbols and validated kernel address mappings. Legacy character buffers and Linux 3.x struct log records are supported with a 16 MiB bound; records expose facility, severity, timestamp, caller where available, and split message lines. Modern printk descriptor/data rings include committed and finalized records when profile layouts and runtime mappings validate; the page-table relocation path was validated on Ubuntu 6.5 x86_64. Modern device dictionary fields, legacy ring wrap ordering, concurrent ring consistency, and image comparison remain pending.",
+            limitations: "Uses exact-release DWARF or exact-banner ISF symbols and validated kernel address mappings. Legacy character buffers and Linux log/printk_log records are supported with a 16 MiB bound; records expose facility, severity, timestamp, caller where available, and split message lines. Profile-described legacy log indices and log_end rotate captured ring data; modern printk descriptor/data rings include committed and finalized records when layouts and runtime mappings validate. The modern page-table relocation path was validated on Ubuntu 6.5 x86_64. Modern device dictionary fields, ring consistency during concurrent writes, legacy captures without index metadata, and image comparison remain pending.",
         },
         ExtractorDescriptor {
             id: "linux_slabinfo",
