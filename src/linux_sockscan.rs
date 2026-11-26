@@ -27,6 +27,7 @@ const SOCKET_DESTRUCTOR_SYMBOLS: &[&str] = &[
     "netlink_sock_destruct",
     "inet_sock_destruct",
 ];
+const SOCKET_FILE_OPERATIONS_SYMBOLS: &[&str] = &["socket_file_ops", "sockfs_dentry_operations"];
 
 #[derive(Clone, Debug, Serialize)]
 pub struct LinuxSockScanOwner {
@@ -97,6 +98,16 @@ struct SignatureLayout {
     state: Option<usize>,
 }
 
+#[derive(Clone, Copy)]
+struct FileOperationsLayout {
+    pointer_width: usize,
+    file_size: usize,
+    file_operations: usize,
+    private_data: usize,
+    socket_size: usize,
+    socket_sk: usize,
+}
+
 /// Combine full-memory inet socket scanning with profile-described Unix socket recovery.
 ///
 /// The inet scan walks memory for validated socket candidates, so it can recover
@@ -107,7 +118,7 @@ pub fn scan_linux_sockscan(image: &MemoryImage, max_results: usize) -> Result<Li
     let tasks = scan_linux_processes(image, MAX_SOCKETS)?;
     let descriptors = scan_linux_file_descriptors(image, &tasks, None, MAX_SOCKETS)?;
     let direct_map = infer_direct_map_base(&tasks.tasks);
-    let (inet, unix, packet, signature_scan) = std::thread::scope(|scope| {
+    let (inet, unix, packet, signature_scan, file_operations_scan) = std::thread::scope(|scope| {
         let inet = scope.spawn(|| {
             scan_linux_network_with_context(image, max_results, Some(&tasks), Some(&descriptors))
         });
@@ -118,6 +129,15 @@ pub fn scan_linux_sockscan(image: &MemoryImage, max_results: usize) -> Result<Li
             .spawn(|| scan_linux_list_raw_with_context(image, max_results, &tasks, &descriptors));
         let signature = scope.spawn(|| {
             scan_socket_destructor_signatures(
+                image,
+                &tasks,
+                descriptors.profile.as_ref(),
+                direct_map,
+                max_results,
+            )
+        });
+        let file_operations = scope.spawn(|| {
+            scan_socket_file_operations(
                 image,
                 &tasks,
                 descriptors.profile.as_ref(),
@@ -137,7 +157,10 @@ pub fn scan_linux_sockscan(image: &MemoryImage, max_results: usize) -> Result<Li
         let signature = signature
             .join()
             .map_err(|_| anyhow::anyhow!("socket signature scan thread panicked"))?;
-        Ok::<_, anyhow::Error>((inet, unix, packet, signature))
+        let file_operations = file_operations
+            .join()
+            .map_err(|_| anyhow::anyhow!("socket file-operations scan thread panicked"))?;
+        Ok::<_, anyhow::Error>((inet, unix, packet, signature, file_operations))
     })?;
     let (filter_details, descriptor_sockets) =
         descriptor_socket_details(image, &tasks, &descriptors, max_results);
@@ -147,6 +170,7 @@ pub fn scan_linux_sockscan(image: &MemoryImage, max_results: usize) -> Result<Li
             socket.filter = Some(filter.clone());
         }
     }
+    let signature_scan = combine_signature_scans(signature_scan, file_operations_scan);
     let mut additional_sockets = descriptor_sockets;
     additional_sockets.extend(signature_scan.sockets.iter().cloned());
     append_additional_sockets(
@@ -373,6 +397,321 @@ fn scan_socket_destructor_signatures(
             ],
         }
     }
+}
+
+fn scan_socket_file_operations(
+    image: &MemoryImage,
+    tasks: &LinuxProcessResult,
+    profile: Option<&LinuxProfile>,
+    direct_map: Option<u64>,
+    max_results: usize,
+) -> SignatureScan {
+    let Some(profile) = profile else {
+        return unsupported_file_operations_scan("exact-release Linux profile is unavailable");
+    };
+    let Some(direct_map) = direct_map else {
+        return unsupported_file_operations_scan("kernel direct-map base could not be inferred");
+    };
+    let Some(sock_layout) = parse_signature_layout(profile) else {
+        return unsupported_file_operations_scan(
+            "profile does not describe the basic socket fields",
+        );
+    };
+    let Some(file_layout) = parse_file_operations_layout(profile) else {
+        return unsupported_file_operations_scan(
+            "profile does not describe file.f_op, file.private_data, and socket.sk",
+        );
+    };
+    let Some(anchor_symbol) = linux_symbol_address(profile, "init_task") else {
+        return unsupported_file_operations_scan(
+            "profile does not provide the init_task anchor symbol",
+        );
+    };
+    let anchor_runtime = if sock_layout.pointer_width == 4 {
+        resolve_kernel_symbol_runtime_x86(
+            image,
+            profile,
+            &tasks.tasks,
+            Some(direct_map),
+            "init_task",
+        )
+    } else {
+        resolve_kernel_symbol_runtime(image, profile, &tasks.tasks, Some(direct_map), "init_task")
+    };
+    let Some((_, anchor_runtime)) = anchor_runtime else {
+        return unsupported_file_operations_scan(
+            "init_task could not be relocated through validated kernel page tables",
+        );
+    };
+    let symbols = SOCKET_FILE_OPERATIONS_SYMBOLS
+        .iter()
+        .filter_map(|name| {
+            let link_address = linux_symbol_address(profile, name)?;
+            let runtime_address = relocate_symbol(link_address, anchor_symbol, anchor_runtime)?;
+            is_kernel_pointer(runtime_address, file_layout.pointer_width).then_some(runtime_address)
+        })
+        .collect::<HashSet<_>>();
+    if symbols.is_empty() {
+        return unsupported_file_operations_scan(
+            "profile symbols do not expose socket_file_ops or sockfs_dentry_operations",
+        );
+    }
+
+    let mut seen_files = HashSet::new();
+    let mut seen_sockets = HashSet::new();
+    let mut sockets = Vec::new();
+    let mut truncated = false;
+    let scan_result = image.scan_memory_chunks_while(
+        file_layout.pointer_width - 1,
+        |physical_start, _, owned_len, bytes| {
+            let width = file_layout.pointer_width as u64;
+            let first_relative = ((file_layout.file_operations as u64 % width + width
+                - physical_start % width)
+                % width) as usize;
+            for relative in (first_relative..owned_len).step_by(file_layout.pointer_width) {
+                let Some(pointer_bytes) = bytes.get(relative..relative + file_layout.pointer_width)
+                else {
+                    continue;
+                };
+                let Some(signature) = read_pointer_value(pointer_bytes, file_layout.pointer_width)
+                else {
+                    continue;
+                };
+                if !symbols.contains(&signature) {
+                    continue;
+                }
+                let Some(needle_address) = physical_start.checked_add(relative as u64) else {
+                    continue;
+                };
+                let Some(file_physical) =
+                    needle_address.checked_sub(file_layout.file_operations as u64)
+                else {
+                    continue;
+                };
+                if !seen_files.insert(file_physical) {
+                    continue;
+                }
+                let Some(file_bytes) = image
+                    .read_physical_range(file_physical, file_layout.file_size)
+                    .ok()
+                else {
+                    continue;
+                };
+                let Some(private_data_bytes) = file_bytes.get(
+                    file_layout.private_data..file_layout.private_data + file_layout.pointer_width,
+                ) else {
+                    continue;
+                };
+                let Some(socket_virtual) =
+                    read_pointer_value(private_data_bytes, file_layout.pointer_width)
+                else {
+                    continue;
+                };
+                if !is_kernel_pointer(socket_virtual, file_layout.pointer_width) {
+                    continue;
+                }
+                let Some(socket_physical) = socket_virtual.checked_sub(direct_map) else {
+                    continue;
+                };
+                let Some(socket_bytes) = image
+                    .read_physical_range(socket_physical, file_layout.socket_size)
+                    .ok()
+                else {
+                    continue;
+                };
+                let Some(sock_pointer_bytes) = socket_bytes
+                    .get(file_layout.socket_sk..file_layout.socket_sk + file_layout.pointer_width)
+                else {
+                    continue;
+                };
+                let Some(sock_virtual) =
+                    read_pointer_value(sock_pointer_bytes, file_layout.pointer_width)
+                else {
+                    continue;
+                };
+                if !is_kernel_pointer(sock_virtual, file_layout.pointer_width) {
+                    continue;
+                }
+                let Some(sock_physical) = sock_virtual.checked_sub(direct_map) else {
+                    continue;
+                };
+                if !seen_sockets.insert(sock_physical) {
+                    continue;
+                }
+                let Some(sock_bytes) = image
+                    .read_physical_range(sock_physical, sock_layout.sock_size)
+                    .ok()
+                else {
+                    continue;
+                };
+                let Some(family) = read_u16(&sock_bytes, sock_layout.family) else {
+                    continue;
+                };
+                let Some(socket_type) = read_u16(&sock_bytes, sock_layout.socket_type) else {
+                    continue;
+                };
+                let socket_type_base = socket_type & 0xf;
+                if !(1..=46).contains(&family) || !matches!(socket_type_base, 1..=6 | 10) {
+                    continue;
+                }
+                if sockets.len() >= max_results {
+                    truncated = true;
+                    return Ok(false);
+                }
+                let protocol = sock_layout
+                    .protocol
+                    .and_then(|offset| sock_bytes.get(offset).copied());
+                let state = sock_layout
+                    .state
+                    .and_then(|offset| sock_bytes.get(offset).copied());
+                sockets.push(LinuxSockScanEntry {
+                    offset: sock_physical,
+                    family: socket_family_name(family).into(),
+                    family_number: Some(family),
+                    socket_type: socket_type_name(socket_type_base).into(),
+                    protocol: socket_protocol_name(protocol),
+                    source_address: None,
+                    source_port: None,
+                    destination_address: None,
+                    destination_port: None,
+                    state: state.map(|value| format!("SK_STATE_{value}")),
+                    filter: None,
+                    owners: Vec::new(),
+                    owner_status: "not_in_process_descriptors".into(),
+                    active_list_member: None,
+                    source_scan: "file_operations_signature",
+                });
+            }
+            Ok(true)
+        },
+    );
+    if let Err(error) = scan_result {
+        return SignatureScan {
+            status: "incomplete",
+            candidate_count: sockets.len(),
+            truncated,
+            sockets,
+            completed_checks: vec![
+                "scanned physical memory for socket file-operation signatures and followed file.private_data to socket.sk".into(),
+            ],
+            limitations: vec![format!("socket file-operations scan failed: {error:#}")],
+        };
+    }
+    let candidate_count = sockets.len();
+    SignatureScan {
+        status: if truncated {
+            "incomplete"
+        } else if candidate_count == 0 {
+            "not_found"
+        } else {
+            "found"
+        },
+        candidate_count,
+        truncated,
+        sockets,
+        completed_checks: vec![format!(
+            "scanned physical memory for {} profile-relocated socket file-operation symbol(s) and validated {candidate_count} socket structures",
+            symbols.len()
+        )],
+        limitations: if truncated {
+            vec![format!(
+                "socket file-operations scan reached its {max_results} result limit"
+            )]
+        } else {
+            Vec::new()
+        },
+    }
+}
+
+fn combine_signature_scans(first: SignatureScan, second: SignatureScan) -> SignatureScan {
+    let mut sockets = first.sockets;
+    sockets.extend(second.sockets);
+    let truncated = first.truncated || second.truncated;
+    let status = if truncated || first.status == "incomplete" || second.status == "incomplete" {
+        "incomplete"
+    } else if first.status == "found" || second.status == "found" {
+        "found"
+    } else if first.status == "not_found" && second.status == "not_found" {
+        "not_found"
+    } else if first.status == "unsupported" && second.status == "unsupported" {
+        "unsupported"
+    } else {
+        "incomplete"
+    };
+    let mut completed_checks = first.completed_checks;
+    completed_checks.extend(second.completed_checks);
+    let mut limitations = first.limitations;
+    limitations.extend(second.limitations);
+    SignatureScan {
+        status,
+        candidate_count: first.candidate_count + second.candidate_count,
+        truncated,
+        sockets,
+        completed_checks,
+        limitations,
+    }
+}
+
+fn unsupported_file_operations_scan(reason: &str) -> SignatureScan {
+    SignatureScan {
+        status: "unsupported",
+        candidate_count: 0,
+        truncated: false,
+        sockets: Vec::new(),
+        completed_checks: Vec::new(),
+        limitations: vec![format!("socket file-operations scan unsupported: {reason}")],
+    }
+}
+
+fn parse_file_operations_layout(profile: &LinuxProfile) -> Option<FileOperationsLayout> {
+    let member = |structure: &str, name: &str| {
+        profile
+            .isf
+            .as_ref()
+            .and_then(|isf| isf_member_offset(isf, structure, name))
+            .or_else(|| dwarf_member_offset(&profile.dwarf, structure, name))
+    };
+    let size = |structure: &str| {
+        profile
+            .isf
+            .as_ref()
+            .and_then(|isf| isf_structure_size(isf, structure))
+            .or_else(|| dwarf_structure_size(&profile.dwarf, structure))
+    };
+    let pointer_width = profile
+        .isf
+        .as_ref()
+        .and_then(isf_pointer_width)
+        .or_else(|| parse_task_layout_from_profile(profile).map(|layout| layout.pointer_width))?;
+    let layout = FileOperationsLayout {
+        pointer_width,
+        file_size: size("file")?,
+        file_operations: member("file", "f_op")?,
+        private_data: member("file", "private_data")?,
+        socket_size: size("socket")?,
+        socket_sk: member("socket", "sk")?,
+    };
+    if !matches!(pointer_width, 4 | 8)
+        || layout.file_size == 0
+        || layout.file_size > 1024 * 1024
+        || layout.socket_size == 0
+        || layout.socket_size > 1024 * 1024
+        || layout
+            .file_operations
+            .checked_add(pointer_width)
+            .is_none_or(|end| end > layout.file_size)
+        || layout
+            .private_data
+            .checked_add(pointer_width)
+            .is_none_or(|end| end > layout.file_size)
+        || layout
+            .socket_sk
+            .checked_add(pointer_width)
+            .is_none_or(|end| end > layout.socket_size)
+    {
+        return None;
+    }
+    Some(layout)
 }
 
 fn unsupported_signature_scan(reason: &str) -> SignatureScan {
@@ -620,9 +959,12 @@ fn append_additional_sockets(
                 if existing.filter.is_none() {
                     existing.filter = row.filter;
                 }
-                if row.source_scan == "destructor_signature" {
-                    existing.source_scan = if existing.source_scan == "destructor_signature" {
-                        "destructor_signature"
+                if matches!(
+                    row.source_scan,
+                    "destructor_signature" | "file_operations_signature"
+                ) {
+                    existing.source_scan = if existing.source_scan == row.source_scan {
+                        existing.source_scan
                     } else {
                         "multi_source"
                     };
@@ -706,7 +1048,7 @@ fn append_additional_sockets(
         report.status = "found";
     }
     report.completed_checks.push(format!(
-        "included descriptor-visible families, global packet list status {packet_status}, and destructor-signature scan status {signature_status}"
+        "included descriptor-visible families, global packet list status {packet_status}, and kernel signature-scan status {signature_status}"
     ));
     report.limitations.push(
         "AF_PACKET rows are recovered from packet_sklist when the profile describes that global list; modern per-network-namespace packet lists remain unsupported. Their socket type and protocol remain unknown when no process descriptor exposes the socket. Other non-IP families are included only when process descriptors expose them.".into(),

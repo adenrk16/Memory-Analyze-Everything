@@ -945,7 +945,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_sockscan",
             description: "Scan Linux memory for TCP, UDP, raw-IP, Unix-domain, and packet sockets in one table.",
             state: ExtractorState::Implemented,
-            limitations: "The inet scan searches the image for profile-described socket candidates and can include sockets without process file descriptors; Unix sockets come from validated kernel tables; packet sockets use the legacy global packet_sklist. A separate scan uses relocated sock.sk_destruct symbols to recover additional validated families when the exact profile describes the member and symbols. Process descriptor rows add other families when they are open. Modern per-network-namespace packet lists, file-operations signature recovery, and exact Volatility image comparison remain pending.",
+            limitations: "The inet scan searches the image for profile-described socket candidates and can include sockets without process file descriptors; Unix sockets come from validated kernel tables; packet sockets use the legacy global packet_sklist. Signature scans use relocated sock.sk_destruct, socket_file_ops, and sockfs_dentry_operations symbols when the exact profile and object layouts are available. Process descriptor rows add other families when they are open. Modern per-network-namespace packet lists and exact Volatility image comparison remain pending.",
         },
         ExtractorDescriptor {
             id: "process_memory_read",
