@@ -1260,7 +1260,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_check_fops",
-            "Inspect file_operations tables referenced by open descriptors and mounted inodes, comparing non-null handlers with relocated kernel text and validated module core ranges. Accepts an optional inode kernel address. procfs/proc-net entry walks and the full kernel slab file cache are not covered; outside-range results are review candidates, not proof of hooking.",
+            "Inspect file_operations tables referenced by open descriptors and mounted inodes, comparing non-null handlers with relocated kernel text and validated module core ranges, then resolving exact module kallsyms when available. Accepts an optional inode kernel address. procfs/proc-net entry walks and the full kernel slab file cache are not covered; outside-range results are review candidates, not proof of hooking.",
             json!({"type":"object","properties":{"path":{"type":"string"},"inode":{"type":"string","description":"Optional decimal or 0x-prefixed inode kernel address"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

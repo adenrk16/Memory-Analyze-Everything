@@ -8525,13 +8525,22 @@ fn run_cli() -> Result<()> {
                     report.function_pointers_checked
                 );
                 println!("Handler candidates: {}", report.finding_count);
+                println!(
+                    "Module symbols: {} ({})",
+                    report.module_symbol_count, report.module_symbol_status
+                );
                 for finding in report.findings {
                     println!(
-                        "{} file_operations.{}=0x{:x} module={} resolution={}",
+                        "{} file_operations.{}=0x{:x} module={} offset={} symbol={} resolution={}",
                         finding.object,
                         finding.member,
                         finding.handler_address,
                         finding.module.as_deref().unwrap_or("unknown"),
+                        finding.module_offset.map_or_else(
+                            || "unknown".to_string(),
+                            |offset| format!("0x{offset:x}")
+                        ),
+                        finding.module_symbol.as_deref().unwrap_or("unknown"),
                         finding.resolution
                     );
                 }

@@ -7,6 +7,7 @@ use crate::linux_banner::extract_linux_banners;
 use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
 use crate::linux_file_descriptors::{LinuxFileDescriptorResult, scan_linux_file_descriptors};
 use crate::linux_find_file::{LinuxFindFileResult, scan_linux_find_files};
+use crate::linux_kthreads::resolve_linux_module_symbol_names;
 use crate::linux_modules::{LinuxModuleResult, scan_linux_modules};
 use crate::linux_process_memory::{
     dwarf_member_offset, dwarf_structure_size, infer_direct_map_base, isf_member_offset,
@@ -27,6 +28,8 @@ pub struct LinuxFileOperationFinding {
     pub member: String,
     pub handler_address: u64,
     pub module: Option<String>,
+    pub module_offset: Option<u64>,
+    pub module_symbol: Option<String>,
     pub resolution: &'static str,
 }
 
@@ -41,6 +44,8 @@ pub struct LinuxCheckFopsResult {
     pub operations_tables_checked: usize,
     pub function_pointers_checked: usize,
     pub finding_count: usize,
+    pub module_symbol_count: usize,
+    pub module_symbol_status: &'static str,
     pub findings: Vec<LinuxFileOperationFinding>,
     pub inode_filter: Option<u64>,
     pub result_limit: usize,
@@ -414,7 +419,7 @@ fn scan_with_profile(
             if handler == 0 {
                 continue;
             }
-            let (module, resolution) = classify_handler(
+            let (module, module_offset, resolution) = classify_handler(
                 handler,
                 text_start,
                 text_end,
@@ -432,6 +437,8 @@ fn scan_with_profile(
                     member: member.clone(),
                     handler_address: handler,
                     module,
+                    module_offset,
+                    module_symbol: None,
                     resolution,
                 });
             } else {
@@ -441,6 +448,38 @@ fn scan_with_profile(
         }
         if truncated && findings.len() >= result_limit {
             break;
+        }
+    }
+    let mut module_symbol_count = 0usize;
+    let mut module_symbol_status = "not_attempted";
+    let module_addresses = findings
+        .iter()
+        .filter(|finding| finding.resolution == "module_core_range")
+        .map(|finding| finding.handler_address)
+        .collect::<Vec<_>>();
+    if !module_addresses.is_empty() {
+        if module_ranges_compatible {
+            if let Some(symbols) = resolve_linux_module_symbol_names(
+                image,
+                root,
+                direct_map,
+                profile,
+                modules,
+                &module_addresses,
+            ) {
+                module_symbol_status = "attempted";
+                for finding in &mut findings {
+                    if let Some(symbol) = symbols.get(&finding.handler_address) {
+                        finding.module_symbol = Some(symbol.clone());
+                        finding.resolution = "module_symbol";
+                        module_symbol_count += 1;
+                    }
+                }
+            } else {
+                module_symbol_status = "unsupported_layout";
+            }
+        } else {
+            module_symbol_status = "profile_mismatch";
         }
     }
     let status = if !diagnostics.is_empty() || truncated {
@@ -453,7 +492,7 @@ fn scan_with_profile(
     let mut limitations = vec![
         "Checks file_operations tables referenced by recovered open descriptors and mounted inodes. procfs/proc-net entry walks, proc_mnt root checks, and Volatility's kernel slab file-cache walk are not implemented.".into(),
         "A handler outside kernel text and validated module core ranges is a candidate for review, not proof of malicious hooking.".into(),
-        "Module symbols and function-interior attribution are not resolved; image comparison with Volatility is pending.".into(),
+        "Exact module kallsyms names are resolved when the matching profile and memory expose them; function-interior attribution and image comparison with Volatility remain pending.".into(),
     ];
     if !module_ranges_compatible {
         limitations.push("Handlers outside core kernel text could not be fully classified because the module profile did not match.".into());
@@ -473,6 +512,8 @@ fn scan_with_profile(
         operations_tables_checked,
         function_pointers_checked,
         finding_count,
+        module_symbol_count,
+        module_symbol_status,
         findings,
         inode_filter,
         result_limit,
@@ -484,6 +525,9 @@ fn scan_with_profile(
             ),
             format!("relocated core kernel text range 0x{text_start:x}-0x{text_end:x}"),
             format!("found {finding_count} handler candidates outside validated code ranges"),
+            format!(
+                "module kallsyms status is {module_symbol_status}; resolved {module_symbol_count} handlers"
+            ),
         ],
         limitations,
     }
@@ -495,29 +539,32 @@ fn classify_handler(
     text_end: u64,
     modules: &LinuxModuleResult,
     module_ranges_compatible: bool,
-) -> (Option<String>, &'static str) {
+) -> (Option<String>, Option<u64>, &'static str) {
     if (text_start..text_end).contains(&address) {
-        return (Some("vmlinux".into()), "core_kernel_text");
+        return (Some("vmlinux".into()), None, "core_kernel_text");
     }
     if !module_ranges_compatible {
-        return (None, "module_ranges_unavailable");
+        return (None, None, "module_ranges_unavailable");
     }
     let matching = modules
         .modules
         .iter()
-        .filter(|module| module.validation == "structure_validated")
+        .filter(|module| {
+            module.validation == "structure_validated" && module.active_list_member.is_some()
+        })
         .filter_map(|module| {
             let base = module.core_base?;
             let end = base.checked_add(module.core_size?)?;
-            (base <= address && address < end).then_some(module.name.clone())
+            (base <= address && address < end).then_some((module.name.clone(), base))
         })
         .collect::<HashSet<_>>();
     if matching.len() == 1 {
-        (matching.into_iter().next(), "module_core_range")
+        let (name, base) = matching.into_iter().next().expect("one matching module");
+        (Some(name), address.checked_sub(base), "module_core_range")
     } else if matching.is_empty() {
-        (None, "outside_known_code_ranges")
+        (None, None, "outside_known_code_ranges")
     } else {
-        (None, "ambiguous_module_range")
+        (None, None, "ambiguous_module_range")
     }
 }
 
@@ -556,6 +603,8 @@ fn empty(
         operations_tables_checked: 0,
         function_pointers_checked: 0,
         finding_count: 0,
+        module_symbol_count: 0,
+        module_symbol_status: "not_attempted",
         findings: Vec::new(),
         inode_filter,
         result_limit,

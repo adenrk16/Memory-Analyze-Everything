@@ -715,9 +715,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "linux_check_fops",
-            description: "Check file_operations handlers referenced by open files and mounted inodes against kernel text and module ranges.",
+            description: "Check file_operations handlers referenced by open files and mounted inodes against core and module code and symbols.",
             state: ExtractorState::Implemented,
-            limitations: "Currently supports x86_64 exact profiles, recovered open-file descriptors, and mounted inode candidates. Volatility's procfs/proc-net directory walks and kernel slab file-cache scan are not reproduced. Module symbols and function-interior resolution are absent, and outside-range handlers are leads for review rather than proof of hooking; image comparison is pending.",
+            limitations: "Currently supports x86_64 exact profiles, recovered open-file descriptors, and mounted inode candidates. Exact module kallsyms are resolved when matching module data is readable. Volatility's procfs/proc-net directory walks and kernel slab file-cache scan, function-interior resolution, and image comparison remain pending. Outside-range handlers are leads for review rather than proof of hooking.",
         },
         ExtractorDescriptor {
             id: "linux_check_inline_kernel",
