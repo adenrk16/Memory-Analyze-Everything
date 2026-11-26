@@ -24,6 +24,7 @@ pub struct LinuxModule {
     pub core_base: Option<u64>,
     pub core_size: Option<u64>,
     pub reference_count: Option<u32>,
+    pub taints: Option<u64>,
     pub validation: &'static str,
     pub list_links: [u64; 2],
     pub active_list_member: Option<bool>,
@@ -72,6 +73,7 @@ struct ModuleLayout {
     name: usize,
     name_len: usize,
     reference_count: Option<usize>,
+    taints: Option<(usize, usize)>,
     memory_segments: Vec<(usize, usize)>,
     section_attributes: Option<usize>,
     section_layout: Option<ModuleSectionLayout>,
@@ -390,6 +392,8 @@ fn parse_module_layout(profile: &LinuxProfile) -> Option<ModuleLayout> {
     let mut list = None;
     let mut name = None;
     let mut name_type = None;
+    let mut taints = None;
+    let mut taints_type = None;
     let mut memory_layout_offset = None;
     let mut memory_layout_type = None;
     let mut reference_count = None;
@@ -427,6 +431,10 @@ fn parse_module_layout(profile: &LinuxProfile) -> Option<ModuleLayout> {
                 memory_layout_type = type_reference(line, "DW_AT_type");
             }
             "refcnt" => reference_count = Some(offset),
+            "taints" => {
+                taints = Some(offset);
+                taints_type = type_reference(line, "DW_AT_type");
+            }
             "module_core" => legacy_core_base = Some(offset),
             "core_size" => {
                 legacy_core_size = Some(offset);
@@ -437,6 +445,12 @@ fn parse_module_layout(profile: &LinuxProfile) -> Option<ModuleLayout> {
     }
     let name_len = name_type.and_then(|type_id| array_length(&lines, type_id))?;
     let pointer_width = named_structure_size(&lines, "list_head")?.checked_div(2)?;
+    let taints = taints
+        .zip(taints_type)
+        .and_then(|(offset, type_id)| {
+            dwarf_type_size(&lines, type_id, 0).map(|width| (offset, width))
+        })
+        .filter(|(_, width)| matches!(width, 4 | 8));
     let (size_width, memory_segments) = if let Some(mem_type_id) = memory_layout_type {
         let memory_count = array_length(&lines, mem_type_id)?;
         if memory_count == 0 || memory_count > 16 {
@@ -480,6 +494,7 @@ fn parse_module_layout(profile: &LinuxProfile) -> Option<ModuleLayout> {
         name: name?,
         name_len,
         reference_count,
+        taints,
         memory_segments,
         section_attributes,
         section_layout,
@@ -508,6 +523,11 @@ fn parse_module_layout(profile: &LinuxProfile) -> Option<ModuleLayout> {
         || layout
             .reference_count
             .is_some_and(|offset| offset.checked_add(4).is_none_or(|end| end > layout.size))
+        || layout.taints.is_some_and(|(offset, width)| {
+            offset
+                .checked_add(width)
+                .is_none_or(|end| end > layout.size)
+        })
         || layout.section_attributes.is_some_and(|offset| {
             offset
                 .checked_add(layout.pointer_width)
@@ -593,6 +613,11 @@ fn parse_module_layout_isf(isf: &serde_json::Value) -> Option<ModuleLayout> {
     let refcnt_type = isf_field_type(module, "refcnt")?;
     let counter_offset = isf_integer_field_offset(isf, refcnt_type, 0)?;
     let reference_count = refcnt.checked_add(counter_offset)?;
+    let taints = isf_field_offset(module, "taints")
+        .zip(
+            isf_field_type(module, "taints").and_then(|field_type| isf_type_width(isf, field_type)),
+        )
+        .filter(|(_, width)| matches!(width, 4 | 8));
     let layout = ModuleLayout {
         size: module_size,
         alignment: if pointer_width == 8 { 64 } else { 8 },
@@ -603,6 +628,7 @@ fn parse_module_layout_isf(isf: &serde_json::Value) -> Option<ModuleLayout> {
         name,
         name_len,
         reference_count: Some(reference_count),
+        taints,
         memory_segments,
         section_attributes: isf_field_offset(module, "sect_attrs"),
         section_layout: parse_module_section_layout_isf(isf, pointer_width),
@@ -630,6 +656,11 @@ fn parse_module_layout_isf(isf: &serde_json::Value) -> Option<ModuleLayout> {
         || layout
             .reference_count
             .is_some_and(|offset| offset.checked_add(4).is_none_or(|end| end > layout.size))
+        || layout.taints.is_some_and(|(offset, width)| {
+            offset
+                .checked_add(width)
+                .is_none_or(|end| end > layout.size)
+        })
         || layout.section_attributes.is_some_and(|offset| {
             offset
                 .checked_add(layout.pointer_width)
@@ -953,6 +984,9 @@ fn parse_module_candidate(
         core_base: core_memory.map(|(base, _)| base),
         core_size: core_memory.map(|(_, size)| size),
         reference_count,
+        taints: layout
+            .taints
+            .and_then(|(offset, width)| read_uint(bytes, base + offset, width)),
         validation: match (core_memory.is_some(), reference_count) {
             (true, Some(count)) if count <= 100_000 => "structure_validated",
             (false, Some(count)) if count <= 100_000 => "partial_core_memory_missing",
@@ -1779,6 +1813,7 @@ mod tests {
             core_base: Some(0xffff_ffff_a000_0000),
             core_size: Some(0x10000),
             reference_count: Some(1),
+            taints: None,
             validation: "structure_validated",
             list_links,
             active_list_member: None,
@@ -1970,6 +2005,7 @@ mod tests {
             core_base: None,
             core_size: None,
             reference_count: None,
+            taints: None,
             validation: "partial_refcount_unavailable",
             list_links: [next, previous],
             active_list_member: None,
@@ -2027,6 +2063,7 @@ mod tests {
             name: 24,
             name_len: 56,
             reference_count: Some(96),
+            taints: None,
             memory_segments: vec![(80, 88)],
             section_attributes: None,
             section_layout: None,

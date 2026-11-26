@@ -801,7 +801,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_modxview",
             description: "Compare Linux module candidates across the memory scan, active list, and sysfs.",
             state: ExtractorState::Implemented,
-            limitations: "Combines memory-scanned module structures, their active-list membership, and sysfs module names. Views are correlated by module name because the sysfs scan does not yet return module object addresses. Module taint decoding, broader profile coverage, and image comparison remain pending; stale module structures may appear.",
+            limitations: "Combines memory-scanned module structures, their active-list membership, and sysfs module names. Reports the raw module taint mask when the matched profile describes it. Views are correlated by module name because the sysfs scan does not yet return module object addresses. Volatility-style taint decoding, broader profile coverage, and image comparison remain pending; stale module structures may appear.",
         },
         ExtractorDescriptor {
             id: "linux_check_modules",
