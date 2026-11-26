@@ -49,9 +49,9 @@ use crate::linux_lime_info::scan_linux_lime_info;
 use crate::linux_list_raw::scan_linux_list_raw;
 use crate::linux_malfind::scan_linux_malfind_with_dump;
 use crate::linux_memory_regions::{
-    dump_linux_memory_map, scan_linux_apihooks, scan_linux_library_list, scan_linux_librarydump,
-    scan_linux_memmap, scan_linux_memory_regions, scan_linux_plthook, scan_linux_proc_maps,
-    scan_linux_proc_maps_rb, scan_linux_procdump, scan_linux_vma_regex,
+    dump_linux_memory_map, dump_linux_process_maps, scan_linux_apihooks, scan_linux_library_list,
+    scan_linux_librarydump, scan_linux_memmap, scan_linux_memory_regions, scan_linux_plthook,
+    scan_linux_proc_maps, scan_linux_proc_maps_rb, scan_linux_procdump, scan_linux_vma_regex,
 };
 use crate::linux_module_extract::{dump_linux_module_elf, export_linux_module_core};
 use crate::linux_modules::scan_linux_modules;
@@ -1793,6 +1793,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_dump_map",
             "Export one Linux process VMA to a new local file. Supply a PID, decimal or 0x-prefixed VMA start address from mae_linux_memory_regions, and destination path. The VMA must fit within 256 MiB; unavailable pages are zero-filled and reported in missing_ranges. Existing files are never overwritten. Returns byte count, profile source, and SHA-256.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":1},"start":{"type":"string","description":"Decimal or 0x-prefixed hexadecimal VMA start address"},"destination":{"type":"string","description":"New output file path; existing files are rejected"}},"required":["path","pid","start","destination"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_dump_maps",
+            "Export all recovered VMAs for one Linux process as separate files under a new or existing output directory. Each mapping is bounded to 256 MiB; unavailable pages are zero-filled and listed in missing_ranges. Existing files are not overwritten. Returns per-map results and an aggregate status.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":1},"output_directory":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path","pid","output_directory"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_memmap",
@@ -5893,6 +5898,27 @@ fn call_tool(params: &Value) -> Result<Value> {
             let destination = required_str(&args, "destination")?;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(dump_linux_memory_map(&image, pid, start, destination)?)?
+        }
+        "mae_linux_dump_maps" => {
+            let path = required_str(&args, "path")?;
+            let pid = args
+                .get("pid")
+                .and_then(Value::as_u64)
+                .and_then(|pid| u32::try_from(pid).ok())
+                .ok_or_else(|| anyhow!("pid must be a positive 32-bit integer"))?;
+            let output_directory = required_str(&args, "output_directory")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(dump_linux_process_maps(
+                &image,
+                pid,
+                output_directory,
+                max_results,
+            )?)?
         }
         "mae_linux_memmap" => {
             let path = required_str(&args, "path")?;

@@ -46,9 +46,9 @@ use mae::linux_lime_info::scan_linux_lime_info;
 use mae::linux_list_raw::scan_linux_list_raw;
 use mae::linux_malfind::scan_linux_malfind_with_dump;
 use mae::linux_memory_regions::{
-    dump_linux_memory_map, scan_linux_apihooks, scan_linux_library_list, scan_linux_librarydump,
-    scan_linux_memmap, scan_linux_memory_regions, scan_linux_plthook, scan_linux_proc_maps,
-    scan_linux_proc_maps_rb, scan_linux_procdump, scan_linux_vma_regex,
+    dump_linux_memory_map, dump_linux_process_maps, scan_linux_apihooks, scan_linux_library_list,
+    scan_linux_librarydump, scan_linux_memmap, scan_linux_memory_regions, scan_linux_plthook,
+    scan_linux_proc_maps, scan_linux_proc_maps_rb, scan_linux_procdump, scan_linux_vma_regex,
 };
 use mae::linux_module_extract::{dump_linux_module_elf, export_linux_module_core};
 use mae::linux_modules::scan_linux_modules;
@@ -1542,6 +1542,18 @@ enum Command {
         start: String,
         #[arg(long)]
         output: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Dump all recovered Linux process VMAs as separate files.
+    LinuxDumpMaps {
+        image: PathBuf,
+        #[arg(long)]
+        pid: u32,
+        #[arg(long)]
+        output_directory: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
         #[arg(long)]
         json: bool,
     },
@@ -8121,6 +8133,52 @@ fn run_cli() -> Result<()> {
                     println!("SHA-256: {sha256}");
                 }
                 if let Some(diagnostic) = report.diagnostic {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxDumpMaps {
+            image,
+            pid,
+            output_directory,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = dump_linux_process_maps(&image, pid, output_directory, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "PID: {} ({})",
+                    report.pid,
+                    report.comm.as_deref().unwrap_or("unknown")
+                );
+                println!("VMAs recovered: {}", report.vma_count);
+                println!("Complete: {}", report.complete_count);
+                println!("Partial with missing pages: {}", report.partial_count);
+                println!("Failed: {}", report.failed_count);
+                println!("Results: {}", report.dumps.len());
+                for dump in report.dumps {
+                    println!(
+                        "  0x{:x}-{} [{}] {} bytes -> {} ({} missing ranges)",
+                        dump.start,
+                        dump.end
+                            .map_or_else(|| "unknown".into(), |end| format!("0x{end:x}")),
+                        dump.status,
+                        dump.bytes_written,
+                        dump.destination.display(),
+                        dump.missing_ranges.len()
+                    );
+                    if let Some(diagnostic) = dump.diagnostic {
+                        println!("    Diagnostic: {diagnostic}");
+                    }
+                }
+                for diagnostic in report.diagnostics {
                     println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {

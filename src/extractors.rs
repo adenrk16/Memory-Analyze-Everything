@@ -984,6 +984,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Requires a recovered process map and exact-profile process page-table metadata. Unavailable pages are zero-filled and reported in missing_ranges; maps above 256 MiB are unsupported and destination paths are never overwritten. The output is mapped bytes, not a reconstructed executable; image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
+            id: "linux_dump_maps",
+            description: "Export all recovered VMAs for one Linux process as separate files.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses the selected exact-profile VMA traversal and writes one file per recovered mapping. Unavailable pages are zero-filled and reported; individual mappings above 256 MiB fail. Existing output files are never overwritten, and image comparison with Volatility is pending.",
+        },
+        ExtractorDescriptor {
             id: "linux_memmap",
             description: "Resolve Linux process VMA virtual addresses to page-table physical addresses.",
             state: ExtractorState::Implemented,

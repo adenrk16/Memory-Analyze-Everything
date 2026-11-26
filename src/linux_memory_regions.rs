@@ -56,6 +56,25 @@ pub struct LinuxMemoryMapDumpResult {
 }
 
 #[derive(Clone, Debug, Serialize)]
+pub struct LinuxMemoryMapsDumpResult {
+    pub extractor: &'static str,
+    pub status: &'static str,
+    pub pid: u32,
+    pub comm: Option<String>,
+    pub vma_count: usize,
+    pub complete_count: usize,
+    pub partial_count: usize,
+    pub failed_count: usize,
+    pub dumps: Vec<LinuxMemoryMapDumpResult>,
+    pub result_limit: usize,
+    pub truncated: bool,
+    pub profile_source: Option<String>,
+    pub diagnostics: Vec<String>,
+    pub completed_checks: Vec<String>,
+    pub limitations: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
 pub struct LinuxPageMapping {
     pub pid: u32,
     pub comm: String,
@@ -875,6 +894,156 @@ pub fn dump_linux_memory_map(
             "the selected profile does not expose a compatible process page-table layout",
         )
     }))
+}
+
+/// Export every recovered VMA for one Linux process to separate files.
+pub fn dump_linux_process_maps(
+    image: &MemoryImage,
+    pid: u32,
+    output_directory: impl AsRef<Path>,
+    max_results: usize,
+) -> Result<LinuxMemoryMapsDumpResult> {
+    let result_limit = max_results.clamp(1, MAX_VMAS_PER_PROCESS);
+    let output_directory = output_directory.as_ref().to_path_buf();
+    let tasks = scan_linux_processes(image, 100_000)?;
+    let task = tasks
+        .tasks
+        .iter()
+        .find(|task| task.pid == pid && task.pid == task.tgid);
+    let comm = task.map(|task| task.comm.clone());
+    let mut diagnostics = Vec::new();
+    let Some(_) = task else {
+        return Ok(LinuxMemoryMapsDumpResult {
+            extractor: "linux_dump_maps",
+            status: "incomplete",
+            pid,
+            comm,
+            vma_count: 0,
+            complete_count: 0,
+            partial_count: 0,
+            failed_count: 0,
+            dumps: Vec::new(),
+            result_limit,
+            truncated: false,
+            profile_source: tasks.profile_source,
+            diagnostics: vec![
+                "PID was not recovered as a process leader; absence is not established".into(),
+            ],
+            completed_checks: Vec::new(),
+            limitations: vec![
+                "Only mappings exposed by the selected exact-profile VMA traversal can be exported.".into(),
+                "Individual mappings above 256 MiB are rejected; unavailable pages are zero-filled and reported.".into(),
+                "Image comparison with Volatility is pending.".into(),
+            ],
+        });
+    };
+    let maps = scan_linux_memory_regions(image, &tasks, Some(pid), MAX_VMAS_PER_PROCESS)?;
+    let process_maps = maps.processes.iter().find(|process| process.pid == pid);
+    let Some(process_maps) = process_maps else {
+        diagnostics.push(format!("VMA traversal status is {}", maps.status));
+        diagnostics.extend(maps.completed_checks.iter().cloned());
+        diagnostics.push(format!(
+            "VMA traversal did not return PID {pid}; process absence is not established"
+        ));
+        return Ok(LinuxMemoryMapsDumpResult {
+            extractor: "linux_dump_maps",
+            status: "incomplete",
+            pid,
+            comm,
+            vma_count: 0,
+            complete_count: 0,
+            partial_count: 0,
+            failed_count: 0,
+            dumps: Vec::new(),
+            result_limit,
+            truncated: false,
+            profile_source: maps.profile_source,
+            diagnostics,
+            completed_checks: Vec::new(),
+            limitations: vec![
+                "Only mappings exposed by the selected exact-profile VMA traversal can be exported.".into(),
+                "Image comparison with Volatility is pending.".into(),
+            ],
+        });
+    };
+    let walk_incomplete = process_maps.status != "complete" || maps.truncated;
+    if walk_incomplete {
+        diagnostics.push(format!(
+            "selected process VMA traversal status is {}; image scan truncated={}",
+            process_maps.status, maps.truncated
+        ));
+    }
+    if let Some(diagnostic) = &process_maps.diagnostic {
+        diagnostics.push(diagnostic.clone());
+    }
+    let vma_count = process_maps.regions.len();
+    let truncated = vma_count > result_limit;
+    let ranges = process_maps
+        .regions
+        .iter()
+        .take(result_limit)
+        .map(|region| (pid, region.start, region.end))
+        .collect::<Vec<_>>();
+    if ranges.is_empty() {
+        if let Err(error) = std::fs::create_dir_all(&output_directory) {
+            diagnostics.push(format!("cannot create output directory: {error}"));
+        }
+    }
+    let dumps = dump_linux_memory_ranges(image, &tasks, &ranges, &output_directory)?;
+    let complete_count = dumps
+        .iter()
+        .filter(|dump| dump.status == "complete")
+        .count();
+    let partial_count = dumps.iter().filter(|dump| dump.status == "partial").count();
+    let failed_count = dumps.len() - complete_count - partial_count;
+    if truncated {
+        diagnostics.push(format!(
+            "VMA output reached the {result_limit}-mapping limit; {vma_count} mappings were recovered"
+        ));
+    }
+    if failed_count > 0 {
+        diagnostics.push(format!(
+            "{failed_count} VMA files could not be fully exported"
+        ));
+    }
+    let successful_count = complete_count + partial_count;
+    let output_directory_error = diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.starts_with("cannot create output directory:"));
+    let status = if vma_count == 0 || output_directory_error {
+        "incomplete"
+    } else if !walk_incomplete && !truncated && failed_count == 0 && partial_count == 0 {
+        "complete"
+    } else if successful_count > 0 {
+        "partial"
+    } else {
+        "incomplete"
+    };
+    Ok(LinuxMemoryMapsDumpResult {
+        extractor: "linux_dump_maps",
+        status,
+        pid,
+        comm,
+        vma_count,
+        complete_count,
+        partial_count,
+        failed_count,
+        dumps,
+        result_limit,
+        truncated,
+        profile_source: maps.profile_source,
+        diagnostics,
+        completed_checks: vec![
+            format!("recovered {vma_count} process VMAs; attempted {} exports", ranges.len()),
+            format!("exported {complete_count} complete and {partial_count} zero-filled partial mappings"),
+            format!("wrote per-mapping files under {}", output_directory.display()),
+        ],
+        limitations: vec![
+            "Only mappings exposed by the selected exact-profile VMA traversal can be exported; incomplete VMA walks remain incomplete.".into(),
+            "Individual mappings above 256 MiB are rejected; unavailable pages are zero-filled and reported in each dump result.".into(),
+            "Image comparison with Volatility is pending.".into(),
+        ],
+    })
 }
 
 /// Export a set of suspicious Linux process-memory ranges with one profile

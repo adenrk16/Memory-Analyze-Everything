@@ -347,10 +347,11 @@ pub use linux_malfind::{
 pub use linux_memory_regions::{
     LinuxApiHook, LinuxApiHooksResult, LinuxLibraryDumpFile, LinuxLibraryDumpResult,
     LinuxLibraryListResult, LinuxLibraryMap, LinuxLibraryProcessScan, LinuxMemmapProcessScan,
-    LinuxMemmapResult, LinuxMemoryMapDumpResult, LinuxMemoryRegion, LinuxMemoryRegionResult,
-    LinuxPageMapping, LinuxPltHook, LinuxPltHookProcess, LinuxPltHookResult, LinuxProcessRegexScan,
-    LinuxProcessRegionScan, LinuxVmaRegexHit, LinuxVmaRegexScanResult, dump_linux_memory_map,
-    dump_linux_memory_ranges, scan_linux_apihooks, scan_linux_library_list, scan_linux_librarydump,
+    LinuxMemmapResult, LinuxMemoryMapDumpResult, LinuxMemoryMapsDumpResult, LinuxMemoryRegion,
+    LinuxMemoryRegionResult, LinuxPageMapping, LinuxPltHook, LinuxPltHookProcess,
+    LinuxPltHookResult, LinuxProcessRegexScan, LinuxProcessRegionScan, LinuxVmaRegexHit,
+    LinuxVmaRegexScanResult, dump_linux_memory_map, dump_linux_memory_ranges,
+    dump_linux_process_maps, scan_linux_apihooks, scan_linux_library_list, scan_linux_librarydump,
     scan_linux_memmap, scan_linux_memory_regions, scan_linux_plthook, scan_linux_proc_maps,
     scan_linux_proc_maps_rb, scan_linux_procdump, scan_linux_vma_regex,
 };
