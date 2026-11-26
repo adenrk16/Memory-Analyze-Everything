@@ -3782,11 +3782,11 @@ fn run_cli() -> Result<()> {
                 println!("Active task list: {}", report.active_list_status);
                 println!("Tasks: {} / {}", report.task_count, report.candidate_count);
                 println!(
-                    "OFFSET (V)        PID      TID      PPID     UID      GID      EUID     EGID     COMM"
+                    "OFFSET (V)        PID      TID      PPID     UID      GID      EUID     EGID     CREATION TIME              COMM"
                 );
                 for task in report.tasks {
                     println!(
-                        "{} {:<8} {:<8} {:<8} {:<8} {:<8} {:<8} {:<8} {}",
+                        "{} {:<8} {:<8} {:<8} {:<8} {:<8} {:<8} {:<8} {:<26} {}",
                         task.offset
                             .map_or_else(|| "?".into(), |value| format!("0x{value:016x}")),
                         task.pid,
@@ -3801,6 +3801,7 @@ fn run_cli() -> Result<()> {
                             .map_or_else(|| "?".into(), |value| value.to_string()),
                         task.egid
                             .map_or_else(|| "?".into(), |value| value.to_string()),
+                        task.creation_time.as_deref().unwrap_or("N/A"),
                         task.comm,
                     );
                 }

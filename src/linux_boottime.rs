@@ -497,7 +497,7 @@ fn read_i64(bytes: &[u8], offset: usize) -> Option<i64> {
     ))
 }
 
-fn format_unix_nanoseconds(timestamp: i64) -> Option<String> {
+pub(crate) fn format_unix_nanoseconds(timestamp: i64) -> Option<String> {
     let seconds = timestamp.div_euclid(1_000_000_000);
     let nanos = timestamp.rem_euclid(1_000_000_000);
     let days = seconds.div_euclid(86_400);

@@ -782,6 +782,66 @@ fn scan_linux_timeline_sources(image: &MemoryImage, max_events: usize) -> Result
                         .map(|item| format!("linux.boottime: {item}")),
                 );
             }
+            source_count += 1;
+            let process_creation_times = tasks
+                .tasks
+                .iter()
+                .filter(|task| {
+                    task.active_list_member == Some(true) && task.start_time_ns.is_some()
+                })
+                .count();
+            let active_tasks = tasks
+                .tasks
+                .iter()
+                .filter(|task| task.active_list_member == Some(true))
+                .count();
+            source_records += process_creation_times;
+            if process_creation_times < active_tasks {
+                source_incomplete = true;
+                source_diagnostics.push(format!(
+                    "linux.pslist recovered start timestamps for {process_creation_times} of {active_tasks} active tasks"
+                ));
+            }
+            if tasks.active_list_status != "complete" {
+                source_incomplete = true;
+                source_diagnostics.push(format!(
+                    "linux.pslist active task traversal is {}",
+                    tasks.active_list_status
+                ));
+            }
+            if let Some(boot_time) = report.boot_time_unix_nanoseconds {
+                let boot_time = boot_time.div_euclid(1_000_000_000) * 1_000_000_000;
+                for task in tasks.tasks.iter().filter(|task| {
+                    task.active_list_member == Some(true) && task.start_time_ns.is_some()
+                }) {
+                    let Some(timestamp) = task
+                        .start_time_ns
+                        .and_then(|start| i64::try_from(start).ok())
+                        .and_then(|start| boot_time.checked_add(start))
+                    else {
+                        continue;
+                    };
+                    push_unix_nanoseconds_event(
+                        &mut events,
+                        timestamp,
+                        TimelineEventType::Created,
+                        "linux.pslist",
+                        &format!(
+                            "Process {}/{} {} ({:#x})",
+                            task.tgid,
+                            task.pid,
+                            task.comm,
+                            task.kernel_virtual_address.unwrap_or(task.file_offset)
+                        ),
+                        task.kernel_virtual_address,
+                    );
+                }
+            } else if process_creation_times > 0 {
+                source_incomplete = true;
+                source_diagnostics.push(
+                    "linux.pslist task start times were recovered, but the root boot time was unavailable".into(),
+                );
+            }
         }
         Err(error) => {
             source_incomplete = true;
@@ -798,7 +858,7 @@ fn scan_linux_timeline_sources(image: &MemoryImage, max_events: usize) -> Result
         max_events,
         vec![
             "Linux Bash history timestamps and timekeeper-derived boot times were queried using one shared process inventory.",
-            "Volatility Linux process creation-time events remain unavailable because MAE's Linux task records do not yet expose start_time.",
+            "Verified active Linux process and user-thread creation events use profile-described nanosecond task start fields and the root timekeeper boot time.",
         ],
     )
 }

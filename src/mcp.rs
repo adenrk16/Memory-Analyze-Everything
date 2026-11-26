@@ -386,7 +386,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_timeliner",
-            "Build a time-ordered timeline from supported Windows, Linux, and macOS timestamp sources. Windows includes MFT, Shimcache, UserAssist, Scheduled Tasks, Amcache, threads, unloaded modules, network endpoints, and sessions; Linux includes Bash history and boot time; macOS includes Bash history. Returns raw FILETIME where applicable, Unix microseconds, UTC display, event type, source, and evidence offsets. Incomplete sources are reported, and recovered artifacts may be stale or smeared.",
+            "Build a time-ordered timeline from supported Windows, Linux, and macOS timestamp sources. Windows includes MFT, Shimcache, UserAssist, Scheduled Tasks, Amcache, threads, unloaded modules, network endpoints, and sessions; Linux includes Bash history, boot time, and active process/thread creation times where task start fields are available; macOS includes Bash history. Returns raw FILETIME where applicable, Unix microseconds, UTC display, event type, source, and evidence offsets. Incomplete sources are reported, and recovered artifacts may be stale or smeared.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"max_events":{"type":"integer","minimum":1,"maximum":100000,"default":100000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -1081,7 +1081,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_pslist",
-            "Volatility-style Linux pslist view of task_struct entries verified in init_task.tasks. Returns virtual and file offsets, PID/TID/PPID, comm, UID/GID/EUID/EGID, active status, and explicit null creation_time until task start-time reconstruction is implemented. Optional pids filters leaders; threads includes user threads when task_struct.flags is described; decorate_comm labels user/kernel threads when that field is available. This view does not dump executable files.",
+            "Volatility-style Linux pslist view of task_struct entries verified in init_task.tasks. Returns virtual and file offsets, PID/TID/PPID, comm, UID/GID/EUID/EGID, active status, and creation_time when an eight-byte nanosecond task start field and root boot time are available. Optional pids filters leaders; threads includes user threads when task_struct.flags is described; decorate_comm labels user/kernel threads when that field is available. This view does not dump executable files.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pids":{"type":"array","items":{"type":"integer","minimum":0,"maximum":4294967295u64}},"threads":{"type":"boolean","default":false},"decorate_comm":{"type":"boolean","default":false},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

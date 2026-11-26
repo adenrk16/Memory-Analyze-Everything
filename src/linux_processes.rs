@@ -28,6 +28,8 @@ pub struct LinuxTask {
     pub tgid: u32,
     #[serde(skip)]
     pub(crate) flags: Option<u32>,
+    #[serde(skip)]
+    pub(crate) start_time_ns: Option<u64>,
     pub parent_pid: Option<u32>,
     pub comm: String,
     pub credentials: Option<LinuxCredentials>,
@@ -81,6 +83,7 @@ pub(crate) struct TaskLayout {
     pid: usize,
     tgid: usize,
     flags: Option<usize>,
+    start_time_ns: Option<usize>,
     real_parent: usize,
     pub(crate) comm: usize,
     comm_len: usize,
@@ -1667,6 +1670,17 @@ fn parse_task_layout_isf(isf: &serde_json::Value) -> Option<TaskLayout> {
         pid: get_offset("pid")?,
         tgid: get_offset("tgid")?,
         flags: get_offset("flags"),
+        start_time_ns: ["start_boottime", "real_start_time", "start_time"]
+            .into_iter()
+            .find_map(|name| {
+                let field = task.get("fields")?.get(name)?;
+                let offset = field.get("offset")?.as_u64()?.try_into().ok()?;
+                let type_name = field.get("type")?.get("name")?.as_str()?;
+                let type_size = isf
+                    .pointer(&format!("/base_types/{type_name}/size"))?
+                    .as_u64()?;
+                (type_size == 8).then_some(offset)
+            }),
         real_parent: get_offset("real_parent")?,
         comm: get_offset("comm")?,
         comm_len,
@@ -1701,6 +1715,9 @@ fn parse_task_layout_isf(isf: &serde_json::Value) -> Option<TaskLayout> {
         || layout
             .flags
             .is_some_and(|offset| offset.checked_add(4).is_none_or(|end| end > layout.size))
+        || layout
+            .start_time_ns
+            .is_some_and(|offset| offset.checked_add(8).is_none_or(|end| end > layout.size))
     {
         return None;
     }
@@ -1796,6 +1813,7 @@ fn parse_task_layout(dwarf: &str) -> Option<TaskLayout> {
         pid: field("pid")?,
         tgid: field("tgid")?,
         flags: field("flags"),
+        start_time_ns: None,
         real_parent: field("real_parent")?,
         comm: field("comm")?,
         comm_len: comm_len?,
@@ -1889,6 +1907,9 @@ pub(crate) fn parse_task_candidate(
     let flags = layout
         .flags
         .and_then(|offset| read_u32(bytes, base + offset));
+    let start_time_ns = layout
+        .start_time_ns
+        .and_then(|offset| read_u64(bytes, base + offset));
     if !is_kernel_pointer(flink, layout.pointer_width)
         || !is_kernel_pointer(blink, layout.pointer_width)
         || !is_kernel_pointer(parent, layout.pointer_width)
@@ -1911,6 +1932,7 @@ pub(crate) fn parse_task_candidate(
         pid,
         tgid,
         flags,
+        start_time_ns,
         parent_pid: None,
         comm: String::from_utf8_lossy(&comm_bytes[..comm_len]).into_owned(),
         credentials: None,
@@ -1996,6 +2018,7 @@ mod tests {
             pid,
             tgid: pid,
             flags: None,
+            start_time_ns: None,
             parent_pid: None,
             comm: format!("task{pid}"),
             credentials: None,
@@ -2050,6 +2073,7 @@ mod tests {
             pid: 16,
             tgid: 20,
             flags: None,
+            start_time_ns: None,
             real_parent: 24,
             comm: 32,
             comm_len: 16,
@@ -2091,6 +2115,7 @@ mod tests {
             pid: 32,
             tgid: 36,
             flags: None,
+            start_time_ns: None,
             real_parent: 40,
             comm: 48,
             comm_len: 16,
@@ -2122,6 +2147,7 @@ mod tests {
             pid: 32,
             tgid: 36,
             flags: None,
+            start_time_ns: None,
             real_parent: 40,
             comm: 48,
             comm_len: 16,
@@ -2194,6 +2220,7 @@ mod tests {
             pid: 32,
             tgid: 36,
             flags: None,
+            start_time_ns: None,
             real_parent: 40,
             comm: 48,
             comm_len: 16,
@@ -2238,6 +2265,7 @@ mod tests {
                 pid: 1,
                 tgid: 1,
                 flags: None,
+                start_time_ns: None,
                 parent_pid: None,
                 comm: "init".into(),
                 credentials: None,
@@ -2254,6 +2282,7 @@ mod tests {
                 pid: 2,
                 tgid: 2,
                 flags: None,
+                start_time_ns: None,
                 parent_pid: None,
                 comm: "child".into(),
                 credentials: None,

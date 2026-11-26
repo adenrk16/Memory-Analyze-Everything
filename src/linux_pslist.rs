@@ -2,6 +2,7 @@ use anyhow::Result;
 use serde::Serialize;
 
 use crate::image::MemoryImage;
+use crate::linux_boottime::{format_unix_nanoseconds, scan_linux_boottime_with_tasks};
 use crate::linux_processes::{LinuxProcessResult, LinuxTask, scan_linux_processes};
 
 const PF_KTHREAD: u32 = 0x0020_0000;
@@ -51,8 +52,12 @@ pub fn scan_linux_pslist(
     max_results: usize,
 ) -> Result<LinuxPsListResult> {
     let source = scan_linux_processes(image, 100_000)?;
+    let boot_time = scan_linux_boottime_with_tasks(image, &source)?
+        .boot_time_unix_nanoseconds
+        .map(|timestamp| timestamp.div_euclid(1_000_000_000) * 1_000_000_000);
     Ok(pslist_from_tasks(
         &source,
+        boot_time,
         pids,
         include_threads,
         decorate_comm,
@@ -62,6 +67,7 @@ pub fn scan_linux_pslist(
 
 fn pslist_from_tasks(
     source: &LinuxProcessResult,
+    boot_time_unix_nanoseconds: Option<i64>,
     pids: &[u32],
     include_threads: bool,
     decorate_comm: bool,
@@ -96,7 +102,7 @@ fn pslist_from_tasks(
     let mut tasks = selected
         .into_iter()
         .take(max_results)
-        .map(|task| task_entry(task, decorate_comm))
+        .map(|task| task_entry(task, decorate_comm, boot_time_unix_nanoseconds))
         .collect::<Vec<_>>();
     if tasks.len() < candidate_count {
         truncated = true;
@@ -111,10 +117,21 @@ fn pslist_from_tasks(
         .iter()
         .map(|message| (*message).to_string())
         .collect::<Vec<_>>();
-    limitations.push(
-        "Volatility's creation-time column is not yet reproduced; creation_time remains null."
-            .into(),
-    );
+    let missing_start_times = source
+        .tasks
+        .iter()
+        .filter(|task| task.active_list_member == Some(true) && task.start_time_ns.is_none())
+        .count();
+    if boot_time_unix_nanoseconds.is_none() {
+        limitations.push(
+            "Volatility's creation-time column needs a recoverable root boot time; creation_time remains null when timekeeper evidence is unavailable.".into(),
+        );
+    }
+    if missing_start_times > 0 {
+        limitations.push(format!(
+            "task_struct.start_boottime, real_start_time, or start_time as an eight-byte nanosecond value was unavailable for {missing_start_times} active tasks; their creation_time remains null"
+        ));
+    }
     limitations.push(
         "Volatility's --dump executable extraction is not part of this list view; use the separate linux-procdump extractor.".into(),
     );
@@ -155,7 +172,7 @@ fn pslist_from_tasks(
         truncated,
         completed_checks: vec![
             "used only task_struct entries verified as members of the active init_task list".into(),
-            "reported Volatility-style PID (TGID), TID, PPID, comm, UID, GID, EUID, and EGID fields".into(),
+            "reported Volatility-style PID (TGID), TID, PPID, comm, UID, GID, EUID, EGID, and creation-time fields when timestamps are available".into(),
             if include_threads {
                 "included user-thread task_struct entries only when flags were profile-described and PF_KTHREAD was clear".into()
             } else {
@@ -166,7 +183,11 @@ fn pslist_from_tasks(
     }
 }
 
-fn task_entry(task: &LinuxTask, decorate_comm: bool) -> LinuxPsListEntry {
+fn task_entry(
+    task: &LinuxTask,
+    decorate_comm: bool,
+    boot_time_unix_nanoseconds: Option<i64>,
+) -> LinuxPsListEntry {
     let is_thread = task.pid != task.tgid;
     let kernel_thread = task.flags.is_some_and(|flags| flags & PF_KTHREAD != 0);
     let user_thread = is_thread && task.flags.is_some_and(|flags| flags & PF_KTHREAD == 0);
@@ -178,6 +199,10 @@ fn task_entry(task: &LinuxTask, decorate_comm: bool) -> LinuxPsListEntry {
         task.comm.clone()
     };
     let credentials = task.credentials.as_ref();
+    let creation_time = boot_time_unix_nanoseconds
+        .zip(task.start_time_ns)
+        .and_then(|(boot_time, start_time)| boot_time.checked_add(i64::try_from(start_time).ok()?))
+        .and_then(format_unix_nanoseconds);
     LinuxPsListEntry {
         offset: task.kernel_virtual_address,
         file_offset: task.file_offset,
@@ -194,7 +219,7 @@ fn task_entry(task: &LinuxTask, decorate_comm: bool) -> LinuxPsListEntry {
         gid: credentials.and_then(|value| value.gid),
         euid: credentials.and_then(|value| value.euid),
         egid: credentials.and_then(|value| value.egid),
-        creation_time: None,
+        creation_time,
         active_list_member: true,
     }
 }
