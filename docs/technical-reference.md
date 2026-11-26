@@ -212,7 +212,7 @@ The first working slice provides:
 - Linux current-working-directory recovery for x86 and x86_64 tasks through profile-described `fs_struct.pwd` and resident dentry/mount paths; image comparison remains pending;
 - Linux online CPU and x86 vendor/model recovery from profile-described `cpuinfo_x86` structures on x86 and x86_64; image comparison remains pending;
 - Linux `linux_aslr_shift` virtual and physical relocation calculations for validated x86 and x86_64 `init_task` mappings; x86 profiles use the conventional `0xc0000000` kernel virtual base, and image comparison remains pending;
-- Linux namespace-scoped interface extraction for Volatility `ip.Link`, `ip.Addr`, and Volatility 2 `linux_ifconfig`, including flags, MAC addresses, qdisc data, IPv4/IPv6 addresses, and list diagnostics; the current exact-ISF reader is x86_64-only and has not yet been image-compared;
+- Linux namespace-scoped interface extraction for Volatility `ip.Link`, `ip.Addr`, and Volatility 2 `linux_ifconfig`, including flags, MAC addresses, qdisc data, IPv4/IPv6 addresses, and list diagnostics; exact-ISF readers support x86 and x86_64 validated kernel page tables and have not yet been image-compared;
 - Linux fbdev metadata and optional raw framebuffer dumps from exact-profile registered framebuffer records; PNG conversion and device-name recovery are not included;
 - Windows 7 SP1 x64 and XP SP3 x86 process scans plus AMD64 process layouts derived from matching Microsoft PDBs, validated on Windows 10 builds 15063, 17134, 19041, and Windows 11 build 26100;
 - Windows process command-line extraction through x86/x64 page tables and PEB structures;

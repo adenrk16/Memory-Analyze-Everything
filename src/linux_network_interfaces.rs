@@ -5,13 +5,15 @@ use std::collections::HashSet;
 use std::net::{Ipv4Addr, Ipv6Addr};
 
 use crate::image::MemoryImage;
-use crate::linux_dmesg::resolve_kernel_symbol_runtime;
+use crate::linux_dmesg::{resolve_kernel_symbol_runtime, resolve_kernel_symbol_runtime_x86};
 use crate::linux_process_memory::infer_direct_map_base;
 use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, LinuxTask, isf_pointer_width, linux_symbol_address,
     scan_linux_processes, visit_linux_profiles_with,
 };
-use crate::x86_paging::{read_virtual_range_x86_64, read_virtual_range_x86_64_la57};
+use crate::x86_paging::{
+    read_virtual_range_x86_64, read_virtual_range_x86_64_la57, read_virtual_range_x86_auto,
+};
 
 const MAX_INTERFACES: usize = 10_000;
 const MAX_ADDRESSES: usize = 100_000;
@@ -184,7 +186,9 @@ pub fn scan_linux_network_interfaces_with_tasks(
 fn parse_layout(profile: &LinuxProfile) -> Option<Layout> {
     let isf = profile.isf.as_ref()?;
     let pointer_width = isf_pointer_width(isf)?;
-    if pointer_width != 8 || linux_symbol_address(profile, "net_namespace_list").is_none() {
+    if !matches!(pointer_width, 4 | 8)
+        || linux_symbol_address(profile, "net_namespace_list").is_none()
+    {
         return None;
     }
     let fields = |structure: &str| isf.pointer(&format!("/user_types/{structure}/fields"));
@@ -416,7 +420,17 @@ fn extract_interfaces(
 ) -> LinuxNetworkInterfacesResult {
     let symbol = linux_symbol_address(profile, "net_namespace_list");
     let resolved = symbol.and_then(|_| {
-        resolve_kernel_symbol_runtime(image, profile, tasks, direct_map, "net_namespace_list")
+        if layout.pointer_width == 4 {
+            resolve_kernel_symbol_runtime_x86(
+                image,
+                profile,
+                tasks,
+                direct_map,
+                "net_namespace_list",
+            )
+        } else {
+            resolve_kernel_symbol_runtime(image, profile, tasks, direct_map, "net_namespace_list")
+        }
     });
     let Some((root, runtime_symbol)) = resolved else {
         return result(
@@ -433,8 +447,16 @@ fn extract_interfaces(
             Vec::new(),
         );
     };
-    let read_virtual =
-        |address, length| read_kernel_virtual(image, root, direct_map, address, length);
+    let read_virtual = |address, length| {
+        read_kernel_virtual(
+            image,
+            root,
+            direct_map,
+            layout.pointer_width,
+            address,
+            length,
+        )
+    };
     let mut limitations = source_limitations
         .iter()
         .map(|item| (*item).to_string())
@@ -1082,10 +1104,14 @@ fn read_kernel_virtual(
     image: &MemoryImage,
     root: u64,
     direct_map: Option<u64>,
+    pointer_width: usize,
     address: u64,
     length: usize,
 ) -> Option<Vec<u8>> {
-    if direct_map.is_some_and(|base| (0xff00_0000_0000_0000..0xff80_0000_0000_0000).contains(&base))
+    if pointer_width == 4 {
+        read_virtual_range_x86_auto(image, root, address, length).ok()
+    } else if direct_map
+        .is_some_and(|base| (0xff00_0000_0000_0000..0xff80_0000_0000_0000).contains(&base))
     {
         read_virtual_range_x86_64_la57(image, root, address, length).ok()
     } else {

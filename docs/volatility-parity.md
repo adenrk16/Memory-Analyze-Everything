@@ -148,8 +148,8 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.graphics.fbdev.Fbdev` | Partial (profile-based metadata and optional raw dump; no PNG conversion or image comparison) | `linux-fbdev` |
 | `linux.hidden_modules.Hidden_modules` | Partial (validated candidates absent from the active list; Volatility module-allocation bounds/alignment and image comparison are pending) | `linux-hidden-modules` |
 | `linux.iomem.IOMem` | Partial (x86_64 plus x86 32-bit PAE/non-PAE page walks with a validated `init_task` anchor; exact profile and resource-field coverage plus image comparison pending) | `linux-iomem` |
-| `linux.ip.Addr` | Partial (x86_64 ISF path; no image comparison yet) | `linux-network-interfaces` |
-| `linux.ip.Link` | Partial (x86_64 ISF path; no image comparison yet) | `linux-network-interfaces` |
+| `linux.ip.Addr` | Partial (x86 and x86_64 ISF paths; no image comparison yet) | `linux-network-interfaces` |
+| `linux.ip.Link` | Partial (x86 and x86_64 ISF paths; no image comparison yet) | `linux-network-interfaces` |
 | `linux.kallsyms.Kallsyms` | Partial (core symbols, loaded-module names/addresses/sizes/types/export flags when described, ftrace module-map/trampoline symbols, and modern `bpf_ksym` plus legacy `bpf_prog_aux` entries; supports Volatility-style source selection and per-source result limits; image comparison pending) | `linux-kallsyms` |
 | `linux.keyboard_notifiers.Keyboard_notifiers` | Partial (x86_64 atomic notifier chain walk, exact core symbols, and exact module kallsyms when readable; image comparison pending) | `linux-keyboard-notifiers` |
 | `linux.kmsg.Kmsg` | Partial | `linux-dmesg` |
@@ -376,7 +376,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/find_file.linux_find_file` | Partial | `linux-find-files` |
 | `linux/getcwd.linux_getcwd` | Partial (x86 and x86_64 exact-profile `task_struct.fs` and `fs_struct.pwd` paths for recovered task candidates; image comparison pending) | `linux-getcwd` |
 | `linux/hidden_modules.linux_hidden_modules` | Partial (validated candidates absent from the active list; Volatility module-allocation bounds/alignment and image comparison are pending) | `linux-hidden-modules` |
-| `linux/ifconfig.linux_ifconfig` | Partial (x86_64 ISF path; no image comparison yet) | `linux-network-interfaces` |
+| `linux/ifconfig.linux_ifconfig` | Partial (x86 and x86_64 ISF paths; no image comparison yet) | `linux-network-interfaces` |
 | `linux/info_regs.linux_info_regs` | Partial (x86 and x86_64 saved context-switch register slots read below profile-described `thread_struct.sp0`; image comparison pending) | `linux-info-regs` |
 | `linux/iomem.linux_iomem` | Partial (x86_64 plus x86 32-bit PAE/non-PAE page walks with a validated `init_task` anchor; exact profile and resource-field coverage plus image comparison pending) | `linux-iomem` |
 | `linux/kernel_opened_files.linux_kernel_opened_files` | Partial (lists process file-descriptor references; global dentry-cache comparison, VMA-backed file references, Volatility dentry filters, and image comparison pending) | `linux-kernel-opened-files` |

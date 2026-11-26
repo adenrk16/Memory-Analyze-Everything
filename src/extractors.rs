@@ -903,7 +903,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_network_interfaces",
             description: "Recover Linux network interfaces and profile-described IPv4/IPv6 addresses across network namespaces.",
             state: ExtractorState::Implemented,
-            limitations: "Uses the exact-release net_namespace_list, net, net_device, qdisc, and address-structure layouts. The initial reader supports x86_64 page tables; absent IPv4/IPv6 layouts, unreadable addresses, duplicate links, and bounds remain explicit. Volatility row parity has not yet been image-compared.",
+            limitations: "Uses exact-release net_namespace_list, net, net_device, qdisc, and address-structure layouts on x86 and x86_64, with the kernel root validated against recovered init_task bytes. Absent IPv4/IPv6 layouts, unreadable addresses, duplicate links, and bounds remain explicit. Volatility row parity has not yet been image-compared.",
         },
         ExtractorDescriptor {
             id: "linux_netscan",
