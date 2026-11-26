@@ -132,6 +132,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Windows uses fixed Windows 7 SP1 x64 and XP SP3 x86 layouts or AMD64 layouts derived from a matching verified kernel PDB; PDB active-list membership requires a validated kernel base, System page tables, and PsActiveProcessHead evidence, using KDBG when present or the in-memory PE CodeView identity for supported raw images. Linux uses exact-release DWARF or exact-banner ISF profiles. Linux credential IDs are raw kernel IDs without user-namespace translation; capability sets are decoded only when exact profile field widths are available. Candidate scans may include stale records, and hidden-process coverage is not complete.",
         },
         ExtractorDescriptor {
+            id: "windows_pslist",
+            description: "List Windows processes verified in ActiveProcessLinks with Volatility-style offsets, IDs, image names, and creation times.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses supported fixed Windows 7/XP layouts or matching AMD64 kernel PDB offsets. Only verified active-list rows are returned; incomplete walks preserve diagnostics and leave unknown candidates out of the list. Thread/handle counts, sessions, x86 PDB layouts, broader build coverage, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "linux_pslist",
             description: "List verified active Linux tasks using Volatility-style PID, TID, PPID, comm, credential, and offset fields.",
             state: ExtractorState::Implemented,

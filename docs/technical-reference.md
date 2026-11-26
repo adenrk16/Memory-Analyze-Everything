@@ -448,6 +448,7 @@ target/release/mae windows-registry /path/to/windows-memory.raw --hive SOFTWARE 
 target/release/mae windows-network /path/to/windows-memory.raw --pid 2080
 target/release/mae plugins
 target/release/mae processes /path/to/windows-memory.raw --max-results 1000
+target/release/mae windows-pslist /path/to/windows-memory.raw --pid 4 --pid 1234
 target/release/mae windows-command-lines /path/to/windows-memory.raw --pid 1944
 target/release/mae windows-iat /path/to/windows-memory.raw --pid 1944
 target/release/mae impscan /path/to/windows-memory.raw --pid 1944

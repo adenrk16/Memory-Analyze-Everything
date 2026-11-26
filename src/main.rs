@@ -231,6 +231,7 @@ use mae::windows_privileges::scan_windows_privileges;
 use mae::windows_procdump::scan_windows_procdump;
 use mae::windows_processes::{scan_windows_processes, scan_windows_processes_with_pdb};
 use mae::windows_processghosting::scan_windows_processghosting;
+use mae::windows_pslist::scan_windows_pslist;
 use mae::windows_psxview::scan_windows_psxview;
 use mae::windows_raw2dmp::convert_windows_raw_to_dmp;
 use mae::windows_registry::{dump_windows_registry_hives, scan_windows_registry};
@@ -1935,6 +1936,21 @@ enum Command {
         #[arg(long, value_name = "PDB")]
         pdb: Option<PathBuf>,
         #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List Windows processes verified through the active process list.
+    #[command(name = "windows-pslist")]
+    WindowsPsList {
+        image: PathBuf,
+        #[arg(long = "pid")]
+        pids: Vec<u64>,
+        #[arg(long, value_name = "PDB")]
+        pdb: Option<PathBuf>,
+        #[arg(long)]
+        physical: bool,
+        #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -9787,6 +9803,52 @@ fn run_cli() -> Result<()> {
                         },
                         process.image_name
                     );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsPsList {
+            image,
+            pids,
+            pdb,
+            physical,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_pslist(&image, &pids, max_results, physical, pdb.as_deref())?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                println!("Active list: {}", report.active_list_status);
+                println!(
+                    "Processes: {} / {} candidates",
+                    report.process_count, report.candidate_count
+                );
+                println!(
+                    "OFFSET ({})  PID      PPID     IMAGE NAME             CREATE TIME",
+                    if physical { "P" } else { "V" }
+                );
+                for process in report.processes {
+                    println!(
+                        "{} {:<8} {:<8} {:<22} {}",
+                        process
+                            .offset
+                            .map_or_else(|| "?".into(), |offset| format!("0x{offset:016x}")),
+                        process.pid,
+                        process.ppid,
+                        process.image_name,
+                        process.create_time.as_deref().unwrap_or("N/A")
+                    );
+                }
+                if let Some(diagnostic) = report.active_list_diagnostic {
+                    println!("Active-list diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

@@ -1,0 +1,163 @@
+use anyhow::Result;
+use serde::Serialize;
+use std::path::Path;
+
+use crate::image::MemoryImage;
+use crate::windows_processes::{
+    WindowsProcessResult, scan_windows_processes, scan_windows_processes_with_pdb,
+};
+use crate::windows_threads::format_filetime;
+
+#[derive(Clone, Debug, Serialize)]
+pub struct WindowsPsListEntry {
+    pub offset: Option<u64>,
+    pub physical_offset: u64,
+    pub pid: u64,
+    pub ppid: u64,
+    pub image_name: String,
+    pub create_time: Option<String>,
+    pub create_time_filetime: Option<u64>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct WindowsPsListResult {
+    pub extractor: &'static str,
+    pub status: &'static str,
+    pub selected_layout: Option<&'static str>,
+    pub symbol_source: Option<String>,
+    pub pid_filter: Vec<u64>,
+    pub physical_offsets: bool,
+    pub active_list_status: &'static str,
+    pub active_list_count: Option<usize>,
+    pub candidate_count: usize,
+    pub active_process_count: usize,
+    pub unknown_candidate_count: usize,
+    pub process_count: usize,
+    pub processes: Vec<WindowsPsListEntry>,
+    pub result_limit: usize,
+    pub truncated: bool,
+    pub active_list_diagnostic: Option<String>,
+    pub completed_checks: Vec<String>,
+    pub limitations: Vec<String>,
+}
+
+/// List processes verified in the supported Windows ActiveProcessLinks walk.
+pub fn scan_windows_pslist(
+    image: &MemoryImage,
+    pids: &[u64],
+    max_results: usize,
+    physical_offsets: bool,
+    pdb_path: Option<&Path>,
+) -> Result<WindowsPsListResult> {
+    let max_results = max_results.clamp(1, 100_000);
+    let source = if let Some(pdb_path) = pdb_path {
+        scan_windows_processes_with_pdb(image, 100_000, pdb_path)?
+    } else {
+        scan_windows_processes(image, 100_000)?
+    };
+    Ok(pslist_from_processes(
+        &source,
+        pids,
+        max_results,
+        physical_offsets,
+    ))
+}
+
+fn pslist_from_processes(
+    source: &WindowsProcessResult,
+    pids: &[u64],
+    max_results: usize,
+    physical_offsets: bool,
+) -> WindowsPsListResult {
+    let candidate_count = source.processes.len();
+    let active_process_count = source
+        .processes
+        .iter()
+        .filter(|process| process.active_list_member == Some(true))
+        .count();
+    let unknown_candidate_count = source
+        .processes
+        .iter()
+        .filter(|process| process.active_list_member.is_none())
+        .count();
+    let mut processes = source
+        .processes
+        .iter()
+        .filter(|process| process.active_list_member == Some(true))
+        .filter(|process| pids.is_empty() || pids.contains(&process.pid))
+        .map(|process| {
+            let create_time = process
+                .create_time_filetime
+                .map(format_filetime)
+                .filter(|time| !time.is_empty());
+            WindowsPsListEntry {
+                offset: if physical_offsets {
+                    Some(process.physical_address)
+                } else {
+                    process.kernel_virtual_address
+                },
+                physical_offset: process.physical_address,
+                pid: process.pid,
+                ppid: process.parent_pid,
+                image_name: process.image_name.clone(),
+                create_time,
+                create_time_filetime: process.create_time_filetime,
+            }
+        })
+        .collect::<Vec<_>>();
+    processes.sort_unstable_by_key(|process| process.pid);
+    let truncated = source.truncated || processes.len() > max_results;
+    processes.truncate(max_results);
+    let status = if source.active_list_status == "unsupported" {
+        "unsupported"
+    } else if source.active_list_status == "blocked" {
+        "blocked"
+    } else if truncated || source.active_list_status != "complete" {
+        "incomplete"
+    } else if processes.is_empty() {
+        "not_found_after_completed_checks"
+    } else {
+        "found"
+    };
+    let mut limitations = source
+        .limitations
+        .iter()
+        .map(|limitation| (*limitation).to_string())
+        .collect::<Vec<_>>();
+    limitations.push("Only EPROCESS candidates verified as members of the active process list are returned; nonmembers and unknown candidates are omitted from the process rows.".into());
+    if unknown_candidate_count > 0 {
+        limitations.push(format!(
+            "The source scan retained {unknown_candidate_count} candidate(s) with unknown active-list membership; the active-list walk did not prove a complete negative result."
+        ));
+    }
+    if truncated {
+        limitations.push(
+            "The source scan or returned active-process rows reached a configured result bound."
+                .into(),
+        );
+    }
+    WindowsPsListResult {
+        extractor: "windows_pslist",
+        status,
+        selected_layout: source.selected_layout,
+        symbol_source: source.symbol_source.clone(),
+        pid_filter: pids.to_vec(),
+        physical_offsets,
+        active_list_status: source.active_list_status,
+        active_list_count: source.active_list_count,
+        candidate_count,
+        active_process_count,
+        unknown_candidate_count,
+        process_count: processes.len(),
+        processes,
+        result_limit: max_results,
+        truncated,
+        active_list_diagnostic: source.active_list_diagnostic.clone(),
+        completed_checks: source
+            .completed_checks
+            .iter()
+            .map(|check| (*check).to_string())
+            .collect(),
+        limitations,
+    }
+}
