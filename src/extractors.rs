@@ -849,7 +849,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_tracepoints",
             description: "Inspect Linux tracepoint probe callbacks, module ranges, and exact module symbols.",
             state: ExtractorState::Implemented,
-            limitations: "Currently supports x86_64 ISFs that describe the tracepoint linker section and tracepoint/tracepoint_func layouts. Native pointer and PREL32 section slots are decoded from ISF metadata; exact callback names are resolved from matching module kallsyms when readable. Core function symbols, other architectures, and image comparison remain pending. Probe arrays are bounded, and an unatttributed callback is not proof of hooking.",
+            limitations: "Supports x86 and x86_64 ISFs that describe the tracepoint linker section and tracepoint/tracepoint_func layouts. Native pointer and PREL32 section slots are decoded from ISF metadata; exact callback names are resolved from matching module kallsyms on x86_64 when readable. Core function symbols and image comparison remain pending. Probe arrays are bounded, and an unatttributed callback is not proof of hooking.",
         },
         ExtractorDescriptor {
             id: "linux_ftrace",

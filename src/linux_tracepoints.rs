@@ -4,7 +4,9 @@ use std::collections::HashSet;
 
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
-use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_dmesg::{
+    read_kernel_virtual_range, resolve_kernel_symbol_runtime, resolve_kernel_symbol_runtime_x86,
+};
 use crate::linux_kthreads::resolve_linux_module_symbol_names;
 use crate::linux_modules::{LinuxModuleResult, scan_linux_modules};
 use crate::linux_process_memory::{infer_direct_map_base, isf_member_offset, isf_structure_size};
@@ -12,6 +14,7 @@ use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, isf_pointer_width, linux_symbol_address,
     scan_linux_processes, visit_linux_profiles_with,
 };
+use crate::x86_paging::read_virtual_range_x86_auto;
 
 const MAX_TRACEPOINTS: usize = 1_000_000;
 const MAX_PROBES_PER_TRACEPOINT: usize = 4096;
@@ -125,7 +128,7 @@ pub(crate) fn scan_linux_tracepoints_with_tasks(
             tasks,
             max_results,
             "unsupported",
-            "no exact-compatible x86_64 profile describes tracepoint and tracepoint_func",
+            "no exact-compatible x86 or x86_64 profile describes tracepoint and tracepoint_func",
         )
     }))
 }
@@ -133,7 +136,7 @@ pub(crate) fn scan_linux_tracepoints_with_tasks(
 fn parse_layout(profile: &LinuxProfile) -> Option<TracepointLayout> {
     let isf = profile.isf.as_ref()?;
     let pointer_width = isf_pointer_width(isf)?;
-    if pointer_width != 8
+    if !matches!(pointer_width, 4 | 8)
         || linux_symbol_address(profile, "__start___tracepoints_ptrs").is_none()
         || linux_symbol_address(profile, "__stop___tracepoints_ptrs").is_none()
     {
@@ -175,16 +178,28 @@ fn scan_profile(
     result_limit: usize,
 ) -> LinuxTracepointsResult {
     let direct_map = infer_direct_map_base(&tasks.tasks);
-    let Some((root, start)) = resolve_kernel_symbol_runtime(
-        image,
-        profile,
-        &tasks.tasks,
-        direct_map,
-        "__start___tracepoints_ptrs",
-    ) else {
+    let resolved = if layout.pointer_width == 4 {
+        resolve_kernel_symbol_runtime_x86(
+            image,
+            profile,
+            &tasks.tasks,
+            direct_map,
+            "__start___tracepoints_ptrs",
+        )
+    } else {
+        resolve_kernel_symbol_runtime(
+            image,
+            profile,
+            &tasks.tasks,
+            direct_map,
+            "__start___tracepoints_ptrs",
+        )
+    };
+    let Some((root, start)) = resolved else {
         return unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             result_limit,
             "tracepoint section start could not be relocated through validated kernel mappings",
         );
@@ -193,6 +208,7 @@ fn scan_profile(
         return unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             result_limit,
             "tracepoint section start symbol is unavailable",
         );
@@ -201,22 +217,25 @@ fn scan_profile(
         return unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             result_limit,
             "tracepoint section end symbol is unavailable",
         );
     };
-    let Some(slide) = start.checked_sub(start_symbol) else {
+    let Some(slide) = signed_delta(start, start_symbol) else {
         return unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             result_limit,
             "tracepoint section relocation could not be calculated",
         );
     };
-    let Some(stop) = stop_symbol.checked_add(slide) else {
+    let Some(stop) = apply_delta(stop_symbol, slide) else {
         return unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             result_limit,
             "tracepoint section end address overflowed",
         );
@@ -228,6 +247,7 @@ fn scan_profile(
         return unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             result_limit,
             "tracepoint section bounds are reversed or exceed host limits",
         );
@@ -238,6 +258,7 @@ fn scan_profile(
         return unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             result_limit,
             "ISF does not identify whether tracepoint section slots use pointers or PREL32 offsets",
         );
@@ -249,15 +270,23 @@ fn scan_profile(
         return unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             result_limit,
             "tracepoint section size is empty, misaligned, or exceeds the one-million-entry bound",
         );
     }
-    let Some(bytes) = read_kernel_virtual_range(image, root, direct_map, start, section_size)
-    else {
+    let Some(bytes) = read_kernel_range_for_arch(
+        image,
+        root,
+        direct_map,
+        layout.pointer_width,
+        start,
+        section_size,
+    ) else {
         return unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             result_limit,
             "tracepoint section bytes are not fully readable",
         );
@@ -286,7 +315,7 @@ fn scan_profile(
             Some(raw)
         };
         let Some(tracepoint_address) =
-            tracepoint_address.filter(|address| is_kernel_pointer(*address))
+            tracepoint_address.filter(|address| is_kernel_pointer(*address, layout.pointer_width))
         else {
             diagnostics.push(format!(
                 "tracepoint slot {index} contains an invalid address"
@@ -299,10 +328,11 @@ fn scan_profile(
             ));
             continue;
         }
-        let Some(tracepoint) = read_kernel_virtual_range(
+        let Some(tracepoint) = read_kernel_range_for_arch(
             image,
             root,
             direct_map,
+            layout.pointer_width,
             tracepoint_address,
             layout.tracepoint_size,
         ) else {
@@ -310,21 +340,23 @@ fn scan_profile(
             continue;
         };
         let Some(name_pointer) = read_word(&tracepoint, layout.name, layout.pointer_width)
-            .filter(|value| is_kernel_pointer(*value))
+            .filter(|value| is_kernel_pointer(*value, layout.pointer_width))
         else {
             diagnostics.push(format!(
                 "tracepoint 0x{tracepoint_address:x} has no valid name pointer"
             ));
             continue;
         };
-        let Some(name) = read_kernel_c_string(image, root, direct_map, name_pointer) else {
+        let Some(name) =
+            read_kernel_c_string(image, root, direct_map, layout.pointer_width, name_pointer)
+        else {
             diagnostics.push(format!(
                 "tracepoint 0x{tracepoint_address:x} name is unreadable"
             ));
             continue;
         };
         let Some(funcs) = read_word(&tracepoint, layout.funcs, layout.pointer_width)
-            .filter(|value| *value == 0 || is_kernel_pointer(*value))
+            .filter(|value| *value == 0 || is_kernel_pointer(*value, layout.pointer_width))
         else {
             diagnostics.push(format!("tracepoint {name} has an invalid funcs pointer"));
             continue;
@@ -344,10 +376,11 @@ fn scan_profile(
                 diagnostics.push(format!("tracepoint {name} probe array address overflowed"));
                 break;
             };
-            let Some(func) = read_kernel_virtual_range(
+            let Some(func) = read_kernel_range_for_arch(
                 image,
                 root,
                 direct_map,
+                layout.pointer_width,
                 address,
                 layout.tracepoint_func_size,
             ) else {
@@ -364,7 +397,7 @@ fn scan_profile(
                 found_terminator = true;
                 break;
             }
-            if !is_kernel_pointer(callback) {
+            if !is_kernel_pointer(callback, layout.pointer_width) {
                 diagnostics.push(format!(
                     "tracepoint {name} probe {func_index} has a noncanonical callback"
                 ));
@@ -415,7 +448,9 @@ fn scan_profile(
         .filter(|probe| probe.module_name.is_some())
         .map(|probe| probe.probe_address)
         .collect::<Vec<_>>();
-    if !probe_addresses.is_empty() {
+    if !probe_addresses.is_empty() && layout.pointer_width == 4 {
+        module_symbol_status = "unsupported_architecture";
+    } else if !probe_addresses.is_empty() {
         if modules_compatible {
             if let Some(direct_map) = direct_map {
                 if let Some(symbols) = resolve_linux_module_symbol_names(
@@ -456,7 +491,7 @@ fn scan_profile(
         status,
         kernel_release: tasks.kernel_release.clone(),
         profile_source: Some(profile.source.clone()),
-        architecture: Some("x86_64"),
+        architecture: Some(if layout.pointer_width == 4 { "x86" } else { "x86_64" }),
         tracepoint_count,
         probe_count: probes.len(),
         module_symbol_count,
@@ -473,7 +508,7 @@ fn scan_profile(
         ],
         limitations: vec![
             "Exact callback names are resolved from matching module kallsyms when readable; callbacks outside recovered module core ranges have no module attribution.".into(),
-            "Only x86_64 kernels with ISF-described tracepoint and tracepoint_func structures are supported; image comparison is pending.".into(),
+            "Supports x86 and x86_64 kernels with ISF-described tracepoint and tracepoint_func structures; exact module kallsyms name resolution is x86_64-only, and image comparison is pending.".into(),
             "Probe arrays are bounded at 4,096 entries each and the total result is bounded by max_results.".into(),
         ],
     }
@@ -502,6 +537,7 @@ fn read_kernel_c_string(
     image: &MemoryImage,
     root: u64,
     direct_map: Option<u64>,
+    pointer_width: usize,
     address: u64,
 ) -> Option<String> {
     let mut bytes = Vec::with_capacity(MAX_NAME_BYTES);
@@ -509,7 +545,8 @@ fn read_kernel_c_string(
         let current = address.checked_add(bytes.len() as u64)?;
         let page_remaining = 4096 - (current as usize % 4096);
         let amount = page_remaining.min(MAX_NAME_BYTES - bytes.len());
-        let chunk = read_kernel_virtual_range(image, root, direct_map, current, amount)?;
+        let chunk =
+            read_kernel_range_for_arch(image, root, direct_map, pointer_width, current, amount)?;
         if let Some(end) = chunk.iter().position(|byte| *byte == 0) {
             bytes.extend_from_slice(&chunk[..end]);
             break;
@@ -540,13 +577,49 @@ fn read_i32(bytes: &[u8], offset: usize) -> Option<i32> {
     ))
 }
 
-fn is_kernel_pointer(value: u64) -> bool {
-    value >= 0xffff_8000_0000_0000
+fn is_kernel_pointer(value: u64, pointer_width: usize) -> bool {
+    match pointer_width {
+        4 => (0x8000_0000..=u32::MAX as u64).contains(&value),
+        8 => value >= 0xffff_8000_0000_0000,
+        _ => false,
+    }
+}
+
+fn read_kernel_range_for_arch(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: Option<u64>,
+    pointer_width: usize,
+    address: u64,
+    length: usize,
+) -> Option<Vec<u8>> {
+    if pointer_width == 4 {
+        read_virtual_range_x86_auto(image, root, address, length).ok()
+    } else {
+        read_kernel_virtual_range(image, root, direct_map, address, length)
+    }
+}
+
+fn signed_delta(left: u64, right: u64) -> Option<i64> {
+    if left >= right {
+        i64::try_from(left.checked_sub(right)?).ok()
+    } else {
+        i64::try_from(right.checked_sub(left)?).ok()?.checked_neg()
+    }
+}
+
+fn apply_delta(address: u64, delta: i64) -> Option<u64> {
+    if delta >= 0 {
+        address.checked_add(delta as u64)
+    } else {
+        address.checked_sub(delta.unsigned_abs())
+    }
 }
 
 fn unsupported(
     tasks: &LinuxProcessResult,
     profile: &LinuxProfile,
+    pointer_width: usize,
     limit: usize,
     reason: &str,
 ) -> LinuxTracepointsResult {
@@ -555,7 +628,7 @@ fn unsupported(
         status: "unsupported",
         kernel_release: tasks.kernel_release.clone(),
         profile_source: Some(profile.source.clone()),
-        architecture: Some("x86_64"),
+        architecture: Some(if pointer_width == 4 { "x86" } else { "x86_64" }),
         tracepoint_count: 0,
         probe_count: 0,
         module_symbol_count: 0,
