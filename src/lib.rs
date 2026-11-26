@@ -199,6 +199,7 @@ pub mod windows_iat;
 pub mod windows_idt_gdt;
 pub mod windows_iehistory;
 pub mod windows_impscan;
+pub mod windows_info;
 pub mod windows_joblinks;
 pub mod windows_kdbgscan;
 pub mod windows_kernel_modules;
@@ -535,6 +536,7 @@ pub use windows_iehistory::{
     extract_windows_iehistory_with_options, scan_windows_iehistory,
     scan_windows_iehistory_with_options,
 };
+pub use windows_info::{WindowsInfoResult, scan_windows_info};
 pub use windows_kdbgscan::{WindowsKdbgCandidate, WindowsKdbgScanResult, scan_windows_kdbgscan};
 pub use windows_kernel_modules::{
     WindowsKernelModule, WindowsKernelModuleDumpResult, WindowsKernelModuleResult,

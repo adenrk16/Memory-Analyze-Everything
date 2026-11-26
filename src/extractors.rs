@@ -1110,6 +1110,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "AMD64 reuses the bounded physical KDBG owner-tag scan and checks candidates against PID 4 virtual mappings; XP SP3 x86 follows the active KPCR.KdVersionBlock chain rather than exhaustively scanning physical candidates. Other x86 builds, Windows 8+ encoded KdCopyDataBlock signatures, profile suggestions, and image comparison are pending; a physically plausible candidate does not establish active kernel state.",
         },
         ExtractorDescriptor {
+            id: "windows_info",
+            description: "Report symbol-backed Windows kernel and operating-system metadata.",
+            state: ExtractorState::Implemented,
+            limitations: "AMD64 images require an identity-matched kernel PDB, validated PID 4 page tables, readable KDBG/KPCR structures, and PDB-described KUSER_SHARED_DATA fields. Reports kernel base, DTB, system time, Windows version/build, product type, system root, processor count, machine type, PE metadata, and source addresses. Volatility layer dependency names, NTBuildLab/CSDVersion, x86 layouts, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_idt_gdt",
             description: "Decode the XP x86 Interrupt Descriptor Table and Global Descriptor Table.",
             state: ExtractorState::Implemented,

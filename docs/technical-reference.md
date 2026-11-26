@@ -24,6 +24,8 @@
 
 `mae windows-pool-scan <image> [--tag File] [--tag Proc] [--pdb kernel.pdb]` scans Windows memory for pool allocation headers matching selected four-byte tags. With no `--tag`, it uses the built-in Volatility tag set. A supplied PDB is used only after its CodeView identity matches the image; AMD64 `_POOL_HEADER` parsing requires the PDB to describe all needed fields. The output includes header/object offsets and bounded allocation metadata; a matching tag is a candidate and does not validate the associated object. The MCP equivalent is `mae_windows_pool_scan`.
 
+`mae windows-info <image> [--pdb kernel.pdb]` reports symbol-backed Windows kernel metadata from validated PID 4 page tables, KDBG/KPCR structures, KUSER_SHARED_DATA, and the kernel PE header. A supplied AMD64 PDB is used only after CodeView identity verification. The MCP equivalent is `mae_windows_info`.
+
 `mae windows-command-lines <image> [--pid PID] [--pdb kernel.pdb]` reads process command lines through each process's PEB and page tables. A supplied AMD64 kernel PDB is used only after CodeView identity verification and must describe the process, PEB, and process-parameter fields used by the extractor. The MCP equivalent is `mae_windows_command_lines`.
 
 `mae windows-envars <image> [--pid PID] [--pdb kernel.pdb]` reads Unicode environment variables through each process's PEB and page tables. A supplied AMD64 kernel PDB is used only after CodeView identity verification and must describe the process and PEB environment fields. The MCP equivalent is `mae_windows_envars`.

@@ -203,6 +203,7 @@ use mae::windows_iat::scan_windows_iat;
 use mae::windows_idt_gdt::scan_windows_idt_gdt;
 use mae::windows_iehistory::scan_windows_iehistory_with_options;
 use mae::windows_impscan::scan_windows_impscan;
+use mae::windows_info::scan_windows_info;
 use mae::windows_joblinks::scan_windows_joblinks_with_pdb;
 use mae::windows_kdbgscan::scan_windows_kdbgscan;
 use mae::windows_kernel_modules::{
@@ -2376,6 +2377,14 @@ enum Command {
         pdb: Option<PathBuf>,
         #[arg(long, default_value_t = 5000)]
         max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Report Windows kernel, symbol, KDBG, KPCR, and shared-user-data metadata.
+    WindowsInfo {
+        image: PathBuf,
+        #[arg(long, value_name = "PDB")]
+        pdb: Option<PathBuf>,
         #[arg(long)]
         json: bool,
     },
@@ -11605,6 +11614,11 @@ fn run_cli() -> Result<()> {
                     println!("Limitation: {limitation}");
                 }
             }
+        }
+        Command::WindowsInfo { image, pdb, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_info(&image, pdb.as_deref())?;
+            emit(&report, json)?;
         }
         Command::WindowsDllDump {
             image,
