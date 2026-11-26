@@ -66,6 +66,7 @@ use mae::linux_process_spoofing::scan_linux_process_spoofing;
 use mae::linux_processes::scan_linux_processes;
 use mae::linux_pscallstack::scan_linux_pscallstack;
 use mae::linux_pslist::scan_linux_pslist_with_dump;
+use mae::linux_pslist_cache::scan_linux_pslist_cache;
 use mae::linux_psscan::scan_linux_psscan;
 use mae::linux_psxview::scan_linux_psxview;
 use mae::linux_ptrace::scan_linux_ptrace;
@@ -453,6 +454,19 @@ enum Command {
         dump: bool,
         #[arg(long)]
         output_directory: Option<PathBuf>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Enumerate Linux task_struct objects from the legacy SLAB cache.
+    #[command(name = "linux-pslist-cache")]
+    LinuxPsListCache {
+        image: PathBuf,
+        #[arg(long = "pid", value_delimiter = ',')]
+        pids: Vec<u32>,
+        #[arg(short = 'u', long)]
+        unallocated: bool,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -3885,6 +3899,51 @@ fn run_cli() -> Result<()> {
                         task.comm,
                         task.exit_state
                     );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxPsListCache {
+            image,
+            pids,
+            unallocated,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_pslist_cache(&image, &pids, max_results, unallocated)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Cache status: {}", report.cache_status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                println!(
+                    "Tasks: {} / {}",
+                    report.task_count, report.cache_candidate_count
+                );
+                println!(
+                    "OFFSET (V)        PID      TID      PPID     COMM                 ALLOCATED ACTIVE_LIST"
+                );
+                for task in report.tasks {
+                    println!(
+                        "0x{:016x} {:<8} {:<8} {:<8} {:<20} {:<9} {}",
+                        task.offset,
+                        task.pid,
+                        task.tid,
+                        task.ppid.map_or_else(|| "?".into(), |pid| pid.to_string()),
+                        task.comm,
+                        task.allocated,
+                        task.active_list_member
+                            .map_or_else(|| "unknown".into(), |member| member.to_string())
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

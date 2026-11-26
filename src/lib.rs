@@ -62,6 +62,7 @@ pub mod linux_process_spoofing;
 pub mod linux_processes;
 pub mod linux_pscallstack;
 pub mod linux_pslist;
+pub mod linux_pslist_cache;
 pub mod linux_psscan;
 pub mod linux_psxview;
 pub mod linux_ptrace;
@@ -377,6 +378,9 @@ pub use linux_processes::{
 };
 pub use linux_pslist::{
     LinuxPsListEntry, LinuxPsListResult, scan_linux_pslist, scan_linux_pslist_with_dump,
+};
+pub use linux_pslist_cache::{
+    LinuxPsListCacheEntry, LinuxPsListCacheResult, scan_linux_pslist_cache,
 };
 pub use linux_psscan::{LinuxPsScanEntry, LinuxPsScanResult, scan_linux_psscan};
 pub use linux_psxview::{LinuxPsxViewResult, LinuxPsxViewRow, scan_linux_psxview};

@@ -69,6 +69,7 @@ use crate::linux_process_spoofing::scan_linux_process_spoofing;
 use crate::linux_processes::scan_linux_processes;
 use crate::linux_pscallstack::scan_linux_pscallstack;
 use crate::linux_pslist::scan_linux_pslist_with_dump;
+use crate::linux_pslist_cache::scan_linux_pslist_cache;
 use crate::linux_psscan::scan_linux_psscan;
 use crate::linux_psxview::scan_linux_psxview;
 use crate::linux_ptrace::scan_linux_ptrace;
@@ -1089,6 +1090,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_psscan",
             "Scan aligned Linux task_struct candidates using exact-release profile offsets. Returns physical and file offsets, PID/TID/PPID, comm, exit state, and active-list evidence in a Volatility-style PsScan view. Candidates are filtered to Volatility's PID and exit_state ranges; profile coverage, candidate validation, and image comparison remain partial.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pids":{"type":"array","items":{"type":"integer","minimum":0,"maximum":4294967295u64},"description":"Optional PID/TGID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_pslist_cache",
+            "Enumerate Linux task_struct objects from the legacy SLAB cache, with optional PID filtering and optional inclusion of unallocated objects. Returns virtual offsets, PID/TID/PPID, comm, allocation status, and independently known active-list membership. SLUB cache enumeration and broader image comparison remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pids":{"type":"array","items":{"type":"integer","minimum":0,"maximum":4294967295u64}},"unallocated":{"type":"boolean","default":false,"description":"Include free objects from partial and free slabs"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_capabilities",
@@ -3679,6 +3685,41 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_linux_psscan(&image, &pids, max_results)?)?
+        }
+        "mae_linux_pslist_cache" => {
+            let path = required_str(&args, "path")?;
+            let pids = args
+                .get("pids")
+                .and_then(Value::as_array)
+                .map(|values| {
+                    values
+                        .iter()
+                        .map(|value| {
+                            value
+                                .as_u64()
+                                .and_then(|pid| u32::try_from(pid).ok())
+                                .context("pids must contain unsigned 32-bit integers")
+                        })
+                        .collect::<anyhow::Result<Vec<_>>>()
+                })
+                .transpose()?
+                .unwrap_or_default();
+            let unallocated = args
+                .get("unallocated")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_pslist_cache(
+                &image,
+                &pids,
+                max_results,
+                unallocated,
+            )?)?
         }
         "mae_linux_capabilities" => {
             let path = required_str(&args, "path")?;
