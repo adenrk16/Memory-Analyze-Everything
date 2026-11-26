@@ -334,7 +334,7 @@ Linux ftrace inspection walks `ftrace_ops_list` to `ftrace_list_end`, decodes op
 
 Linux perf-event inspection walks each validated task's `perf_event_list` using the exact kernel profile. Use `mae linux-perf-events IMAGE`. It reports PMU names and, when present and readable, the attached BPF program address and names. The implementation supports x86 and x86_64 profiles; per-task image comparison with Volatility remains pending.
 
-Linux eBPF inspection resolves `prog_idr`, walks its profile-described XArray, and reports resident `bpf_prog` objects with names, tags, and types. Use `mae linux-ebpf IMAGE`. The current implementation supports x86_64 XArray-backed profiles; legacy IDR layouts, unindexed programs, and image comparison remain pending.
+Linux eBPF inspection resolves `prog_idr`, walks its profile-described XArray, and reports resident `bpf_prog` objects with names, tags, and types. Use `mae linux-ebpf IMAGE`. The implementation supports x86 and x86_64 XArray-backed profiles; legacy radix-tree IDR layouts, unindexed programs, and image comparison remain pending.
 
 Linux loader-module inspection compares ELF headers at eligible VMA starts with the process's dynamic-loader `link_map` list, matching both views by process and load address. Use `mae linux-ldr-modules IMAGE [--pid PID]`. Rows present in only one view are leads for review, not proof of concealment; unreadable pages, stale mappings, and incomplete task coverage can produce differences. Image comparison with Volatility is pending.
 

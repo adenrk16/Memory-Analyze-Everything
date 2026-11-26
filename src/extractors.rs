@@ -867,7 +867,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_ebpf",
             description: "Enumerate indexed Linux eBPF programs and decode their names, tags, and types.",
             state: ExtractorState::Implemented,
-            limitations: "Currently supports x86_64 profiles with XArray-backed prog_idr and profile-described bpf_prog and bpf_prog_aux structures. Legacy IDR and other architecture layouts, detached or unindexed programs, and image comparison are pending.",
+            limitations: "Supports x86 and x86_64 profiles with XArray-backed prog_idr and profile-described bpf_prog and bpf_prog_aux structures. Legacy radix-tree IDR and other architecture layouts, detached or unindexed programs, and image comparison are pending.",
         },
         ExtractorDescriptor {
             id: "linux_malfind",

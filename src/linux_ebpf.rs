@@ -4,12 +4,15 @@ use std::collections::HashSet;
 
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
-use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_dmesg::{
+    read_kernel_virtual_range, resolve_kernel_symbol_runtime, resolve_kernel_symbol_runtime_x86,
+};
 use crate::linux_process_memory::{infer_direct_map_base, isf_member_offset, isf_structure_size};
 use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, isf_pointer_width, linux_symbol_address,
     scan_linux_processes, visit_linux_profiles_with,
 };
+use crate::x86_paging::read_virtual_range_x86_auto;
 
 const MAX_XARRAY_NODES: usize = 100_000;
 const MAX_BPF_PROGRAMS: usize = 1_000_000;
@@ -646,7 +649,7 @@ pub(crate) fn scan_linux_ebpf_with_tasks(
             tasks,
             max_results,
             "unsupported",
-            "no exact-compatible x86_64 ISF describes prog_idr and bpf_prog",
+            "no exact-compatible x86 or x86_64 ISF describes XArray-backed prog_idr and bpf_prog",
         )
     }))
 }
@@ -654,7 +657,7 @@ pub(crate) fn scan_linux_ebpf_with_tasks(
 fn parse_layout(profile: &LinuxProfile) -> Option<EbpfLayout> {
     let isf = profile.isf.as_ref()?;
     let pointer_width = isf_pointer_width(isf)?;
-    if pointer_width != 8 || linux_symbol_address(profile, "prog_idr").is_none() {
+    if !matches!(pointer_width, 4 | 8) || linux_symbol_address(profile, "prog_idr").is_none() {
         return None;
     }
     let member = |ty: &str, field: &str| isf_member_offset(isf, ty, field);
@@ -729,25 +732,41 @@ fn scan_profile(
     result_limit: usize,
 ) -> LinuxEbpfResult {
     let direct_map = infer_direct_map_base(&tasks.tasks);
-    let Some((root, idr_address)) =
+    let resolved = if layout.pointer_width == 4 {
+        resolve_kernel_symbol_runtime_x86(image, profile, &tasks.tasks, direct_map, "prog_idr")
+    } else {
         resolve_kernel_symbol_runtime(image, profile, &tasks.tasks, direct_map, "prog_idr")
-    else {
+    };
+    let Some((root, idr_address)) = resolved else {
         return unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             result_limit,
             "prog_idr could not be relocated through validated kernel mappings",
         );
     };
-    let Some(idr) =
-        read_kernel_virtual_range(image, root, direct_map, idr_address, layout.idr_size)
-    else {
-        return unsupported(tasks, profile, result_limit, "prog_idr is unreadable");
+    let Some(idr) = read_kernel_range_for_arch(
+        image,
+        root,
+        direct_map,
+        layout.pointer_width,
+        idr_address,
+        layout.idr_size,
+    ) else {
+        return unsupported(
+            tasks,
+            profile,
+            layout.pointer_width,
+            result_limit,
+            "prog_idr is unreadable",
+        );
     };
     let Some(head_offset) = layout.idr_rt.checked_add(layout.xarray_head) else {
         return unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             result_limit,
             "prog_idr XArray head offset overflowed",
         );
@@ -756,6 +775,7 @@ fn scan_profile(
         return unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             result_limit,
             "prog_idr XArray head is unreadable",
         );
@@ -773,9 +793,14 @@ fn scan_profile(
         if !seen.insert(address) {
             continue;
         }
-        let Some(program) =
-            read_kernel_virtual_range(image, root, direct_map, address, layout.prog_size)
-        else {
+        let Some(program) = read_kernel_range_for_arch(
+            image,
+            root,
+            direct_map,
+            layout.pointer_width,
+            address,
+            layout.prog_size,
+        ) else {
             diagnostics.push(format!("bpf_prog 0x{address:x} is unreadable"));
             continue;
         };
@@ -816,7 +841,7 @@ fn scan_profile(
         status,
         kernel_release: tasks.kernel_release.clone(),
         profile_source: Some(profile.source.clone()),
-        architecture: Some("x86_64"),
+        architecture: Some(if layout.pointer_width == 4 { "x86" } else { "x86_64" }),
         program_count: programs.len(),
         xarray_node_count: node_count,
         programs,
@@ -824,12 +849,12 @@ fn scan_profile(
         truncated,
         diagnostics,
         completed_checks: vec![
-            "resolved prog_idr through the exact kernel profile and validated page tables".into(),
+            format!("resolved {} prog_idr through the exact kernel profile and validated page tables", if layout.pointer_width == 4 { "x86" } else { "x86_64" }),
             "walked bounded XArray nodes and decoded resident bpf_prog objects".into(),
             "reported program names, BPF tags, and enum-resolved program types when available".into(),
         ],
         limitations: vec![
-            "Currently supports x86_64 profiles with XArray-backed prog_idr and profile-described bpf_prog layouts; legacy IDR and other architectures are not implemented.".into(),
+            "Supports x86 and x86_64 XArray-backed prog_idr profiles with profile-described bpf_prog layouts; legacy radix-tree IDR and other architectures are not implemented.".into(),
             "Only programs reachable from prog_idr are reported; detached, freed, or otherwise unindexed programs are outside this walk. Image comparison with Volatility is pending.".into(),
         ],
     }
@@ -853,7 +878,7 @@ fn collect_program_addresses(
         }
         if entry & 3 == 2 {
             let node_address = entry & !3;
-            if !is_kernel_pointer(node_address) {
+            if !is_kernel_pointer_for_width(node_address, layout.pointer_width) {
                 // XArray sibling, retry, and zero markers are internal entries
                 // too; they are not child-node pointers and carry no program.
                 if node_address > 4096 {
@@ -871,10 +896,11 @@ fn collect_program_addresses(
                 truncated = true;
                 break;
             }
-            let Some(node) = read_kernel_virtual_range(
+            let Some(node) = read_kernel_range_for_arch(
                 image,
                 root,
                 direct_map,
+                layout.pointer_width,
                 node_address,
                 layout.xa_node_size,
             ) else {
@@ -910,7 +936,7 @@ fn collect_program_addresses(
                 };
                 match value & 3 {
                     2 => children.push(value),
-                    0 if is_kernel_pointer(value) => {
+                    0 if is_kernel_pointer_for_width(value, layout.pointer_width) => {
                         programs.push(value);
                         if programs.len() >= MAX_BPF_PROGRAMS {
                             truncated = true;
@@ -921,7 +947,7 @@ fn collect_program_addresses(
                 }
             }
             pending.extend(children.into_iter().rev());
-        } else if entry & 3 == 0 && is_kernel_pointer(entry) {
+        } else if entry & 3 == 0 && is_kernel_pointer_for_width(entry, layout.pointer_width) {
             programs.push(entry);
         }
         if pending.len() > MAX_XARRAY_NODES || programs.len() > MAX_BPF_PROGRAMS {
@@ -950,15 +976,21 @@ fn read_program_name(
         return (None, None);
     };
     let Some(aux_address) = read_word(program, aux_offset, layout.pointer_width)
-        .filter(|value| is_kernel_pointer(*value))
+        .filter(|value| is_kernel_pointer_for_width(*value, layout.pointer_width))
     else {
         return (
             None,
             Some("auxiliary metadata pointer is null or invalid".into()),
         );
     };
-    let Some(aux) = read_kernel_virtual_range(image, root, direct_map, aux_address, aux_size)
-    else {
+    let Some(aux) = read_kernel_range_for_arch(
+        image,
+        root,
+        direct_map,
+        layout.pointer_width,
+        aux_address,
+        aux_size,
+    ) else {
         return (None, Some("bpf_prog_aux is unreadable".into()));
     };
     let name = fixed_string(&aux, name_offset, layout.aux_name_size);
@@ -1007,15 +1039,39 @@ fn is_kernel_pointer(value: u64) -> bool {
     value >= 0xffff_8000_0000_0000
 }
 
+fn is_kernel_pointer_for_width(value: u64, pointer_width: usize) -> bool {
+    match pointer_width {
+        4 => (0x8000_0000..=u32::MAX as u64).contains(&value),
+        8 => is_kernel_pointer(value),
+        _ => false,
+    }
+}
+
+fn read_kernel_range_for_arch(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: Option<u64>,
+    pointer_width: usize,
+    address: u64,
+    length: usize,
+) -> Option<Vec<u8>> {
+    if pointer_width == 4 {
+        read_virtual_range_x86_auto(image, root, address, length).ok()
+    } else {
+        read_kernel_virtual_range(image, root, direct_map, address, length)
+    }
+}
+
 fn unsupported(
     tasks: &LinuxProcessResult,
     profile: &LinuxProfile,
+    pointer_width: usize,
     limit: usize,
     diagnostic: &str,
 ) -> LinuxEbpfResult {
     LinuxEbpfResult {
         extractor: "linux_ebpf", status: "unsupported", kernel_release: tasks.kernel_release.clone(),
-        profile_source: Some(profile.source.clone()), architecture: Some("x86_64"), program_count: 0,
+        profile_source: Some(profile.source.clone()), architecture: Some(if pointer_width == 4 { "x86" } else { "x86_64" }), program_count: 0,
         xarray_node_count: 0, programs: Vec::new(), result_limit: limit, truncated: false,
         diagnostics: vec![diagnostic.into()], completed_checks: Vec::new(),
         limitations: vec!["eBPF programs are not reported without exact profile layouts for prog_idr and bpf_prog.".into()],
