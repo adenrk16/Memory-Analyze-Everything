@@ -568,13 +568,16 @@ pub(crate) fn resolve_kernel_symbol_runtime_x86(
         return None;
     }
     let direct_map = direct_map?;
-    let init_task = tasks
-        .iter()
-        .find(|task| task.pid == 0 && task.tgid == 0 && task.comm == "swapper/0")?;
+    let init_task = tasks.iter().find(|task| {
+        task.pid == 0 && task.tgid == 0 && matches!(task.comm.as_str(), "swapper/0" | "swapper")
+    })?;
+    let init_task_virtual = init_task
+        .kernel_virtual_address
+        .or_else(|| init_task.physical_address?.checked_add(direct_map))?;
     resolve_kernel_symbol_runtime_x86_at_anchor(
         image,
         profile,
-        init_task.kernel_virtual_address?,
+        init_task_virtual,
         init_task.physical_address?,
         Some(direct_map),
         symbol,

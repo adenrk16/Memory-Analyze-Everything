@@ -839,6 +839,30 @@ pub(crate) fn dwarf_member_type(dwarf: &str, structure: &str, member: &str) -> O
     None
 }
 
+pub(crate) fn dwarf_member_array_count(
+    dwarf: &str,
+    structure: &str,
+    member: &str,
+) -> Option<usize> {
+    let type_id = dwarf_member_type(dwarf, structure, member)?;
+    let wanted = format!("0x{type_id:x}");
+    let lines = dwarf.lines().collect::<Vec<_>>();
+    let start = lines
+        .iter()
+        .position(|line| crate::linux_processes::die_identifier(line) == Some(wanted.as_str()))?;
+    let line = lines[start];
+    if !line.contains("DW_TAG_array_type") {
+        return None;
+    }
+    let depth = line_depth(line)?;
+    lines[start + 1..]
+        .iter()
+        .take_while(|line| line_depth(line).is_some_and(|child_depth| child_depth > depth))
+        .find(|line| line.contains("DW_TAG_subrange_type"))
+        .and_then(|line| attribute_usize(line, "DW_AT_upper_bound"))
+        .and_then(|upper| upper.checked_add(1))
+}
+
 pub(crate) fn dwarf_member_type_name(dwarf: &str, structure: &str, member: &str) -> Option<String> {
     let member_type = dwarf_member_type(dwarf, structure, member)?;
     let wanted = format!("0x{member_type:x}");

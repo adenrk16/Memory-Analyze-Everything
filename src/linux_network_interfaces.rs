@@ -7,9 +7,12 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 use crate::image::MemoryImage;
 use crate::linux_dmesg::{resolve_kernel_symbol_runtime, resolve_kernel_symbol_runtime_x86};
 use crate::linux_process_memory::infer_direct_map_base;
+use crate::linux_process_memory::{
+    dwarf_member_array_count, dwarf_member_offset, dwarf_structure_size,
+};
 use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, LinuxTask, isf_pointer_width, linux_symbol_address,
-    scan_linux_processes, visit_linux_profiles_with,
+    parse_task_layout_from_profile, scan_linux_processes, visit_linux_profiles_with,
 };
 use crate::x86_paging::{
     read_virtual_range_x86_64, read_virtual_range_x86_64_la57, read_virtual_range_x86_auto,
@@ -90,6 +93,7 @@ struct Layout {
     device_perm_addr: Option<usize>,
     device_addr_count: Option<usize>,
     device_dev_addr: Option<usize>,
+    device_dev_addr_count: Option<usize>,
     device_ip_ptr: Option<usize>,
     device_ip6_ptr: Option<usize>,
     qdisc_ops: Option<usize>,
@@ -184,42 +188,28 @@ pub fn scan_linux_network_interfaces_with_tasks(
 }
 
 fn parse_layout(profile: &LinuxProfile) -> Option<Layout> {
-    let isf = profile.isf.as_ref()?;
-    let pointer_width = isf_pointer_width(isf)?;
+    let isf = profile.isf.as_ref();
+    let pointer_width = isf
+        .and_then(isf_pointer_width)
+        .or_else(|| parse_task_layout_from_profile(profile).map(|layout| layout.pointer_width))?;
     if !matches!(pointer_width, 4 | 8)
         || linux_symbol_address(profile, "net_namespace_list").is_none()
     {
         return None;
     }
-    let fields = |structure: &str| isf.pointer(&format!("/user_types/{structure}/fields"));
     let offset = |structure: &str, member: &str| -> Option<usize> {
-        usize::try_from(
-            isf.pointer(&format!("/user_types/{structure}/fields/{member}/offset"))?
-                .as_u64()?,
-        )
-        .ok()
+        profile_offset(profile, structure, member)
     };
     let optional_offset = |structure: &str, member: &str| offset(structure, member);
-    let size = |structure: &str| -> Option<usize> {
-        usize::try_from(
-            isf.pointer(&format!("/user_types/{structure}/size"))?
-                .as_u64()?,
-        )
-        .ok()
-    };
-    let name_len = usize::try_from(
-        isf.pointer("/user_types/net_device/fields/name/type/count")?
-            .as_u64()?,
-    )
-    .ok()?;
-    let addr_count = isf
-        .pointer("/user_types/net_device/fields/perm_addr/type/count")
-        .and_then(Value::as_u64)
-        .and_then(|value| usize::try_from(value).ok());
+    let size = |structure: &str| -> Option<usize> { profile_size(profile, structure) };
+    let name_len = profile_array_count(profile, "net_device", "name").unwrap_or(16);
+    let addr_count = profile_array_count(profile, "net_device", "perm_addr");
     let is_list_head = |structure: &str, member: &str| {
-        isf.pointer(&format!(
-            "/user_types/{structure}/fields/{member}/type/name"
-        ))
+        isf.and_then(|isf| {
+            isf.pointer(&format!(
+                "/user_types/{structure}/fields/{member}/type/name"
+            ))
+        })
         .and_then(Value::as_str)
             == Some("list_head")
     };
@@ -268,14 +258,12 @@ fn parse_layout(profile: &LinuxProfile) -> Option<Layout> {
         device_perm_addr: optional_offset("net_device", "perm_addr"),
         device_addr_count,
         device_dev_addr: optional_offset("net_device", "dev_addr"),
+        device_dev_addr_count: profile_array_count(profile, "net_device", "dev_addr"),
         device_ip_ptr: optional_offset("net_device", "ip_ptr"),
         device_ip6_ptr: optional_offset("net_device", "ip6_ptr"),
         qdisc_ops: optional_offset("Qdisc", "ops"),
         qdisc_ops_id: optional_offset("Qdisc_ops", "id"),
-        qdisc_id_len: isf
-            .pointer("/user_types/Qdisc_ops/fields/id/type/count")
-            .and_then(Value::as_u64)
-            .and_then(|value| usize::try_from(value).ok()),
+        qdisc_id_len: profile_array_count(profile, "Qdisc_ops", "id"),
         in_device_ifa_list: optional_offset("in_device", "ifa_list"),
         in_ifaddr_next: optional_offset("in_ifaddr", "ifa_next"),
         in_ifaddr_address: optional_offset("in_ifaddr", "ifa_address"),
@@ -291,16 +279,19 @@ fn parse_layout(profile: &LinuxProfile) -> Option<Layout> {
         inet6_ifaddr_prefix_len: optional_offset("inet6_ifaddr", "prefix_len"),
         inet6_ifaddr_scope: optional_offset("inet6_ifaddr", "scope"),
         in6_addr_bytes: optional_offset("in6_addr", "in6_u"),
-        netdev_flags: enum_constants(isf, "net_device_flags"),
-        netdev_state_start: enum_constants(isf, "netdev_state_t")
+        netdev_flags: isf.map_or_else(Vec::new, |isf| enum_constants(isf, "net_device_flags")),
+        netdev_state_start: isf
+            .map_or_else(Vec::new, |isf| enum_constants(isf, "netdev_state_t"))
             .iter()
             .find(|(name, _)| name == "__LINK_STATE_START")
             .map(|(_, value)| *value as u32),
-        netdev_state_nocarrier: enum_constants(isf, "netdev_state_t")
+        netdev_state_nocarrier: isf
+            .map_or_else(Vec::new, |isf| enum_constants(isf, "netdev_state_t"))
             .iter()
             .find(|(name, _)| name == "__LINK_STATE_NOCARRIER")
             .map(|(_, value)| *value as u32),
-        netdev_state_dormant: enum_constants(isf, "netdev_state_t")
+        netdev_state_dormant: isf
+            .map_or_else(Vec::new, |isf| enum_constants(isf, "netdev_state_t"))
             .iter()
             .find(|(name, _)| name == "__LINK_STATE_DORMANT")
             .map(|(_, value)| *value as u32),
@@ -402,8 +393,42 @@ fn parse_layout(profile: &LinuxProfile) -> Option<Layout> {
     {
         return None;
     }
-    fields("net_device")?;
+    if size("net_device").is_none() {
+        return None;
+    }
     Some(layout)
+}
+
+fn profile_offset(profile: &LinuxProfile, structure: &str, member: &str) -> Option<usize> {
+    if let Some(isf) = &profile.isf {
+        return isf
+            .pointer(&format!("/user_types/{structure}/fields/{member}/offset"))?
+            .as_u64()
+            .and_then(|value| usize::try_from(value).ok());
+    }
+    dwarf_member_offset(&profile.dwarf, structure, member)
+}
+
+fn profile_size(profile: &LinuxProfile, structure: &str) -> Option<usize> {
+    if let Some(isf) = &profile.isf {
+        return isf
+            .pointer(&format!("/user_types/{structure}/size"))?
+            .as_u64()
+            .and_then(|value| usize::try_from(value).ok());
+    }
+    dwarf_structure_size(&profile.dwarf, structure)
+}
+
+fn profile_array_count(profile: &LinuxProfile, structure: &str, member: &str) -> Option<usize> {
+    if let Some(isf) = &profile.isf {
+        return isf
+            .pointer(&format!(
+                "/user_types/{structure}/fields/{member}/type/count"
+            ))?
+            .as_u64()
+            .and_then(|value| usize::try_from(value).ok());
+    }
+    dwarf_member_array_count(&profile.dwarf, structure, member)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -948,10 +973,18 @@ fn read_mac_address(
     let bytes = if !perm.is_empty() && perm.iter().any(|byte| *byte != 0) {
         perm
     } else {
-        let pointer = layout
-            .device_dev_addr
-            .and_then(|offset| read_uint(device, offset, layout.pointer_width))?;
-        read_virtual(pointer, length)?
+        if let (Some(offset), Some(count)) = (layout.device_dev_addr, layout.device_dev_addr_count)
+        {
+            device
+                .get(offset..offset.checked_add(count)?)?
+                .get(..length)?
+                .to_vec()
+        } else {
+            let pointer = layout
+                .device_dev_addr
+                .and_then(|offset| read_uint(device, offset, layout.pointer_width))?;
+            read_virtual(pointer, length)?
+        }
     };
     Some(
         bytes
