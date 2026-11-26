@@ -360,13 +360,13 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/bash_hash.linux_bash_hash` | Partial | `linux-bash-hash` |
 | `linux/check_afinfo.linux_check_afinfo` | Partial (modern x86_64 seq_operations globals; no old afinfo layouts, module lookup, or image comparison) | `linux-check-afinfo` |
 | `linux/check_creds.linux_check_creds` | Partial (active-task shared credential pointers; no image comparison) | `linux-check-creds` |
-| `linux/check_evt_arm.linux_check_evt_arm` | Missing | `—` |
+| `linux/check_evt_arm.linux_check_evt_arm` | Partial (32-bit ARM high-vector SWI instruction/literal checked against exact-profile vector_swi and its syscall-table ADD signature; LPAE/page-table walking, VBAR relocation, KASLR, and image comparison pending) | `linux-check-evt-arm; mae_linux_check_evt_arm` |
 | `linux/check_fops.linux_check_fop` | Partial (x86_64 open-file and mounted-inode file_operations handlers compared with kernel text and validated module ranges; procfs walks, kernel slab file-cache scanning, and image comparison pending) | `linux-check-fops` |
 | `linux/check_idt.linux_check_idt` | Partial (x86_64 IDT handler decoding and exact core-symbol matches; no module lookup or image comparison) | `linux-check-idt` |
 | `linux/check_inline_kernel.linux_check_inline_kernel` | Partial (x86_64 core-kallsyms function prologues plus recovered modern network `seq_operations` and syscall table handlers checked for direct JMP/CALL, MOV-immediate/JMP, and PUSH/RET redirects outside core/module `.text`; file_operations/procfs/protocol collections, module function symbols, other architectures, and image comparison pending) | `linux-check-inline-kernel` |
 | `linux/check_modules.linux_check_modules` | Partial (x86_64 module_kset walk with Volatility's kobject reference-count threshold, compared by name with a complete active module list; image comparison pending) | `linux-check-modules` |
 | `linux/check_syscall.linux_check_syscall` | Partial (x86_64 syscall table handlers and exact core-symbol matches; no module lookup or image comparison) | `linux-check-syscall` |
-| `linux/check_syscall_arm.linux_check_syscall_arm` | Missing | `—` |
+| `linux/check_syscall_arm.linux_check_syscall_arm` | Partial (32-bit ARM syscall count derived from vector_swi and sys_call_table handlers compared with exact-profile symbols via conventional PAGE_OFFSET mappings; ARM page-table walking, KASLR, broader profiles, and image comparison pending) | `linux-check-syscall-arm; mae_linux_check_syscall_arm` |
 | `linux/cpuinfo.linux_cpuinfo` | Partial (x86_64 exact-profile online CPU bitmap and cpuinfo_x86 vendor/model fields; per-CPU path or boot_cpu_data fallback; image comparison pending) | `linux-cpuinfo` |
 | `linux/dentry_cache.linux_dentry_cache` | Partial (walks allocated objects in legacy full/partial dentry SLAB lists; optional `--unallocated` recovers objects on partial/free lists and reconstructs parent paths plus available inode fields; SLUB, 32-bit image validation, bodyfile formatting, and image comparison pending) | `linux-dentry-cache` |
 | `linux/dmesg.linux_dmesg` | Partial | `linux-dmesg` |

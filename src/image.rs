@@ -333,6 +333,19 @@ impl MemoryImage {
         })
     }
 
+    pub fn file_offset_to_physical(&self, file_offset: u64) -> Option<u64> {
+        self.memory_regions.iter().find_map(|region| {
+            let file_end = region.file_offset.checked_add(region.length)?;
+            (file_offset >= region.file_offset && file_offset < file_end)
+                .then(|| {
+                    region
+                        .physical_start
+                        .checked_add(file_offset - region.file_offset)
+                })
+                .flatten()
+        })
+    }
+
     /// Resolve a page-frame address to its backing file offset, including the
     /// explicit flat-VMware hypothesis when no snapshot map was supplied.
     pub fn page_frame_to_file_offset(&self, address: u64) -> Option<u64> {

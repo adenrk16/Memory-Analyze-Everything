@@ -8,6 +8,7 @@ use mae::hpak::{export_hpak_physdump, scan_hpak_info};
 use mae::image::{MemoryImage, inspect_image};
 use mae::isf_info::inspect_isf;
 use mae::layer_writer::{DEFAULT_BLOCK_SIZE, list_layers, write_layer};
+use mae::linux_arm_checks::{scan_linux_check_evt_arm, scan_linux_check_syscall_arm};
 use mae::linux_arp::scan_linux_arp;
 use mae::linux_aslr_shift::scan_linux_aslr_shift;
 use mae::linux_banner::extract_linux_banners;
@@ -1581,6 +1582,18 @@ enum Command {
     },
     /// Inspect Linux syscall tables and resolve handler addresses.
     LinuxCheckSyscall {
+        image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Check the 32-bit ARM high-vector SWI entry and vector_swi code signature.
+    LinuxCheckEvtArm {
+        image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Check the 32-bit ARM sys_call_table against exact-profile kernel symbols.
+    LinuxCheckSyscallArm {
         image: PathBuf,
         #[arg(long)]
         json: bool,
@@ -8125,6 +8138,54 @@ fn run_cli() -> Result<()> {
                     if let Some(diagnostic) = table.diagnostic {
                         println!("  Diagnostic: {diagnostic}");
                     }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxCheckEvtArm { image, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_check_evt_arm(&image)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                for finding in report.findings {
+                    println!(
+                        "{} {} {}",
+                        finding.check, finding.status, finding.information
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxCheckSyscallArm { image, json } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_check_syscall_arm(&image)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Syscalls: {} hooked: {}",
+                    report.syscall_count, report.hooked_count
+                );
+                for syscall in report.syscalls {
+                    println!(
+                        "{} 0x{:08x} {}",
+                        syscall.index,
+                        syscall.handler_address,
+                        syscall.handler_symbol.as_deref().unwrap_or("HOOKED")
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

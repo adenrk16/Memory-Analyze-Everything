@@ -11,6 +11,7 @@ use crate::hpak::{export_hpak_physdump, scan_hpak_info};
 use crate::image::{MemoryImage, inspect_image};
 use crate::isf_info::inspect_isf;
 use crate::layer_writer::{list_layers, write_layer};
+use crate::linux_arm_checks::{scan_linux_check_evt_arm, scan_linux_check_syscall_arm};
 use crate::linux_arp::scan_linux_arp;
 use crate::linux_aslr_shift::scan_linux_aslr_shift;
 use crate::linux_banner::extract_linux_banners;
@@ -1215,6 +1216,16 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_linux_check_syscall",
             "Read Linux sys_call_table and optional ia32_sys_call_table, infer bounded table lengths from exact-profile metadata and neighboring symbols, then resolve exact core kernel symbol matches. Currently supports x86_64; unresolved entries do not by themselves prove hooking.",
+            json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_check_evt_arm",
+            "Check the 32-bit ARM high-vector SWI LDR-PC instruction and literal against vector_swi, then scan vector_swi for the syscall-table ADD signature. Uses bounded physical memory reads and conventional ARM linear-map offsets; LPAE, VBAR relocation, KASLR, and image comparison remain pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_check_syscall_arm",
+            "Derive the 32-bit ARM syscall count from vector_swi, locate sys_call_table through supported linear-map offsets, and compare non-null handlers with exact-profile symbols. LPAE, KASLR, incomplete symbol sets, and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -4006,6 +4017,16 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             let tasks = scan_linux_processes(&image, 100_000)?;
             serde_json::to_value(scan_linux_check_syscall_with_tasks(&image, &tasks)?)?
+        }
+        "mae_linux_check_evt_arm" => {
+            let path = required_str(&args, "path")?;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_check_evt_arm(&image)?)?
+        }
+        "mae_linux_check_syscall_arm" => {
+            let path = required_str(&args, "path")?;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_check_syscall_arm(&image)?)?
         }
         "mae_linux_check_tty" => {
             let path = required_str(&args, "path")?;

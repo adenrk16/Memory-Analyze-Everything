@@ -774,6 +774,18 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Currently supports x86_64 tables only. It infers table lengths from profile metadata and neighboring symbols, does not resolve syscall names or module handlers, and does not infer hook status from unresolved symbols; image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
+            id: "linux_check_evt_arm",
+            description: "Validate the 32-bit ARM high-vector SWI entry and vector_swi code signature.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses exact-release 32-bit ARM profile symbols, physical vector-page scanning, and conventional PAGE_OFFSET mappings. ARM LPAE/short-descriptor translation, VBAR relocation, KASLR, unsupported releases, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
+            id: "linux_check_syscall_arm",
+            description: "Compare the 32-bit ARM sys_call_table with exact-profile kernel symbols.",
+            state: ExtractorState::Implemented,
+            limitations: "Derives a bounded syscall count from vector_swi and locates sys_call_table through conventional PAGE_OFFSET mappings. ARM page-table walking, KASLR, stripped/incomplete symbols, and image comparison remain pending; unresolved handlers are leads only.",
+        },
+        ExtractorDescriptor {
             id: "linux_check_tty",
             description: "Inspect Linux TTY line-discipline receive_buf callbacks against core symbols and loaded module ranges.",
             state: ExtractorState::Implemented,
