@@ -195,7 +195,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_maps",
             description: "List Linux VMAs in a Volatility 3 proc.Maps-style row view.",
             state: ExtractorState::Implemented,
-            limitations: "Uses exact-release DWARF or exact-banner ISF and supported VMA lists, red-black trees, or x86_64 maple trees. PID/address filters are supported; inode numbers, device major/minor, VMA dumping through this view, and image comparison remain pending.",
+            limitations: "Uses exact-release DWARF or exact-banner ISF and supported VMA lists, red-black trees, or x86_64 maple trees. PID/address filters are supported; optional dump behavior is separate, metadata fields can remain null when inode/superblock pages are unavailable, and image comparison is pending.",
         },
         ExtractorDescriptor {
             id: "linux_psaux",

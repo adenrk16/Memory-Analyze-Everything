@@ -132,6 +132,9 @@ pub struct LinuxMemoryRegion {
     pub file_offset: u64,
     pub file_object: Option<u64>,
     pub inode_kernel_address: Option<u64>,
+    pub inode_number: Option<u64>,
+    pub device_major: Option<u32>,
+    pub device_minor: Option<u32>,
     pub file_path: Option<String>,
     pub path_status: &'static str,
     #[serde(skip_serializing_if = "is_false")]
@@ -432,6 +435,11 @@ struct RegionLayout {
     file_mount: Option<usize>,
     file_dentry: Option<usize>,
     dentry_inode: Option<usize>,
+    inode_size: Option<usize>,
+    inode_number: Option<usize>,
+    inode_superblock: Option<usize>,
+    superblock_size: Option<usize>,
+    superblock_device: Option<usize>,
     vfsmount_size: Option<usize>,
     vfsmount_parent: Option<usize>,
     vfsmount_mountpoint: Option<usize>,
@@ -3928,6 +3936,41 @@ fn scan_process_regions(
             read_kernel_pointer(image, address, layout.pointer_width, direct_map_base)
                 .filter(|inode| *inode != 0)
         });
+        let (inode_number, device_major, device_minor) = inode_kernel_address
+            .and_then(|inode_address| {
+                let inode_size = layout
+                    .inode_size
+                    .filter(|size| (1..=1024 * 1024).contains(size))?;
+                let inode_physical = inode_address.checked_sub(direct_map_base)?;
+                let inode = image
+                    .read_page_frame_range(inode_physical, inode_size)
+                    .ok()?;
+                let inode_number = layout
+                    .inode_number
+                    .and_then(|offset| read_pointer(&inode, offset, layout.pointer_width));
+                let device = layout
+                    .inode_superblock
+                    .and_then(|offset| read_pointer(&inode, offset, layout.pointer_width))
+                    .filter(|address| *address != 0)
+                    .and_then(|address| address.checked_sub(direct_map_base))
+                    .zip(
+                        layout
+                            .superblock_size
+                            .filter(|size| (1..=1024 * 1024).contains(size)),
+                    )
+                    .and_then(|(physical, size)| image.read_page_frame_range(physical, size).ok())
+                    .and_then(|superblock| {
+                        layout
+                            .superblock_device
+                            .and_then(|offset| read_u32(&superblock, offset))
+                    });
+                Some((
+                    inode_number,
+                    device.map(|device| device >> 20),
+                    device.map(|device| device & 0x000f_ffff),
+                ))
+            })
+            .unwrap_or((None, None, None));
         let (file_path, mount_path_available) = if file_pointer == 0 {
             (None, false)
         } else {
@@ -4182,6 +4225,9 @@ fn scan_process_regions(
             file_offset,
             file_object: (file_pointer != 0).then_some(file_pointer),
             inode_kernel_address,
+            inode_number,
+            device_major,
+            device_minor,
             file_path: mapping_name,
             path_status: if file_pointer == 0 {
                 "anonymous_mapping"
@@ -5236,6 +5282,11 @@ fn parse_region_layout(profile: &LinuxProfile) -> Option<RegionLayout> {
         file_mount,
         file_dentry,
         dentry_inode: get("dentry", "d_inode"),
+        inode_size: size("inode"),
+        inode_number: get("inode", "i_ino"),
+        inode_superblock: get("inode", "i_sb"),
+        superblock_size: size("super_block"),
+        superblock_device: get("super_block", "s_dev"),
         vfsmount_size: size("vfsmount"),
         vfsmount_parent: get("vfsmount", "mnt_parent"),
         vfsmount_mountpoint: get("vfsmount", "mnt_mountpoint"),
@@ -5710,6 +5761,11 @@ mod tests {
             file_mount: None,
             file_dentry: None,
             dentry_inode: None,
+            inode_size: None,
+            inode_number: None,
+            inode_superblock: None,
+            superblock_size: None,
+            superblock_device: None,
             vfsmount_size: None,
             vfsmount_parent: None,
             vfsmount_mountpoint: None,

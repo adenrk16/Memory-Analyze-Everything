@@ -47,8 +47,7 @@ pub struct LinuxMapsResult {
 /// Produce Volatility 3 `linux.proc.Maps`-style VMA rows.
 ///
 /// This view includes all VMA rows from MAE's profile-driven traversal and
-/// supports the plugin's PID and in-VMA address filters. MAE does not yet
-/// recover VMA inode numbers or device major/minor values in this traversal.
+/// supports the plugin's PID and in-VMA address filters.
 pub fn scan_linux_maps(
     image: &MemoryImage,
     pid_filter: Option<u32>,
@@ -111,9 +110,9 @@ fn maps_from_regions(
                 end: region.end,
                 flags: region.flags,
                 page_offset: region.page_offset,
-                major: None,
-                minor: None,
-                inode_number: None,
+                major: region.device_major,
+                minor: region.device_minor,
+                inode_number: region.inode_number,
                 path: region.file_path.clone(),
                 file_output: "Disabled",
                 permissions: region.permissions.clone(),
@@ -138,7 +137,7 @@ fn maps_from_regions(
     let mut limitations = vec![
         "Supports profile-described VMA linked lists, red-black trees, and x86_64 maple trees; unreadable per-process traversal remains partial.".into(),
         "The output dump option is not included in this listing view; use linux-dump-map or linux-dump-maps to export VMA bytes.".into(),
-        "VMA inode numbers and device major/minor values are not yet resolved; inode kernel addresses, paths, flags, and page offsets are reported when available.".into(),
+        "Inode numbers and device major/minor values require readable inode and superblock pages plus profile-described fields; unavailable metadata remains null.".into(),
         "Image comparison with Volatility 3 is pending.".into(),
     ];
     if truncated {
