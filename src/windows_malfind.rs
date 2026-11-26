@@ -1,4 +1,5 @@
 use anyhow::Result;
+use iced_x86::{Decoder, DecoderOptions, Formatter, IntelFormatter};
 use serde::Serialize;
 use std::collections::HashMap;
 
@@ -34,6 +35,8 @@ pub struct WindowsMalfindCandidate {
     pub data_file_offset: Option<u64>,
     pub data_physical_address: Option<u64>,
     pub data_hex: String,
+    pub notes: Option<&'static str>,
+    pub disassembly: Vec<String>,
     pub content_status: &'static str,
     pub possible_wiped_pe_header: bool,
 }
@@ -201,6 +204,16 @@ pub fn extract_windows_malfind_from_regions(
         if content_status != "read" && !page_scan_unverified {
             unreadable_or_bounded_vads = unreadable_or_bounded_vads.saturating_add(1);
         }
+        let bitness = if layout == XP || process.wow64 == Some(true) {
+            32
+        } else {
+            64
+        };
+        let notes = data.as_deref().and_then(classify_sample);
+        let disassembly = data
+            .as_deref()
+            .map(|bytes| disassemble_sample(bytes, data_start_address, bitness))
+            .unwrap_or_default();
         candidates.push(WindowsMalfindCandidate {
             pid: region.pid,
             process_image_name: region.process_image_name.clone(),
@@ -216,6 +229,8 @@ pub fn extract_windows_malfind_from_regions(
             data_file_offset,
             data_physical_address,
             data_hex: data.as_deref().map_or_else(String::new, bytes_hex),
+            notes,
+            disassembly,
             content_status,
             possible_wiped_pe_header: wiped,
         });
@@ -267,6 +282,7 @@ pub fn extract_windows_malfind_from_regions(
             "The Volatility-style heuristic selects write-and-execute VADs, including private VadS allocations and non-private regions other than PAGE_EXECUTE_WRITECOPY; this is not proof of malicious injection.",
             "Only the first 64 pages of each candidate VAD are checked; larger regions without an observed nonzero page remain unverified rather than being treated as empty.",
             "Only the first 64 bytes of each candidate VAD are returned, except a possible wiped-header sample begins at the next page.",
+            "Notes and x86/x64 disassembly are derived from the bounded sample; disassembly is illustrative and is not control-flow validation.",
             "Memory contents are unavailable when process pages are absent; a candidate address alone does not establish captured bytes.",
             "Fixed layouts cover Windows 7 SP1 x64 and XP SP3 x86; other AMD64 builds require matching PDB VAD types. XP flat VMware reads without sidecar metadata are a disclosed hypothesis.",
         ],
@@ -389,6 +405,34 @@ fn translate(
 
 fn bytes_hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+fn classify_sample(bytes: &[u8]) -> Option<&'static str> {
+    if bytes.starts_with(b"MZ") {
+        Some("MZ header")
+    } else if bytes.starts_with(b"\x55\x8b") {
+        Some("PE header")
+    } else if bytes.starts_with(b"\x55\x48") || bytes.starts_with(b"\x55\x89") {
+        Some("Function prologue")
+    } else {
+        None
+    }
+}
+
+fn disassemble_sample(bytes: &[u8], address: u64, bitness: u32) -> Vec<String> {
+    let mut decoder = Decoder::with_ip(bitness, bytes, address, DecoderOptions::NONE);
+    let mut formatter = IntelFormatter::new();
+    let mut output = Vec::new();
+    while decoder.can_decode() && output.len() < 12 {
+        let instruction = decoder.decode();
+        if instruction.is_invalid() {
+            break;
+        }
+        let mut text = String::new();
+        formatter.format(&instruction, &mut text);
+        output.push(format!("{:#x}: {text}", instruction.ip()));
+    }
+    output
 }
 
 fn blocked_result(
