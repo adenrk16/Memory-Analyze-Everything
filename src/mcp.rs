@@ -1766,6 +1766,11 @@ fn tool_definitions() -> Vec<Value> {
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000},"unallocated":{"type":"boolean","default":false,"description":"Include objects marked free by legacy SLAB metadata"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
+            "mae_linux_mount",
+            "Volatility-compatible mount view. Enumerates profile-described mounts from legacy SLAB caches and active process-owned namespace lists or RB trees, returning available mount/parent IDs, namespace owners, paths, filesystem/device metadata, options, propagation fields, and read-only state. Global SLUB cache scanning, propagate_from resolution, and namespaces without active process owners are not covered.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000},"unallocated":{"type":"boolean","default":false,"description":"Include objects marked free by legacy SLAB metadata"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
             "mae_linux_truecrypt_passphrase",
             "Scan recovered [heap] VMAs of active process leaders named truecrypt for Volatility-compatible PASSPHRASE structures. Returns candidate passphrase bytes, addresses, heap coverage, and diagnostics. Heap scans are capped at 64 MiB.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":1000}},"required":["path"],"additionalProperties":false}),
@@ -5805,7 +5810,7 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_linux_slabinfo(&image, max_results)?)?
         }
-        "mae_linux_mount_cache" => {
+        "mae_linux_mount_cache" | "mae_linux_mount" => {
             let path = required_str(&args, "path")?;
             let max_results = args
                 .get("max_results")

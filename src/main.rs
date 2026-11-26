@@ -1416,7 +1416,8 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Recover allocated or SLAB-marked unallocated Linux mount objects.
+    /// Enumerate Linux mounts from SLAB caches and active namespace trees.
+    #[command(alias = "linux-mount")]
     LinuxMountCache {
         image: PathBuf,
         #[arg(long, default_value_t = 1000)]
