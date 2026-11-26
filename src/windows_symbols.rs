@@ -890,6 +890,35 @@ pub fn resolve_windows_pdb_named(
     resolve_windows_pdb_record(record).map(Some)
 }
 
+/// Resolve a PDB using one CodeView RSDS record recovered from a specific
+/// loaded image. This keeps similarly named PDBs from other image modules
+/// from being mistaken for the driver's symbol file.
+pub fn resolve_windows_pdb_from_codeview_record(record_bytes: &[u8]) -> Result<Option<PathBuf>> {
+    if record_bytes.get(..4) != Some(CODEVIEW_SIGNATURE)
+        || record_bytes.len() < 25
+        || record_bytes.len() > MAX_PDB_PATH + 24
+    {
+        return Ok(None);
+    }
+    let path_bytes = &record_bytes[24..];
+    let Some(path_end) = path_bytes.iter().position(|byte| *byte == 0) else {
+        return Ok(None);
+    };
+    let Ok(path) = std::str::from_utf8(&path_bytes[..path_end]) else {
+        return Ok(None);
+    };
+    if !Path::new(path)
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("pdb"))
+    {
+        return Ok(None);
+    }
+    let Some(record) = parse_codeview(0, &record_bytes[4..24], path) else {
+        return Ok(None);
+    };
+    resolve_windows_pdb_record(&record).map(Some)
+}
+
 fn resolve_windows_pdb_record(record: &WindowsCodeViewRecord) -> Result<PathBuf> {
     let basename =
         safe_pdb_basename(&record.pdb_path).context("CodeView record has an unsafe PDB path")?;

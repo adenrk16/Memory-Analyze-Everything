@@ -1,9 +1,11 @@
-use anyhow::Result;
+use anyhow::{Context, Result};
 use serde::Serialize;
 use std::collections::HashMap;
+use std::path::Path;
 
 use crate::image::MemoryImage;
 use crate::windows_etwpatch::{find_export_names_by_address, find_exports};
+use crate::windows_iat::read_virtual;
 use crate::windows_kernel_modules::{
     discover_pdb_kernel_base_for_symbol, scan_windows_kernel_modules,
 };
@@ -13,6 +15,7 @@ use crate::windows_processes::{
 };
 use crate::windows_symbols::{
     read_windows_pdb_function_names, read_windows_pdb_symbol_rvas, resolve_windows_kernel_pdb,
+    resolve_windows_pdb_from_codeview_record,
 };
 use crate::windows_x86_paging::detect_xp_paging_mode;
 
@@ -996,65 +999,183 @@ fn scan_loaded_kernel_module_exports(
     let mut resolved_names = Vec::new();
     let mut resolved_addresses = Vec::new();
     let mut diagnostics = Vec::new();
-    match find_exports(image, system, &export_module, None, &requested_refs) {
-        Ok(exports) => {
-            for (symbol, address) in exports {
-                if findings.len() >= max_results {
-                    break;
+    if !requested_refs.is_empty() {
+        match find_exports(image, system, &export_module, None, &requested_refs) {
+            Ok(exports) => {
+                for (symbol, address) in exports {
+                    if findings.len() >= max_results {
+                        break;
+                    }
+                    let Some(rva) = address
+                        .checked_sub(module.dll_base)
+                        .and_then(|value| u32::try_from(value).ok())
+                    else {
+                        continue;
+                    };
+                    resolved_names.push(symbol.clone());
+                    findings.push(WindowsPeSymbolFinding {
+                        pid: 4,
+                        process_name: "System".into(),
+                        module: selected_name.clone(),
+                        module_path: module.full_name.clone(),
+                        module_base: module.dll_base,
+                        symbol,
+                        requested_address: None,
+                        address,
+                        rva,
+                    });
                 }
-                let Some(rva) = address
-                    .checked_sub(module.dll_base)
-                    .and_then(|value| u32::try_from(value).ok())
-                else {
-                    continue;
-                };
-                resolved_names.push(symbol.clone());
-                findings.push(WindowsPeSymbolFinding {
-                    pid: 4,
-                    process_name: "System".into(),
-                    module: selected_name.clone(),
-                    module_path: module.full_name.clone(),
-                    module_base: module.dll_base,
-                    symbol,
-                    requested_address: None,
-                    address,
-                    rva,
-                });
             }
+            Err(error) => diagnostics.push(format!(
+                "kernel module PE exports could not be read: {error:#}"
+            )),
         }
-        Err(error) => diagnostics.push(format!(
-            "kernel module PE exports could not be read: {error:#}"
-        )),
     }
-    match find_export_names_by_address(image, system, &export_module, None, requested_addresses) {
-        Ok(exports) => {
-            for (address, symbol) in exports {
-                if findings.len() >= max_results {
-                    break;
+    if !requested_addresses.is_empty() {
+        match find_export_names_by_address(image, system, &export_module, None, requested_addresses)
+        {
+            Ok(exports) => {
+                for (address, symbol) in exports {
+                    if findings.len() >= max_results {
+                        break;
+                    }
+                    let Some(rva) = address
+                        .checked_sub(module.dll_base)
+                        .and_then(|value| u32::try_from(value).ok())
+                    else {
+                        continue;
+                    };
+                    resolved_addresses.push(address);
+                    findings.push(WindowsPeSymbolFinding {
+                        pid: 4,
+                        process_name: "System".into(),
+                        module: selected_name.clone(),
+                        module_path: module.full_name.clone(),
+                        module_base: module.dll_base,
+                        symbol,
+                        requested_address: Some(address),
+                        address,
+                        rva,
+                    });
                 }
-                let Some(rva) = address
-                    .checked_sub(module.dll_base)
-                    .and_then(|value| u32::try_from(value).ok())
-                else {
-                    continue;
-                };
-                resolved_addresses.push(address);
-                findings.push(WindowsPeSymbolFinding {
-                    pid: 4,
-                    process_name: "System".into(),
-                    module: selected_name.clone(),
-                    module_path: module.full_name.clone(),
-                    module_base: module.dll_base,
-                    symbol,
-                    requested_address: Some(address),
-                    address,
-                    rva,
-                });
+            }
+            Err(error) => diagnostics.push(format!(
+                "kernel module PE export addresses could not be read: {error:#}"
+            )),
+        }
+    }
+    let mut pdb_diagnostic = None;
+    let missing_names = requested_symbols
+        .iter()
+        .filter(|name| !resolved_names.contains(name))
+        .cloned()
+        .collect::<Vec<_>>();
+    let missing_addresses = requested_addresses
+        .iter()
+        .filter(|address| !resolved_addresses.contains(address))
+        .copied()
+        .collect::<Vec<_>>();
+    if !missing_names.is_empty() || !missing_addresses.is_empty() {
+        match read_module_codeview_record(image, system, &export_module) {
+            Ok(Some(record)) => match resolve_windows_pdb_from_codeview_record(&record) {
+                Ok(Some(pdb_path)) => {
+                    let name_refs = missing_names.iter().map(String::as_str).collect::<Vec<_>>();
+                    let rvas = if name_refs.is_empty() {
+                        HashMap::new()
+                    } else {
+                        read_windows_pdb_symbol_rvas(&pdb_path, &name_refs)?
+                    };
+                    for name in &missing_names {
+                        let Some(Some(rva)) = rvas.get(name) else {
+                            continue;
+                        };
+                        if *rva >= module.size_of_image {
+                            diagnostics.push(format!(
+                                "driver PDB symbol {name} RVA 0x{rva:x} is outside the loaded image"
+                            ));
+                            continue;
+                        }
+                        let Some(address) = module.dll_base.checked_add(u64::from(*rva)) else {
+                            diagnostics
+                                .push(format!("driver PDB symbol {name} address overflowed"));
+                            continue;
+                        };
+                        resolved_names.push(name.clone());
+                        findings.push(WindowsPeSymbolFinding {
+                            pid: 4,
+                            process_name: "System".into(),
+                            module: selected_name.clone(),
+                            module_path: module.full_name.clone(),
+                            module_base: module.dll_base,
+                            symbol: name.clone(),
+                            requested_address: None,
+                            address,
+                            rva: *rva,
+                        });
+                    }
+                    let address_rvas = missing_addresses
+                        .iter()
+                        .filter_map(|address| {
+                            address
+                                .checked_sub(module.dll_base)
+                                .and_then(|rva| u32::try_from(rva).ok())
+                                .filter(|rva| *rva < module.size_of_image)
+                        })
+                        .collect::<Vec<_>>();
+                    let (function_names, function_scan_truncated) =
+                        read_windows_pdb_function_names(&pdb_path, &address_rvas)?;
+                    if function_scan_truncated {
+                        diagnostics.push(
+                            "driver PDB function lookup reached its symbol scan bound".into(),
+                        );
+                    }
+                    for address in &missing_addresses {
+                        let Some(rva) = address
+                            .checked_sub(module.dll_base)
+                            .and_then(|rva| u32::try_from(rva).ok())
+                        else {
+                            continue;
+                        };
+                        let Some(symbol) = function_names.get(&rva) else {
+                            continue;
+                        };
+                        resolved_addresses.push(*address);
+                        findings.push(WindowsPeSymbolFinding {
+                            pid: 4,
+                            process_name: "System".into(),
+                            module: selected_name.clone(),
+                            module_path: module.full_name.clone(),
+                            module_base: module.dll_base,
+                            symbol: symbol.clone(),
+                            requested_address: Some(*address),
+                            address: *address,
+                            rva,
+                        });
+                    }
+                }
+                Ok(None) => {
+                    pdb_diagnostic = Some(
+                        "driver CodeView identity did not resolve to a matching PDB".to_string(),
+                    );
+                }
+                Err(error) => {
+                    pdb_diagnostic = Some(format!("driver PDB resolution failed: {error:#}"))
+                }
+            },
+            Ok(None) => {
+                pdb_diagnostic = Some("driver image has no readable CodeView RSDS identity".into())
+            }
+            Err(error) => {
+                pdb_diagnostic = Some(format!(
+                    "driver CodeView record could not be read: {error:#}"
+                ))
             }
         }
-        Err(error) => diagnostics.push(format!(
-            "kernel module PE export addresses could not be read: {error:#}"
-        )),
+    }
+    if (!missing_names.is_empty() || !missing_addresses.is_empty())
+        && let Some(diagnostic) = pdb_diagnostic
+    {
+        diagnostics.push(diagnostic);
     }
     if module_list_status != "complete" {
         diagnostics.push(format!("kernel module list status is {module_list_status}"));
@@ -1115,9 +1236,139 @@ fn scan_loaded_kernel_module_exports(
     })
 }
 
+fn read_module_codeview_record(
+    image: &MemoryImage,
+    process: &WindowsProcess,
+    module: &WindowsModule,
+) -> Result<Option<Vec<u8>>> {
+    const MAX_PE_HEADER_OFFSET: u32 = 1024 * 1024;
+    const MAX_DEBUG_ENTRIES: u32 = 4096;
+    const MAX_PDB_PATH_BYTES: usize = 4096;
+    let read =
+        |address, length| read_virtual(image, process.directory_table_base, None, address, length);
+    let dos = read(module.dll_base, 0x40)?;
+    if dos.get(..2) != Some(b"MZ") {
+        return Ok(None);
+    }
+    let Some(pe_offset) = pe_u32(&dos, 0x3c) else {
+        return Ok(None);
+    };
+    if pe_offset > MAX_PE_HEADER_OFFSET
+        || pe_offset
+            .checked_add(24)
+            .is_none_or(|end| end > module.size_of_image)
+    {
+        return Ok(None);
+    }
+    let nt_address = module
+        .dll_base
+        .checked_add(u64::from(pe_offset))
+        .context("driver PE header address overflow")?;
+    let nt = read(nt_address, 24)?;
+    if nt.get(..4) != Some(b"PE\0\0") {
+        return Ok(None);
+    }
+    let Some(optional_size) = pe_u16(&nt, 20).map(usize::from) else {
+        return Ok(None);
+    };
+    if optional_size < 112 + 7 * 8 || optional_size > 4096 {
+        return Ok(None);
+    }
+    let optional_address = nt_address
+        .checked_add(24)
+        .context("driver optional-header address overflow")?;
+    if pe_offset
+        .checked_add(24)
+        .and_then(|offset| offset.checked_add(optional_size as u32))
+        .is_none_or(|end| end > module.size_of_image)
+    {
+        return Ok(None);
+    }
+    let optional = read(optional_address, optional_size)?;
+    if pe_u16(&optional, 0) != Some(0x20b) {
+        return Ok(None);
+    }
+    let directory_count = pe_u32(&optional, 108).unwrap_or(0);
+    if directory_count <= 6 {
+        return Ok(None);
+    }
+    let Some(debug_rva) = pe_u32(&optional, 112 + 6 * 8) else {
+        return Ok(None);
+    };
+    let Some(debug_size) = pe_u32(&optional, 112 + 6 * 8 + 4) else {
+        return Ok(None);
+    };
+    if debug_rva == 0
+        || debug_size < 28
+        || debug_size > 28 * MAX_DEBUG_ENTRIES
+        || debug_size % 28 != 0
+        || debug_rva
+            .checked_add(debug_size)
+            .is_none_or(|end| end > module.size_of_image)
+    {
+        return Ok(None);
+    }
+    let debug_address = module
+        .dll_base
+        .checked_add(u64::from(debug_rva))
+        .context("driver debug-directory address overflow")?;
+    let entries = read(debug_address, debug_size as usize)?;
+    for entry in entries.chunks_exact(28) {
+        if pe_u32(entry, 12) != Some(2) {
+            continue;
+        }
+        let Some(data_size) = pe_u32(entry, 16) else {
+            continue;
+        };
+        let Some(data_rva) = pe_u32(entry, 20) else {
+            continue;
+        };
+        if !(25..=MAX_PDB_PATH_BYTES + 24).contains(&(data_size as usize))
+            || data_rva
+                .checked_add(data_size)
+                .is_none_or(|end| end > module.size_of_image)
+        {
+            continue;
+        }
+        let Some(data_address) = module.dll_base.checked_add(u64::from(data_rva)) else {
+            continue;
+        };
+        let data = read(data_address, data_size as usize)?;
+        if data.get(..4) != Some(b"RSDS") {
+            continue;
+        }
+        let path_bytes = &data[24..];
+        let Some(path_end) = path_bytes.iter().position(|byte| *byte == 0) else {
+            continue;
+        };
+        let Ok(path) = std::str::from_utf8(&path_bytes[..path_end]) else {
+            continue;
+        };
+        if Path::new(path)
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("pdb"))
+        {
+            return Ok(Some(data));
+        }
+    }
+    Ok(None)
+}
+
+fn pe_u16(bytes: &[u8], offset: usize) -> Option<u16> {
+    Some(u16::from_le_bytes(
+        bytes.get(offset..offset.checked_add(2)?)?.try_into().ok()?,
+    ))
+}
+
+fn pe_u32(bytes: &[u8], offset: usize) -> Option<u32> {
+    Some(u32::from_le_bytes(
+        bytes.get(offset..offset.checked_add(4)?)?.try_into().ok()?,
+    ))
+}
+
 fn limitations() -> Vec<&'static str> {
     vec![
-        "The processes source resolves named exports and exact absolute-address matches through loader-listed process PE images. The kernel source resolves base-kernel names and addresses through its identity-matched AMD64 PDB with PE exports as a fallback, and resolves PE exports from any recovered loaded kernel module. Driver PDB symbols, imports, forwarded-export recursion, manually mapped images, broader layouts, and image comparison remain pending.",
+        "The processes source resolves named exports and exact absolute-address matches through loader-listed process PE images. The kernel source resolves base-kernel symbols through its identity-matched AMD64 PDB and loaded-module symbols through each image's own CodeView-identity-matched PDB, with PE exports as a fallback. Modules without readable RSDS records or retrievable PDBs fall back to exports; imports, forwarded-export recursion, manually mapped images, broader layouts, and image comparison remain pending.",
         "Supports Windows 7/PDB-derived AMD64 and XP SP2/SP3 x86 process/module layouts; other builds and incomplete PEB loader lists are reported as blocked or incomplete.",
     ]
 }
