@@ -21,7 +21,16 @@ pub struct LinuxMountCacheEntry {
     pub mount_id: Option<u32>,
     pub parent_mount_id: Option<u32>,
     pub mount_namespace_address: Option<u64>,
+    pub mount_namespace_id: Option<u32>,
     pub namespace_process_ids: Vec<u32>,
+    pub device_major: Option<u32>,
+    pub device_minor: Option<u32>,
+    pub superblock_flags: Option<u64>,
+    pub mount_group_id: Option<u32>,
+    pub mount_master_group_id: Option<u32>,
+    pub propagation_fields: Vec<String>,
+    pub mount_options: Vec<String>,
+    pub superblock_options: Vec<String>,
     pub parent_mount: Option<u64>,
     pub mountpoint_dentry: Option<u64>,
     pub root_dentry: Option<u64>,
@@ -71,6 +80,13 @@ struct MountLayout {
     vfsmount_devname: Option<usize>,
     mount_id: Option<usize>,
     mount_namespace: Option<usize>,
+    mount_group_id: Option<usize>,
+    mount_master: Option<usize>,
+    mount_namespace_size: Option<usize>,
+    mount_namespace_proc_inum: Option<usize>,
+    mount_namespace_ns: Option<usize>,
+    ns_common_size: Option<usize>,
+    ns_common_inum: Option<usize>,
     task_struct_size: Option<usize>,
     task_nsproxy: Option<usize>,
     nsproxy_size: Option<usize>,
@@ -79,6 +95,7 @@ struct MountLayout {
     superblock_type: Option<usize>,
     superblock_id: Option<usize>,
     superblock_flags: Option<usize>,
+    superblock_device: Option<usize>,
     superblock_root: Option<usize>,
     fs_type_size: Option<usize>,
     fs_type_name: Option<usize>,
@@ -116,6 +133,13 @@ impl MountLayout {
             vfsmount_devname: get("vfsmount", "mnt_devname"),
             mount_id: get("mount", "mnt_id"),
             mount_namespace: get("mount", "mnt_ns"),
+            mount_group_id: get("mount", "mnt_group_id"),
+            mount_master: get("mount", "mnt_master"),
+            mount_namespace_size: size("mnt_namespace"),
+            mount_namespace_proc_inum: get("mnt_namespace", "proc_inum"),
+            mount_namespace_ns: get("mnt_namespace", "ns"),
+            ns_common_size: size("ns_common"),
+            ns_common_inum: get("ns_common", "inum"),
             task_struct_size: size("task_struct"),
             task_nsproxy: get("task_struct", "nsproxy"),
             nsproxy_size: size("nsproxy"),
@@ -124,6 +148,7 @@ impl MountLayout {
             superblock_type: get("super_block", "s_type"),
             superblock_id: get("super_block", "s_id"),
             superblock_flags: get("super_block", "s_flags"),
+            superblock_device: get("super_block", "s_dev"),
             superblock_root: get("super_block", "s_root"),
             fs_type_size: size("file_system_type"),
             fs_type_name: get("file_system_type", "name"),
@@ -175,6 +200,20 @@ impl MountLayout {
             || !fits(layout.mount_mountpoint, pointer_width, layout.mount_size)
             || !fits(layout.mount_id, 4, layout.mount_size)
             || !fits(layout.mount_namespace, pointer_width, layout.mount_size)
+            || !fits(layout.mount_group_id, 4, layout.mount_size)
+            || !fits(layout.mount_master, pointer_width, layout.mount_size)
+            || !fits(
+                layout.mount_namespace_proc_inum,
+                4,
+                layout.mount_namespace_size,
+            )
+            || (layout.mount_namespace_ns.is_some() && layout.ns_common_size.is_none())
+            || !fits(
+                layout.mount_namespace_ns,
+                layout.ns_common_size.unwrap_or(0),
+                layout.mount_namespace_size,
+            )
+            || !fits(layout.ns_common_inum, 4, layout.ns_common_size)
             || !fits(layout.task_nsproxy, pointer_width, layout.task_struct_size)
             || !fits(
                 layout.nsproxy_mount_namespace,
@@ -197,6 +236,7 @@ impl MountLayout {
                 pointer_width,
                 Some(layout.superblock_size),
             )
+            || !fits(layout.superblock_device, 4, Some(layout.superblock_size))
             || !fits(layout.superblock_id, 32, Some(layout.superblock_size))
             || !fits(layout.fs_type_name, pointer_width, layout.fs_type_size)
         {
@@ -436,6 +476,35 @@ where
                 .and_then(|bytes| read_pointer(bytes, offset, layout.pointer_width))
                 .filter(|address| *address != 0)
         });
+        let mount_namespace_id = mount_namespace_address.and_then(|namespace| {
+            let bytes = read_virtual(namespace, layout.mount_namespace_size?)?;
+            if let Some(offset) = layout.mount_namespace_proc_inum {
+                return read_uint(&bytes, offset, 4).and_then(|value| u32::try_from(value).ok());
+            }
+            let ns_offset = layout.mount_namespace_ns?;
+            let inum_offset = layout.ns_common_inum?;
+            let ns_size = layout.ns_common_size?;
+            let ns_end = ns_offset.checked_add(ns_size)?;
+            let ns = bytes.get(ns_offset..ns_end)?;
+            read_uint(ns, inum_offset, 4).and_then(|value| u32::try_from(value).ok())
+        });
+        let mount_group_id = layout.mount_group_id.and_then(|offset| {
+            mount_bytes
+                .as_ref()
+                .and_then(|bytes| read_uint(bytes, offset, 4))
+                .and_then(|value| u32::try_from(value).ok())
+        });
+        let mount_master_address = layout.mount_master.and_then(|offset| {
+            mount_bytes
+                .as_ref()
+                .and_then(|bytes| read_pointer(bytes, offset, layout.pointer_width))
+                .filter(|address| *address != 0)
+        });
+        let mount_master_group_id = mount_master_address.and_then(|master| {
+            let bytes = read_virtual(master, layout.mount_size?)?;
+            let offset = layout.mount_group_id?;
+            read_uint(&bytes, offset, 4).and_then(|value| u32::try_from(value).ok())
+        });
         let mountpoint_dentry = mountpoint_offset
             .and_then(|offset| {
                 read_virtual(object, offset.saturating_add(layout.pointer_width))
@@ -456,52 +525,79 @@ where
             })
             .filter(|pointer| *pointer != 0)
             .and_then(|pointer| read_kernel_string(read_virtual, pointer));
-        let (filesystem_type, filesystem_id, filesystem_root, superblock_flags) =
-            if let Some(sb) = superblock {
-                let sb_data = read_virtual(sb, layout.superblock_size);
-                let fs_name = sb_data
-                    .as_ref()
-                    .and_then(|bytes| {
-                        layout
-                            .superblock_type
-                            .and_then(|offset| read_pointer(bytes, offset, layout.pointer_width))
-                    })
-                    .filter(|pointer| *pointer != 0)
-                    .and_then(|fs| {
-                        layout
-                            .fs_type_size
-                            .and_then(|size| read_virtual(fs, size))
-                            .and_then(|bytes| {
-                                layout.fs_type_name.and_then(|offset| {
-                                    read_pointer(&bytes, offset, layout.pointer_width)
-                                })
+        let (
+            filesystem_type,
+            filesystem_id,
+            filesystem_root,
+            superblock_flags,
+            device_major,
+            device_minor,
+        ) = if let Some(sb) = superblock {
+            let sb_data = read_virtual(sb, layout.superblock_size);
+            let fs_name = sb_data
+                .as_ref()
+                .and_then(|bytes| {
+                    layout
+                        .superblock_type
+                        .and_then(|offset| read_pointer(bytes, offset, layout.pointer_width))
+                })
+                .filter(|pointer| *pointer != 0)
+                .and_then(|fs| {
+                    layout
+                        .fs_type_size
+                        .and_then(|size| read_virtual(fs, size))
+                        .and_then(|bytes| {
+                            layout.fs_type_name.and_then(|offset| {
+                                read_pointer(&bytes, offset, layout.pointer_width)
                             })
-                            .filter(|pointer| *pointer != 0)
-                    })
-                    .and_then(|name| read_kernel_string(read_virtual, name));
-                let sb_id = sb_data.as_ref().and_then(|bytes| {
+                        })
+                        .filter(|pointer| *pointer != 0)
+                })
+                .and_then(|name| read_kernel_string(read_virtual, name));
+            let sb_id = sb_data.as_ref().and_then(|bytes| {
+                layout
+                    .superblock_id
+                    .and_then(|offset| read_fixed_string(bytes, offset, 32))
+            });
+            let sb_root = sb_data
+                .as_ref()
+                .and_then(|bytes| {
                     layout
-                        .superblock_id
-                        .and_then(|offset| read_fixed_string(bytes, offset, 32))
-                });
-                let sb_root = sb_data
-                    .as_ref()
-                    .and_then(|bytes| {
-                        layout
-                            .superblock_root
-                            .and_then(|offset| read_pointer(bytes, offset, layout.pointer_width))
-                    })
-                    .filter(|pointer| *pointer != 0);
-                let sb_flags = sb_data.as_ref().and_then(|bytes| {
+                        .superblock_root
+                        .and_then(|offset| read_pointer(bytes, offset, layout.pointer_width))
+                })
+                .filter(|pointer| *pointer != 0);
+            let sb_flags = sb_data.as_ref().and_then(|bytes| {
+                layout
+                    .superblock_flags
+                    .and_then(|offset| read_uint(bytes, offset, layout.pointer_width))
+            });
+            let (device_major, device_minor) = sb_data
+                .as_ref()
+                .and_then(|bytes| {
                     layout
-                        .superblock_flags
-                        .and_then(|offset| read_uint(bytes, offset, layout.pointer_width))
-                });
-                (fs_name, sb_id, sb_root, sb_flags)
-            } else {
-                diagnostic = Some("super_block pointer is unavailable".into());
-                (None, None, None, None)
-            };
+                        .superblock_device
+                        .and_then(|offset| read_uint(bytes, offset, 4))
+                })
+                .map(|device| {
+                    (
+                        u32::try_from(device >> 20).ok(),
+                        u32::try_from(device & ((1 << 20) - 1)).ok(),
+                    )
+                })
+                .unwrap_or((None, None));
+            (
+                fs_name,
+                sb_id,
+                sb_root,
+                sb_flags,
+                device_major,
+                device_minor,
+            )
+        } else {
+            diagnostic = Some("super_block pointer is unavailable".into());
+            (None, None, None, None, None, None)
+        };
         if root_dentry.is_none() {
             diagnostic.get_or_insert_with(|| "mount root dentry is unavailable".into());
         }
@@ -518,6 +614,28 @@ where
         let read_only = flags
             .zip(superblock_flags)
             .map(|(mount_flags, sb_flags)| mount_flags & 0x40 != 0 || sb_flags & 0x1 != 0);
+        let mount_options = flags.map(mount_option_strings).unwrap_or_default();
+        let superblock_options = superblock_flags
+            .map(superblock_option_strings)
+            .unwrap_or_default();
+        let mut propagation_fields = Vec::new();
+        if flags.is_some_and(|flags| flags & 0x1000 != 0) {
+            if let Some(group_id) = mount_group_id {
+                propagation_fields.push(format!("shared:{group_id}"));
+            } else {
+                diagnostic.get_or_insert_with(|| "shared mount group ID is unavailable".into());
+            }
+        }
+        if mount_master_address.is_some() {
+            if let Some(master_group_id) = mount_master_group_id {
+                propagation_fields.push(format!("master:{master_group_id}"));
+            } else {
+                diagnostic.get_or_insert_with(|| "mount master group ID is unavailable".into());
+            }
+        }
+        if flags.is_some_and(|flags| flags & 0x2000 != 0) {
+            propagation_fields.push("unbindable".into());
+        }
         if device_name.is_none() {
             diagnostic.get_or_insert_with(|| "mount device name is unavailable".into());
         }
@@ -535,9 +653,18 @@ where
             mount_id,
             parent_mount_id,
             mount_namespace_address,
+            mount_namespace_id,
             namespace_process_ids: mount_namespace_address
                 .and_then(|namespace| namespace_process_ids.get(&namespace).cloned())
                 .unwrap_or_default(),
+            device_major,
+            device_minor,
+            superblock_flags,
+            mount_group_id,
+            mount_master_group_id,
+            propagation_fields,
+            mount_options,
+            superblock_options,
             parent_mount,
             mountpoint_dentry,
             root_dentry,
@@ -645,6 +772,38 @@ fn read_uint(bytes: &[u8], offset: usize, width: usize) -> Option<u64> {
         )),
         _ => None,
     }
+}
+
+fn mount_option_strings(flags: u64) -> Vec<String> {
+    let mut options = vec![if flags & 0x40 != 0 { "ro" } else { "rw" }.into()];
+    for (mask, name) in [
+        (0x01, "nosuid"),
+        (0x02, "nodev"),
+        (0x04, "noexec"),
+        (0x08, "noatime"),
+        (0x10, "nodiratime"),
+        (0x20, "relatime"),
+    ] {
+        if flags & mask != 0 {
+            options.push(name.into());
+        }
+    }
+    options
+}
+
+fn superblock_option_strings(flags: u64) -> Vec<String> {
+    let mut options = vec![if flags & 0x01 != 0 { "ro" } else { "rw" }.into()];
+    for (mask, name) in [
+        (0x10, "sync"),
+        (0x80, "dirsync"),
+        (0x40, "mand"),
+        (1 << 25, "lazytime"),
+    ] {
+        if flags & mask != 0 {
+            options.push(name.into());
+        }
+    }
+    options
 }
 
 fn blocked(

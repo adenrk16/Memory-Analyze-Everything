@@ -7729,18 +7729,25 @@ fn run_cli() -> Result<()> {
                 );
                 for entry in report.entries {
                     println!(
-                        "{} {} mnt_id={:?} parent_id={:?} ns={:?} pids={:?} dev={} fs={} id={} ro={:?} flags={:?} [{}]",
+                        "{} {} mnt_id={:?} parent_id={:?} ns={:?} ns_id={:?} pids={:?} dev={:?}:{:?} source={} fs={} id={} ro={:?} mnt_opts={:?} fields={:?} sb_opts={:?} flags={:?} sb_flags={:?} [{}]",
                         entry.mount_address,
                         entry.path.as_deref().unwrap_or("<unknown path>"),
                         entry.mount_id,
                         entry.parent_mount_id,
                         entry.mount_namespace_address,
+                        entry.mount_namespace_id,
                         entry.namespace_process_ids,
+                        entry.device_major,
+                        entry.device_minor,
                         entry.device_name.as_deref().unwrap_or("<unknown>"),
                         entry.filesystem_type.as_deref().unwrap_or("<unknown>"),
                         entry.filesystem_id.as_deref().unwrap_or("<unknown>"),
                         entry.read_only,
+                        entry.mount_options,
+                        entry.propagation_fields,
+                        entry.superblock_options,
                         entry.flags,
+                        entry.superblock_flags,
                         entry.allocation
                     );
                 }
