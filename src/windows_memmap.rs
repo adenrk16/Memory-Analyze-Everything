@@ -1,5 +1,9 @@
 use anyhow::Result;
 use serde::Serialize;
+use sha2::{Digest, Sha256};
+use std::fs::OpenOptions;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 
 use crate::image::MemoryImage;
 use crate::windows_processes::{
@@ -12,6 +16,8 @@ use crate::x86_paging::{
 };
 
 const MAX_MAPPINGS: usize = 100_000;
+const MAX_DUMP_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+const DUMP_CHUNK_SIZE: usize = 4096;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct WindowsPageMapping {
@@ -23,6 +29,7 @@ pub struct WindowsPageMapping {
     pub transition: bool,
     pub image_file_offset: Option<u64>,
     pub captured: Option<bool>,
+    pub dump_file_offset: Option<u64>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -35,6 +42,11 @@ pub struct WindowsMemmapProcessScan {
     pub captured_count: usize,
     pub unmapped_count: usize,
     pub diagnostic: Option<String>,
+    pub output_file: Option<PathBuf>,
+    pub bytes_written: u64,
+    pub sha256: Option<String>,
+    pub missing_ranges: Vec<(u64, u64)>,
+    pub dump_status: Option<&'static str>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -43,6 +55,7 @@ pub struct WindowsMemmapResult {
     pub status: &'static str,
     pub selected_layout: Option<&'static str>,
     pub mapping_source: &'static str,
+    pub page_frame_source: &'static str,
     pub process_count: usize,
     pub mapping_count: usize,
     pub mapped_count: usize,
@@ -52,6 +65,8 @@ pub struct WindowsMemmapResult {
     pub processes: Vec<WindowsMemmapProcessScan>,
     pub result_limit: usize,
     pub truncated: bool,
+    pub dump_directory: Option<PathBuf>,
+    pub max_dump_bytes_per_process: Option<u64>,
     pub diagnostics: Vec<String>,
     pub completed_checks: Vec<String>,
     pub limitations: Vec<String>,
@@ -63,8 +78,28 @@ pub fn scan_windows_memmap(
     pid_filter: Option<u64>,
     max_results: usize,
 ) -> Result<WindowsMemmapResult> {
+    scan_windows_memmap_with_dump(image, pid_filter, max_results, None, MAX_DUMP_BYTES)
+}
+
+/// Map process address spaces and optionally write Volatility-style packed process dumps.
+pub fn scan_windows_memmap_with_dump(
+    image: &MemoryImage,
+    pid_filter: Option<u64>,
+    max_results: usize,
+    dump_directory: Option<&Path>,
+    max_dump_bytes_per_process: u64,
+) -> Result<WindowsMemmapResult> {
     let processes = scan_windows_processes(image, 100_000)?;
-    extract_windows_memmap(image, &processes, pid_filter, max_results)
+    let mut result = extract_windows_memmap(image, &processes, pid_filter, max_results)?;
+    if let Some(directory) = dump_directory {
+        dump_process_mappings(
+            image,
+            &mut result,
+            directory,
+            max_dump_bytes_per_process.clamp(1, MAX_DUMP_BYTES),
+        )?;
+    }
+    Ok(result)
 }
 
 pub fn extract_windows_memmap(
@@ -76,6 +111,7 @@ pub fn extract_windows_memmap(
     let max_results = max_results.clamp(1, MAX_MAPPINGS);
     let Some(layout) = process_result.selected_layout else {
         return Ok(empty_result(
+            image,
             max_results,
             None,
             "Windows process layout is unavailable",
@@ -96,6 +132,7 @@ pub fn extract_windows_memmap(
     };
     if !is_windows_xp_x86_layout(layout) || xp_mode.is_none() {
         return Ok(empty_result(
+            image,
             max_results,
             Some(layout),
             "full page-table mapping supports Windows 7/PDB-derived AMD64 or XP SP2/SP3 x86 with uniquely validated paging mode",
@@ -201,6 +238,7 @@ where
                             transition: page.transition,
                             image_file_offset: file_offset,
                             captured: Some(file_offset.is_some()),
+                            dump_file_offset: None,
                         });
                         if mappings.len() >= max_results {
                             break;
@@ -244,6 +282,11 @@ where
             captured_count,
             unmapped_count: process_mappings.len().saturating_sub(mapped_count),
             diagnostic: process_diagnostic,
+            output_file: None,
+            bytes_written: 0,
+            sha256: None,
+            missing_ranges: Vec::new(),
+            dump_status: None,
         });
         if truncated {
             break;
@@ -279,6 +322,7 @@ where
         status: if incomplete { "incomplete" } else { "complete" },
         selected_layout: process_result.selected_layout,
         mapping_source: "process_page_tables",
+        page_frame_source: image.page_frame_source(),
         process_count: scans.len(),
         mapping_count: mappings.len(),
         mapped_count,
@@ -288,6 +332,8 @@ where
         processes: scans,
         result_limit: max_results,
         truncated,
+        dump_directory: None,
+        max_dump_bytes_per_process: None,
         diagnostics,
         completed_checks: vec![
             format!("enumerated present and transition mappings from each selected {architecture} process page table"),
@@ -296,13 +342,135 @@ where
         limitations: vec![
             "Four-level AMD64 user addresses or the full 32-bit x86 address space are enumerated; unsupported paging layouts remain unavailable.".into(),
             "Large pages are returned as mapping extents; captured indicates whether the extent's first physical address is in the image.".into(),
-            "The result reports source-image offsets and does not create Volatility-style per-process dump files.".into(),
+            "A VMware .vmem without snapshot metadata can use MAE's explicit flat-file page-frame hypothesis; physical-to-image offsets remain unverified.".into(),
+            "Per-process dump files are written only when an output directory is supplied.".into(),
             "A mapped page-table entry does not establish that the original process was executing at capture time.".into(),
         ],
     })
 }
 
+fn dump_process_mappings(
+    image: &MemoryImage,
+    result: &mut WindowsMemmapResult,
+    output_directory: &Path,
+    max_bytes_per_process: u64,
+) -> Result<()> {
+    anyhow::ensure!(
+        output_directory.is_dir(),
+        "output directory does not exist: {}",
+        output_directory.display()
+    );
+    result.dump_directory = Some(output_directory.to_path_buf());
+    result.max_dump_bytes_per_process = Some(max_bytes_per_process);
+    let mut any_truncated = false;
+    let mut any_partial = false;
+    for process in &mut result.processes {
+        let enumeration_incomplete = process.status != "complete";
+        let output_file = output_directory.join(format!("pid.{}.dmp", process.pid));
+        let mut file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&output_file)?;
+        let mut digest = Sha256::new();
+        let mut bytes_written = 0u64;
+        let mut missing_ranges = Vec::new();
+        let mut dump_truncated = false;
+        for mapping in result
+            .mappings
+            .iter_mut()
+            .filter(|mapping| mapping.pid == process.pid)
+        {
+            let Some(physical_address) = mapping.physical_address else {
+                continue;
+            };
+            if bytes_written >= max_bytes_per_process {
+                dump_truncated = true;
+                break;
+            }
+            let extent_size = mapping.page_size.min(max_bytes_per_process - bytes_written);
+            dump_truncated |= extent_size < mapping.page_size;
+            mapping.dump_file_offset = Some(bytes_written);
+            let mut relative = 0u64;
+            while relative < extent_size {
+                let length = (extent_size - relative).min(DUMP_CHUNK_SIZE as u64) as usize;
+                let data = physical_address
+                    .checked_add(relative)
+                    .and_then(|address| image.read_page_frame_range(address, length).ok());
+                if let Some(data) = data {
+                    file.write_all(&data)?;
+                    digest.update(&data);
+                } else {
+                    let zeros = vec![0u8; length];
+                    file.write_all(&zeros)?;
+                    digest.update(&zeros);
+                    push_missing_range(
+                        &mut missing_ranges,
+                        mapping.virtual_address.saturating_add(relative),
+                        length as u64,
+                    );
+                }
+                relative += length as u64;
+                bytes_written += length as u64;
+            }
+            if dump_truncated {
+                break;
+            }
+        }
+        file.flush()?;
+        process.output_file = Some(output_file);
+        process.bytes_written = bytes_written;
+        process.sha256 = Some(format!("{:x}", digest.finalize()));
+        process.missing_ranges = missing_ranges;
+        any_partial |= !process.missing_ranges.is_empty();
+        process.dump_status = Some(if dump_truncated {
+            any_truncated = true;
+            "truncated"
+        } else if process.missing_ranges.is_empty() {
+            if enumeration_incomplete {
+                "incomplete"
+            } else {
+                "complete"
+            }
+        } else {
+            "partial"
+        });
+    }
+    if any_truncated {
+        result.truncated = true;
+        result.status = "incomplete";
+        result.diagnostics.push(format!(
+            "one or more process dumps reached the {max_bytes_per_process}-byte per-process cap"
+        ));
+    }
+    if any_partial {
+        result.status = "incomplete";
+        result.diagnostics.push(
+            "one or more process dumps contain zero-filled ranges whose physical bytes were unavailable in the image".into(),
+        );
+    }
+    result.completed_checks.push(
+        "wrote selected process mappings to packed dump files with virtual-address offset manifests"
+            .into(),
+    );
+    result.limitations.push(
+        "Process dumps concatenate mapped extents in virtual-address order; missing captured bytes are zero-filled and listed, and each dump is bounded by the configured per-process byte cap.".into(),
+    );
+    Ok(())
+}
+
+fn push_missing_range(ranges: &mut Vec<(u64, u64)>, start: u64, length: u64) {
+    let end = start.saturating_add(length);
+    if let Some((_, previous_end)) = ranges.last_mut()
+        && *previous_end == start
+    {
+        *previous_end = end;
+    } else {
+        ranges.push((start, end));
+    }
+}
+
 fn empty_result(
+    image: &MemoryImage,
     result_limit: usize,
     selected_layout: Option<&'static str>,
     diagnostic: &str,
@@ -312,6 +480,7 @@ fn empty_result(
         status: "blocked",
         selected_layout,
         mapping_source: "none",
+        page_frame_source: image.page_frame_source(),
         process_count: 0,
         mapping_count: 0,
         mapped_count: 0,
@@ -321,6 +490,8 @@ fn empty_result(
         processes: Vec::new(),
         result_limit,
         truncated: false,
+        dump_directory: None,
+        max_dump_bytes_per_process: None,
         diagnostics: vec![diagnostic.into()],
         completed_checks: Vec::new(),
         limitations: vec![

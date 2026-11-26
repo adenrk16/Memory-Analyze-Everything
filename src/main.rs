@@ -213,7 +213,7 @@ use mae::windows_kpcrs::scan_windows_kpcrs;
 use mae::windows_lsadump::scan_windows_lsadump;
 use mae::windows_malfind::scan_windows_malfind;
 use mae::windows_mbrscan::scan_windows_mbrs;
-use mae::windows_memmap::scan_windows_memmap;
+use mae::windows_memmap::{scan_windows_memmap, scan_windows_memmap_with_dump};
 use mae::windows_memory_regions::scan_windows_memory_regions_filtered;
 use mae::windows_message_hooks::scan_windows_message_hooks;
 use mae::windows_mftscan::scan_windows_mft_with_options;
@@ -3035,6 +3035,11 @@ enum Command {
         pid: Option<u64>,
         #[arg(long, default_value_t = 100000)]
         max_results: usize,
+        /// Existing directory in which to write per-process packed memory dumps.
+        #[arg(long, value_name = "DIR")]
+        dump_directory: Option<PathBuf>,
+        #[arg(long, default_value_t = 2147483648)]
+        max_dump_bytes_per_process: u64,
         #[arg(long)]
         json: bool,
     },
@@ -11798,10 +11803,22 @@ fn run_cli() -> Result<()> {
             image,
             pid,
             max_results,
+            dump_directory,
+            max_dump_bytes_per_process,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_windows_memmap(&image, pid, max_results)?;
+            let report = if let Some(directory) = dump_directory.as_deref() {
+                scan_windows_memmap_with_dump(
+                    &image,
+                    pid,
+                    max_results,
+                    Some(directory),
+                    max_dump_bytes_per_process,
+                )?
+            } else {
+                scan_windows_memmap(&image, pid, max_results)?
+            };
             if json {
                 emit(&report, true)?;
             } else {
@@ -11810,6 +11827,7 @@ fn run_cli() -> Result<()> {
                     println!("Layout: {layout}");
                 }
                 println!("Mapping source: {}", report.mapping_source);
+                println!("Page-frame source: {}", report.page_frame_source);
                 println!("Processes: {}", report.process_count);
                 println!(
                     "Mappings: {} (physical={}, captured={}, unmapped={})",
@@ -11819,11 +11837,11 @@ fn run_cli() -> Result<()> {
                     report.unmapped_count
                 );
                 println!(
-                    "PID      Image name       Virtual            Physical           Size       Transition  Image offset"
+                    "PID      Image name       Virtual            Physical           Size       Transition  Image offset   Dump offset"
                 );
                 for mapping in &report.mappings {
                     println!(
-                        "{:<8} {:<16} 0x{:016x} {} 0x{:x} {:<10} {}",
+                        "{:<8} {:<16} 0x{:016x} {} 0x{:x} {:<10} {} {}",
                         mapping.pid,
                         mapping.process_image_name,
                         mapping.virtual_address,
@@ -11834,8 +11852,22 @@ fn run_cli() -> Result<()> {
                         mapping.transition,
                         mapping
                             .image_file_offset
-                            .map_or_else(|| "not-captured".into(), |value| format!("0x{value:x}"))
+                            .map_or_else(|| "not-captured".into(), |value| format!("0x{value:x}")),
+                        mapping
+                            .dump_file_offset
+                            .map_or_else(|| "-".into(), |value| format!("0x{value:x}"),)
                     );
+                }
+                for process in &report.processes {
+                    if let Some(path) = &process.output_file {
+                        println!(
+                            "PID {} dump: {} ({} bytes, status={})",
+                            process.pid,
+                            path.display(),
+                            process.bytes_written,
+                            process.dump_status.unwrap_or("unknown")
+                        );
+                    }
                 }
                 for diagnostic in &report.diagnostics {
                     println!("Diagnostic: {diagnostic}");

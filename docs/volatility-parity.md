@@ -58,7 +58,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.malware.processghosting.ProcessGhosting` | Partial (AMD64 PDB-backed EPROCESS.ImageFilePointer and file-backed VAD control-area DeletePending/DeleteOnClose checks; unreadable mappings, other layouts, and image comparison pending) | `windows-processghosting` |
 | `windows.malware.svcdiff.SvcDiff` | Partial (in-memory SCM versus active SYSTEM service registry; differs from Volatility's pool-scan versus active-list comparison) | `windows-svc-diff` |
 | `windows.mbrscan.MBRScan` | Partial (signature/boot-code validation, partition fields and hashes; no disassembly or boot-code dump, image comparison pending) | `windows-mbr-scan` |
-| `windows.memmap.Memmap` | Partial (AMD64 four-level and XP x86 PAE/non-PAE page-table mappings across the process address spaces, including transition PTEs and large pages; per-process dump output and image comparison pending) | `windows-memmap` |
+| `windows.memmap.Memmap` | Partial (AMD64 four-level and XP x86 PAE/non-PAE page-table mappings across process address spaces, including transition PTEs and large pages; optional bounded packed process dumps with virtual-to-file offsets, missing ranges, and SHA-256; exact output semantics and image comparison pending) | `windows-memmap` |
 | `windows.modscan.ModScan` | Partial | `windows-kernel-modules` |
 | `windows.modules.Modules` | Partial (Windows 7/XP fixed paths and optional identity-matched AMD64 PDB-derived module list; unlinked/unloaded modules and image comparison pending) | `windows-kernel-modules` |
 | `windows.mutantscan.MutantScan` | Partial | `windows-mutants` |
@@ -331,7 +331,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `strings.Strings` | Partial | `strings (no process mapping)` |
 | `taskmods.DllList` | Partial | `windows-modules` |
 | `taskmods.MemDump` | Partial | `read-process-memory (bounded read only)` |
-| `taskmods.MemMap` | Partial (physical mapping for pages inside recovered VADs; no pages outside VADs, per-process dump output, or image comparison) | `windows-memmap` |
+| `taskmods.MemMap` | Partial (physical mapping across supported process page tables and optional packed per-process dump output; image comparison and exact legacy output semantics pending) | `windows-memmap` |
 | `taskmods.PSList` | Partial | `processes` |
 | `tcaudit.TrueCryptMaster` | Partial (recovers 64-byte master-key values and selected volume metadata from PDB-validated AMD64 TrueCrypt disk devices on Windows 10 build 19041/Windows 11 build 26100; x86, other builds, image comparison pending) | `truecryptmaster` |
 | `tcaudit.TrueCryptPassphrase` | Partial (scans the loaded AMD64/x86 truecrypt.sys .data section for length-validated cached passphrases with printable-ASCII and zero-padding checks; broader product/version coverage and image comparison pending) | `windows-truecrypt-passphrase` |

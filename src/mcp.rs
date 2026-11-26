@@ -217,7 +217,7 @@ use crate::windows_kpcrs::scan_windows_kpcrs;
 use crate::windows_lsadump::scan_windows_lsadump;
 use crate::windows_malfind::scan_windows_malfind;
 use crate::windows_mbrscan::scan_windows_mbrs;
-use crate::windows_memmap::scan_windows_memmap;
+use crate::windows_memmap::scan_windows_memmap_with_dump;
 use crate::windows_memory_regions::scan_windows_memory_regions_filtered;
 use crate::windows_message_hooks::scan_windows_message_hooks;
 use crate::windows_mftscan::scan_windows_mft_with_options;
@@ -1030,8 +1030,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_memmap",
-            "Map Windows process address spaces to physical page frames and source-image offsets. Supports present/transition PTEs, large pages, AMD64, and XP x86 PAE/non-PAE. Supports PID filters and bounded results; this does not create per-process dump files.",
-            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":100000}},"required":["path"],"additionalProperties":false}),
+            "Map Windows process address spaces to physical page frames and source-image offsets. Supports present/transition PTEs, large pages, AMD64, and XP x86 PAE/non-PAE. An optional existing output directory writes bounded per-process dumps and returns virtual-to-file offset manifests, missing ranges, and SHA-256 hashes.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":100000},"dump_directory":{"type":"string","description":"Optional existing directory for new per-process dump files"},"max_dump_bytes_per_process":{"type":"integer","minimum":1,"maximum":2147483648u64,"default":2147483648u64}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_strings",
@@ -3611,13 +3611,24 @@ fn call_tool(params: &Value) -> Result<Value> {
         "mae_windows_memmap" => {
             let path = required_str(&args, "path")?;
             let pid = args.get("pid").and_then(Value::as_u64);
+            let dump_directory = args.get("dump_directory").and_then(Value::as_str);
             let max_results = args
                 .get("max_results")
                 .and_then(Value::as_u64)
                 .unwrap_or(100_000)
                 .clamp(1, 100_000) as usize;
+            let max_dump_bytes_per_process = args
+                .get("max_dump_bytes_per_process")
+                .and_then(Value::as_u64)
+                .unwrap_or(2 * 1024 * 1024 * 1024);
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_windows_memmap(&image, pid, max_results)?)?
+            serde_json::to_value(scan_windows_memmap_with_dump(
+                &image,
+                pid,
+                max_results,
+                dump_directory.map(std::path::Path::new),
+                max_dump_bytes_per_process,
+            )?)?
         }
         "mae_windows_strings" => {
             let path = required_str(&args, "path")?;
