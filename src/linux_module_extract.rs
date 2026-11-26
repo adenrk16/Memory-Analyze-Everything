@@ -41,6 +41,13 @@ pub struct LinuxModuleElfSection {
     pub size: u64,
 }
 
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxModuleUnreadableRange {
+    pub section: String,
+    pub virtual_address: u64,
+    pub size: u64,
+}
+
 #[derive(Clone, Debug)]
 struct ReconstructedSymbol {
     name: String,
@@ -66,6 +73,7 @@ pub struct LinuxModuleElfResult {
     pub module_symbol_scan_truncated: bool,
     pub module_symbol_scan_diagnostic: Option<String>,
     pub sections: Vec<LinuxModuleElfSection>,
+    pub unreadable_ranges: Vec<LinuxModuleUnreadableRange>,
     pub output_format: &'static str,
     pub output_path: PathBuf,
     pub output_sha256: String,
@@ -266,7 +274,9 @@ pub fn dump_linux_module_elf(
                 result.symbols,
                 result.module_symbol_status.to_string(),
                 result.truncated,
-                None,
+                (result.module_symbol_status != "found")
+                    .then(|| result.limitations.first().cloned())
+                    .flatten(),
             ),
             Err(error) => (
                 Vec::new(),
@@ -345,26 +355,42 @@ pub fn dump_linux_module_elf(
         .create_new(true)
         .open(destination)
         .with_context(|| format!("creating module ELF {}", destination.display()))?;
-    let write_result = (|| -> Result<(String, u64)> {
+    let write_result = (|| -> Result<(String, u64, Vec<LinuxModuleUnreadableRange>)> {
         output.write_all(&vec![0u8; elf_header_size as usize])?;
         let mut written = elf_header_size;
+        let mut unreadable_ranges = Vec::<LinuxModuleUnreadableRange>::new();
         for section in &sections {
             if written != section.file_offset {
                 bail!("internal module ELF section offset mismatch");
             }
             let mut offset = 0u64;
             while offset < section.size {
-                let length = (section.size - offset).min(READ_CHUNK_BYTES as u64) as usize;
                 let address = section
                     .virtual_address
                     .checked_add(offset)
                     .context("module section address overflowed")?;
-                let bytes = read_module_virtual_range(image, &modules, address, length)
-                    .with_context(|| format!("reading module section bytes at {address:#x}"))?;
-                if bytes.len() != length {
-                    bail!("module section read at {address:#x} returned a short buffer");
+                let page_remaining = 4096 - (address as usize % 4096);
+                let length = (section.size - offset)
+                    .min(page_remaining as u64)
+                    .min(READ_CHUNK_BYTES as u64) as usize;
+                match read_module_virtual_range(image, &modules, address, length) {
+                    Ok(bytes) if bytes.len() == length => output.write_all(&bytes)?,
+                    _ => {
+                        output.write_all(&vec![0u8; length])?;
+                        if let Some(last) = unreadable_ranges.last_mut().filter(|range| {
+                            range.section == section.name
+                                && range.virtual_address.saturating_add(range.size) == address
+                        }) {
+                            last.size = last.size.saturating_add(length as u64);
+                        } else {
+                            unreadable_ranges.push(LinuxModuleUnreadableRange {
+                                section: section.name.clone(),
+                                virtual_address: address,
+                                size: length as u64,
+                            });
+                        }
+                    }
                 }
-                output.write_all(&bytes)?;
                 offset += length as u64;
                 written += length as u64;
             }
@@ -499,9 +525,13 @@ pub fn dump_linux_module_elf(
             }
             hasher.update(&buffer[..count]);
         }
-        Ok((format!("{:x}", hasher.finalize()), bytes_written))
+        Ok((
+            format!("{:x}", hasher.finalize()),
+            bytes_written,
+            unreadable_ranges,
+        ))
     })();
-    let (output_sha256, bytes_written) = match write_result {
+    let (output_sha256, bytes_written, unreadable_ranges) = match write_result {
         Ok(result) => result,
         Err(error) => {
             let _ = std::fs::remove_file(destination);
@@ -527,6 +557,7 @@ pub fn dump_linux_module_elf(
         module_symbol_scan_truncated,
         module_symbol_scan_diagnostic: diagnostic,
         sections,
+        unreadable_ranges,
         output_format: if pointer_width == 4 {
             "elf32_reconstructed_with_symbols_without_relocations"
         } else {
@@ -538,6 +569,7 @@ pub fn dump_linux_module_elf(
         limitations: vec![
             "The .symtab and .strtab are synthesized from module kallsyms and include only named symbols mapped into recovered section ranges; local/global binding and ELF symbol type are inferred from the kallsyms type character.",
             "Relocation records are not reconstructed.",
+            "Unreadable section pages are zero-filled and reported in unreadable_ranges; freed module init sections may no longer be present in the capture.",
             "Section lengths are inferred from the next section address; the final section ends at the known core-allocation boundary when available, otherwise Volatility's 0x4000-byte estimate is used.",
             "Only supported x86 and x86_64 Linux profile mappings with complete section metadata are handled. The source module candidate may be stale; active-list membership is reported separately.",
         ],
@@ -733,7 +765,11 @@ fn elf_symbol_binding_and_type(symbol_type: char, exported: Option<bool>) -> (u8
 
 fn select_module(result: &LinuxModuleResult, core_base: u64) -> Result<&LinuxModule> {
     let mut candidates = result.modules.iter().filter(|module| {
-        module.core_base == Some(core_base) && module.validation == "structure_validated"
+        module.core_base == Some(core_base)
+            && module.core_size.is_some()
+            && (module.validation == "structure_validated"
+                || (module.validation == "partial_refcount_unavailable"
+                    && module.active_list_member == Some(true)))
     });
     let Some(module) = candidates.next() else {
         bail!("no validated Linux module candidate has core base {core_base:#x}");

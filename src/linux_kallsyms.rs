@@ -129,8 +129,159 @@ pub fn scan_linux_kallsyms_with_sources(
     max_results: usize,
     sources: LinuxKallsymsSources,
 ) -> Result<LinuxKallsymsResult> {
+    if sources.modules && !sources.core && !sources.ftrace && !sources.bpf {
+        return scan_module_symbols_only(image, max_results);
+    }
     let tasks = scan_linux_processes(image, 100_000)?;
     scan_linux_kallsyms_with_tasks_and_sources(image, &tasks, max_results, sources)
+}
+
+fn scan_module_symbols_only(
+    image: &MemoryImage,
+    max_results: usize,
+) -> Result<LinuxKallsymsResult> {
+    let max_results = max_results.clamp(1, MAX_SYMBOLS);
+    let selected_sources = vec!["modules".to_string()];
+    let modules = scan_linux_modules(image, 100_000)?;
+    let Some(release) = modules.kernel_release.clone() else {
+        return Ok(blocked(
+            None,
+            modules.profile_source.clone(),
+            max_results,
+            &selected_sources,
+            "Linux kernel release is unavailable for module kallsyms",
+        ));
+    };
+    let Some(root) = modules.kernel_page_table_root else {
+        return Ok(blocked(
+            Some(release),
+            modules.profile_source.clone(),
+            max_results,
+            &selected_sources,
+            "validated kernel page tables are unavailable for module kallsyms",
+        ));
+    };
+    let Some(direct_map) = modules.direct_map_base else {
+        return Ok(blocked(
+            Some(release),
+            modules.profile_source.clone(),
+            max_results,
+            &selected_sources,
+            "validated kernel direct map is unavailable for module kallsyms",
+        ));
+    };
+    let Some(banner) = extract_linux_banners(image, 100)?
+        .banners
+        .into_iter()
+        .find(|banner| banner.banner.split_whitespace().nth(2) == Some(release.as_str()))
+    else {
+        return Ok(blocked(
+            Some(release),
+            modules.profile_source.clone(),
+            max_results,
+            &selected_sources,
+            "Linux kernel banner is unavailable for exact module-profile matching",
+        ));
+    };
+
+    let mut module_scan = None;
+    visit_linux_profiles_with(
+        &release,
+        &banner.banner,
+        |profile| Some(profile.source.clone()),
+        |profile, _| {
+            if modules.profile_source.as_deref() != Some(profile.source.as_str()) {
+                return Ok(false);
+            }
+            module_scan = enumerate_linux_module_symbols(
+                image,
+                root,
+                direct_map,
+                &profile,
+                &modules,
+                max_results,
+            );
+            Ok(true)
+        },
+    )?;
+
+    let Some(module_scan) = module_scan else {
+        return Ok(blocked(
+            Some(release),
+            modules.profile_source.clone(),
+            max_results,
+            &selected_sources,
+            "the matched profile does not describe a supported module ELF symbol table",
+        ));
+    };
+    let symbols = module_scan
+        .symbols
+        .into_iter()
+        .map(|symbol| LinuxKernelSymbol {
+            address: symbol.address,
+            symbol_type: symbol.symbol_type,
+            type_description: symbol.symbol_type.and_then(symbol_type_description),
+            size: Some(symbol.size),
+            exported: symbol.exported,
+            subsystem: "module".into(),
+            module_name: symbol.module_name,
+            name: Some(symbol.name),
+        })
+        .collect::<Vec<_>>();
+    let truncated = module_scan.truncated || modules.truncated;
+    let incomplete = module_scan.incomplete
+        || truncated
+        || modules.active_list_status != "complete"
+        || modules.status != "found";
+    let module_symbol_status = if incomplete {
+        "incomplete"
+    } else if symbols.is_empty() {
+        "not_found"
+    } else {
+        "found"
+    };
+    let mut limitations = vec![
+        "Only module kallsyms were requested; core, ftrace, and BPF symbols are not included."
+            .to_string(),
+    ];
+    if module_scan.incomplete {
+        limitations.push("One or more module symbol tables could not be fully read.".into());
+    }
+    if truncated {
+        limitations
+            .push("The module symbol scan reached its configured result or scan bound.".into());
+    }
+    Ok(LinuxKallsymsResult {
+        extractor: "linux_kallsyms",
+        status: if incomplete { "incomplete" } else { "found" },
+        kernel_release: Some(release),
+        profile_source: modules.profile_source,
+        core_symbol_count: 0,
+        module_symbol_count: symbols.len(),
+        module_scan_status: if modules.active_list_status == "complete" {
+            "complete"
+        } else {
+            "incomplete"
+        },
+        module_symbol_status,
+        bpf_symbol_count: 0,
+        bpf_symbol_status: "not_requested",
+        ftrace_symbol_count: 0,
+        ftrace_symbol_status: "not_requested",
+        symbol_count: symbols.len(),
+        symbols,
+        selected_sources,
+        result_limit: max_results,
+        truncated,
+        completed_checks: vec![
+            "resolved the exact kernel profile and module symbol-table layouts".into(),
+            format!(
+                "scanned {} module symbol tables",
+                module_scan.scanned_module_count
+            ),
+        ],
+        limitations,
+    })
 }
 
 pub(crate) fn scan_linux_kallsyms_with_tasks(

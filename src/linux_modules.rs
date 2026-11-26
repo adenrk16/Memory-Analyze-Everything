@@ -598,8 +598,8 @@ fn parse_module_layout_isf(isf: &serde_json::Value) -> Option<ModuleLayout> {
         let memory_name = mem_field.get("subtype")?.get("name")?.as_str()?;
         let memory_layout = isf.pointer(&format!("/user_types/{memory_name}"))?;
         let element_size = json_usize(memory_layout.get("size")?)?;
-        let base_offset = isf_field_offset(memory_layout, "base")?;
-        let segment_size_offset = isf_field_offset(memory_layout, "size")?;
+        let base_offset = isf_field_offset_recursive(isf, memory_layout, "base", 0)?;
+        let segment_size_offset = isf_field_offset_recursive(isf, memory_layout, "size", 0)?;
         let size_width = isf_type_width(isf, isf_field_type(memory_layout, "size")?)?;
         let mem_offset = isf_field_offset(module, "mem")?;
         let mut memory_segments = Vec::with_capacity(memory_count);
@@ -626,8 +626,8 @@ fn parse_module_layout_isf(isf: &serde_json::Value) -> Option<ModuleLayout> {
             let layout_type = isf_field_type(module, field_name)?;
             let layout_name = layout_type.get("name")?.as_str()?;
             let module_layout = isf.pointer(&format!("/user_types/{layout_name}"))?;
-            let base_offset = isf_field_offset(module_layout, "base")?;
-            let size_offset = isf_field_offset(module_layout, "size")?;
+            let base_offset = isf_field_offset_recursive(isf, module_layout, "base", 0)?;
+            let size_offset = isf_field_offset_recursive(isf, module_layout, "size", 0)?;
             let field_size_width = isf_type_width(isf, isf_field_type(module_layout, "size")?)?;
             if size_width.is_some_and(|width| width != field_size_width) {
                 return None;
@@ -930,6 +930,30 @@ fn isf_field_offset(structure: &serde_json::Value, name: &str) -> Option<usize> 
     json_usize(structure.get("fields")?.get(name)?.get("offset")?)
 }
 
+fn isf_field_offset_recursive(
+    isf: &serde_json::Value,
+    structure: &serde_json::Value,
+    name: &str,
+    depth: usize,
+) -> Option<usize> {
+    if depth > 16 {
+        return None;
+    }
+    if let Some(offset) = isf_field_offset(structure, name) {
+        return Some(offset);
+    }
+    let fields = structure.get("fields")?.as_object()?;
+    fields.values().find_map(|field| {
+        if field.get("anonymous").and_then(serde_json::Value::as_bool) != Some(true) {
+            return None;
+        }
+        let offset = json_usize(field.get("offset")?)?;
+        let nested_name = field.get("type")?.get("name")?.as_str()?;
+        let nested = isf.pointer(&format!("/user_types/{nested_name}"))?;
+        offset.checked_add(isf_field_offset_recursive(isf, nested, name, depth + 1)?)
+    })
+}
+
 fn isf_field_type<'a>(
     structure: &'a serde_json::Value,
     name: &str,
@@ -981,7 +1005,9 @@ fn named_structure_member(
             && line.contains("DW_TAG_member")
             && attribute_text(line, "DW_AT_name") == Some(member_name)
         {
-            return attribute_usize(line, "DW_AT_data_member_location");
+            if let Some(offset) = attribute_usize(line, "DW_AT_data_member_location") {
+                return Some(offset);
+            }
         }
     }
     None
@@ -1382,6 +1408,32 @@ pub(crate) fn read_module_virtual_range(
     address: u64,
     length: usize,
 ) -> Result<Vec<u8>> {
+    if modules.pointer_width == Some(8)
+        && let Some(root) = modules.kernel_page_table_root
+    {
+        let direct_map_base = modules.direct_map_base;
+        let la57 = direct_map_base
+            .is_some_and(|base| (0xff00_0000_0000_0000..0xff80_0000_0000_0000).contains(&base));
+        if la57 {
+            if let Ok(bytes) =
+                crate::x86_paging::read_virtual_range_x86_64_la57(image, root, address, length)
+            {
+                return Ok(bytes);
+            }
+        } else if let Ok(bytes) = read_virtual_range_x86_64(image, root, address, length) {
+            return Ok(bytes);
+        }
+        if let Some(direct_map_base) = direct_map_base
+            && address >= direct_map_base
+            && let Some(physical) = address.checked_sub(direct_map_base)
+            && let Ok(bytes) = image.read_physical_range(physical, length)
+        {
+            return Ok(bytes);
+        }
+        anyhow::bail!(
+            "kernel virtual range at {address:#x} is unreadable with the validated page-table mode"
+        );
+    }
     read_kernel_virtual_range(
         image,
         modules.pointer_width.unwrap_or(8),
@@ -1672,25 +1724,30 @@ fn validate_active_module_list_x64(
                 &active_indices,
             )
         });
-    let kernel_page_table_root = direct_map_base.and_then(|direct_map_base| {
-        linux_kernel_page_table_root(
+    let (kernel_page_table_root, root_diagnostic) = match direct_map_base {
+        Some(direct_map_base) => match linux_kernel_page_table_root(
             image,
             profile,
             init_task_symbol,
             init_task_runtime,
             init_task_physical,
             direct_map_base,
-        )
-    });
+        ) {
+            Ok(root) => (Some(root), "validated init_mm.pgd".to_string()),
+            Err(diagnostic) => (None, diagnostic),
+        },
+        None => (None, "validated direct-map base is unavailable".into()),
+    };
     ActiveModuleListCheck {
         status: "complete",
         count: Some(active_indices.len()),
         diagnostic: format!(
-            "walked the exact-profile x86_64 modules list using the init_task relocation and kernel image physical mapping; {} linked modules closed consistently; direct-map base={}; init_mm page-table root={}",
+            "walked the exact-profile x86_64 modules list using the init_task relocation and kernel image physical mapping; {} linked modules closed consistently; direct-map base={}; init_mm page-table root={}; root diagnostic={}",
             active_indices.len(),
             direct_map_base.map_or_else(|| "unavailable".into(), |base| format!("{base:#x}")),
             kernel_page_table_root
                 .map_or_else(|| "unavailable".into(), |root| format!("{root:#x}")),
+            root_diagnostic,
         ),
         direct_map_base,
         kernel_page_table_root,
@@ -1704,26 +1761,49 @@ fn linux_kernel_page_table_root(
     init_task_runtime: u64,
     init_task_physical: u64,
     direct_map_base: u64,
-) -> Option<u64> {
+) -> Result<u64, String> {
     let pgd_offset = if let Some(isf) = &profile.isf {
-        let mm_struct = isf.pointer("/user_types/mm_struct")?;
-        isf_field_offset(mm_struct, "pgd")?
+        let mm_struct = isf
+            .pointer("/user_types/mm_struct")
+            .ok_or_else(|| "ISF has no mm_struct type".to_string())?;
+        isf_field_offset_recursive(isf, mm_struct, "pgd", 0)
+            .ok_or_else(|| "ISF has no mm_struct.pgd offset".to_string())?
     } else {
         let lines = profile.dwarf.lines().collect::<Vec<_>>();
-        named_structure_member(&lines, "mm_struct", "pgd")?
+        named_structure_member(&lines, "mm_struct", "pgd")
+            .ok_or_else(|| "DWARF has no mm_struct.pgd offset".to_string())?
     };
-    let init_mm_symbol = linux_symbol_address(profile, "init_mm")?;
+    let init_mm_symbol = linux_symbol_address(profile, "init_mm")
+        .ok_or_else(|| "profile has no init_mm symbol".to_string())?;
     let (_, init_mm_physical) = map_x64_kernel_symbol(
         init_task_symbol,
         init_task_runtime,
         init_task_physical,
         init_mm_symbol,
-    )?;
-    let pgd_field_physical = init_mm_physical.checked_add(pgd_offset as u64)?;
-    let pgd_field = image.read_physical_range(pgd_field_physical, 8).ok()?;
-    let pgd_virtual = read_u64(&pgd_field, 0)?;
-    let root = pgd_virtual.checked_sub(direct_map_base)?;
-    (root.is_multiple_of(4096) && image.physical_to_file_offset(root).is_some()).then_some(root)
+    )
+    .ok_or_else(|| "init_mm does not map into the validated kernel image range".to_string())?;
+    let pgd_field_physical = init_mm_physical
+        .checked_add(pgd_offset as u64)
+        .ok_or_else(|| "init_mm.pgd physical address overflows".to_string())?;
+    let pgd_field = image
+        .read_physical_range(pgd_field_physical, 8)
+        .map_err(|error| {
+            format!("init_mm.pgd at physical {pgd_field_physical:#x} is unreadable: {error}")
+        })?;
+    let pgd_virtual =
+        read_u64(&pgd_field, 0).ok_or_else(|| "init_mm.pgd pointer is truncated".to_string())?;
+    let root = pgd_virtual.checked_sub(direct_map_base).ok_or_else(|| {
+        format!("init_mm.pgd {pgd_virtual:#x} is outside direct map {direct_map_base:#x}")
+    })?;
+    if !root.is_multiple_of(4096) {
+        return Err(format!("init_mm.pgd resolves to unaligned root {root:#x}"));
+    }
+    if image.physical_to_file_offset(root).is_none() {
+        return Err(format!(
+            "init_mm.pgd root {root:#x} is absent from the image physical map"
+        ));
+    }
+    Ok(root)
 }
 
 fn is_supported_x64_direct_map_base(base: u64) -> bool {

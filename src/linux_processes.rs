@@ -1687,6 +1687,15 @@ where
     candidates.sort();
     candidates.dedup();
     let mut seen_layouts = Vec::new();
+    if visit_cached_linux_isf_with(
+        release,
+        banner,
+        &mut compatible,
+        &mut visit,
+        &mut seen_layouts,
+    )? {
+        return Ok(true);
+    }
     let mut local_attempts = 0;
     for candidate in candidates.into_iter().take(MAX_LOCAL_PROFILE_CANDIDATES) {
         let Some(profile) = load_local_profile_candidate(&candidate, release) else {
@@ -1714,6 +1723,36 @@ where
         &mut visit,
         &mut seen_layouts,
     )
+}
+
+fn visit_cached_linux_isf_with<T>(
+    release: &str,
+    banner: &str,
+    compatible: &mut impl FnMut(&LinuxProfile) -> Option<T>,
+    visit: &mut impl FnMut(LinuxProfile, T) -> Result<bool>,
+    seen_layouts: &mut Vec<T>,
+) -> Result<bool>
+where
+    T: PartialEq + Clone,
+{
+    let cache_dir = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join(".local/share/mae/symbols/remote-linux");
+    let banner_id = sha256_hex(banner.as_bytes());
+    let cache_path = cache_dir.join(format!("{banner_id}.json.xz"));
+    let metadata_path = cache_dir.join(format!("{banner_id}.source.json"));
+    let Some(profile) = load_cached_isf(&cache_path, &metadata_path, release, banner)? else {
+        return Ok(false);
+    };
+    let Some(layout) = compatible(&profile) else {
+        return Ok(false);
+    };
+    if seen_layouts.contains(&layout) {
+        return Ok(false);
+    }
+    seen_layouts.push(layout.clone());
+    visit(profile, layout)
 }
 
 #[cfg(test)]

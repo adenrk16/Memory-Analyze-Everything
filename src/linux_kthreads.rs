@@ -718,7 +718,10 @@ pub(crate) fn enumerate_linux_module_symbols(
     let mut name_bytes_read = 0usize;
     let mut export_bytes_read = 0usize;
     for module in modules.modules.iter().filter(|module| {
-        module.validation == "structure_validated" && module.active_list_member == Some(true)
+        matches!(
+            module.validation,
+            "structure_validated" | "partial_refcount_unavailable"
+        ) && module.active_list_member == Some(true)
     }) {
         if result.symbols.len() >= max_results {
             result.truncated = true;
@@ -1012,7 +1015,10 @@ fn enumerate_linux_module_symbols_x86(
     let mut name_bytes_read = 0usize;
     let mut export_bytes_read = 0usize;
     for module in modules.modules.iter().filter(|module| {
-        module.validation == "structure_validated" && module.active_list_member == Some(true)
+        matches!(
+            module.validation,
+            "structure_validated" | "partial_refcount_unavailable"
+        ) && module.active_list_member == Some(true)
     }) {
         if result.symbols.len() >= max_results {
             result.truncated = true;

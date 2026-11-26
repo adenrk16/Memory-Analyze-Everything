@@ -10314,6 +10314,10 @@ fn run_cli() -> Result<()> {
                             report.reconstructed_symbol_count
                         );
                         println!("Module symbol scan: {}", report.module_symbol_scan_status);
+                        println!(
+                            "Unreadable ranges zero-filled: {}",
+                            report.unreadable_ranges.len()
+                        );
                         if report.module_symbol_scan_truncated {
                             println!("Module symbol scan truncated: yes");
                         }
