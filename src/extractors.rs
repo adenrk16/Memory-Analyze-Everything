@@ -889,9 +889,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "linux_netstat",
-            description: "Combine TCP, UDP, and Unix-domain socket candidates into one Linux network view.",
+            description: "Combine TCP, UDP, Unix-domain, and packet-socket candidates into one Linux network view.",
             state: ExtractorState::Implemented,
-            limitations: "Shares one recovered process and descriptor scan across profile-described TCP/UDP and Unix socket extraction. Result caps apply independently to each socket type; packet sockets and other network objects are omitted. Volatility 2 linux_netstat image comparison is pending.",
+            limitations: "Shares one recovered process and descriptor scan across profile-described TCP/UDP/Unix sockets and the legacy global packet_sklist. Packet sockets are not scanned when only per-network-namespace lists are available. Result caps apply independently to each socket type; other network objects are omitted. Volatility 2 linux_netstat image comparison is pending.",
         },
         ExtractorDescriptor {
             id: "process_memory_read",

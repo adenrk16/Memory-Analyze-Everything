@@ -111,10 +111,20 @@ pub fn scan_linux_list_raw(image: &MemoryImage, max_results: usize) -> Result<Li
     let max_results = max_results.clamp(1, MAX_PACKET_SOCKETS);
     let tasks = scan_linux_processes(image, 100_000)?;
     let descriptors = scan_linux_file_descriptors(image, &tasks, None, 1_000_000)?;
+    scan_linux_list_raw_with_context(image, max_results, &tasks, &descriptors)
+}
+
+pub(crate) fn scan_linux_list_raw_with_context(
+    image: &MemoryImage,
+    max_results: usize,
+    tasks: &LinuxProcessResult,
+    descriptors: &LinuxFileDescriptorResult,
+) -> Result<LinuxListRawResult> {
+    let max_results = max_results.clamp(1, MAX_PACKET_SOCKETS);
     let Some(profile) = descriptors.profile.as_ref() else {
         return Ok(empty_result(
-            &tasks,
-            &descriptors,
+            tasks,
+            descriptors,
             max_results,
             "blocked",
             "exact-release kernel profile is unavailable",
@@ -125,8 +135,8 @@ pub fn scan_linux_list_raw(image: &MemoryImage, max_results: usize) -> Result<Li
         .or_else(|| infer_direct_map_base(&tasks.tasks))
     else {
         return Ok(empty_result(
-            &tasks,
-            &descriptors,
+            tasks,
+            descriptors,
             max_results,
             "incomplete",
             "kernel direct-map base could not be inferred",
@@ -134,8 +144,8 @@ pub fn scan_linux_list_raw(image: &MemoryImage, max_results: usize) -> Result<Li
     };
     let Some(layout) = RawSocketLayout::parse(profile) else {
         return Ok(empty_result(
-            &tasks,
-            &descriptors,
+            tasks,
+            descriptors,
             max_results,
             "unsupported",
             "profile does not describe the supported x86_64 packet-socket list structures",
@@ -149,8 +159,8 @@ pub fn scan_linux_list_raw(image: &MemoryImage, max_results: usize) -> Result<Li
         "packet_sklist",
     ) else {
         return Ok(empty_result(
-            &tasks,
-            &descriptors,
+            tasks,
+            descriptors,
             max_results,
             "unsupported",
             "packet_sklist is unavailable or could not be resolved; per-network-namespace packet socket lists are not yet traversed",
@@ -166,8 +176,8 @@ pub fn scan_linux_list_raw(image: &MemoryImage, max_results: usize) -> Result<Li
             .unwrap_or(usize::MAX),
     ) else {
         return Ok(empty_result(
-            &tasks,
-            &descriptors,
+            tasks,
+            descriptors,
             max_results,
             "incomplete",
             "packet_sklist head is unreadable",
@@ -175,8 +185,8 @@ pub fn scan_linux_list_raw(image: &MemoryImage, max_results: usize) -> Result<Li
     };
     let Some(mut node) = read_pointer(&head_bytes, layout.head_first, layout.pointer_width) else {
         return Ok(empty_result(
-            &tasks,
-            &descriptors,
+            tasks,
+            descriptors,
             max_results,
             "incomplete",
             "packet_sklist first pointer is malformed",
@@ -189,8 +199,8 @@ pub fn scan_linux_list_raw(image: &MemoryImage, max_results: usize) -> Result<Li
             "not_found"
         };
         return Ok(result(
-            &tasks,
-            &descriptors,
+            tasks,
+            descriptors,
             Some(list_address),
             Vec::new(),
             max_results,
@@ -199,7 +209,7 @@ pub fn scan_linux_list_raw(image: &MemoryImage, max_results: usize) -> Result<Li
             status,
         ));
     }
-    let owners_by_inode = descriptor_owners(&descriptors);
+    let owners_by_inode = descriptor_owners(descriptors);
     let mut sockets = Vec::new();
     let mut seen = HashSet::new();
     let mut diagnostics = Vec::new();
@@ -279,8 +289,8 @@ pub fn scan_linux_list_raw(image: &MemoryImage, max_results: usize) -> Result<Li
         "found"
     };
     Ok(result(
-        &tasks,
-        &descriptors,
+        tasks,
+        descriptors,
         Some(list_address),
         sockets,
         max_results,

@@ -1916,7 +1916,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_netstat",
-            "Combine profile-described Linux TCP, UDP, and Unix-domain socket extraction in one query. Shares recovered process and file-descriptor data across the socket scans and returns separate protocol rows, per-protocol truncation, profile metadata, and diagnostics. Packet sockets and other network objects are not included.",
+            "Combine profile-described Linux TCP, UDP, Unix-domain, and legacy global packet-socket extraction in one query. Shares recovered process and file-descriptor data across the socket scans and returns separate protocol rows, scan status, per-protocol truncation, profile metadata, and diagnostics. Per-network-namespace packet lists and other network objects remain unsupported.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -6306,6 +6306,8 @@ fn tool_result_text(name: &str, output: &Value) -> String {
             "sockets",
             "tcp_sockets",
             "udp_sockets",
+            "unix_sockets",
+            "packet_sockets",
             "ip_sockets",
             "regions",
             "handles",

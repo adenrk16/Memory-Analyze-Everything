@@ -3,6 +3,7 @@ use serde::Serialize;
 
 use crate::image::MemoryImage;
 use crate::linux_file_descriptors::scan_linux_file_descriptors;
+use crate::linux_list_raw::{LinuxRawSocket, scan_linux_list_raw_with_context};
 use crate::linux_network::{LinuxTcpSocket, LinuxUdpSocket, scan_linux_network_with_context};
 use crate::linux_processes::scan_linux_processes;
 use crate::linux_unix_sockets::{LinuxUnixSocket, scan_linux_unix_sockets_with_descriptors};
@@ -20,15 +21,19 @@ pub struct LinuxNetstatResult {
     pub tcp_sockets: Vec<LinuxTcpSocket>,
     pub udp_sockets: Vec<LinuxUdpSocket>,
     pub unix_sockets: Vec<LinuxUnixSocket>,
+    pub packet_sockets: Vec<LinuxRawSocket>,
+    pub packet_socket_list_address: Option<u64>,
+    pub packet_scan_status: &'static str,
     pub result_limit: usize,
     pub tcp_truncated: bool,
     pub udp_truncated: bool,
     pub unix_truncated: bool,
+    pub packet_truncated: bool,
     pub completed_checks: Vec<String>,
     pub limitations: Vec<String>,
 }
 
-/// Combine the profile-described TCP, UDP, and Unix socket views used by Linux netstat.
+/// Combine the profile-described TCP, UDP, Unix, and packet socket views used by Linux netstat.
 pub fn scan_linux_netstat(image: &MemoryImage, max_results: usize) -> Result<LinuxNetstatResult> {
     let max_results = max_results.clamp(1, MAX_RESULTS);
     let tasks = scan_linux_processes(image, MAX_RESULTS)?;
@@ -36,13 +41,16 @@ pub fn scan_linux_netstat(image: &MemoryImage, max_results: usize) -> Result<Lin
     let network =
         scan_linux_network_with_context(image, max_results, Some(&tasks), Some(&descriptors))?;
     let unix = scan_linux_unix_sockets_with_descriptors(image, &tasks, &descriptors, max_results)?;
+    let packet = scan_linux_list_raw_with_context(image, max_results, &tasks, &descriptors)?;
 
     let status = if network.status == "blocked" && unix.status == "blocked" {
         "blocked"
     } else if network.status == "found"
         && unix.status == "found"
+        && matches!(packet.status, "found" | "not_found")
         && !network.truncated
         && !unix.truncated
+        && !packet.truncated
     {
         "found"
     } else {
@@ -65,10 +73,16 @@ pub fn scan_linux_netstat(image: &MemoryImage, max_results: usize) -> Result<Lin
             .iter()
             .map(|check| format!("Unix: {check}")),
     );
+    completed_checks.extend(
+        packet
+            .completed_checks
+            .iter()
+            .map(|check| format!("Packet: {check}")),
+    );
 
     let mut limitations = vec![
-        "TCP, UDP, and Unix-domain sockets are recovered by separate profile-described scans; this combined view does not cover packet sockets or every kernel network object.".to_string(),
-        "The result limit applies independently to TCP, UDP, and Unix socket rows.".to_string(),
+        "TCP, UDP, Unix-domain, and packet sockets are recovered by separate profile-described scans; per-network-namespace packet lists and other kernel network objects remain outside this view.".to_string(),
+        "The result limit applies independently to TCP, UDP, Unix, and packet socket rows.".to_string(),
         "An empty or incomplete result does not establish that the image contains no sockets.".to_string(),
     ];
     limitations.extend(
@@ -82,6 +96,12 @@ pub fn scan_linux_netstat(image: &MemoryImage, max_results: usize) -> Result<Lin
             .iter()
             .map(|limitation| format!("Unix: {limitation}")),
     );
+    limitations.extend(
+        packet
+            .limitations
+            .iter()
+            .map(|limitation| format!("Packet: {limitation}")),
+    );
 
     Ok(LinuxNetstatResult {
         extractor: "linux_netstat",
@@ -93,10 +113,14 @@ pub fn scan_linux_netstat(image: &MemoryImage, max_results: usize) -> Result<Lin
         tcp_sockets: network.tcp_sockets,
         udp_sockets: network.udp_sockets,
         unix_sockets: unix.sockets,
+        packet_sockets: packet.sockets,
+        packet_socket_list_address: packet.packet_socket_list_address,
+        packet_scan_status: packet.status,
         result_limit: max_results,
         tcp_truncated: network.tcp_truncated,
         udp_truncated: network.udp_truncated,
         unix_truncated: unix.truncated,
+        packet_truncated: packet.truncated,
         completed_checks,
         limitations,
     })

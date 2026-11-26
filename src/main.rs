@@ -1975,7 +1975,7 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// List Linux TCP, UDP, and Unix-domain socket candidates together.
+    /// List Linux TCP, UDP, Unix-domain, and packet socket candidates together.
     #[command(name = "linux-netstat")]
     LinuxNetstat {
         image: PathBuf,
@@ -10226,6 +10226,29 @@ fn run_cli() -> Result<()> {
                         socket.file_offset,
                         socket.state,
                         socket.path.as_deref().unwrap_or("<unnamed>")
+                    );
+                }
+                println!(
+                    "Packet sockets: {} (scan status: {}){}",
+                    report.packet_sockets.len(),
+                    report.packet_scan_status,
+                    if report.packet_truncated {
+                        " (truncated)"
+                    } else {
+                        ""
+                    }
+                );
+                for socket in &report.packet_sockets {
+                    println!(
+                        "PACKET 0x{:016x} inode={} owners={}",
+                        socket.socket_address,
+                        socket.inode_number,
+                        socket
+                            .owners
+                            .iter()
+                            .map(|owner| format!("{}:{}:{}", owner.comm, owner.pid, owner.fd))
+                            .collect::<Vec<_>>()
+                            .join(",")
                     );
                 }
                 for limitation in report.limitations {
