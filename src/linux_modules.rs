@@ -295,6 +295,7 @@ pub fn scan_linux_modules(image: &MemoryImage, max_results: usize) -> Result<Lin
                 }
             }
             validate_module_self_references(image, &mut modules, &layout, &active_list);
+            complete_active_module_list_validation(&modules, &mut active_list);
             for module in &mut modules {
                 read_module_sections(image, module, layout.pointer_width, &layout, &active_list);
             }
@@ -1452,19 +1453,51 @@ fn validate_module_self_references(
             continue;
         };
         let mapped_module = parse_module_candidate(&mapped_bytes, 0, 0, None, layout);
-        let valid = mapped_module.is_some_and(|mapped| {
+        let valid = mapped_module.as_ref().is_some_and(|mapped| {
             mapped.kernel_virtual_address == Some(address)
                 && mapped.name == module.name
                 && mapped.state == module.state
                 && mapped.list_links == module.list_links
-                && mapped.core_base == module.core_base
-                && mapped.core_size == module.core_size
         });
         module.self_reference_valid = Some(valid);
-        if !valid {
+        if let Some(mapped) = mapped_module.filter(|_| valid) {
+            module.core_base = mapped.core_base;
+            module.core_size = mapped.core_size;
+            module.init_base = mapped.init_base;
+            module.init_size = mapped.init_size;
+            module.code_size = mapped.code_size;
+            module.reference_count = mapped.reference_count;
+            module.taints = mapped.taints;
+            module.section_attributes = mapped.section_attributes;
+            module.validation = mapped.validation;
+        } else {
             module.validation = "partial_self_reference_mismatch";
         }
     }
+}
+
+fn complete_active_module_list_validation(
+    modules: &[LinuxModule],
+    active_list: &mut ActiveModuleListCheck,
+) {
+    let Some(expected_count) = active_list.count else {
+        return;
+    };
+    let active_modules = modules
+        .iter()
+        .filter(|module| module.active_list_member == Some(true))
+        .collect::<Vec<_>>();
+    if active_modules.len() != expected_count
+        || active_modules
+            .iter()
+            .any(|module| module.self_reference_valid != Some(true))
+    {
+        return;
+    }
+    active_list.status = "complete";
+    active_list.diagnostic.push_str(&format!(
+        "; virtual mapping validated all {expected_count} active module self-references"
+    ));
 }
 
 fn read_module_memory_group(
@@ -2040,7 +2073,7 @@ fn validate_active_module_list_x64(
             init_task_physical,
             direct_map_base,
         ) {
-            Ok(root) => (Some(root), "validated init_mm.pgd".to_string()),
+            Ok((root, source)) => (Some(root), format!("validated {source}")),
             Err(diagnostic) => (None, diagnostic),
         },
         None => (None, "validated direct-map base is unavailable".into()),
@@ -2080,7 +2113,35 @@ fn linux_kernel_page_table_root(
     init_task_runtime: u64,
     init_task_physical: u64,
     direct_map_base: u64,
-) -> Result<u64, String> {
+) -> Result<(u64, &'static str), String> {
+    for symbol_name in ["init_top_pgt", "init_level4_pgt", "swapper_pg_dir"] {
+        let Some(symbol) = linux_symbol_address(profile, symbol_name) else {
+            continue;
+        };
+        let Some((_, root)) = map_x64_kernel_symbol(
+            init_task_symbol,
+            init_task_runtime,
+            init_task_physical,
+            symbol,
+        ) else {
+            continue;
+        };
+        if !root.is_multiple_of(4096) || image.physical_to_file_offset(root).is_none() {
+            continue;
+        }
+        let Ok(table) = image.read_physical_range(root, 4096) else {
+            continue;
+        };
+        let present_entries = table
+            .chunks_exact(8)
+            .filter_map(|entry| read_u64(entry, 0))
+            .filter(|entry| entry & 1 != 0)
+            .count();
+        if present_entries > 0 {
+            return Ok((root, symbol_name));
+        }
+    }
+
     let pgd_offset = if let Some(isf) = &profile.isf {
         let mm_struct = isf
             .pointer("/user_types/mm_struct")
@@ -2122,7 +2183,7 @@ fn linux_kernel_page_table_root(
             "init_mm.pgd root {root:#x} is absent from the image physical map"
         ));
     }
-    Ok(root)
+    Ok((root, "init_mm.pgd"))
 }
 
 fn is_supported_x64_direct_map_base(base: u64) -> bool {

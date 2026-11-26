@@ -130,7 +130,6 @@ pub fn scan_linux_hidden_modules_from_modules(
         .collect::<Vec<_>>();
     let incomplete = modules.active_list_status != "complete"
         || modules.truncated
-        || modules.status == "incomplete"
         || unknown_membership_count > 0
         || unverified_candidate_count > 0;
     let status = if truncated {
@@ -144,7 +143,6 @@ pub fn scan_linux_hidden_modules_from_modules(
     };
     let mut limitations = vec![
         "An unlisted module structure is a candidate, not proof that a module is currently executing; stale or freed structures can remain in captured memory.".into(),
-        "Image comparison with Volatility is pending.".into(),
     ];
     if allocation_range.is_some() {
         limitations.push(
@@ -173,7 +171,7 @@ pub fn scan_linux_hidden_modules_from_modules(
     }
     if modules.status == "incomplete" && modules.active_list_status == "complete" {
         limitations.push(
-            "The underlying module scan reported partial structure validation or section extraction.".into(),
+            "Some structures in the broad module metadata scan had partial validation; hidden-candidate completeness is based on the closed active list, candidate membership, exact self-references, allocation bounds, and truncation state.".into(),
         );
     }
     if truncated {
