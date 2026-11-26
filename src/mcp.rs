@@ -1485,7 +1485,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_pstree",
-            "Render recovered Linux process leaders as a bounded parent/child tree. Optional pid filters task IDs; threads includes recovered user threads beneath their TGID leader, and decorate_comm marks those rows with braces. Reports active-list membership and ambiguous or missing relationships.",
+            "Render recovered Linux process leaders as a bounded parent/child tree. Optional pid filters task IDs; threads includes recovered user threads beneath their TGID leader, and decorate_comm marks user threads with braces and kernel threads with brackets when task_struct.mm is profile-described. Reports active-list membership and ambiguous or missing relationships.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000},"pid":{"type":"array","items":{"type":"integer","minimum":0,"maximum":4294967295u64},"description":"Optional task ID filter; repeatable PID selection, matching Volatility"},"threads":{"type":"boolean","default":false},"decorate_comm":{"type":"boolean","default":false}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

@@ -78,15 +78,22 @@ pub fn scan_linux_process_tree_with_options(
     let mut nodes = source
         .tasks
         .iter()
-        .filter(|task| task.pid == task.tgid || include_threads && task.tgid != 0)
+        .filter(|task| {
+            task.pid == task.tgid
+                || include_threads
+                    && task.pid != task.tgid
+                    && task.mm_pointer.is_some_and(|mm| mm != 0)
+        })
         .filter(|task| {
             pid_filter.is_empty()
                 || pid_filter.contains(&task.pid)
                 || include_threads && pid_filter.contains(&task.tgid)
         })
         .map(|task| {
-            let thread = task.pid != task.tgid;
-            let name = if decorate_comm && thread {
+            let thread = task.pid != task.tgid && task.mm_pointer.is_some_and(|mm| mm != 0);
+            let name = if decorate_comm && task.mm_pointer == Some(0) {
+                format!("[{}]", task.comm)
+            } else if decorate_comm && thread {
                 format!("{{{}}}", task.comm)
             } else {
                 task.comm.clone()
@@ -135,16 +142,27 @@ pub fn scan_linux_process_tree_with_options(
             result.status = "incomplete";
         }
     }
-    if include_threads {
-        result.completed_checks.push("included recovered user-thread task_struct entries and attached each to its TGID leader".into());
-    }
     if !pid_filter.is_empty() {
         result
             .completed_checks
             .push("applied the requested PID filter to recovered task candidates".into());
     }
-    if decorate_comm {
-        result.limitations.push("Only recovered user threads are decorated in curly braces; kernel-thread decoration is not derived because task_struct.mm is not included in the process record.".into());
+    let mm_unavailable_count = source
+        .tasks
+        .iter()
+        .filter(|task| task.mm_pointer.is_none())
+        .count();
+    if include_threads {
+        result.completed_checks.push(if mm_unavailable_count == 0 {
+            "included recovered user-thread task_struct entries and attached each to its TGID leader".into()
+        } else {
+            "included user-thread entries only where task_struct.mm was readable and non-null".into()
+        });
+    }
+    if (include_threads || decorate_comm) && mm_unavailable_count > 0 {
+        result.limitations.push(format!(
+            "task_struct.mm was unavailable for {mm_unavailable_count} recovered tasks; user-thread inclusion and user/kernel comm decoration are incomplete"
+        ));
         result.status = "incomplete";
     }
     Ok(result)
@@ -246,7 +264,7 @@ fn build_tree(
     for (pid, indexes) in &pid_indexes {
         if indexes.len() > 1 {
             limitations.push(format!(
-                "PID {pid} occurs {} times; its parent/child relationships are ambiguous",
+                "Task ID {pid} occurs {} times; its parent/child relationships are ambiguous",
                 indexes.len()
             ));
         }

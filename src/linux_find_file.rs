@@ -2016,6 +2016,7 @@ mod tests {
                 physical_address: None,
                 pid: 41,
                 tgid: 41,
+                mm_pointer: None,
                 parent_pid: None,
                 comm: "test".into(),
                 credentials: None,
