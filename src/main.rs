@@ -6612,6 +6612,9 @@ fn run_cli() -> Result<()> {
                     if let Some(sample) = candidate.sample_hex {
                         println!("  {sample}");
                     }
+                    for instruction in candidate.disassembly {
+                        println!("  {instruction}");
+                    }
                     if let Some(diagnostic) = candidate.diagnostic {
                         println!("  Diagnostic: {diagnostic}");
                     }

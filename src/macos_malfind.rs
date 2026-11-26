@@ -1,4 +1,5 @@
 use anyhow::{Context, Result, bail};
+use iced_x86::{Decoder, DecoderOptions, Formatter, IntelFormatter};
 use serde::Serialize;
 use serde_json::Value;
 use std::path::Path;
@@ -22,6 +23,7 @@ pub struct MacosMalfindCandidate {
     pub backing_path: Option<String>,
     pub backing_status: &'static str,
     pub sample_hex: Option<String>,
+    pub disassembly: Vec<String>,
     pub sample_length: usize,
     pub sample_status: &'static str,
     pub diagnostic: Option<String>,
@@ -232,6 +234,10 @@ pub fn scan_macos_malfind(
                 classification,
                 backing_path: backing.path,
                 backing_status: backing.status,
+                disassembly: sample_hex
+                    .as_deref()
+                    .map(|sample| disassemble_sample(sample, region.start))
+                    .unwrap_or_default(),
                 sample_hex,
                 sample_length,
                 sample_status,
@@ -262,7 +268,7 @@ pub fn scan_macos_malfind(
     let mut limitations = vec![
         "The initial exact-symbol path supports the validated macOS Mavericks 10.9.3 x86_64 profile; other releases are not validated.".to_string(),
         "Only vnode-pager file backing is resolved; other pager types remain classified as executable mappings without a vnode path.".to_string(),
-        "Samples are raw bytes; MAE does not currently emit Volatility's disassembly column.".to_string(),
+        "Samples are limited to 64 bytes and disassembly to 12 x86_64 instructions; decoding is illustrative, not control-flow validation.".to_string(),
         "Image-backed comparison against Volatility Malfind remains pending.".to_string(),
     ];
     if truncated {
@@ -287,9 +293,41 @@ pub fn scan_macos_malfind(
             "used the ISF-described vm_map protections and region bounds".into(),
             "followed vm_object shadow chains and vnode pager operations to resolve file-backed executable mappings".into(),
             "verified x86_64 process map mode and read samples through each process CR3".into(),
+            "decoded bounded samples as x86_64 instructions".into(),
         ],
         limitations,
     })
+}
+
+fn disassemble_sample(hex: &str, address: u64) -> Vec<String> {
+    if hex.len() % 2 != 0 {
+        return Vec::new();
+    }
+    let Some(bytes) = hex
+        .as_bytes()
+        .chunks_exact(2)
+        .map(|pair| {
+            std::str::from_utf8(pair)
+                .ok()
+                .and_then(|value| u8::from_str_radix(value, 16).ok())
+        })
+        .collect::<Option<Vec<_>>>()
+    else {
+        return Vec::new();
+    };
+    let mut decoder = Decoder::with_ip(64, &bytes, address, DecoderOptions::NONE);
+    let mut formatter = IntelFormatter::new();
+    let mut output = Vec::new();
+    while decoder.can_decode() && output.len() < 12 {
+        let instruction = decoder.decode();
+        if instruction.is_invalid() {
+            break;
+        }
+        let mut text = String::new();
+        formatter.format(&instruction, &mut text);
+        output.push(format!("{:#x}: {text}", instruction.ip()));
+    }
+    output
 }
 
 fn classify(

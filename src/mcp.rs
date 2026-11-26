@@ -1645,7 +1645,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_macos_malfind",
-            "Find executable macOS process mappings, resolve vnode-pager backing paths, and read up to 64 sample bytes through each process's x86_64 page tables. Writable executable mappings are flagged. Requires an exact-banner macOS ISF. Disassembly, non-vnode pager attribution, other releases, and image comparison remain pending.",
+            "Find executable macOS process mappings, resolve vnode-pager backing paths, and read up to 64 sample bytes through each process's x86_64 page tables. Writable executable mappings are flagged, and samples include up to 12 x86_64 disassembled instructions. Requires an exact-banner macOS ISF. Non-vnode pager attribution, other releases, and image comparison remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
