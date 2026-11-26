@@ -121,6 +121,12 @@ pub fn scan_linux_process_tree_with_options(
                 || pid_filter.contains(&task.pid)
                 || include_threads && pid_filter.contains(&task.tgid)
         })
+        .take(max_results)
+        .filter(|task| {
+            pid_filter.is_empty()
+                || pid_filter.contains(&task.pid)
+                || include_threads && pid_filter.contains(&task.tgid)
+        })
         .map(|task| {
             let kernel_thread = task.flags.is_some_and(|flags| flags & PF_KTHREAD != 0);
             let thread =
@@ -147,8 +153,14 @@ pub fn scan_linux_process_tree_with_options(
                     task.parent_pid.map(i64::from)
                 },
                 process_group_id: None,
-                user_id: None,
-                group_id: None,
+                user_id: task
+                    .credentials
+                    .as_ref()
+                    .and_then(|credentials| credentials.uid),
+                group_id: task
+                    .credentials
+                    .as_ref()
+                    .and_then(|credentials| credentials.gid),
                 name,
                 kernel_virtual_address: task.kernel_virtual_address,
                 file_offset: Some(task.file_offset),
@@ -221,6 +233,35 @@ pub fn scan_linux_process_tree_with_options(
             "task_struct.flags was unavailable for {flags_unavailable_count} recovered tasks; user-thread inclusion and user/kernel comm decoration are incomplete"
         ));
         result.status = "incomplete";
+    }
+    let missing_identity_count = source
+        .tasks
+        .iter()
+        .filter(|task| {
+            (task.pid == task.tgid && task.active_list_member == Some(true))
+                || (include_threads
+                    && task.pid != task.tgid
+                    && task.thread_group_member == Some(true)
+                    && task.flags.is_some_and(|flags| flags & PF_KTHREAD == 0))
+        })
+        .filter(|task| {
+            task.credentials
+                .as_ref()
+                .is_none_or(|credentials| credentials.uid.is_none() || credentials.gid.is_none())
+        })
+        .count();
+    if missing_identity_count > 0 {
+        result.completed_checks.push(format!(
+            "populated UID/GID from recovered task credentials where available; missing identity fields for {missing_identity_count} task rows"
+        ));
+        result.limitations.push(format!(
+            "UID or GID could not be recovered for {missing_identity_count} Linux process-tree task rows"
+        ));
+        result.status = "incomplete";
+    } else {
+        result.completed_checks.push(
+            "populated UID and GID from recovered task credentials for every displayed task".into(),
+        );
     }
     Ok(result)
 }
