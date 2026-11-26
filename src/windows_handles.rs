@@ -1,6 +1,6 @@
 use anyhow::Result;
 use serde::Serialize;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use crate::image::MemoryImage;
 use crate::windows_files::{read_file_object_name, read_file_object_name_with_paging_mode};
@@ -20,6 +20,9 @@ const OBJECT_HEADER_SIZE: usize = 0x38;
 const MAX_HANDLE_SLOTS_PER_PROCESS: u64 = 1_048_576;
 const MAX_HANDLE_RESULTS: usize = 100_000;
 const MAX_NAME_BYTES: usize = 4096;
+const HANDLE_COUNT_X64: usize = 0x58;
+const HANDLE_COUNT_XP: usize = 0x3c;
+const EPROCESS_OBJECT_TABLE_XP: u64 = 0xc4;
 
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
 pub struct WindowsHandle {
@@ -72,6 +75,169 @@ pub fn scan_windows_handles(
 ) -> Result<WindowsHandleResult> {
     let processes = scan_windows_processes(image, 100_000)?;
     extract_windows_handles(image, &processes, pid, max_results)
+}
+
+/// Read the cached HANDLE_TABLE.HandleCount value for each recovered process.
+/// This matches Volatility PsList's field without enumerating and decoding every handle.
+pub fn recover_windows_handle_counts(
+    image: &MemoryImage,
+    process_result: &WindowsProcessResult,
+) -> (HashMap<u64, u64>, Vec<String>) {
+    let Some(layout_name) = process_result.selected_layout else {
+        return (
+            HashMap::new(),
+            vec!["handle counts unavailable: Windows layout is unknown".into()],
+        );
+    };
+    let object_table_offset = if layout_name == WINDOWS_XP_SP3_X86 {
+        EPROCESS_OBJECT_TABLE_XP
+    } else if layout_name == WINDOWS_7_X64 {
+        EPROCESS_OBJECT_TABLE
+    } else {
+        process_result
+            .handle_layout
+            .as_ref()
+            .and_then(|layout| layout.eprocess_object_table)
+            .unwrap_or(u64::MAX)
+    };
+    let handle_count_offset = if layout_name == WINDOWS_XP_SP3_X86 {
+        Some(HANDLE_COUNT_XP as u64)
+    } else if layout_name == WINDOWS_7_X64 {
+        Some(HANDLE_COUNT_X64 as u64)
+    } else {
+        process_result
+            .handle_layout
+            .as_ref()
+            .and_then(|layout| layout.handle_count)
+    };
+    let handle_table_size = if layout_name == WINDOWS_XP_SP3_X86 {
+        0x44usize
+    } else if layout_name == WINDOWS_7_X64 {
+        HANDLE_TABLE_SIZE
+    } else {
+        process_result
+            .handle_layout
+            .as_ref()
+            .and_then(|layout| usize::try_from(layout.handle_table_size).ok())
+            .unwrap_or(0)
+    };
+    let Some(handle_count_offset) = handle_count_offset else {
+        return (
+            HashMap::new(),
+            vec![format!(
+                "handle counts unavailable for {layout_name}: matching PDB does not describe _HANDLE_TABLE.HandleCount"
+            )],
+        );
+    };
+    if object_table_offset == u64::MAX {
+        return (
+            HashMap::new(),
+            vec![format!(
+                "handle counts unavailable for {layout_name}: matching PDB does not describe EPROCESS.ObjectTable"
+            )],
+        );
+    }
+    let Some(kernel_dtb) = process_result
+        .processes
+        .iter()
+        .find(|process| process.pid == 4)
+        .map(|process| process.directory_table_base)
+        .filter(|dtb| *dtb != 0)
+    else {
+        return (
+            HashMap::new(),
+            vec![
+                "handle counts unavailable: System process page-table base was not recovered"
+                    .into(),
+            ],
+        );
+    };
+    let xp_paging_mode = if layout_name == WINDOWS_XP_SP3_X86 {
+        match detect_xp_paging_mode(image, kernel_dtb) {
+            Ok(mode) => Some(mode),
+            Err(error) => {
+                return (
+                    HashMap::new(),
+                    vec![format!(
+                        "handle counts unavailable: XP paging mode validation failed: {error:#}"
+                    )],
+                );
+            }
+        }
+    } else {
+        None
+    };
+    let mut counts = HashMap::new();
+    let mut unreadable = 0usize;
+    for process in &process_result.processes {
+        if process.active_list_member != Some(true) {
+            continue;
+        }
+        let Some(object_table_file_offset) = process
+            .file_offset
+            .checked_add(object_table_offset)
+            .and_then(|offset| usize::try_from(offset).ok())
+        else {
+            unreadable += 1;
+            continue;
+        };
+        let pointer_size = if layout_name == WINDOWS_XP_SP3_X86 {
+            4
+        } else {
+            8
+        };
+        let Some(object_table_bytes) = image
+            .bytes()
+            .get(object_table_file_offset..object_table_file_offset.saturating_add(pointer_size))
+        else {
+            unreadable += 1;
+            continue;
+        };
+        let object_table = if pointer_size == 4 {
+            read_u32(object_table_bytes, 0).map(u64::from).unwrap_or(0)
+        } else {
+            read_u64(object_table_bytes, 0).unwrap_or(0)
+        };
+        let valid_pointer = if pointer_size == 4 {
+            is_xp_kernel_pointer(object_table) && object_table & 3 == 0
+        } else {
+            is_kernel_pointer(object_table) && object_table & 7 == 0
+        };
+        if !valid_pointer {
+            unreadable += 1;
+            continue;
+        }
+        let count = if let Some(mode) = xp_paging_mode {
+            read_xp_range(image, kernel_dtb, mode, object_table, handle_table_size)
+                .ok()
+                .and_then(|table| read_u32(&table, handle_count_offset as usize))
+                .map(|count| count as i32)
+                .filter(|count| *count >= 0)
+                .map(|count| count as u64)
+        } else {
+            read_virtual_range_windows_x86_64(image, kernel_dtb, object_table, handle_table_size)
+                .ok()
+                .and_then(|table| read_u32(&table, handle_count_offset as usize))
+                .map(u64::from)
+        };
+        if let Some(count) = count {
+            counts.insert(process.pid, count);
+        } else {
+            unreadable += 1;
+        }
+    }
+    let diagnostics = if unreadable == 0 {
+        vec![format!(
+            "read cached _HANDLE_TABLE.HandleCount values for {} active processes",
+            counts.len()
+        )]
+    } else {
+        vec![format!(
+            "read cached handle counts for {} active processes; {unreadable} _HANDLE_TABLE record(s) were unavailable or invalid",
+            counts.len()
+        )]
+    };
+    (counts, diagnostics)
 }
 
 /// Extract handle entries from an existing process scan.

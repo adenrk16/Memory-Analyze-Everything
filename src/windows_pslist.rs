@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use crate::image::MemoryImage;
+use crate::windows_handles::recover_windows_handle_counts;
 use crate::windows_processes::{
     WindowsProcessResult, scan_windows_processes, scan_windows_processes_with_pdb,
 };
@@ -66,13 +67,18 @@ pub fn scan_windows_pslist(
         scan_windows_processes(image, 100_000)?
     };
     let (session_ids, session_diagnostics) = recover_windows_session_ids(image, &source);
+    let (handle_counts, handle_diagnostics) = recover_windows_handle_counts(image, &source);
     Ok(pslist_from_processes(
         &source,
         pids,
         max_results,
         physical_offsets,
         &session_ids,
-        session_diagnostics,
+        handle_counts,
+        session_diagnostics
+            .into_iter()
+            .chain(handle_diagnostics)
+            .collect(),
     ))
 }
 
@@ -82,6 +88,7 @@ fn pslist_from_processes(
     max_results: usize,
     physical_offsets: bool,
     session_ids: &HashMap<u64, u32>,
+    handle_counts: HashMap<u64, u64>,
     diagnostics: Vec<String>,
 ) -> WindowsPsListResult {
     let candidate_count = source.processes.len();
@@ -116,7 +123,7 @@ fn pslist_from_processes(
                 ppid: process.parent_pid,
                 image_name: process.image_name.clone(),
                 threads: process.active_threads,
-                handles: None,
+                handles: handle_counts.get(&process.pid).copied(),
                 session_id: session_ids.get(&process.pid).copied(),
                 session_id_status: if session_ids.contains_key(&process.pid) {
                     "found"
@@ -154,7 +161,7 @@ fn pslist_from_processes(
         .map(|limitation| (*limitation).to_string())
         .collect::<Vec<_>>();
     limitations.push("Only EPROCESS candidates verified as members of the active process list are returned; nonmembers and unknown candidates are omitted from the process rows.".into());
-    limitations.push("Thread count, WoW64 state, and exit time are decoded from verified fixed layouts or when a matching PDB describes those EPROCESS fields. Session IDs require a readable _EPROCESS.Session pointer and _MM_SESSION_SPACE.SessionId field; handle counts remain unavailable in this view.".into());
+    limitations.push("Thread count, WoW64 state, and exit time are decoded from verified fixed layouts or when a matching PDB describes those EPROCESS fields. Session IDs require a readable _EPROCESS.Session pointer and _MM_SESSION_SPACE.SessionId field. Handle counts come from the cached _HANDLE_TABLE.HandleCount field and may be unavailable if the process handle table is unreadable.".into());
     if unknown_candidate_count > 0 {
         limitations.push(format!(
             "The source scan retained {unknown_candidate_count} candidate(s) with unknown active-list membership; the active-list walk did not prove a complete negative result."

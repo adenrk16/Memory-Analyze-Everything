@@ -483,6 +483,7 @@ pub struct WindowsPdbHandleLayout {
     pub eprocess_object_table: Option<u64>,
     pub handle_table_size: u64,
     pub table_code: Option<u64>,
+    pub handle_count: Option<u64>,
     pub next_handle_needing_pool: Option<u64>,
     pub object_header_size: u64,
     pub pointer_count: Option<u64>,
@@ -2503,6 +2504,7 @@ fn parse_handle_layout<'a, S: std::io::Read + std::io::Seek + std::fmt::Debug + 
     let object_type = find_named_class_layout(pdb, "_OBJECT_TYPE")?;
     let file_object = find_named_class_layout(pdb, "_FILE_OBJECT")?;
     let table_code = handle_table.get("TableCode").copied();
+    let handle_count = handle_table.get("HandleCount").copied();
     let next_handle_needing_pool = handle_table.get("NextHandleNeedingPool").copied();
     let pointer_count = object_header.get("PointerCount").copied();
     let object_type_index = object_header.get("TypeIndex").copied();
@@ -2517,6 +2519,7 @@ fn parse_handle_layout<'a, S: std::io::Read + std::io::Seek + std::fmt::Debug + 
     if handle_table_size > 0x1000
         || object_header_size > 0x1000
         || !member_fits(handle_table_size, table_code, 8)
+        || handle_count.is_some_and(|offset| !member_fits(handle_table_size, Some(offset), 4))
         || !member_fits(handle_table_size, next_handle_needing_pool, 4)
         || !member_fits(object_header_size, pointer_count, 8)
         || !member_fits(object_header_size, object_type_index, 1)
@@ -2538,6 +2541,7 @@ fn parse_handle_layout<'a, S: std::io::Read + std::io::Seek + std::fmt::Debug + 
         eprocess_object_table: eprocess.object_table,
         handle_table_size,
         table_code,
+        handle_count,
         next_handle_needing_pool,
         object_header_size,
         pointer_count,
