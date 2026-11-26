@@ -23,6 +23,7 @@ pub struct LinuxSyscallHandler {
     pub index: usize,
     pub handler_address: u64,
     pub handler_symbol: Option<String>,
+    pub handler_symbol_source: Option<&'static str>,
     pub syscall_name: Option<String>,
     pub syscall_name_source: Option<&'static str>,
     pub handler_module: Option<String>,
@@ -52,7 +53,9 @@ pub struct LinuxCheckSyscallResult {
     pub syscall_count: usize,
     pub unresolved_handler_count: usize,
     pub module_attributed_handler_count: usize,
+    pub module_symbol_handler_count: usize,
     pub module_scan_status: &'static str,
+    pub module_symbol_scan_status: &'static str,
     pub syscall_names_status: &'static str,
     pub diagnostics: Vec<String>,
     pub completed_checks: Vec<String>,
@@ -148,7 +151,9 @@ fn blocked(tasks: &LinuxProcessResult, diagnostic: &'static str) -> LinuxCheckSy
         syscall_count: 0,
         unresolved_handler_count: 0,
         module_attributed_handler_count: 0,
+        module_symbol_handler_count: 0,
         module_scan_status: "not_attempted",
+        module_symbol_scan_status: "not_attempted",
         syscall_names_status: "not_attempted",
         diagnostics: vec![diagnostic.into()],
         completed_checks: vec![diagnostic.into()],
@@ -340,6 +345,7 @@ fn scan_with_profile(
                 index,
                 handler_address,
                 syscall_name: handler_symbol.as_deref().and_then(infer_syscall_name),
+                handler_symbol_source: handler_symbol.as_ref().map(|_| "core_profile_symbol"),
                 syscall_name_source: handler_symbol
                     .as_deref()
                     .and_then(infer_syscall_name)
@@ -366,7 +372,9 @@ fn scan_with_profile(
         });
     }
     let mut module_attributed_handler_count = 0usize;
+    let mut module_symbol_handler_count = 0usize;
     let mut module_scan_status = "not_needed";
+    let mut module_symbol_scan_status = "not_attempted";
     if unresolved > 0 {
         match scan_linux_modules(image, 100_000) {
             Ok(module_scan)
@@ -396,6 +404,47 @@ fn scan_with_profile(
                             module_attributed_handler_count =
                                 module_attributed_handler_count.saturating_add(1);
                         }
+                    }
+                }
+                let module_handler_addresses = tables
+                    .iter()
+                    .flat_map(|table| &table.handlers)
+                    .filter(|handler| handler.handler_module.is_some())
+                    .filter(|handler| handler.handler_symbol.is_none())
+                    .map(|handler| handler.handler_address)
+                    .collect::<Vec<_>>();
+                if !module_handler_addresses.is_empty() {
+                    match (
+                        module_scan.kernel_page_table_root,
+                        module_scan.direct_map_base,
+                    ) {
+                        (Some(root), Some(direct_map)) => {
+                            if let Some(symbols) =
+                                crate::linux_kthreads::resolve_linux_module_symbol_names(
+                                    image,
+                                    root,
+                                    direct_map,
+                                    profile,
+                                    &module_scan,
+                                    &module_handler_addresses,
+                                )
+                            {
+                                module_symbol_scan_status = "attempted";
+                                for handler in
+                                    tables.iter_mut().flat_map(|table| &mut table.handlers)
+                                {
+                                    if let Some(symbol) = symbols.get(&handler.handler_address) {
+                                        handler.handler_symbol = Some(symbol.clone());
+                                        handler.handler_symbol_source = Some("module_kallsyms");
+                                        module_symbol_handler_count =
+                                            module_symbol_handler_count.saturating_add(1);
+                                    }
+                                }
+                            } else {
+                                module_symbol_scan_status = "unsupported_layout";
+                            }
+                        }
+                        _ => module_symbol_scan_status = "unavailable_mapping",
                     }
                 }
                 if module_scan_status != "complete" {
@@ -449,6 +498,11 @@ fn scan_with_profile(
             "attempted module core-range attribution; module scan status is {module_scan_status}"
         ));
     }
+    if module_symbol_scan_status != "not_attempted" {
+        completed_checks.push(format!(
+            "attempted exact module kallsyms resolution; status is {module_symbol_scan_status}, resolved {module_symbol_handler_count} handlers"
+        ));
+    }
     completed_checks.push(format!(
         "syscall index-name mapping status is {syscall_names_status}"
     ));
@@ -462,15 +516,17 @@ fn scan_with_profile(
         syscall_count: total_syscalls,
         unresolved_handler_count: unresolved,
         module_attributed_handler_count,
+        module_symbol_handler_count,
         module_scan_status,
+        module_symbol_scan_status,
         syscall_names_status,
         diagnostics,
         completed_checks,
         limitations: vec![
             "The current implementation supports x86_64 tables; native x86 kernels are not yet supported.".into(),
             "Table bounds use profile symbols and syscall metadata; Capstone-based size recovery is not implemented.".into(),
-            "Handlers inside validated visible or unlisted module core ranges are attributed by module name; module function symbols and non-exact core-kernel function addresses remain unresolved. An unlisted module range can be stale and is not proof of hooking.".into(),
-            "System-call names and Volatility image comparison are pending.".into(),
+            "Handlers inside validated visible or unlisted module core ranges are attributed by module name; exact module kallsyms matches are added when the matched profile exposes readable module symbol tables. Non-exact core-kernel function addresses remain unresolved. An unlisted module range can be stale and is not proof of hooking.".into(),
+            "Volatility image comparison is pending.".into(),
         ],
     }
 }
@@ -707,7 +763,9 @@ fn unsupported(
         syscall_count: 0,
         unresolved_handler_count: 0,
         module_attributed_handler_count: 0,
+        module_symbol_handler_count: 0,
         module_scan_status: "not_attempted",
+        module_symbol_scan_status: "not_attempted",
         syscall_names_status: "not_attempted",
         diagnostics: vec![diagnostic.into()],
         completed_checks: vec![diagnostic.into()],

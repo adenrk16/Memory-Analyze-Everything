@@ -8127,6 +8127,10 @@ fn run_cli() -> Result<()> {
                     report.module_attributed_handler_count
                 );
                 println!("Module scan status: {}", report.module_scan_status);
+                println!(
+                    "Module symbol handlers: {} ({})",
+                    report.module_symbol_handler_count, report.module_symbol_scan_status
+                );
                 for table in report.tables {
                     println!(
                         "{} ABI={} address=0x{:x} entries={}",
