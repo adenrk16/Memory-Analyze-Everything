@@ -783,7 +783,11 @@ fn scan_with_profile(
         completed_checks: vec![
             "exact-release ISF resolved the core kallsyms table symbols".into(),
             "kernel relocation and captured page tables were validated before reading tables".into(),
-            "compressed names were expanded through the 256-entry token index and token table".into(),
+            if sources.core {
+                "compressed core names were expanded through the 256-entry token index and token table".into()
+            } else {
+                "core name decoding was skipped by source selection".into()
+            },
             "symbol addresses were verified as monotonically ordered".into(),
             format!("module scan status is {module_scan_status}; module kallsyms status is {module_symbol_status}"),
             format!("BPF kallsyms status is {bpf_symbol_status}"),
