@@ -20,6 +20,7 @@ pub struct LinuxPsxViewRow {
     pub comm: Option<String>,
     pub task_scan_candidate: bool,
     pub active_task_list_member: Option<bool>,
+    pub pid_table_member: Option<bool>,
     pub init_pid_namespace_idr_member: Option<bool>,
     pub task_struct_cache_member: Option<bool>,
     pub scheduler_pointer_scan_member: Option<bool>,
@@ -83,6 +84,7 @@ pub(crate) fn compare_linux_process_views(
     let max_results = max_results.clamp(1, MAX_RESULTS);
     let pid_table_complete =
         matches!(pid_table.status, "found" | "not_found") && !pid_table.truncated;
+    let pid_table_is_xarray = pid_table.implementation == "xarray_pid_namespace_idr";
     let task_cache_complete = task_cache.task_cache_found
         && task_cache.cache_status == "found"
         && !task_cache.truncated
@@ -147,7 +149,7 @@ pub(crate) fn compare_linux_process_views(
             comm: Some(task.comm.clone()),
             task_scan_candidate: true,
             active_task_list_member: task.active_list_member,
-            init_pid_namespace_idr_member: task.kernel_virtual_address.and_then(|address| {
+            pid_table_member: task.kernel_virtual_address.and_then(|address| {
                 if pid_table
                     .tasks
                     .iter()
@@ -158,6 +160,21 @@ pub(crate) fn compare_linux_process_views(
                     pid_table_complete.then_some(false)
                 }
             }),
+            init_pid_namespace_idr_member: if pid_table_is_xarray {
+                task.kernel_virtual_address.and_then(|address| {
+                    if pid_table
+                        .tasks
+                        .iter()
+                        .any(|entry| entry.task_address == address)
+                    {
+                        Some(true)
+                    } else {
+                        pid_table_complete.then_some(false)
+                    }
+                })
+            } else {
+                None
+            },
             task_struct_cache_member: task.kernel_virtual_address.and_then(|address| {
                 if task_cache_addresses.contains(&address) {
                     Some(true)
@@ -196,7 +213,10 @@ pub(crate) fn compare_linux_process_views(
 
     for entry in &pid_table.tasks {
         if let Some(index) = by_address.get(&entry.task_address).copied() {
-            rows[index].init_pid_namespace_idr_member = Some(true);
+            rows[index].pid_table_member = Some(true);
+            if pid_table_is_xarray {
+                rows[index].init_pid_namespace_idr_member = Some(true);
+            }
             if rows[index].active_task_list_member.is_none() {
                 rows[index].active_task_list_member = entry.active_list_member;
             }
@@ -210,7 +230,8 @@ pub(crate) fn compare_linux_process_views(
             comm: Some(entry.comm.clone()),
             task_scan_candidate: false,
             active_task_list_member: entry.active_list_member,
-            init_pid_namespace_idr_member: Some(true),
+            pid_table_member: Some(true),
+            init_pid_namespace_idr_member: pid_table_is_xarray.then_some(true),
             task_struct_cache_member: if task_cache_addresses.contains(&entry.task_address) {
                 Some(true)
             } else {
@@ -250,7 +271,7 @@ pub(crate) fn compare_linux_process_views(
             comm: Some(entry.comm.clone()),
             task_scan_candidate: false,
             active_task_list_member: entry.active_list_member,
-            init_pid_namespace_idr_member: if pid_table
+            pid_table_member: if pid_table
                 .tasks
                 .iter()
                 .any(|task| task.task_address == entry.offset)
@@ -258,6 +279,19 @@ pub(crate) fn compare_linux_process_views(
                 Some(true)
             } else {
                 pid_table_complete.then_some(false)
+            },
+            init_pid_namespace_idr_member: if pid_table_is_xarray {
+                if pid_table
+                    .tasks
+                    .iter()
+                    .any(|task| task.task_address == entry.offset)
+                {
+                    Some(true)
+                } else {
+                    pid_table_complete.then_some(false)
+                }
+            } else {
+                None
             },
             task_struct_cache_member: Some(true),
             scheduler_pointer_scan_member: if psscan_by_address.contains_key(&entry.offset) {
@@ -304,7 +338,7 @@ pub(crate) fn compare_linux_process_views(
                         .eq("complete")
                         .then_some(false)
                 }),
-            init_pid_namespace_idr_member: if pid_table
+            pid_table_member: if pid_table
                 .tasks
                 .iter()
                 .any(|task| task.task_address == address)
@@ -312,6 +346,19 @@ pub(crate) fn compare_linux_process_views(
                 Some(true)
             } else {
                 pid_table_complete.then_some(false)
+            },
+            init_pid_namespace_idr_member: if pid_table_is_xarray {
+                if pid_table
+                    .tasks
+                    .iter()
+                    .any(|task| task.task_address == address)
+                {
+                    Some(true)
+                } else {
+                    pid_table_complete.then_some(false)
+                }
+            } else {
+                None
             },
             task_struct_cache_member: if task_cache_addresses.contains(&address) {
                 Some(true)
@@ -344,7 +391,7 @@ pub(crate) fn compare_linux_process_views(
         row.view_state = classify_views(
             row.task_scan_candidate,
             row.active_task_list_member,
-            row.init_pid_namespace_idr_member,
+            row.pid_table_member,
             row.task_struct_cache_member,
             row.scheduler_pointer_scan_member,
             row.parent_pointer_view_member,
@@ -467,8 +514,8 @@ pub(crate) fn compare_linux_process_views(
             "compared task identities by kernel virtual task_struct address across available views".into(),
         ],
         limitations: vec![
-            "The view compares physical task candidates, active task list, initial PID namespace IDR, legacy task_struct SLAB cache, parent pointers, thread leaders, and profile scheduler-pointer psscan. Volatility's pool-signature psscan is only available when exact scheduler symbols and offsets resolve; SLUB caches, legacy PID tables, and other sources remain unsupported or non-equivalent.".into(),
-            "The PID view covers only the initial PID namespace's supported XArray IDR layout; legacy pid_hash and radix-tree IDRs are unsupported.".into(),
+            "The view compares physical task candidates, active task list, initial PID namespace PID table, legacy task_struct SLAB cache, parent pointers, thread leaders, and profile scheduler-pointer psscan. Volatility's pool-signature psscan is only available when exact scheduler symbols and offsets resolve; SLUB caches, radix-tree PID tables, and other sources remain unsupported or non-equivalent.".into(),
+            "The PID view supports the initial namespace XArray IDR and profile-described legacy pid_hash table; radix-tree IDRs and nested namespaces are unsupported.".into(),
             "A candidate absent from enumeration views may be stale, freed, hidden, or affected by incomplete capture data; the mismatch alone does not establish concealment.".into(),
             "Image comparison with Volatility is pending.".into(),
         ],

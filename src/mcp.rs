@@ -1236,12 +1236,12 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_pidhashtable",
-            "Enumerate tasks from the XArray-backed IDR in init_pid_ns and report task offsets, PID/TID, parent PID, group-leader address when the profile exposes it, comm, and active-list membership. Currently requires a profile-described XArray IDR; legacy pid_hash and radix-tree IDR layouts and nested PID namespaces are not covered.",
+            "Enumerate tasks from the profile-described XArray IDR in init_pid_ns or the legacy pid_hash/pidhash_shift table. Reports implementation, task offsets, PID/TID, parent PID, group-leader address when available, comm, and active-list membership. Radix-tree IDRs and nested PID namespaces are not covered; the legacy bucket array must be directly mapped.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_psxview",
-            "Compare Linux task_struct candidates with active task-list membership, the initial PID namespace's XArray IDR, allocated task_struct objects in the legacy SLAB cache, active-task parent pointers, thread-group leader pointers from the PID table, and scheduler-pointer psscan candidates. Reports rows by task address and preserves unknown membership when a walk is incomplete. SLUB caches, legacy PID tables, and other psxview sources remain unsupported or non-equivalent; absent candidates are not proof of concealment.",
+            "Compare Linux task_struct candidates with active task-list membership, the initial PID namespace XArray IDR or supported legacy pid_hash table, allocated task_struct objects in the legacy SLAB cache, active-task parent pointers, thread-group leader pointers from the PID table, and scheduler-pointer psscan candidates. Reports rows by task address and preserves unknown membership when a walk is incomplete. SLUB caches, radix-tree PID tables, and other psxview sources remain unsupported or non-equivalent; absent candidates are not proof of concealment.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

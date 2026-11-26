@@ -727,15 +727,15 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "linux_pidhashtable",
-            description: "Enumerate Linux tasks through the initial PID namespace's XArray-backed IDR.",
+            description: "Enumerate Linux tasks through the initial PID namespace XArray IDR or a profile-described legacy pid_hash table.",
             state: ExtractorState::Implemented,
-            limitations: "Requires exact-profile init_pid_ns and XArray IDR layouts plus a verified PID 0 anchor. Reports group_leader pointers when that task_struct field resolves. Legacy pid_hash and radix-tree IDR variants and nested PID namespaces are unsupported; image comparison with Volatility is pending.",
+            limitations: "Selects an exact-profile XArray init_pid_ns IDR or legacy pid_hash/pidhash_shift layout with pid.numbers and upid.pid_chain; legacy table pointers must be directly mapped. Reports group_leader pointers when that task_struct field resolves. Radix-tree IDRs, nested PID namespaces, and image comparison with Volatility remain unsupported.",
         },
         ExtractorDescriptor {
             id: "linux_psxview",
-            description: "Compare Linux task candidates with active task-list, initial PID-namespace IDR, task_struct SLAB-cache, parent-pointer, and thread-leader views.",
+            description: "Compare Linux task candidates with active task-list, initial PID-namespace PID-table, task_struct SLAB-cache, parent-pointer, thread-leader, and scheduler-pointer scan views.",
             state: ExtractorState::Implemented,
-            limitations: "The task cache view requires the legacy SLAB task_struct cache and does not cover SLUB. Parent pointers are collected from active task rows, and leaders are collected from the supported initial PID namespace XArray IDR. Volatility's pool-signature psscan and legacy pid_hash/radix-tree layouts are not equivalent; nested namespaces remain unsupported. A candidate absent from enumeration views can be stale, freed, hidden, or affected by incomplete capture data, so it is not proof of concealment.",
+            limitations: "The task cache view requires the legacy SLAB task_struct cache and does not cover SLUB. Parent pointers are collected from active task rows, and leaders are collected from supported initial PID namespace XArray or legacy pid_hash views. Volatility's pool-signature psscan remains profile-dependent; radix-tree PID tables and nested namespaces are unsupported. A candidate absent from enumeration views can be stale, freed, hidden, or affected by incomplete capture data, so it is not proof of concealment.",
         },
         ExtractorDescriptor {
             id: "linux_check_afinfo",

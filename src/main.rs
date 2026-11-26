@@ -8611,7 +8611,7 @@ fn run_cli() -> Result<()> {
                 );
                 for row in report.rows {
                     println!(
-                        "PID={:?} TGID={:?} COMM={:?} task={} candidate={} active={:?} init_pid_idr={:?} task_cache={:?} psscan={:?} parents={:?} leader={:?} state={}",
+                        "PID={:?} TGID={:?} COMM={:?} task={} candidate={} active={:?} pid_table={:?} init_pid_idr={:?} task_cache={:?} psscan={:?} parents={:?} leader={:?} state={}",
                         row.pid,
                         row.tgid,
                         row.comm,
@@ -8621,6 +8621,7 @@ fn run_cli() -> Result<()> {
                         ),
                         row.task_scan_candidate,
                         row.active_task_list_member,
+                        row.pid_table_member,
                         row.init_pid_namespace_idr_member,
                         row.task_struct_cache_member,
                         row.scheduler_pointer_scan_member,
