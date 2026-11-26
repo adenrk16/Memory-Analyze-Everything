@@ -26,11 +26,22 @@ pub struct WindowsWindow {
     pub window_station: String,
     pub desktop: String,
     pub title: Option<String>,
+    pub window_rect: Option<WindowsWindowRect>,
+    pub client_rect: Option<WindowsWindowRect>,
+    pub style: Option<u32>,
     pub window_procedure: Option<u64>,
     pub class_atom_id: Option<u16>,
     pub window_extra_pointer: Option<u64>,
     pub process_name: String,
     pub pid: u64,
+}
+
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct WindowsWindowRect {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -404,6 +415,15 @@ pub fn extract_windows_windows(
                             window.saturating_add(offsets.wnd_size),
                         )
                         .filter(|address| is_user_pointer(*address));
+                        let window_rect = offsets.wnd_rect.and_then(|offset| {
+                            read_window_rect(image, system_dtb, window.saturating_add(offset))
+                        });
+                        let client_rect = offsets.wnd_client_rect.and_then(|offset| {
+                            read_window_rect(image, system_dtb, window.saturating_add(offset))
+                        });
+                        let style = offsets.wnd_style.and_then(|offset| {
+                            read_u32_at(image, system_dtb, window.saturating_add(offset))
+                        });
                         rows.push(WindowsWindow {
                             virtual_address: window,
                             parent_window_virtual_address: parent_window,
@@ -415,6 +435,9 @@ pub fn extract_windows_windows(
                             desktop: read_gui_name(image, system_dtb, desktop)
                                 .unwrap_or_else(|| "unknown".into()),
                             title: title.filter(|value| !value.is_empty()),
+                            window_rect,
+                            client_rect,
+                            style,
                             window_procedure: procedure,
                             class_atom_id,
                             window_extra_pointer,
@@ -499,6 +522,9 @@ struct GuiOffsets {
     wnd_name: u64,
     wnd_procedure: u64,
     wnd_class_list: u64,
+    wnd_rect: Option<u64>,
+    wnd_client_rect: Option<u64>,
+    wnd_style: Option<u64>,
     cls_atom_name: u64,
     wnd_size: u64,
     thrdesk_rpdesk: u64,
@@ -525,6 +551,15 @@ impl GuiOffsets {
             wnd_name: member("tagWND", "strName"),
             wnd_procedure: member("tagWND", "lpfnWndProc"),
             wnd_class_list: member("tagWND", "pcls"),
+            wnd_rect: layouts
+                .get("tagWND")
+                .and_then(|layout| layout.members.get("rcWindow").copied()),
+            wnd_client_rect: layouts
+                .get("tagWND")
+                .and_then(|layout| layout.members.get("rcClient").copied()),
+            wnd_style: layouts
+                .get("tagWND")
+                .and_then(|layout| layout.members.get("style").copied()),
             cls_atom_name: member("tagCLS", "atomClassName"),
             wnd_size: layouts["tagWND"].size,
             thrdesk_rpdesk: member("_THRDESKHEAD", "rpdesk"),
@@ -647,6 +682,22 @@ fn is_user_pointer(address: u64) -> bool {
 fn read_u32_at(image: &MemoryImage, dtb: u64, address: u64) -> Option<u32> {
     let bytes = read_virtual_range_windows_x86_64(image, dtb, address, 4).ok()?;
     Some(u32::from_le_bytes(bytes.as_slice().try_into().ok()?))
+}
+
+fn read_window_rect(image: &MemoryImage, dtb: u64, address: u64) -> Option<WindowsWindowRect> {
+    let bytes = read_virtual_range_windows_x86_64(image, dtb, address, 16).ok()?;
+    let read = |offset: usize| -> Option<i32> {
+        Some(i32::from_le_bytes(
+            bytes.get(offset..offset + 4)?.try_into().ok()?,
+        ))
+    };
+    let rect = WindowsWindowRect {
+        left: read(0)?,
+        top: read(4)?,
+        right: read(8)?,
+        bottom: read(12)?,
+    };
+    (rect.right >= rect.left && rect.bottom >= rect.top).then_some(rect)
 }
 
 fn is_kernel_pointer(value: u64) -> bool {

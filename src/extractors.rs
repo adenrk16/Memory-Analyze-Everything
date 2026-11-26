@@ -1284,6 +1284,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Windows 7 SP1 x64 only, with identity-matched win32k GUI layouts. Walks the top-level window tree through next/child pointers, validates each window's desktop link, reads bounded titles and window procedures, and maps THREADINFO to recovered EPROCESS records. Other sessions and image comparison remain pending; damaged links can truncate the tree.",
         },
         ExtractorDescriptor {
+            id: "windows_screenshot",
+            description: "Render bounded labeled PNG pseudo-screenshots from recovered visible Windows windows.",
+            state: ExtractorState::Implemented,
+            limitations: "Draws visible window and client rectangles and titles, not application framebuffer pixels. Requires recovered geometry/style fields and the Windows 7 SP1 x64 identity-matched win32k PDB; dimensions and desktop count are bounded, other releases/sessions and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_gui_sessions",
             description: "Group recovered Windows GUI stations, desktops, and desktop-thread owners by session ID.",
             state: ExtractorState::Implemented,

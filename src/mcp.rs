@@ -235,6 +235,7 @@ use crate::windows_raw2dmp::convert_windows_raw_to_dmp;
 use crate::windows_registry::{dump_windows_registry_hives, scan_windows_registry};
 use crate::windows_registry_hives::scan_windows_registry_hives;
 use crate::windows_scheduled_tasks::scan_windows_scheduled_tasks;
+use crate::windows_screenshot::dump_windows_screenshots;
 use crate::windows_service_sids::scan_windows_service_sids;
 use crate::windows_services::scan_windows_services;
 use crate::windows_sessions::scan_windows_sessions;
@@ -860,6 +861,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_windows",
             "Enumerate Windows 7 SP1 x64 GUI windows by station and desktop using identity-matched win32k layouts. Reports bounded title, window procedure, source address, and the recovered owning process for windows found through the desktop window tree. Uses PID 4 mappings, so other sessions remain outside this partial view.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_screenshot",
+            "Write one labeled RGB PNG pseudo-screenshot for each recovered Windows desktop. Visible window and client rectangles are drawn with titles; the result is a layout drawing, not application framebuffer pixels. Supports Windows 7 SP1 x64 using the matching win32k PDB.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"output_directory":{"type":"string"},"max_desktops":{"type":"integer","minimum":1,"maximum":4096,"default":4096}},"required":["path","output_directory"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_wintree",
@@ -3083,6 +3089,22 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_windows(&image, max_results)?)?
+        }
+        "mae_windows_screenshot" => {
+            let path = required_str(&args, "path")?;
+            let output_directory =
+                std::path::PathBuf::from(required_str(&args, "output_directory")?);
+            let max_desktops = args
+                .get("max_desktops")
+                .and_then(Value::as_u64)
+                .unwrap_or(4096)
+                .clamp(1, 4096) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(dump_windows_screenshots(
+                &image,
+                &output_directory,
+                max_desktops,
+            )?)?
         }
         "mae_windows_wintree" => {
             let path = required_str(&args, "path")?;

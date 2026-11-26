@@ -231,6 +231,7 @@ use mae::windows_raw2dmp::convert_windows_raw_to_dmp;
 use mae::windows_registry::{dump_windows_registry_hives, scan_windows_registry};
 use mae::windows_registry_hives::scan_windows_registry_hives;
 use mae::windows_scheduled_tasks::scan_windows_scheduled_tasks;
+use mae::windows_screenshot::dump_windows_screenshots;
 use mae::windows_service_sids::scan_windows_service_sids;
 use mae::windows_services::scan_windows_services;
 use mae::windows_sessions::scan_windows_sessions;
@@ -2689,6 +2690,17 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Write bounded labeled PNG pseudo-screenshots for recovered Windows desktops.
+    #[command(name = "windows-screenshot")]
+    WindowsScreenshot {
+        image: PathBuf,
+        #[arg(long, value_name = "DIR")]
+        output_directory: PathBuf,
+        #[arg(long, default_value_t = 4096)]
+        max_desktops: usize,
+        #[arg(long)]
+        json: bool,
+    },
     /// Print Windows GUI windows with parent/child indentation.
     #[command(name = "windows-wintree", alias = "wintree")]
     WindowsWinTree {
@@ -3047,6 +3059,17 @@ impl EncodingArg {
 }
 
 fn main() -> Result<()> {
+    let worker = std::thread::Builder::new()
+        .name("mae-cli".into())
+        .stack_size(64 * 1024 * 1024)
+        .spawn(run_cli)?;
+    match worker.join() {
+        Ok(result) => result,
+        Err(_) => anyhow::bail!("MAE CLI worker thread panicked"),
+    }
+}
+
+fn run_cli() -> Result<()> {
     match Cli::parse().command {
         Command::IsfInfo { profile, json } => {
             let report = inspect_isf(&profile)?;
@@ -13058,6 +13081,41 @@ fn main() -> Result<()> {
                     );
                 }
                 for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsScreenshot {
+            image,
+            output_directory,
+            max_desktops,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = dump_windows_screenshots(&image, &output_directory, max_desktops)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Screenshots written: {}", report.screenshots_written);
+                for screenshot in report.screenshots {
+                    println!(
+                        "session {} {}\\{} [{}x{}] {}",
+                        screenshot.session_id,
+                        screenshot.window_station,
+                        screenshot.desktop,
+                        screenshot.width,
+                        screenshot.height,
+                        screenshot.output_path.display()
+                    );
+                    if let Some(diagnostic) = screenshot.diagnostic {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
+                }
+                for diagnostic in report.diagnostics {
                     println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
