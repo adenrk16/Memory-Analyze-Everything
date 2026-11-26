@@ -8100,13 +8100,27 @@ fn run_cli() -> Result<()> {
                     report.idt_type.as_deref().unwrap_or("unavailable")
                 );
                 println!("Entries checked: {}", report.entry_count);
+                println!(
+                    "Module-attributed handlers: {} ({})",
+                    report.module_attributed_handler_count, report.module_scan_status
+                );
+                println!(
+                    "Module symbols: {} ({})",
+                    report.module_symbol_handler_count, report.module_symbol_status
+                );
                 for entry in report.entries {
                     println!(
-                        "vector={} handler=0x{:x} resolution={} symbol={}",
+                        "vector={} handler=0x{:x} resolution={} symbol={} source={} module={} offset={}",
                         entry.index,
                         entry.handler_address,
                         entry.resolution,
-                        entry.symbol_name.as_deref().unwrap_or("unknown")
+                        entry.symbol_name.as_deref().unwrap_or("unknown"),
+                        entry.symbol_source.unwrap_or("unresolved"),
+                        entry.handler_module.as_deref().unwrap_or("unknown"),
+                        entry.module_offset.map_or_else(
+                            || "unknown".to_string(),
+                            |offset| format!("0x{offset:x}")
+                        )
                     );
                 }
                 for limitation in report.limitations {

@@ -5,6 +5,8 @@ use std::collections::HashMap;
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
 use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_kthreads::resolve_linux_module_symbol_names;
+use crate::linux_modules::scan_linux_modules;
 use crate::linux_process_memory::{
     dwarf_member_offset, dwarf_structure_size, infer_direct_map_base, isf_member_offset,
     isf_structure_size,
@@ -26,6 +28,9 @@ pub struct LinuxIdtEntry {
     pub selector: Option<u16>,
     pub attributes: Option<u16>,
     pub symbol_name: Option<String>,
+    pub symbol_source: Option<&'static str>,
+    pub handler_module: Option<String>,
+    pub module_offset: Option<u64>,
     pub resolution: &'static str,
 }
 
@@ -41,6 +46,10 @@ pub struct LinuxCheckIdtResult {
     pub entries: Vec<LinuxIdtEntry>,
     pub entry_count: usize,
     pub unresolved_handler_count: usize,
+    pub module_attributed_handler_count: usize,
+    pub module_symbol_handler_count: usize,
+    pub module_scan_status: &'static str,
+    pub module_symbol_status: &'static str,
     pub completed_checks: Vec<String>,
     pub limitations: Vec<String>,
 }
@@ -95,7 +104,7 @@ pub(crate) fn scan_linux_check_idt_with_tasks(
             {
                 return Ok(false);
             }
-            result = Some(scan_with_profile(image, tasks, &profile, &layout));
+            result = Some(scan_with_profile(image, tasks, &profile, &layout)?);
             Ok(true)
         },
     )?;
@@ -119,6 +128,10 @@ fn blocked(tasks: &LinuxProcessResult, diagnostic: &'static str) -> LinuxCheckId
         entries: Vec::new(),
         entry_count: 0,
         unresolved_handler_count: 0,
+        module_attributed_handler_count: 0,
+        module_symbol_handler_count: 0,
+        module_scan_status: "not_attempted",
+        module_symbol_status: "not_attempted",
         completed_checks: vec![diagnostic.into()],
         limitations: vec!["IDT handlers are not assessed when a compatible profile and runtime kernel mapping are unavailable.".into()],
     }
@@ -129,35 +142,40 @@ fn scan_with_profile(
     tasks: &LinuxProcessResult,
     profile: &LinuxProfile,
     layout: &IdtLayout,
-) -> LinuxCheckIdtResult {
+) -> Result<LinuxCheckIdtResult> {
     let Some(direct_map) = infer_direct_map_base(&tasks.tasks) else {
-        return unsupported(
+        return Ok(unsupported(
             tasks,
             profile,
             layout,
             "kernel direct-map base could not be inferred",
-        );
+        ));
     };
     if layout.pointer_width != 8 {
-        return unsupported(
+        return Ok(unsupported(
             tasks,
             profile,
             layout,
             "this IDT reader currently supports x86_64 runtime kernel page tables",
-        );
+        ));
     }
     let Some((root, runtime_address)) =
         resolve_kernel_symbol_runtime(image, profile, &tasks.tasks, Some(direct_map), "idt_table")
     else {
-        return unsupported(
+        return Ok(unsupported(
             tasks,
             profile,
             layout,
             "idt_table could not be relocated through validated x86_64 kernel page tables",
-        );
+        ));
     };
     let Some(table_bytes_len) = layout.entry_size.checked_mul(IDT_ENTRY_COUNT) else {
-        return unsupported(tasks, profile, layout, "IDT table size overflowed");
+        return Ok(unsupported(
+            tasks,
+            profile,
+            layout,
+            "IDT table size overflowed",
+        ));
     };
     let Some(table) = read_kernel_virtual_range(
         image,
@@ -166,7 +184,12 @@ fn scan_with_profile(
         runtime_address,
         table_bytes_len,
     ) else {
-        return unsupported(tasks, profile, layout, "IDT table bytes are unreadable");
+        return Ok(unsupported(
+            tasks,
+            profile,
+            layout,
+            "IDT table bytes are unreadable",
+        ));
     };
     let slide = linux_symbol_address(profile, "idt_table")
         .and_then(|symbol| runtime_address.checked_sub(symbol));
@@ -200,11 +223,124 @@ fn scan_with_profile(
             handler_address,
             selector,
             attributes,
+            symbol_source: symbol_name.as_ref().map(|_| "core_profile_symbol"),
             symbol_name,
+            handler_module: None,
+            module_offset: None,
             resolution,
         });
     }
-    LinuxCheckIdtResult {
+    let mut module_attributed_handler_count = 0usize;
+    let mut module_symbol_handler_count = 0usize;
+    let mut module_scan_status = "not_needed";
+    let mut module_symbol_status = "not_attempted";
+    if unresolved_handler_count > 0 {
+        match scan_linux_modules(image, 100_000) {
+            Ok(modules) if modules.profile_source.as_deref() == Some(profile.source.as_str()) => {
+                module_scan_status = if modules.status == "found"
+                    && modules.active_list_status == "complete"
+                    && !modules.truncated
+                {
+                    "complete"
+                } else {
+                    "incomplete"
+                };
+                for entry in &mut entries {
+                    if entry.handler_address == 0 || entry.symbol_name.is_some() {
+                        continue;
+                    }
+                    let matching_modules = modules
+                        .modules
+                        .iter()
+                        .filter(|module| {
+                            module.validation == "structure_validated"
+                                && module.active_list_member.is_some()
+                        })
+                        .filter_map(|module| {
+                            let base = module.core_base?;
+                            let end = base.checked_add(module.core_size?)?;
+                            (entry.handler_address >= base && entry.handler_address < end)
+                                .then(|| (module.name.clone(), base))
+                        })
+                        .collect::<Vec<_>>();
+                    if let [(name, base)] = matching_modules.as_slice() {
+                        entry.handler_module = Some(name.clone());
+                        entry.module_offset = entry.handler_address.checked_sub(*base);
+                        entry.resolution = "module_core_range";
+                        module_attributed_handler_count += 1;
+                    }
+                }
+                let module_addresses = entries
+                    .iter()
+                    .filter(|entry| entry.handler_module.is_some())
+                    .map(|entry| entry.handler_address)
+                    .collect::<Vec<_>>();
+                if !module_addresses.is_empty() {
+                    if let Some(module_symbols) = resolve_linux_module_symbol_names(
+                        image,
+                        root,
+                        direct_map,
+                        profile,
+                        &modules,
+                        &module_addresses,
+                    ) {
+                        module_symbol_status = "attempted";
+                        for entry in &mut entries {
+                            if let Some(symbol) = module_symbols.get(&entry.handler_address) {
+                                entry.symbol_name = Some(symbol.clone());
+                                entry.symbol_source = Some("module_kallsyms");
+                                entry.resolution = "module_symbol";
+                                unresolved_handler_count =
+                                    unresolved_handler_count.saturating_sub(1);
+                                module_symbol_handler_count += 1;
+                            }
+                        }
+                    } else {
+                        module_symbol_status = "unsupported_layout";
+                    }
+                }
+            }
+            Ok(_) => module_scan_status = "incompatible_profile",
+            Err(_) => module_scan_status = "unavailable",
+        }
+    }
+    let mut completed_checks = vec![
+        format!(
+            "relocated idt_table at 0x{runtime_address:x} through a validated kernel page-table root"
+        ),
+        "decoded the first 20 hardware exception gates and the system-call gate at index 128"
+            .into(),
+        "matched handler addresses against exact-profile core kernel symbol addresses".into(),
+    ];
+    if module_scan_status != "not_needed" {
+        completed_checks.push(format!(
+            "module core-range scan status is {module_scan_status}; attributed {module_attributed_handler_count} handlers"
+        ));
+    }
+    if module_symbol_status != "not_attempted" {
+        completed_checks.push(format!(
+            "module kallsyms status is {module_symbol_status}; resolved {module_symbol_handler_count} handlers"
+        ));
+    }
+    let mut limitations = vec![
+        "This implementation currently supports x86_64; 32-bit IDT layout and relocation support are pending.".into(),
+        "Exact core and module symbol names are reported; handler addresses inside a function body may remain unresolved. Unresolved does not by itself prove hooking.".into(),
+        "The checked index set matches Volatility's first 20 gates plus vector 128; image comparison with Volatility is pending.".into(),
+    ];
+    if matches!(
+        module_scan_status,
+        "incomplete" | "incompatible_profile" | "unavailable"
+    ) {
+        limitations.push(format!(
+            "Module attribution status is {module_scan_status}; module ranges may be unavailable or incomplete."
+        ));
+    }
+    if module_symbol_status == "unsupported_layout" {
+        limitations.push(
+            "The matched profile does not describe the module kallsyms layout needed to resolve module handler names.".into(),
+        );
+    }
+    Ok(LinuxCheckIdtResult {
         extractor: "linux_check_idt",
         status: if entries.len() == CHECKED_IDT_INDICES.len() {
             "partial"
@@ -219,17 +355,13 @@ fn scan_with_profile(
         entry_count: entries.len(),
         entries,
         unresolved_handler_count,
-        completed_checks: vec![
-            format!("relocated idt_table at 0x{runtime_address:x} through a validated kernel page-table root"),
-            "decoded the first 20 hardware exception gates and the system-call gate at index 128".into(),
-            "matched handler addresses against exact-profile core kernel symbol addresses".into(),
-        ],
-        limitations: vec![
-            "This implementation currently supports x86_64; 32-bit IDT layout and relocation support are pending.".into(),
-            "Only exact address matches to core kernel symbols are named. Module handlers and handlers inside the body of a kernel function may remain unresolved; unresolved does not by itself prove hooking.".into(),
-            "The checked index set matches Volatility's first 20 gates plus vector 128; image comparison with Volatility is pending.".into(),
-        ],
-    }
+        module_attributed_handler_count,
+        module_symbol_handler_count,
+        module_scan_status,
+        module_symbol_status,
+        completed_checks,
+        limitations,
+    })
 }
 
 fn unsupported(
@@ -249,6 +381,10 @@ fn unsupported(
         entries: Vec::new(),
         entry_count: 0,
         unresolved_handler_count: 0,
+        module_attributed_handler_count: 0,
+        module_symbol_handler_count: 0,
+        module_scan_status: "not_attempted",
+        module_symbol_status: "not_attempted",
         completed_checks: vec![diagnostic.into()],
         limitations: vec!["IDT entries are not considered checked unless the runtime table could be read through a validated kernel mapping.".into()],
     }

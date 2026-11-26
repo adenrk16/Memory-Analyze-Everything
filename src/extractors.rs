@@ -763,9 +763,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "linux_check_idt",
-            description: "Read Linux IDT gates and resolve handlers against exact-profile core kernel symbols.",
+            description: "Read Linux IDT gates and resolve exact core and module handler symbols.",
             state: ExtractorState::Implemented,
-            limitations: "Currently x86_64 only. It checks IDT vectors 0-19 and 128, resolves exact core symbol matches, and does not resolve module handlers or function interior addresses; unresolved entries do not prove hooking, and image comparison with Volatility is pending.",
+            limitations: "Currently x86_64 only. It checks IDT vectors 0-19 and 128, resolves exact core symbols and exact module kallsyms when matching module data is readable, and attributes handlers only to unique validated module ranges. Function interior addresses remain unresolved; unresolved entries do not prove hooking, and image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
             id: "linux_check_syscall",

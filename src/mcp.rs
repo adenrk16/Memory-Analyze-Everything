@@ -1210,7 +1210,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_check_idt",
-            "Read the Linux IDT's first 20 exception gates plus vector 128, decode handler addresses, and resolve exact matches against core kernel symbols. Currently supports x86_64; unresolved handlers are not by themselves proof of hooking.",
+            "Read the Linux IDT's first 20 exception gates plus vector 128, decode handler addresses, resolve exact core symbols, attribute unique validated module ranges, and resolve exact module kallsyms when available. Currently supports x86_64; unresolved handlers are not by themselves proof of hooking.",
             json!({"type":"object","properties":{"path":{"type":"string"}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
