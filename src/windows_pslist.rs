@@ -1,11 +1,13 @@
 use anyhow::Result;
 use serde::Serialize;
+use std::collections::HashMap;
 use std::path::Path;
 
 use crate::image::MemoryImage;
 use crate::windows_processes::{
     WindowsProcessResult, scan_windows_processes, scan_windows_processes_with_pdb,
 };
+use crate::windows_sessions::recover_windows_session_ids;
 use crate::windows_threads::format_filetime;
 
 #[derive(Clone, Debug, Serialize)]
@@ -18,6 +20,7 @@ pub struct WindowsPsListEntry {
     pub threads: Option<u32>,
     pub handles: Option<u64>,
     pub session_id: Option<u32>,
+    pub session_id_status: &'static str,
     pub wow64: Option<bool>,
     pub create_time: Option<String>,
     pub create_time_filetime: Option<u64>,
@@ -43,6 +46,7 @@ pub struct WindowsPsListResult {
     pub result_limit: usize,
     pub truncated: bool,
     pub active_list_diagnostic: Option<String>,
+    pub diagnostics: Vec<String>,
     pub completed_checks: Vec<String>,
     pub limitations: Vec<String>,
 }
@@ -61,11 +65,14 @@ pub fn scan_windows_pslist(
     } else {
         scan_windows_processes(image, 100_000)?
     };
+    let (session_ids, session_diagnostics) = recover_windows_session_ids(image, &source);
     Ok(pslist_from_processes(
         &source,
         pids,
         max_results,
         physical_offsets,
+        &session_ids,
+        session_diagnostics,
     ))
 }
 
@@ -74,6 +81,8 @@ fn pslist_from_processes(
     pids: &[u64],
     max_results: usize,
     physical_offsets: bool,
+    session_ids: &HashMap<u64, u32>,
+    diagnostics: Vec<String>,
 ) -> WindowsPsListResult {
     let candidate_count = source.processes.len();
     let active_process_count = source
@@ -108,7 +117,12 @@ fn pslist_from_processes(
                 image_name: process.image_name.clone(),
                 threads: process.active_threads,
                 handles: None,
-                session_id: None,
+                session_id: session_ids.get(&process.pid).copied(),
+                session_id_status: if session_ids.contains_key(&process.pid) {
+                    "found"
+                } else {
+                    "unavailable"
+                },
                 wow64: process.wow64,
                 create_time,
                 create_time_filetime: process.create_time_filetime,
@@ -140,7 +154,7 @@ fn pslist_from_processes(
         .map(|limitation| (*limitation).to_string())
         .collect::<Vec<_>>();
     limitations.push("Only EPROCESS candidates verified as members of the active process list are returned; nonmembers and unknown candidates are omitted from the process rows.".into());
-    limitations.push("Thread count, WoW64 state, and exit time are decoded from verified fixed layouts or when a matching PDB describes those EPROCESS fields; handle counts and session IDs are currently unavailable in this view.".into());
+    limitations.push("Thread count, WoW64 state, and exit time are decoded from verified fixed layouts or when a matching PDB describes those EPROCESS fields. Session IDs require a readable _EPROCESS.Session pointer and _MM_SESSION_SPACE.SessionId field; handle counts remain unavailable in this view.".into());
     if unknown_candidate_count > 0 {
         limitations.push(format!(
             "The source scan retained {unknown_candidate_count} candidate(s) with unknown active-list membership; the active-list walk did not prove a complete negative result."
@@ -169,10 +183,14 @@ fn pslist_from_processes(
         result_limit: max_results,
         truncated,
         active_list_diagnostic: source.active_list_diagnostic.clone(),
+        diagnostics,
         completed_checks: source
             .completed_checks
             .iter()
             .map(|check| (*check).to_string())
+            .chain((!session_ids.is_empty()).then_some(
+                "recovered per-process session IDs from session-space structures".to_string(),
+            ))
             .collect(),
         limitations,
     }

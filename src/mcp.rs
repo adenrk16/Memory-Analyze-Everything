@@ -464,7 +464,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_pslist",
-            "List Windows processes verified in the active EPROCESS list. Returns virtual offsets by default, optional physical offsets, PID/PPID, image name, creation and exit times, and thread/WoW64 fields from supported fixed layouts or a matching PDB. Handle counts and session IDs remain null. Supply a PDB for supported AMD64 layouts when needed; MAE verifies it against the image's CodeView identity. Incomplete list walks retain diagnostics and omit candidates whose membership is unknown.",
+            "List Windows processes verified in the active EPROCESS list. Returns virtual offsets by default, optional physical offsets, PID/PPID, image name, creation and exit times, thread/WoW64 fields from supported fixed layouts or a matching PDB, and session IDs when session-space data is readable. Handle counts remain unavailable. Supply a PDB for supported AMD64 layouts when needed; MAE verifies it against the image's CodeView identity. Incomplete list walks retain diagnostics and omit candidates whose membership is unknown.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pids":{"type":"array","items":{"type":"integer","minimum":0},"description":"Optional process ID filter"},"pdb_path":{"type":"string","description":"Optional local AMD64 kernel PDB; used only after CodeView identity verification"},"physical":{"type":"boolean","default":false,"description":"Return physical offsets in the offset field"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -6114,12 +6114,16 @@ fn tool_result_text(name: &str, output: &Value) -> String {
             .take(4)
             .filter_map(|process| {
                 Some(format!(
-                    "pid={}:ppid={}:name={}:threads={}:wow64={}:create_time={}:exit_time={}",
+                    "pid={}:ppid={}:name={}:threads={}:session={}:wow64={}:create_time={}:exit_time={}",
                     process.get("pid")?.as_u64()?,
                     process.get("ppid")?.as_u64()?,
                     process.get("image_name")?.as_str()?,
                     process
                         .get("threads")
+                        .and_then(Value::as_u64)
+                        .map_or_else(|| "unavailable".into(), |v| v.to_string()),
+                    process
+                        .get("session_id")
                         .and_then(Value::as_u64)
                         .map_or_else(|| "unavailable".into(), |v| v.to_string()),
                     process

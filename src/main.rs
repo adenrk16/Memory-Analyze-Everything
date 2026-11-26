@@ -9863,6 +9863,9 @@ fn run_cli() -> Result<()> {
                 if let Some(diagnostic) = report.active_list_diagnostic {
                     println!("Active-list diagnostic: {diagnostic}");
                 }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
                 }

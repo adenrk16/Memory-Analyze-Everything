@@ -224,7 +224,7 @@ pub fn extract_windows_sessions(
             "CreateTime fields were read only when PDB member offsets passed structure bounds".into(),
         ],
         limitations: vec![
-            "Session IDs require an identity-matched PDB that describes _EPROCESS.Session and _MM_SESSION_SPACE.SessionId; fixed Windows 7 and XP layouts do not yet include validated session fields.",
+            "Session IDs use matching PDB layouts or pinned Windows 7 SP1 x64 offsets; fixed XP session-space reads remain unsupported.",
             "Windows process environments are currently supported on Windows 7 SP1 x64, XP SP2/SP3 x86, and builds with a matching PDB environment layout.",
             "This reports per-process session context like Volatility 3; it does not enumerate GUI _MM_SESSION_SPACE pools, window stations, or desktops.",
             "Image comparison with Volatility is pending.",
@@ -246,6 +246,19 @@ fn resolve_session_offsets(
     image: &MemoryImage,
     processes: &WindowsProcessResult,
 ) -> SessionOffsets {
+    if processes.selected_layout == Some("Windows 6.1.7601 x64") {
+        return SessionOffsets {
+            eprocess_session: Some(0x2d8),
+            session_id: Some(0x8),
+            create_time: Some(WIN7_CREATE_TIME_OFFSET),
+            process_size: Some(0x340),
+            session_size: Some(0x1f80),
+            session_id_fallback: false,
+            diagnostics: vec![
+                "using the pinned Windows 7 SP1 x64 EPROCESS.Session and MM_SESSION_SPACE.SessionId offsets".into(),
+            ],
+        };
+    }
     let mut diagnostics = Vec::new();
     let pdb_path = processes
         .symbol_source
@@ -339,6 +352,70 @@ fn resolve_session_offsets(
         session_id_fallback,
         diagnostics,
     }
+}
+
+/// Recover per-process session IDs without scanning environment blocks.
+pub(crate) fn recover_windows_session_ids(
+    image: &MemoryImage,
+    processes: &WindowsProcessResult,
+) -> (HashMap<u64, u32>, Vec<String>) {
+    let offsets = resolve_session_offsets(image, processes);
+    let mut diagnostics = offsets.diagnostics.clone();
+    let mut session_ids = HashMap::new();
+    let system_dtb = processes
+        .processes
+        .iter()
+        .find(|process| process.pid == 4)
+        .map(|process| process.directory_table_base)
+        .filter(|dtb| *dtb != 0);
+    let Some(system_dtb) = system_dtb else {
+        diagnostics.push("PID 4 System page tables are unavailable for session-space reads".into());
+        return (session_ids, diagnostics);
+    };
+    let (Some(session_offset), Some(session_id_offset), Some(process_size), Some(session_size)) = (
+        offsets.eprocess_session,
+        offsets.session_id,
+        offsets.process_size,
+        offsets.session_size,
+    ) else {
+        diagnostics.push("session ID offsets are unavailable for this Windows layout".into());
+        return (session_ids, diagnostics);
+    };
+    if session_offset
+        .checked_add(8)
+        .is_none_or(|end| end > process_size)
+        || session_id_offset
+            .checked_add(4)
+            .is_none_or(|end| end > session_size)
+    {
+        diagnostics.push("session ID offsets are outside their declared structure bounds".into());
+        return (session_ids, diagnostics);
+    }
+    let mut unreadable = 0usize;
+    for process in processes
+        .processes
+        .iter()
+        .filter(|process| process.active_list_member == Some(true))
+    {
+        let (session_id, status) = read_session_id(
+            image,
+            process,
+            system_dtb,
+            session_offset,
+            session_id_offset,
+        );
+        if let Some(session_id) = session_id {
+            session_ids.insert(process.pid, session_id);
+        } else if status == "unavailable" {
+            unreadable += 1;
+        }
+    }
+    if unreadable > 0 {
+        diagnostics.push(format!(
+            "Session IDs could not be read or validated for {unreadable} active process(es)"
+        ));
+    }
+    (session_ids, diagnostics)
 }
 
 fn read_session_id(

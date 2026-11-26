@@ -135,7 +135,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_pslist",
             description: "List Windows processes verified in ActiveProcessLinks with Volatility-style offsets, IDs, image names, process times, and PDB-described thread/WoW64 fields.",
             state: ExtractorState::Implemented,
-            limitations: "Uses supported fixed Windows 7/XP layouts or matching AMD64 kernel PDB offsets. Thread count, WoW64 state, and exit time are decoded from verified fixed layouts or profile fields. Handle counts, session IDs, x86 PDB layouts, broader build coverage, and image comparison remain pending; incomplete walks preserve diagnostics and unknown candidates are omitted.",
+            limitations: "Uses supported fixed Windows 7/XP layouts or matching AMD64 kernel PDB offsets. Thread count, WoW64 state, and exit time are decoded from verified fixed layouts or profile fields. Session IDs use fixed Windows 7 or profile-described session structures; handle counts, x86 PDB layouts, broader build coverage, and image comparison remain pending. Incomplete walks preserve diagnostics and unknown candidates are omitted.",
         },
         ExtractorDescriptor {
             id: "linux_pslist",
@@ -1293,7 +1293,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_sessions",
             description: "List Windows process session IDs, session names, and environment-derived user context.",
             state: ExtractorState::Implemented,
-            limitations: "Uses validated active EPROCESS membership when available and reads USERNAME, USERDOMAIN, SESSIONNAME, and creation time from supported process layouts. Session IDs require an identity-matched PDB _EPROCESS.Session and _MM_SESSION_SPACE.SessionId, with the upstream offset-8 fallback on Windows 11 24H2; GUI session-space enumeration and image comparison remain pending.",
+            limitations: "Uses validated active EPROCESS membership when available and reads USERNAME, USERDOMAIN, SESSIONNAME, and creation time from supported process layouts. Session IDs use identity-matched PDB layouts, pinned Windows 7 SP1 x64 offsets, and the upstream offset-8 fallback on Windows 11 24H2; fixed XP session-space reads, GUI session-space enumeration, and image comparison remain pending.",
         },
         ExtractorDescriptor {
             id: "windows_windowstations",
