@@ -23,7 +23,7 @@ pub struct LinuxModule {
     pub state: u32,
     pub core_base: Option<u64>,
     pub core_size: Option<u64>,
-    pub reference_count: Option<u32>,
+    pub reference_count: Option<i32>,
     pub taints: Option<u64>,
     pub taint_string: Option<String>,
     pub taint_labels: Option<Vec<String>>,
@@ -1209,7 +1209,9 @@ fn parse_module_candidate(
     }
     let reference_count = layout
         .reference_count
-        .and_then(|offset| read_u32(bytes, base + offset));
+        .and_then(|offset| read_u32(bytes, base + offset))
+        // module.refcnt is atomic_t; its counter is a signed kernel int.
+        .map(|count| count as i32);
     let core_memory = layout
         .memory_segments
         .iter()
@@ -1248,8 +1250,8 @@ fn parse_module_candidate(
         taint_string: None,
         taint_labels: None,
         validation: match (core_memory.is_some(), reference_count) {
-            (true, Some(count)) if count <= 100_000 => "structure_validated",
-            (false, Some(count)) if count <= 100_000 => "partial_core_memory_missing",
+            (true, Some(count)) if (0..=100_000).contains(&count) => "structure_validated",
+            (false, Some(count)) if (0..=100_000).contains(&count) => "partial_core_memory_missing",
             (true, Some(_)) => "partial_refcount_out_of_range",
             (false, Some(_)) => "partial_core_memory_and_refcount",
             (true, None) => "partial_refcount_unavailable",
