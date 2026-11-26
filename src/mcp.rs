@@ -1115,7 +1115,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_kallsyms",
-            "Enumerate Linux core symbols, loaded-module ELF names/addresses/sizes, ftrace module-map/trampoline symbols, and modern bpf_ksym plus legacy bpf_prog_aux kallsyms from the exact-release profile. Core entries include types and export flags; module type/export metadata remains unavailable. Older BPF entries may lack a name. Output is bounded and currently supports x86_64 ISFs.",
+            "Enumerate Linux core symbols, loaded-module ELF names/addresses/sizes and profile-described types/export flags, ftrace module-map/trampoline symbols, and modern bpf_ksym plus legacy bpf_prog_aux kallsyms from the exact-release profile. Module type/export fields can be null when the profile lacks those tables. Older BPF entries may lack a name. Output is bounded and currently supports x86_64 ISFs.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

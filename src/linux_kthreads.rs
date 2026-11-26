@@ -19,6 +19,8 @@ const MAX_ENUMERATED_MODULE_SYMBOLS: usize = 100_000;
 const MAX_MODULE_SYMBOL_BYTES_TOTAL: usize = 256 * 1024 * 1024;
 const MAX_MODULE_SYMBOL_NAME_BYTES: usize = 4096;
 const MAX_MODULE_SYMBOL_NAMES_BYTES_TOTAL: usize = 256 * 1024 * 1024;
+const MAX_MODULE_EXPORT_SYMBOLS: usize = 100_000;
+const MAX_MODULE_EXPORT_BYTES_TOTAL: usize = 256 * 1024 * 1024;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct LinuxKernelThread {
@@ -75,12 +77,23 @@ struct ModuleSymbolLayout {
     elf_symbol_name: usize,
     elf_symbol_value: usize,
     elf_symbol_size_offset: usize,
+    elf_symbol_info: Option<usize>,
+    kallsyms_typetab: Option<usize>,
+    module_exports: Option<usize>,
+    module_export_count: Option<usize>,
+    kernel_symbol_size: Option<usize>,
+    kernel_symbol_name: Option<usize>,
+    kernel_symbol_value: Option<usize>,
+    kernel_symbol_name_offset: Option<usize>,
+    kernel_symbol_value_offset: Option<usize>,
 }
 
 #[derive(Clone, Debug)]
 pub(crate) struct LinuxModuleKallsymsSymbol {
     pub address: u64,
     pub size: u64,
+    pub symbol_type: Option<char>,
+    pub exported: Option<bool>,
     pub module_name: String,
     pub name: String,
 }
@@ -454,6 +467,7 @@ pub(crate) fn enumerate_linux_module_symbols(
     }
     let mut bytes_read = 0usize;
     let mut name_bytes_read = 0usize;
+    let mut export_bytes_read = 0usize;
     for module in modules.modules.iter().filter(|module| {
         module.validation == "structure_validated" && module.active_list_member == Some(true)
     }) {
@@ -507,6 +521,48 @@ pub(crate) fn enumerate_linux_module_symbols(
             result.incomplete = true;
             continue;
         }
+        let typetab = if let Some(offset) = layout.kallsyms_typetab {
+            read_pointer(&kallsyms, offset, 8)
+                .filter(|address| is_kernel_pointer(*address, 8))
+                .and_then(|address| {
+                    read_kernel_virtual_range(
+                        image,
+                        root,
+                        Some(direct_map),
+                        address,
+                        reported_count,
+                    )
+                })
+        } else {
+            None
+        };
+        if layout.kallsyms_typetab.is_some() && typetab.is_none() {
+            result.incomplete = true;
+        }
+        let export_layout_supported = layout.module_exports.is_some()
+            && layout.module_export_count.is_some()
+            && layout.kernel_symbol_size.is_some()
+            && (layout.kernel_symbol_name.is_some() || layout.kernel_symbol_name_offset.is_some())
+            && (layout.kernel_symbol_value.is_some()
+                || layout.kernel_symbol_value_offset.is_some());
+        let exported_symbols = if export_layout_supported {
+            match read_module_export_symbols(
+                image,
+                root,
+                direct_map,
+                &module_bytes,
+                &layout,
+                &mut export_bytes_read,
+            ) {
+                Some(exports) => Some(exports),
+                None => {
+                    result.incomplete = true;
+                    None
+                }
+            }
+        } else {
+            None
+        };
         let remaining = max_results.saturating_sub(result.symbols.len());
         let count = reported_count
             .min(MAX_ENUMERATED_MODULE_SYMBOLS)
@@ -546,6 +602,19 @@ pub(crate) fn enumerate_linux_module_symbols(
                 result.incomplete = true;
                 break;
             };
+            let symbol_type = if let Some(typetab) = &typetab {
+                typetab
+                    .get(index)
+                    .copied()
+                    .and_then(|byte| byte.is_ascii_graphic().then_some(char::from(byte)))
+            } else if layout.kallsyms_typetab.is_none() {
+                layout
+                    .elf_symbol_info
+                    .and_then(|info| symbol_bytes.get(offset + info).copied())
+                    .and_then(|byte| byte.is_ascii_graphic().then_some(char::from(byte)))
+            } else {
+                None
+            };
             let Some(name_address) = strtab.checked_add(name_offset as u64) else {
                 result.incomplete = true;
                 continue;
@@ -565,9 +634,19 @@ pub(crate) fn enumerate_linux_module_symbols(
                 break;
             }
             name_bytes_read += name.len();
+            let exported = exported_symbols
+                .as_ref()
+                .map(|exports| exports.contains(&(name.clone(), address)));
+            let symbol_type = symbol_type.map(|kind| match exported {
+                Some(true) => kind.to_ascii_uppercase(),
+                Some(false) => kind.to_ascii_lowercase(),
+                None => kind,
+            });
             result.symbols.push(LinuxModuleKallsymsSymbol {
                 address,
                 size,
+                symbol_type,
+                exported,
                 module_name: module.name.clone(),
                 name,
             });
@@ -582,6 +661,60 @@ pub(crate) fn enumerate_linux_module_symbols(
         }
     }
     Some(result)
+}
+
+fn read_module_export_symbols(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: u64,
+    module_bytes: &[u8],
+    layout: &ModuleSymbolLayout,
+    bytes_read: &mut usize,
+) -> Option<HashSet<(String, u64)>> {
+    let exports_offset = layout.module_exports?;
+    let export_count_offset = layout.module_export_count?;
+    let export_size = layout.kernel_symbol_size?;
+    let export_count = read_u32(module_bytes, export_count_offset)? as usize;
+    if export_count == 0 {
+        return Some(HashSet::new());
+    }
+    if export_count > MAX_MODULE_EXPORT_SYMBOLS {
+        return None;
+    }
+    let exports_address = read_pointer(module_bytes, exports_offset, 8)?;
+    if !is_kernel_pointer(exports_address, 8) {
+        return None;
+    }
+    let byte_length = export_count.checked_mul(export_size)?;
+    if bytes_read.saturating_add(byte_length) > MAX_MODULE_EXPORT_BYTES_TOTAL {
+        return None;
+    }
+    let bytes =
+        read_kernel_virtual_range(image, root, Some(direct_map), exports_address, byte_length)?;
+    *bytes_read += byte_length;
+    let mut exports = HashSet::new();
+    for index in 0..export_count {
+        let offset = index.checked_mul(export_size)?;
+        let entry_address = exports_address.checked_add(offset as u64)?;
+        let name_address = if let Some(name_offset) = layout.kernel_symbol_name_offset {
+            let relative = read_i32(&bytes, offset.checked_add(name_offset)?)?;
+            entry_address.checked_add_signed(i64::from(relative))?
+        } else {
+            read_pointer(&bytes, offset.checked_add(layout.kernel_symbol_name?)?, 8)?
+        };
+        let value = if let Some(value_offset) = layout.kernel_symbol_value_offset {
+            let relative = read_i32(&bytes, offset.checked_add(value_offset)?)?;
+            entry_address.checked_add_signed(i64::from(relative))?
+        } else {
+            read_pointer(&bytes, offset.checked_add(layout.kernel_symbol_value?)?, 8)?
+        };
+        if !is_kernel_pointer(name_address, 8) || !is_kernel_pointer(value, 8) {
+            return None;
+        }
+        let name = read_kernel_c_string(image, root, direct_map, name_address, 256)?;
+        exports.insert((name, value));
+    }
+    Some(exports)
 }
 
 fn read_module_symbol_name(
@@ -651,6 +784,12 @@ fn read_u32(bytes: &[u8], offset: usize) -> Option<u32> {
     ))
 }
 
+fn read_i32(bytes: &[u8], offset: usize) -> Option<i32> {
+    Some(i32::from_le_bytes(
+        bytes.get(offset..offset.checked_add(4)?)?.try_into().ok()?,
+    ))
+}
+
 fn parse_layout(profile: &LinuxProfile) -> Option<KthreadLayout> {
     let isf = profile.isf.as_ref()?;
     let pointer_width = isf_pointer_width(isf)?;
@@ -711,6 +850,15 @@ fn parse_module_symbol_layout(profile: &LinuxProfile) -> Option<ModuleSymbolLayo
         elf_symbol_name: member("Elf64_Sym", "st_name")?,
         elf_symbol_value: member("Elf64_Sym", "st_value")?,
         elf_symbol_size_offset: member("Elf64_Sym", "st_size")?,
+        elf_symbol_info: member("Elf64_Sym", "st_info"),
+        kallsyms_typetab: member("mod_kallsyms", "typetab"),
+        module_exports: member("module", "syms"),
+        module_export_count: member("module", "num_syms"),
+        kernel_symbol_size: size("kernel_symbol"),
+        kernel_symbol_name: member("kernel_symbol", "name"),
+        kernel_symbol_value: member("kernel_symbol", "value"),
+        kernel_symbol_name_offset: member("kernel_symbol", "name_offset"),
+        kernel_symbol_value_offset: member("kernel_symbol", "value_offset"),
     };
     if layout.module_size == 0
         || layout.module_size > 1024 * 1024
@@ -753,6 +901,49 @@ fn parse_module_symbol_layout(profile: &LinuxProfile) -> Option<ModuleSymbolLayo
             .elf_symbol_size_offset
             .checked_add(8)
             .is_none_or(|end| end > layout.elf_symbol_size)
+        || layout.elf_symbol_info.is_some_and(|offset| {
+            offset
+                .checked_add(1)
+                .is_none_or(|end| end > layout.elf_symbol_size)
+        })
+        || layout.kallsyms_typetab.is_some_and(|offset| {
+            offset
+                .checked_add(8)
+                .is_none_or(|end| end > layout.mod_kallsyms_size)
+        })
+        || layout.module_exports.is_some_and(|offset| {
+            offset
+                .checked_add(8)
+                .is_none_or(|end| end > layout.module_size)
+        })
+        || layout.module_export_count.is_some_and(|offset| {
+            offset
+                .checked_add(4)
+                .is_none_or(|end| end > layout.module_size)
+        })
+        || layout
+            .kernel_symbol_size
+            .is_some_and(|size| size == 0 || size > 4096)
+        || layout.kernel_symbol_name.is_some_and(|offset| {
+            offset
+                .checked_add(8)
+                .is_none_or(|end| end > layout.kernel_symbol_size.unwrap_or(0))
+        })
+        || layout.kernel_symbol_value.is_some_and(|offset| {
+            offset
+                .checked_add(8)
+                .is_none_or(|end| end > layout.kernel_symbol_size.unwrap_or(0))
+        })
+        || layout.kernel_symbol_name_offset.is_some_and(|offset| {
+            offset
+                .checked_add(4)
+                .is_none_or(|end| end > layout.kernel_symbol_size.unwrap_or(0))
+        })
+        || layout.kernel_symbol_value_offset.is_some_and(|offset| {
+            offset
+                .checked_add(4)
+                .is_none_or(|end| end > layout.kernel_symbol_size.unwrap_or(0))
+        })
     {
         return None;
     }
