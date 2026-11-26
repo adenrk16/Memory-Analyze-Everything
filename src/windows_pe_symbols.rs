@@ -8,7 +8,9 @@ use crate::windows_kernel_modules::{
     discover_pdb_kernel_base_for_symbol, scan_windows_kernel_modules,
 };
 use crate::windows_modules::{WindowsModule, extract_windows_modules};
-use crate::windows_processes::{WindowsProcess, is_windows_xp_x86_layout, scan_windows_processes};
+use crate::windows_processes::{
+    WindowsProcess, WindowsProcessResult, is_windows_xp_x86_layout, scan_windows_processes,
+};
 use crate::windows_symbols::{
     read_windows_pdb_function_names, read_windows_pdb_symbol_rvas, resolve_windows_kernel_pdb,
 };
@@ -610,6 +612,32 @@ fn scan_kernel_pe_symbols(
             "System process page tables are unavailable for kernel symbol resolution.",
         ));
     };
+    let modules = scan_windows_kernel_modules(image, 16_384)?;
+    if !is_base_kernel_module_name(&module_name) {
+        let Some(module) = modules.modules.iter().find(|module| {
+            module
+                .base_name
+                .as_deref()
+                .is_some_and(|name| name.eq_ignore_ascii_case(&module_name))
+        }) else {
+            return Ok(empty_kernel_result(
+                module_name,
+                requested_symbols,
+                requested_addresses,
+                "The requested kernel module was not found in the recovered loaded-module list.",
+            ));
+        };
+        return scan_loaded_kernel_module_exports(
+            image,
+            &process_result,
+            system,
+            module,
+            &requested_symbols,
+            &requested_addresses,
+            max_results,
+            modules.list_status,
+        );
+    }
     let symbol_path = if let Some(path) = process_result.symbol_source.as_deref() {
         std::path::PathBuf::from(path)
     } else {
@@ -646,7 +674,6 @@ fn scan_kernel_pe_symbols(
             "The image-matched kernel PDB could not be correlated to an in-memory kernel base.",
         ));
     };
-    let modules = scan_windows_kernel_modules(image, 16_384)?;
     let kernel_module = modules
         .modules
         .iter()
@@ -919,9 +946,178 @@ fn scan_kernel_pe_symbols(
     })
 }
 
+fn is_base_kernel_module_name(name: &str) -> bool {
+    [
+        "ntoskrnl.exe",
+        "ntkrnlmp.exe",
+        "ntkrnlpa.exe",
+        "ntkrpamp.exe",
+    ]
+    .iter()
+    .any(|kernel_name| name.eq_ignore_ascii_case(kernel_name))
+}
+
+fn scan_loaded_kernel_module_exports(
+    image: &MemoryImage,
+    processes: &WindowsProcessResult,
+    system: &WindowsProcess,
+    module: &crate::windows_kernel_modules::WindowsKernelModule,
+    requested_symbols: &[String],
+    requested_addresses: &[u64],
+    max_results: usize,
+    module_list_status: &str,
+) -> Result<WindowsPeSymbolsResult> {
+    let selected_name = module
+        .base_name
+        .as_deref()
+        .unwrap_or("unknown.sys")
+        .to_string();
+    let export_module = WindowsModule {
+        pid: system.pid,
+        process_image_name: system.image_name.clone(),
+        process_object_file_offset: system.file_offset,
+        list_entry_virtual_address: module.list_entry_virtual_address,
+        dll_base: module.dll_base,
+        entry_point: module.entry_point,
+        size_of_image: module.size_of_image,
+        full_name: module.full_name.clone(),
+        base_name: selected_name.clone(),
+        mapped_file_path: None,
+        discovery_source: "kernel_module_list",
+        in_load_order: true,
+        in_initialization_order: true,
+        in_memory_order: true,
+    };
+    let requested_refs = requested_symbols
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>();
+    let mut findings = Vec::new();
+    let mut resolved_names = Vec::new();
+    let mut resolved_addresses = Vec::new();
+    let mut diagnostics = Vec::new();
+    match find_exports(image, system, &export_module, None, &requested_refs) {
+        Ok(exports) => {
+            for (symbol, address) in exports {
+                if findings.len() >= max_results {
+                    break;
+                }
+                let Some(rva) = address
+                    .checked_sub(module.dll_base)
+                    .and_then(|value| u32::try_from(value).ok())
+                else {
+                    continue;
+                };
+                resolved_names.push(symbol.clone());
+                findings.push(WindowsPeSymbolFinding {
+                    pid: 4,
+                    process_name: "System".into(),
+                    module: selected_name.clone(),
+                    module_path: module.full_name.clone(),
+                    module_base: module.dll_base,
+                    symbol,
+                    requested_address: None,
+                    address,
+                    rva,
+                });
+            }
+        }
+        Err(error) => diagnostics.push(format!(
+            "kernel module PE exports could not be read: {error:#}"
+        )),
+    }
+    match find_export_names_by_address(image, system, &export_module, None, requested_addresses) {
+        Ok(exports) => {
+            for (address, symbol) in exports {
+                if findings.len() >= max_results {
+                    break;
+                }
+                let Some(rva) = address
+                    .checked_sub(module.dll_base)
+                    .and_then(|value| u32::try_from(value).ok())
+                else {
+                    continue;
+                };
+                resolved_addresses.push(address);
+                findings.push(WindowsPeSymbolFinding {
+                    pid: 4,
+                    process_name: "System".into(),
+                    module: selected_name.clone(),
+                    module_path: module.full_name.clone(),
+                    module_base: module.dll_base,
+                    symbol,
+                    requested_address: Some(address),
+                    address,
+                    rva,
+                });
+            }
+        }
+        Err(error) => diagnostics.push(format!(
+            "kernel module PE export addresses could not be read: {error:#}"
+        )),
+    }
+    if module_list_status != "complete" {
+        diagnostics.push(format!("kernel module list status is {module_list_status}"));
+    }
+    let unresolved_symbols = requested_symbols
+        .iter()
+        .filter(|name| !resolved_names.contains(name))
+        .cloned()
+        .collect::<Vec<_>>();
+    let unresolved_addresses = requested_addresses
+        .iter()
+        .filter(|address| !resolved_addresses.contains(address))
+        .copied()
+        .collect::<Vec<_>>();
+    let truncated = findings.len() >= max_results;
+    if truncated {
+        diagnostics.push(format!(
+            "kernel module symbol results reached the {max_results}-row limit"
+        ));
+    }
+    Ok(WindowsPeSymbolsResult {
+        extractor: "windows_pe_symbols",
+        source: "kernel",
+        status: if !diagnostics.is_empty() {
+            "incomplete"
+        } else if findings.is_empty() {
+            "not_found"
+        } else {
+            "found"
+        },
+        selected_layout: processes.selected_layout,
+        selected_pid: None,
+        selected_module: selected_name,
+        requested_symbols: requested_symbols.to_vec(),
+        requested_addresses: requested_addresses.to_vec(),
+        unresolved_addresses: unresolved_addresses.clone(),
+        resolved_symbols: findings.len(),
+        findings,
+        processes: vec![WindowsPeSymbolProcess {
+            pid: 4,
+            process_name: "System".into(),
+            modules_scanned: 1,
+            symbols_found: requested_symbols.len() + requested_addresses.len()
+                - unresolved_symbols.len()
+                - unresolved_addresses.len(),
+            status: if diagnostics.is_empty() {
+                "complete"
+            } else {
+                "incomplete"
+            },
+            unresolved_symbols,
+            unresolved_addresses,
+            diagnostic: (!diagnostics.is_empty()).then(|| diagnostics.join("; ")),
+        }],
+        truncated,
+        diagnostics,
+        limitations: limitations(),
+    })
+}
+
 fn limitations() -> Vec<&'static str> {
     vec![
-        "The processes source resolves named exports and exact absolute-address matches through loader-listed process PE images. The kernel source resolves names and exact addresses through the identity-matched AMD64 base-kernel PDB, with PE exports as a fallback; loaded driver PDBs, imports, forwarded-export recursion, manually mapped images, and image comparison remain pending.",
+        "The processes source resolves named exports and exact absolute-address matches through loader-listed process PE images. The kernel source resolves base-kernel names and addresses through its identity-matched AMD64 PDB with PE exports as a fallback, and resolves PE exports from any recovered loaded kernel module. Driver PDB symbols, imports, forwarded-export recursion, manually mapped images, broader layouts, and image comparison remain pending.",
         "Supports Windows 7/PDB-derived AMD64 and XP SP2/SP3 x86 process/module layouts; other builds and incomplete PEB loader lists are reported as blocked or incomplete.",
     ]
 }
