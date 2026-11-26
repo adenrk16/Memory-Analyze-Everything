@@ -192,6 +192,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses exact-release local DWARF or exact-banner ISF layouts and x86/x86_64 page tables; Linux x86_64 paging uses the runtime ELF VMCOREINFO flag or an exact recovered task-address-to-physical mapping, wider user addresses identify LA57 when the flag is absent, and unresolved low-address mode remains incomplete. Absent pages remain incomplete, kernel threads are not applicable, and buffers are capped at 1 MiB.",
         },
         ExtractorDescriptor {
+            id: "linux_maps",
+            description: "List Linux VMAs in a Volatility 3 proc.Maps-style row view.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses exact-release DWARF or exact-banner ISF and supported VMA lists, red-black trees, or x86_64 maple trees. PID/address filters are supported; inode numbers, device major/minor, VMA dumping through this view, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "linux_psaux",
             description: "Render active Linux process argument ranges as PID, PPID, COMM, and ARGS rows.",
             state: ExtractorState::Implemented,

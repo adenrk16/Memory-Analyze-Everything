@@ -47,6 +47,7 @@ use mae::linux_lime_info::scan_linux_lime_info;
 use mae::linux_list_raw::scan_linux_list_raw;
 use mae::linux_lsof::scan_linux_lsof;
 use mae::linux_malfind::scan_linux_malfind_with_dump;
+use mae::linux_maps::scan_linux_maps;
 use mae::linux_memory_regions::{
     dump_linux_memory_map, dump_linux_process_maps, scan_linux_apihooks, scan_linux_library_list,
     scan_linux_librarydump, scan_linux_memmap, scan_linux_memory_regions, scan_linux_plthook,
@@ -1510,6 +1511,19 @@ enum Command {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u32>,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List Linux VMAs in the Volatility 3 proc.Maps field format.
+    LinuxMaps {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u32>,
+        /// Include only VMAs containing one or more supplied virtual addresses.
+        #[arg(long = "address")]
+        addresses: Vec<String>,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -8078,6 +8092,44 @@ fn run_cli() -> Result<()> {
                     if let Some(diagnostic) = process.diagnostic {
                         println!("PID {}: {diagnostic}", process.pid);
                     }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxMaps {
+            image,
+            pid,
+            addresses,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let addresses = addresses
+                .iter()
+                .map(|address| parse_file_offset(address))
+                .collect::<Result<Vec<_>>>()?;
+            let report = scan_linux_maps(&image, pid, &addresses, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                for mapping in report.mappings {
+                    println!(
+                        "PID {} {} 0x{:x}-0x{:x} flags=0x{:x} pgoff=0x{:x} {} {}",
+                        mapping.pid,
+                        mapping.process,
+                        mapping.start,
+                        mapping.end,
+                        mapping.flags,
+                        mapping.page_offset,
+                        mapping.path.as_deref().unwrap_or("[anonymous]"),
+                        mapping.permissions
+                    );
+                }
+                for diagnostic in report.process_diagnostics {
+                    println!("Diagnostic: {diagnostic}");
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

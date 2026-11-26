@@ -50,6 +50,7 @@ use crate::linux_lime_info::scan_linux_lime_info;
 use crate::linux_list_raw::scan_linux_list_raw;
 use crate::linux_lsof::scan_linux_lsof;
 use crate::linux_malfind::scan_linux_malfind_with_dump;
+use crate::linux_maps::scan_linux_maps;
 use crate::linux_memory_regions::{
     dump_linux_memory_map, dump_linux_process_maps, scan_linux_apihooks, scan_linux_library_list,
     scan_linux_librarydump, scan_linux_memmap, scan_linux_memory_regions, scan_linux_plthook,
@@ -1798,6 +1799,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_memory_regions",
             "Walk supported Linux mm_struct.mmap linked lists or x86_64 maple trees and return process virtual-memory ranges, permissions, file offsets, optional paths reconstructed through dentry and mount chains when profile metadata is available, and traversal status. Accepts an optional PID filter. Unknown maple node layouts and page residency are not covered.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_maps",
+            "Return Volatility 3 linux.proc.Maps-style VMA rows from profile-described Linux mapping lists, trees, or maple trees. Supports optional PID and virtual-address filters. Reports start/end, flags, page offset, path, permissions, and inode address; inode numbers, device major/minor, and the optional dump mode are not yet included.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0},"addresses":{"type":"array","items":{"type":"integer","minimum":0},"description":"Optional virtual addresses; include VMAs containing any listed address"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_proc_maps_rb",
@@ -5922,6 +5928,27 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             let tasks = scan_linux_processes(&image, 100_000)?;
             serde_json::to_value(scan_linux_memory_regions(&image, &tasks, pid, max_results)?)?
+        }
+        "mae_linux_maps" => {
+            let path = required_str(&args, "path")?;
+            let pid = args
+                .get("pid")
+                .and_then(Value::as_u64)
+                .and_then(|pid| u32::try_from(pid).ok());
+            let addresses = args
+                .get("addresses")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_u64)
+                .collect::<Vec<_>>();
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_maps(&image, pid, &addresses, max_results)?)?
         }
         "mae_linux_proc_maps_rb" => {
             let path = required_str(&args, "path")?;

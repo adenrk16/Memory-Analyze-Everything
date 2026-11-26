@@ -464,6 +464,7 @@ target/release/mae linux-envars /path/to/linux-memory.raw --pid 1234 --max-resul
 target/release/mae linux-bash-history /path/to/linux-memory.raw --pid 2042
 target/release/mae read-process-memory /path/to/linux-memory.raw --pid 1687 --address 0xbfbff000 --length 64 --json
 target/release/mae linux-memory-regions /path/to/linux-memory.raw --pid 1234
+target/release/mae linux-maps /path/to/linux-memory.raw --pid 1234 --address 0x7f0000000000
 target/release/mae linux-proc-maps /path/to/linux-memory.raw --pid 1234
 target/release/mae linux-proc-maps-rb /path/to/linux-memory.raw --pid 1234
 target/release/mae linux-files /path/to/linux-memory.raw --pid 1234

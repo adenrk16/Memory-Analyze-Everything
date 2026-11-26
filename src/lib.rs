@@ -47,6 +47,7 @@ pub mod linux_lime_info;
 pub mod linux_list_raw;
 pub mod linux_lsof;
 pub mod linux_malfind;
+pub mod linux_maps;
 pub mod linux_memory_regions;
 pub mod linux_module_extract;
 pub mod linux_modules;
@@ -353,6 +354,7 @@ pub use linux_lsof::{LinuxLsofEntry, LinuxLsofResult, scan_linux_lsof};
 pub use linux_malfind::{
     LinuxMalfindFinding, LinuxMalfindResult, scan_linux_malfind, scan_linux_malfind_with_dump,
 };
+pub use linux_maps::{LinuxMapEntry, LinuxMapsResult, scan_linux_maps};
 pub use linux_memory_regions::{
     LinuxApiHook, LinuxApiHooksResult, LinuxLibraryDumpFile, LinuxLibraryDumpResult,
     LinuxLibraryListResult, LinuxLibraryMap, LinuxLibraryProcessScan, LinuxMemmapProcessScan,
