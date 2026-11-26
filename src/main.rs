@@ -54,7 +54,7 @@ use mae::linux_module_extract::{dump_linux_module_elf, export_linux_module_core}
 use mae::linux_modules::scan_linux_modules;
 use mae::linux_mount_cache::scan_linux_mount_cache;
 use mae::linux_netfilter::scan_linux_netfilter;
-use mae::linux_network::{scan_linux_tcp, scan_linux_udp};
+use mae::linux_network::{scan_linux_network, scan_linux_tcp, scan_linux_udp};
 use mae::linux_network_interfaces::scan_linux_network_interfaces;
 use mae::linux_page_cache::{export_linux_page_cache, scan_linux_page_cache};
 use mae::linux_perf_events::scan_linux_perf_events;
@@ -1925,6 +1925,15 @@ enum Command {
     },
     /// Recover profile-described Linux IPv4/IPv6 UDP sockets.
     LinuxUdp {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Recover Linux TCP and UDP socket candidates in one image pass (Volatility netscan).
+    #[command(name = "linux-netscan")]
+    LinuxNetscan {
         image: PathBuf,
         #[arg(long, default_value_t = 1000)]
         max_results: usize,
@@ -9820,6 +9829,80 @@ fn run_cli() -> Result<()> {
                         socket
                             .active_list_member
                             .map_or_else(|| "unknown".to_string(), |member| member.to_string()),
+                        socket.local_address,
+                        socket.local_port,
+                        socket.remote_address,
+                        socket.remote_port,
+                        socket
+                            .owners
+                            .iter()
+                            .map(|owner| format!("{}:{}", owner.comm, owner.fd))
+                            .collect::<Vec<_>>()
+                            .join(","),
+                        socket.owner_status
+                    );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxNetscan {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_network(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release.as_deref() {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source.as_deref() {
+                    println!("Profile: {source}");
+                }
+                println!(
+                    "TCP sockets: {} (active table: {}, entries: {})",
+                    report.tcp_sockets.len(),
+                    report.tcp_active_list_status,
+                    report
+                        .tcp_active_list_count
+                        .map_or_else(|| "unknown".to_string(), |count| count.to_string())
+                );
+                for socket in &report.tcp_sockets {
+                    println!(
+                        "TCP 0x{:016x} {:<14} {}:{} -> {}:{} owners={} ({})",
+                        socket.file_offset,
+                        socket.state,
+                        socket.local_address,
+                        socket.local_port,
+                        socket.remote_address,
+                        socket.remote_port,
+                        socket
+                            .owners
+                            .iter()
+                            .map(|owner| format!("{}:{}", owner.comm, owner.fd))
+                            .collect::<Vec<_>>()
+                            .join(","),
+                        socket.owner_status
+                    );
+                }
+                println!(
+                    "UDP sockets: {} (active table: {}, entries: {})",
+                    report.udp_sockets.len(),
+                    report.udp_active_list_status,
+                    report
+                        .udp_active_list_count
+                        .map_or_else(|| "unknown".to_string(), |count| count.to_string())
+                );
+                for socket in &report.udp_sockets {
+                    println!(
+                        "UDP 0x{:016x} {:<14} {}:{} -> {}:{} owners={} ({})",
+                        socket.file_offset,
+                        socket.state,
                         socket.local_address,
                         socket.local_port,
                         socket.remote_address,

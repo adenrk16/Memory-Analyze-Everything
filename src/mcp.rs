@@ -57,7 +57,7 @@ use crate::linux_module_extract::{dump_linux_module_elf, export_linux_module_cor
 use crate::linux_modules::scan_linux_modules;
 use crate::linux_mount_cache::scan_linux_mount_cache;
 use crate::linux_netfilter::scan_linux_netfilter;
-use crate::linux_network::{scan_linux_tcp, scan_linux_udp};
+use crate::linux_network::{scan_linux_network, scan_linux_tcp, scan_linux_udp};
 use crate::linux_network_interfaces::scan_linux_network_interfaces;
 use crate::linux_page_cache::{export_linux_page_cache, scan_linux_page_cache};
 use crate::linux_perf_events::scan_linux_perf_events;
@@ -1891,6 +1891,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_linux_udp",
             "Recover profile-described IPv4/IPv6 UDP socket candidates from Linux images, including bound and connected endpoints. Returns exact process/FD owners and active-table membership when exact profile metadata bounds and validates both legacy udp_hash or modern udp_table hash arrays; otherwise membership remains unknown.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_netscan",
+            "Recover profile-described IPv4/IPv6 TCP and UDP socket candidates in one Linux image pass. Returns separate TCP and UDP endpoint rows, process/FD owners, per-protocol active-table status, and scan limitations. This is MAE's combined counterpart to Volatility 2 linux_netscan; profile and image parity remain pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -6136,6 +6141,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_linux_udp(&image, max_results)?)?
+        }
+        "mae_linux_netscan" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_network(&image, max_results)?)?
         }
         "mae_linux_unix_sockets" => {
             let path = required_str(&args, "path")?;

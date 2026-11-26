@@ -461,6 +461,7 @@ target/release/mae linux-export-cached-file /path/to/linux-memory.raw --inode-ad
 target/release/mae linux-modules /path/to/linux-memory.raw --max-results 10000
 target/release/mae linux-tcp /path/to/linux-memory.raw --max-results 10000
 target/release/mae linux-udp /path/to/linux-memory.raw --max-results 10000
+target/release/mae linux-netscan /path/to/linux-memory.raw --max-results 10000
 target/release/mae linux-unix-sockets /path/to/linux-memory.raw --max-results 10000
 target/release/mae linux-malfind /path/to/linux-memory.raw --dump-directory /path/to/malfind-dumps
 target/release/mae windows-modules /path/to/windows-memory.raw --pid 1944
@@ -496,6 +497,8 @@ target/release/mae windows-cachedump /path/to/windows-memory.raw
 `linux-tcp` reports active TCP-table membership when the exact profile exposes `tcp_hashinfo` and the full listener and connection table walk validates. On the Debian 5 Ulysses capture, MAE walks 32 listener buckets and 8,192 established/time-wait buckets, marks six of seven recovered candidates as linked, and identifies one recovered `CLOSE` candidate outside those tables. On the Ubuntu 6.5 capture, it derives both modern arrays and masks from the exact profile, validates all 32,768 ehash and 2,048 listener bucket markers and reciprocal links, and confirms all 12 recovered candidates are linked among 39 entries. Unsupported layouts or incomplete walks leave membership unknown. `tests/corpus/smoke-linux-tcp.sh` checks both real-image results.
 
 `linux-udp` reports active membership after it validates the full UDP table for the matched kernel layout. On Debian 2.6.26, MAE infers 128 buckets from adjacent exact `System.map` symbols and validates all four candidate memberships. On Ubuntu 6.5 x86_64, it reads the exact-profile `udp_table` symbol, obtains the bucket count from `mask`, and walks both the local-port and local-port/address arrays; all 12 recovered UDP candidates are linked. Profiles without a validated table layout keep membership unknown.
+
+`linux-netscan` runs the combined TCP/UDP extraction once and returns separate protocol rows with endpoint, owner, and active-table data. Its result limit is applied independently to TCP and UDP. It is MAE's combined counterpart to Volatility 2 `linux_netscan`; AF_UNIX and packet sockets have separate extractors, and full image comparison remains pending.
 
 `linux-unix-sockets` scans profile-described `unix_sock` structures and reports AF_UNIX socket type, state, local and optional peer pathnames, matched process owners and descriptor numbers, and file/physical offsets. Exact-release DWARF or exact-banner ISF layouts are required. An owner is linked only when a recovered open file descriptor's `socket.sk` pointer exactly matches the candidate's embedded `sock`; unreadable descriptor tables and unmatched candidates remain disclosed. Active-table membership is reported only when the exact table symbol, inferred bucket extent, and reciprocal hlist traversal validate; on the Debian 5 image, six linked sockets are distinguished from two unlinked candidates. Stale/zero-reference candidates remain incomplete evidence.
 

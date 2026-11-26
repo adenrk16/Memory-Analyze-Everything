@@ -399,7 +399,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/mount.linux_mount` | Partial | `linux-find-files (mount-related paths)` |
 | `linux/mount_cache.linux_mount_cache` | Partial (enumerates allocated and optional unallocated mount/vfsmount objects from legacy SLAB caches; reconstructs mount paths and read-only state when profile fields and pages are available; namespace views and image comparison pending) | `linux-mount-cache` |
 | `linux/netfilter.linux_netfilter` | Partial (modern x86_64 IPv4/IPv6 per-network-namespace hook arrays; older layouts, ARP, bridge, DECnet, NETDEV hooks, and image comparison are pending) | `linux-netfilter` |
-| `linux/netscan.linux_netscan` | Partial | `linux-tcp; linux-udp` |
+| `linux/netscan.linux_netscan` | Partial (combined `linux-netscan` CLI and `mae_linux_netscan` MCP tool expose the one-pass IPv4/IPv6 TCP and UDP socket scan with endpoint, owner, and active-table data; result caps apply per protocol, AF_UNIX/packet sockets and image comparison remain pending) | `linux-netscan; mae_linux_netscan` |
 | `linux/netstat.linux_netstat` | Partial | `linux-tcp; linux-udp; linux-unix-sockets` |
 | `linux/pidhashtable.linux_pidhashtable` | Partial (XArray-backed initial PID namespace enumeration; no legacy pid_hash/radix-tree path or image comparison) | `linux-pid-hash-table` |
 | `linux/pkt_queues.linux_pkt_queues` | Partial (exports contiguous packet buffers from process-visible socket receive/write queues with per-queue packet lengths and hashes; kernel-only sockets, nonlinear fragments, 32-bit validation, and comparison pending) | `linux-pkt-queues` |

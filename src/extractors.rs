@@ -882,6 +882,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses the exact-release net_namespace_list, net, net_device, qdisc, and address-structure layouts. The initial reader supports x86_64 page tables; absent IPv4/IPv6 layouts, unreadable addresses, duplicate links, and bounds remain explicit. Volatility row parity has not yet been image-compared.",
         },
         ExtractorDescriptor {
+            id: "linux_netscan",
+            description: "Recover profile-described Linux TCP and UDP socket candidates together in one image pass.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses exact-release profile-described inet_sock layouts and optional TCP/UDP active-table validation, with process descriptor ownership when available. Covers IPv4/IPv6 endpoints on supported layouts; does not include AF_UNIX or packet sockets. Result caps apply independently to TCP and UDP, and image comparison with Volatility 2 linux_netscan is pending.",
+        },
+        ExtractorDescriptor {
             id: "process_memory_read",
             description: "Read a bounded process virtual-address range through supported Linux or Windows process page tables.",
             state: ExtractorState::Implemented,
