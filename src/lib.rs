@@ -198,6 +198,7 @@ pub mod windows_memmap;
 pub mod windows_memory_regions;
 pub mod windows_mftscan;
 pub mod windows_modules;
+pub mod windows_multiscan;
 pub mod windows_mutants;
 pub mod windows_network;
 pub mod windows_notepad;
@@ -527,6 +528,7 @@ pub use windows_modules::{
     WindowsModule, WindowsModuleResult, WindowsProcessModuleScan, extract_windows_modules,
     scan_windows_modules,
 };
+pub use windows_multiscan::{WindowsMultiScanResult, scan_windows_multiscan};
 pub use windows_mutants::{
     WindowsMutantCandidate, WindowsMutantResult, extract_windows_mutants, scan_windows_mutants,
 };

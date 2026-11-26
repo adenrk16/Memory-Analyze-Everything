@@ -300,7 +300,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `modscan.ThrdScan` | Partial (pool-scans supported Windows 7/XP thread layouts and reports PID/TID, start address, and times; newer builds use active-list walks, so exact pool-scan and image parity remain pending) | `windows-threads` |
 | `modules.Modules` | Partial (loaded list through `windows-kernel-modules`; AMD64 unloaded-driver ring through `windows-unloaded-modules`; x86 unloaded-driver layouts and image comparison pending) | `windows-kernel-modules; windows-unloaded-modules` |
 | `modules.UnloadedModules` | Partial (reads AMD64 MmUnloadedDrivers records with name, start/end addresses, and time; x86 layouts and image comparison pending) | `windows-unloaded-modules` |
-| `multiscan.MultiScan` | Missing | `—` |
+| `multiscan.MultiScan` | Partial (bundles nine MAE file, mutant, symlink, module, thread, atom, window-station, network, and callback scanners with independent status/diagnostics; driver-object, GUI-hook, connection/socket scans, unified pool pass, and image comparison pending) | `windows-multiscan` |
 | `netscan.Netscan` | Partial | `windows-network` |
 | `notepad.Notepad` | Partial (walks XP SP3 x86 notepad.exe default-heap segments and returns validated UTF-16 strings from extra-flagged entries; stale/unrelated candidates, other heap layouts, and image comparison pending) | `notepad` |
 | `objtypescan.ObjTypeScan` | Partial (Windows 7 SP1 x64 `Obj\xd4` pool candidates; identity-matched PDB layout and canonical `ObpTypeObjectType` pointer validation) | `windows-objtypescan` |

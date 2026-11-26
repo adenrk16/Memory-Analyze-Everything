@@ -205,6 +205,7 @@ use crate::windows_memmap::scan_windows_memmap;
 use crate::windows_memory_regions::scan_windows_memory_regions_filtered;
 use crate::windows_mftscan::scan_windows_mft_with_options;
 use crate::windows_modules::scan_windows_modules;
+use crate::windows_multiscan::scan_windows_multiscan;
 use crate::windows_mutants::scan_windows_mutants;
 use crate::windows_network::scan_windows_network;
 use crate::windows_notepad::scan_windows_notepad;
@@ -533,6 +534,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_pool_scan",
             "Scan mapped Windows memory for selected four-byte pool tags, defaulting to Volatility's builtin tags. Returns fixed-layout pool header candidates with offsets, block size, pool index/type, and known object-type labels. Supports Windows 7 SP1 x64 and XP SP2/SP3 x86. PDB headers, object-header type checks, pool-state classification, modern layouts, and image comparison are pending; candidates are not validated objects.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"tags":{"type":"array","items":{"type":"string","minLength":4,"maxLength":4},"maxItems":256,"description":"Optional four-byte tags; by default scans Volatility builtin tags"},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_multiscan",
+            "Run MAE's available Windows file, mutant, symbolic-link, kernel-module, thread, atom, window-station, network, and callback scanners as one result bundle. Each scan retains its own status and diagnostics. This does not yet include all Volatility 2 MultiScan scanners or image-comparison parity.",
+            json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"},"max_results_per_scanner":{"type":"integer","minimum":1,"maximum":10000,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_objtypescan",
@@ -2284,6 +2290,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 1_000_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_pool(&image, &tags, max_results)?)?
+        }
+        "mae_windows_multiscan" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results_per_scanner")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 10_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_multiscan(&image, max_results)?)?
         }
         "mae_windows_objtypescan" => {
             let path = required_str(&args, "path")?;

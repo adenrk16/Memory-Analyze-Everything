@@ -201,6 +201,7 @@ use mae::windows_memmap::scan_windows_memmap;
 use mae::windows_memory_regions::scan_windows_memory_regions_filtered;
 use mae::windows_mftscan::scan_windows_mft_with_options;
 use mae::windows_modules::scan_windows_modules;
+use mae::windows_multiscan::scan_windows_multiscan;
 use mae::windows_mutants::scan_windows_mutants;
 use mae::windows_network::scan_windows_network;
 use mae::windows_notepad::scan_windows_notepad;
@@ -1970,6 +1971,15 @@ enum Command {
         tags: Vec<String>,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Run the available Windows pool-backed object scanners as one bounded scan set.
+    #[command(name = "windows-multiscan", alias = "multiscan")]
+    WindowsMultiScan {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results_per_scanner: usize,
         #[arg(long)]
         json: bool,
     },
@@ -9866,6 +9876,29 @@ fn main() -> Result<()> {
                 for diagnostic in report.diagnostics {
                     println!("Diagnostic: {diagnostic}");
                 }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsMultiScan {
+            image,
+            max_results_per_scanner,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_multiscan(&image, max_results_per_scanner)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Windows layout: {}",
+                    report.selected_layout.unwrap_or("unavailable")
+                );
+                println!("Scanners run: {}", report.scanners_run);
+                println!("Complete: {}", report.complete_scanners.join(", "));
+                println!("Incomplete: {}", report.incomplete_scanners.join(", "));
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
                 }

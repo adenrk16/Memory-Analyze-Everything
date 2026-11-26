@@ -1458,6 +1458,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Scans mapped physical ranges for selected or Volatility-builtin pool tags and validates Windows 7 SP1 x64 or XP SP2/SP3 x86 fixed pool headers. PDB-selected headers, virtual kernel-layer scanning, object-header type checks, free/paged/nonpaged classification, broader layouts, and image comparison are pending. Results are candidates, not validated objects.",
         },
         ExtractorDescriptor {
+            id: "windows_multiscan",
+            description: "Bundle the available Windows pool-backed object scanners into one result.",
+            state: ExtractorState::Implemented,
+            limitations: "Runs nine existing MAE scanners with individual status, diagnostics, and per-scanner result bounds. The full Volatility 2 MultiScan set, shared single-pass pool traversal, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_objtypescan",
             description: "Validate Windows object-type pool allocations against the kernel object-type pointer.",
             state: ExtractorState::Implemented,
