@@ -179,7 +179,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.pagecache.RecoverFs` | Partial (mounted regular files only; symlinks, metadata, and image comparison pending) | `linux-recover-fs` |
 | `linux.pidhashtable.PIDHashTable` | Partial (profile-selected XArray init PID namespace IDR or legacy `pid_hash`/`pidhash_shift` buckets with `pid.numbers` and `upid.pid_chain`; radix-tree IDR, nested namespaces, and image comparison pending) | `linux-pid-hash-table` |
 | `linux.proc.Maps` | Partial | `linux-memory-regions` |
-| `linux.psaux.PsAux` | Partial | `linux-process-memory` |
+| `linux.psaux.PsAux` | Partial (dedicated `linux-psaux` CLI and `mae_linux_psaux` view return PID, PPID, COMM, and ARGS for active leaders, including bracketed kernel-thread names; 1 MiB argument cap, missing-page handling, and image comparison pending) | `linux-psaux; mae_linux_psaux` |
 | `linux.pscallstack.PsCallStack` | Partial (bounded saved-stack value scan; no module symbols or image comparison) | `linux-pscallstack` |
 | `linux.pslist.PsList` | Partial (dedicated active-list view with Volatility-style offset, PID/TID/PPID, comm, UID/GID/EUID/EGID, profile-derived creation time from nanosecond task start fields plus timekeeper boot time, PID filtering, user threads followed through `thread_group` or `signal.thread_head`, comm decoration, and opt-in main executable reconstruction with missing-page reports; image comparison pending) | `linux-pslist; mae_linux_pslist` |
 | `linux.psscan.PsScan` | Partial (profile-resolved physical `sched_class` pointer scan with Volatility PID/exit-state filters and an explicit aligned-scan fallback when signatures cannot resolve; profile coverage and image comparison pending) | `linux-psscan; mae_linux_psscan` |
@@ -408,7 +408,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/proc_maps_rb.linux_proc_maps_rb` | Partial (dedicated `linux-proc-maps-rb` CLI and `mae_linux_proc_maps_rb` tool force `mm_struct.mm_rb` traversal without falling back to VMA lists or maple trees; image comparison pending) | `linux-proc-maps-rb; mae_linux_proc_maps_rb` |
 | `linux/procdump.linux_procdump` | Partial (rebuilds the main executable from `mm_struct.start_code` and PT_LOAD mappings; zero-fills unreadable chunks and reports them; output and image comparison pending) | `linux-procdump` |
 | `linux/process_hollow.linux_process_hollow` | Partial (compares defined executable function bytes with a supplied known-good ELF at a selected base; relocations, stripped binaries, and image comparison remain pending) | `linux-process-hollow` |
-| `linux/psaux.linux_psaux` | Partial | `linux-process-memory` |
+| `linux/psaux.linux_psaux` | Partial (dedicated PsAux rows with active-list filtering and profile-derived PPID/arguments; Bash-specific compatibility, missing-page handling, and image comparison pending) | `linux-psaux; mae_linux_psaux` |
 | `linux/psenv.linux_psenv` | Partial | `linux-process-memory` |
 | `linux/pslist.linux_memmap` | Partial (VMA virtual addresses resolved to physical leaf mappings with capture-byte availability; no page-content export or image comparison) | `linux-memmap` |
 | `linux/pslist.linux_pslist` | Partial (dedicated active-list view with Volatility-style offset, physical DTB from profile-described `mm_struct.pgd`, PID/TID/PPID, comm, UID/GID/EUID/EGID, creation time, PID filtering, optional threads, and comm decoration; unreadable roots remain null and image comparison is pending) | `linux-pslist; mae_linux_pslist` |

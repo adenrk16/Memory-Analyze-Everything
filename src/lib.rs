@@ -62,6 +62,7 @@ pub mod linux_process_hollow;
 pub mod linux_process_memory;
 pub mod linux_process_spoofing;
 pub mod linux_processes;
+pub mod linux_psaux;
 pub mod linux_pscallstack;
 pub mod linux_pslist;
 pub mod linux_pslist_cache;
@@ -389,6 +390,7 @@ pub use linux_process_spoofing::{
 pub use linux_processes::{
     LinuxProcessResult, LinuxTask, scan_linux_processes, scan_linux_processes_with_threads,
 };
+pub use linux_psaux::{LinuxPsAuxEntry, LinuxPsAuxResult, scan_linux_psaux};
 pub use linux_pslist::{
     LinuxPsListEntry, LinuxPsListResult, scan_linux_pslist, scan_linux_pslist_with_dump,
 };

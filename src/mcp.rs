@@ -69,6 +69,7 @@ use crate::linux_process_hollow::scan_linux_process_hollow;
 use crate::linux_process_memory::scan_linux_process_memory;
 use crate::linux_process_spoofing::scan_linux_process_spoofing;
 use crate::linux_processes::scan_linux_processes;
+use crate::linux_psaux::scan_linux_psaux;
 use crate::linux_pscallstack::scan_linux_pscallstack;
 use crate::linux_pslist::scan_linux_pslist_with_dump;
 use crate::linux_pslist_cache::scan_linux_pslist_cache;
@@ -1699,6 +1700,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_linux_process_memory",
             "Recover Linux process arguments and environment strings from mm_struct ranges through x86/x86_64 user page tables. x86_64 selects LA57 from runtime VMCOREINFO or a validated task-address-to-physical mapping; unresolved low-address modes remain incomplete. Accepts an optional process leader PID filter and returns per-process availability, user virtual ranges, and diagnostics; unavailable pages are not treated as empty strings.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process leader PID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_psaux",
+            "Return Volatility-style Linux PsAux rows with PID, PPID, COMM, and recovered ARGS from active process leaders. Uses profile-derived mm_struct argument ranges and supported x86/x86_64 user page tables; missing argument pages or parent metadata remain incomplete. Kernel threads use bracketed comm names, and image comparison remains pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process leader PID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -5617,6 +5623,20 @@ fn call_tool(params: &Value) -> Result<Value> {
             let image = MemoryImage::open(path)?;
             let tasks = scan_linux_processes(&image, 100_000)?;
             serde_json::to_value(scan_linux_process_memory(&image, &tasks, pid, max_results)?)?
+        }
+        "mae_linux_psaux" => {
+            let path = required_str(&args, "path")?;
+            let pid = args
+                .get("pid")
+                .and_then(Value::as_u64)
+                .and_then(|pid| u32::try_from(pid).ok());
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_psaux(&image, pid, max_results)?)?
         }
         "mae_linux_process_hollow" => {
             let path = required_str(&args, "path")?;

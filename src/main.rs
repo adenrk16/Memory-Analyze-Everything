@@ -66,6 +66,7 @@ use mae::linux_process_hollow::scan_linux_process_hollow;
 use mae::linux_process_memory::scan_linux_process_memory;
 use mae::linux_process_spoofing::scan_linux_process_spoofing;
 use mae::linux_processes::scan_linux_processes;
+use mae::linux_psaux::scan_linux_psaux;
 use mae::linux_pscallstack::scan_linux_pscallstack;
 use mae::linux_pslist::scan_linux_pslist_with_dump;
 use mae::linux_pslist_cache::scan_linux_pslist_cache;
@@ -1292,6 +1293,16 @@ enum Command {
     },
     /// Recover Linux process arguments and environment strings through user page tables.
     LinuxProcessMemory {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u32>,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List Linux process IDs, parent IDs, comm values, and recovered arguments.
+    LinuxPsAux {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u32>,
@@ -7302,6 +7313,44 @@ fn run_cli() -> Result<()> {
                     for variable in process.environment {
                         println!("  Environment: {variable}");
                     }
+                    if let Some(diagnostic) = process.diagnostic {
+                        println!("  Detail: {diagnostic}");
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxPsAux {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_psaux(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(pid) = report.pid_filter {
+                    println!("PID filter: {pid}");
+                }
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel: {release}");
+                }
+                for process in report.processes {
+                    println!(
+                        "PID {} PPID {} COMM {} ARGS {} [{}]",
+                        process.pid,
+                        process
+                            .ppid
+                            .map_or_else(|| "?".into(), |pid| pid.to_string()),
+                        process.comm,
+                        process.arguments.as_deref().unwrap_or("<unavailable>"),
+                        process.status
+                    );
                     if let Some(diagnostic) = process.diagnostic {
                         println!("  Detail: {diagnostic}");
                     }
