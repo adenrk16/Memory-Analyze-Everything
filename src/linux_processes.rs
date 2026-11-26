@@ -27,7 +27,7 @@ pub struct LinuxTask {
     pub pid: u32,
     pub tgid: u32,
     #[serde(skip)]
-    pub(crate) mm_pointer: Option<u64>,
+    pub(crate) flags: Option<u32>,
     pub parent_pid: Option<u32>,
     pub comm: String,
     pub credentials: Option<LinuxCredentials>,
@@ -80,7 +80,7 @@ pub(crate) struct TaskLayout {
     tasks: usize,
     pid: usize,
     tgid: usize,
-    mm: Option<usize>,
+    flags: Option<usize>,
     real_parent: usize,
     pub(crate) comm: usize,
     comm_len: usize,
@@ -1666,7 +1666,7 @@ fn parse_task_layout_isf(isf: &serde_json::Value) -> Option<TaskLayout> {
         tasks: get_offset("tasks")?,
         pid: get_offset("pid")?,
         tgid: get_offset("tgid")?,
-        mm: get_offset("mm"),
+        flags: get_offset("flags"),
         real_parent: get_offset("real_parent")?,
         comm: get_offset("comm")?,
         comm_len,
@@ -1698,11 +1698,9 @@ fn parse_task_layout_isf(isf: &serde_json::Value) -> Option<TaskLayout> {
                     .checked_add(layout.pointer_width)
                     .is_none_or(|end| end > layout.size)
             })
-        || layout.mm.is_some_and(|offset| {
-            offset
-                .checked_add(layout.pointer_width)
-                .is_none_or(|end| end > layout.size)
-        })
+        || layout
+            .flags
+            .is_some_and(|offset| offset.checked_add(4).is_none_or(|end| end > layout.size))
     {
         return None;
     }
@@ -1797,7 +1795,7 @@ fn parse_task_layout(dwarf: &str) -> Option<TaskLayout> {
         tasks: field("tasks")?,
         pid: field("pid")?,
         tgid: field("tgid")?,
-        mm: field("mm"),
+        flags: field("flags"),
         real_parent: field("real_parent")?,
         comm: field("comm")?,
         comm_len: comm_len?,
@@ -1819,11 +1817,9 @@ fn parse_task_layout(dwarf: &str) -> Option<TaskLayout> {
         ]
         .into_iter()
         .any(|offset| offset >= layout.size)
-        || layout.mm.is_some_and(|offset| {
-            offset
-                .checked_add(layout.pointer_width)
-                .is_none_or(|end| end > layout.size)
-        })
+        || layout
+            .flags
+            .is_some_and(|offset| offset.checked_add(4).is_none_or(|end| end > layout.size))
         || layout
             .tasks
             .checked_add(layout.pointer_width.checked_mul(2)?)
@@ -1890,9 +1886,9 @@ pub(crate) fn parse_task_candidate(
     )?;
     let parent = read_pointer(bytes, base + layout.real_parent, layout.pointer_width)?;
     let stack = read_pointer(bytes, base + layout.stack, layout.pointer_width)?;
-    let mm_pointer = layout
-        .mm
-        .and_then(|offset| read_pointer(bytes, base + offset, layout.pointer_width));
+    let flags = layout
+        .flags
+        .and_then(|offset| read_u32(bytes, base + offset));
     if !is_kernel_pointer(flink, layout.pointer_width)
         || !is_kernel_pointer(blink, layout.pointer_width)
         || !is_kernel_pointer(parent, layout.pointer_width)
@@ -1914,7 +1910,7 @@ pub(crate) fn parse_task_candidate(
         physical_address,
         pid,
         tgid,
-        mm_pointer,
+        flags,
         parent_pid: None,
         comm: String::from_utf8_lossy(&comm_bytes[..comm_len]).into_owned(),
         credentials: None,
@@ -1999,7 +1995,7 @@ mod tests {
             physical_address: Some(pid as u64 * 0x1000),
             pid,
             tgid: pid,
-            mm_pointer: None,
+            flags: None,
             parent_pid: None,
             comm: format!("task{pid}"),
             credentials: None,
@@ -2053,7 +2049,7 @@ mod tests {
             tasks: 8,
             pid: 16,
             tgid: 20,
-            mm: None,
+            flags: None,
             real_parent: 24,
             comm: 32,
             comm_len: 16,
@@ -2094,7 +2090,7 @@ mod tests {
             tasks: 16,
             pid: 32,
             tgid: 36,
-            mm: None,
+            flags: None,
             real_parent: 40,
             comm: 48,
             comm_len: 16,
@@ -2125,7 +2121,7 @@ mod tests {
             tasks: 16,
             pid: 32,
             tgid: 36,
-            mm: None,
+            flags: None,
             real_parent: 40,
             comm: 48,
             comm_len: 16,
@@ -2197,7 +2193,7 @@ mod tests {
             tasks: 16,
             pid: 32,
             tgid: 36,
-            mm: None,
+            flags: None,
             real_parent: 40,
             comm: 48,
             comm_len: 16,
@@ -2241,7 +2237,7 @@ mod tests {
                 physical_address: Some(0),
                 pid: 1,
                 tgid: 1,
-                mm_pointer: None,
+                flags: None,
                 parent_pid: None,
                 comm: "init".into(),
                 credentials: None,
@@ -2257,7 +2253,7 @@ mod tests {
                 physical_address: Some(1),
                 pid: 2,
                 tgid: 2,
-                mm_pointer: None,
+                flags: None,
                 parent_pid: None,
                 comm: "child".into(),
                 credentials: None,

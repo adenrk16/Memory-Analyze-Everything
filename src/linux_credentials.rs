@@ -454,7 +454,7 @@ mod tests {
             physical_address: Some(file_offset),
             pid: 7,
             tgid: 7,
-            mm_pointer: None,
+            flags: None,
             parent_pid: Some(1),
             comm: "worker".into(),
             credentials: None,

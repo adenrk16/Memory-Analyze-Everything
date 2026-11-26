@@ -776,7 +776,7 @@ mod tests {
         let task = LinuxTask {
             pid: 7,
             tgid: 7,
-            mm_pointer: None,
+            flags: None,
             comm: "bash".into(),
             parent_pid: None,
             file_offset: 0,
@@ -804,7 +804,7 @@ mod tests {
         let task = LinuxTask {
             pid: 7,
             tgid: 7,
-            mm_pointer: None,
+            flags: None,
             comm: "bash".into(),
             parent_pid: None,
             file_offset: 0,
@@ -835,7 +835,7 @@ mod tests {
         let task = LinuxTask {
             pid: 12,
             tgid: 12,
-            mm_pointer: None,
+            flags: None,
             comm: "bash".into(),
             parent_pid: None,
             file_offset: 0,
@@ -902,7 +902,7 @@ mod tests {
             let task = LinuxTask {
                 pid: 7,
                 tgid: 7,
-                mm_pointer: None,
+                flags: None,
                 comm: "bash".into(),
                 parent_pid: None,
                 file_offset: 0,

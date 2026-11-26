@@ -8,6 +8,7 @@ use crate::macos_processes::scan_macos_processes;
 use crate::windows_processes::scan_windows_processes;
 
 const MAX_TREE_ROWS: usize = 100_000;
+const PF_KTHREAD: u32 = 0x0020_0000;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct ProcessTreeEntry {
@@ -82,7 +83,7 @@ pub fn scan_linux_process_tree_with_options(
             task.pid == task.tgid
                 || include_threads
                     && task.pid != task.tgid
-                    && task.mm_pointer.is_some_and(|mm| mm != 0)
+                    && task.flags.is_some_and(|flags| flags & PF_KTHREAD == 0)
         })
         .filter(|task| {
             pid_filter.is_empty()
@@ -90,8 +91,10 @@ pub fn scan_linux_process_tree_with_options(
                 || include_threads && pid_filter.contains(&task.tgid)
         })
         .map(|task| {
-            let thread = task.pid != task.tgid && task.mm_pointer.is_some_and(|mm| mm != 0);
-            let name = if decorate_comm && task.mm_pointer == Some(0) {
+            let kernel_thread = task.flags.is_some_and(|flags| flags & PF_KTHREAD != 0);
+            let thread =
+                task.pid != task.tgid && task.flags.is_some_and(|flags| flags & PF_KTHREAD == 0);
+            let name = if decorate_comm && kernel_thread {
                 format!("[{}]", task.comm)
             } else if decorate_comm && thread {
                 format!("{{{}}}", task.comm)
@@ -147,21 +150,21 @@ pub fn scan_linux_process_tree_with_options(
             .completed_checks
             .push("applied the requested PID filter to recovered task candidates".into());
     }
-    let mm_unavailable_count = source
+    let flags_unavailable_count = source
         .tasks
         .iter()
-        .filter(|task| task.mm_pointer.is_none())
+        .filter(|task| task.flags.is_none())
         .count();
     if include_threads {
-        result.completed_checks.push(if mm_unavailable_count == 0 {
+        result.completed_checks.push(if flags_unavailable_count == 0 {
             "included recovered user-thread task_struct entries and attached each to its TGID leader".into()
         } else {
-            "included user-thread entries only where task_struct.mm was readable and non-null".into()
+            "included user-thread entries only where task_struct.flags was readable and PF_KTHREAD was clear".into()
         });
     }
-    if (include_threads || decorate_comm) && mm_unavailable_count > 0 {
+    if (include_threads || decorate_comm) && flags_unavailable_count > 0 {
         result.limitations.push(format!(
-            "task_struct.mm was unavailable for {mm_unavailable_count} recovered tasks; user-thread inclusion and user/kernel comm decoration are incomplete"
+            "task_struct.flags was unavailable for {flags_unavailable_count} recovered tasks; user-thread inclusion and user/kernel comm decoration are incomplete"
         ));
         result.status = "incomplete";
     }

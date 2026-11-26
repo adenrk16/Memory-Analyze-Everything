@@ -65,6 +65,7 @@ use mae::linux_process_memory::scan_linux_process_memory;
 use mae::linux_process_spoofing::scan_linux_process_spoofing;
 use mae::linux_processes::scan_linux_processes;
 use mae::linux_pscallstack::scan_linux_pscallstack;
+use mae::linux_pslist::scan_linux_pslist;
 use mae::linux_psxview::scan_linux_psxview;
 use mae::linux_ptrace::scan_linux_ptrace;
 use mae::linux_recover_fs::scan_linux_recover_fs;
@@ -432,6 +433,21 @@ enum Command {
     /// Recover Linux task_struct candidates using a locally matched DWARF profile.
     LinuxProcesses {
         image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Show verified active Linux processes using Volatility-style pslist fields.
+    #[command(name = "linux-pslist")]
+    LinuxPsList {
+        image: PathBuf,
+        #[arg(long = "pid", value_delimiter = ',')]
+        pids: Vec<u32>,
+        #[arg(long)]
+        threads: bool,
+        #[arg(long)]
+        decorate_comm: bool,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
@@ -3739,6 +3755,53 @@ fn run_cli() -> Result<()> {
                             |active| if active { "yes" } else { "no" }.to_string()
                         ),
                         task.comm
+                    );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxPsList {
+            image,
+            pids,
+            threads,
+            decorate_comm,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_pslist(&image, &pids, threads, decorate_comm, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                println!("Active task list: {}", report.active_list_status);
+                println!("Tasks: {} / {}", report.task_count, report.candidate_count);
+                println!(
+                    "OFFSET (V)        PID      TID      PPID     UID      GID      EUID     EGID     COMM"
+                );
+                for task in report.tasks {
+                    println!(
+                        "{} {:<8} {:<8} {:<8} {:<8} {:<8} {:<8} {:<8} {}",
+                        task.offset
+                            .map_or_else(|| "?".into(), |value| format!("0x{value:016x}")),
+                        task.pid,
+                        task.tid,
+                        task.ppid
+                            .map_or_else(|| "?".into(), |value| value.to_string()),
+                        task.uid
+                            .map_or_else(|| "?".into(), |value| value.to_string()),
+                        task.gid
+                            .map_or_else(|| "?".into(), |value| value.to_string()),
+                        task.euid
+                            .map_or_else(|| "?".into(), |value| value.to_string()),
+                        task.egid
+                            .map_or_else(|| "?".into(), |value| value.to_string()),
+                        task.comm,
                     );
                 }
                 for limitation in report.limitations {

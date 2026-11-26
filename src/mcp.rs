@@ -68,6 +68,7 @@ use crate::linux_process_memory::scan_linux_process_memory;
 use crate::linux_process_spoofing::scan_linux_process_spoofing;
 use crate::linux_processes::scan_linux_processes;
 use crate::linux_pscallstack::scan_linux_pscallstack;
+use crate::linux_pslist::scan_linux_pslist;
 use crate::linux_psxview::scan_linux_psxview;
 use crate::linux_ptrace::scan_linux_ptrace;
 use crate::linux_recover_fs::scan_linux_recover_fs;
@@ -1079,6 +1080,11 @@ fn tool_definitions() -> Vec<Value> {
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}} ,"required":["path"],"additionalProperties":false}),
         ),
         tool(
+            "mae_linux_pslist",
+            "Volatility-style Linux pslist view of task_struct entries verified in init_task.tasks. Returns virtual and file offsets, PID/TID/PPID, comm, UID/GID/EUID/EGID, active status, and explicit null creation_time until task start-time reconstruction is implemented. Optional pids filters leaders; threads includes user threads when task_struct.flags is described; decorate_comm labels user/kernel threads when that field is available. This view does not dump executable files.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pids":{"type":"array","items":{"type":"integer","minimum":0,"maximum":4294967295u64}},"threads":{"type":"boolean","default":false},"decorate_comm":{"type":"boolean","default":false},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
             "mae_linux_capabilities",
             "List profile-described Linux capability sets for recovered tasks, including name, TID, TGID, PPID, EUID, inheritable, permitted, effective, bounding, and ambient sets. Accepts an optional PID array and result bound. Missing sets remain null when unavailable from the profile or captured credential structure.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pids":{"type":"array","items":{"type":"integer","minimum":0},"description":"Optional task IDs to include"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
@@ -1485,7 +1491,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_pstree",
-            "Render recovered Linux process leaders as a bounded parent/child tree. Optional pid filters task IDs; threads includes recovered user threads beneath their TGID leader, and decorate_comm marks user threads with braces and kernel threads with brackets when task_struct.mm is profile-described. Reports active-list membership and ambiguous or missing relationships.",
+            "Render recovered Linux process leaders as a bounded parent/child tree. Optional pid filters task IDs; threads includes recovered user threads beneath their TGID leader, and decorate_comm marks user threads with braces and kernel threads with brackets when task_struct.flags is profile-described. Reports active-list membership and ambiguous or missing relationships.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000},"pid":{"type":"array","items":{"type":"integer","minimum":0,"maximum":4294967295u64},"description":"Optional task ID filter; repeatable PID selection, matching Volatility"},"threads":{"type":"boolean","default":false},"decorate_comm":{"type":"boolean","default":false}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -3591,6 +3597,46 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_linux_processes(&image, max_results)?)?
+        }
+        "mae_linux_pslist" => {
+            let path = required_str(&args, "path")?;
+            let pids = args
+                .get("pids")
+                .and_then(Value::as_array)
+                .map(|values| {
+                    values
+                        .iter()
+                        .map(|value| {
+                            value
+                                .as_u64()
+                                .and_then(|pid| u32::try_from(pid).ok())
+                                .context("pids must contain unsigned 32-bit integers")
+                        })
+                        .collect::<anyhow::Result<Vec<_>>>()
+                })
+                .transpose()?
+                .unwrap_or_default();
+            let threads = args
+                .get("threads")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let decorate_comm = args
+                .get("decorate_comm")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_pslist(
+                &image,
+                &pids,
+                threads,
+                decorate_comm,
+                max_results,
+            )?)?
         }
         "mae_linux_capabilities" => {
             let path = required_str(&args, "path")?;

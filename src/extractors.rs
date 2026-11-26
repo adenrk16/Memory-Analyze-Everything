@@ -132,6 +132,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Windows uses fixed Windows 7 SP1 x64 and XP SP3 x86 layouts or AMD64 layouts derived from a matching verified kernel PDB; PDB active-list membership requires a validated kernel base, System page tables, and PsActiveProcessHead evidence, using KDBG when present or the in-memory PE CodeView identity for supported raw images. Linux uses exact-release DWARF or exact-banner ISF profiles. Linux credential IDs are raw kernel IDs without user-namespace translation; capability sets are decoded only when exact profile field widths are available. Candidate scans may include stale records, and hidden-process coverage is not complete.",
         },
         ExtractorDescriptor {
+            id: "linux_pslist",
+            description: "List verified active Linux tasks using Volatility-style PID, TID, PPID, comm, credential, and offset fields.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses entries individually verified in the profile-described init_task.tasks list and preserves active-list status. PID filtering, optional user threads, and comm decoration are supported when task_struct.flags is described. Creation-time reconstruction and executable dumping are not yet implemented; unavailable thread classification and incomplete active-list walks remain explicit.",
+        },
+        ExtractorDescriptor {
             id: "linux_capabilities",
             description: "Report profile-described capability sets for recovered Linux tasks.",
             state: ExtractorState::Implemented,
@@ -147,7 +153,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_pstree",
             description: "Render recovered Linux process leaders or optional user-thread rows as a parent/child tree with PID filtering.",
             state: ExtractorState::Implemented,
-            limitations: "Uses exact-release process candidates and recovered real-parent PIDs. User threads can be included, task IDs can be filtered, and comm decoration uses task_struct.mm when available in the profile. If mm is unavailable, thread decoration is reported as uncertain. Missing parents, duplicate IDs, cycles, candidate truncation, and uncertain active-task membership remain visible in diagnostics.",
+            limitations: "Uses exact-release process candidates and recovered real-parent PIDs. User threads can be included, task IDs can be filtered, and comm decoration uses task_struct.flags when available in the profile. If flags are unavailable, thread inclusion is incomplete and decoration is omitted. Missing parents, duplicate IDs, cycles, candidate truncation, and uncertain active-task membership remain visible in diagnostics.",
         },
         ExtractorDescriptor {
             id: "macos_pstree",

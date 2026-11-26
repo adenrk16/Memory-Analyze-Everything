@@ -61,6 +61,7 @@ pub mod linux_process_memory;
 pub mod linux_process_spoofing;
 pub mod linux_processes;
 pub mod linux_pscallstack;
+pub mod linux_pslist;
 pub mod linux_psxview;
 pub mod linux_ptrace;
 pub mod linux_recover_fs;
@@ -371,6 +372,7 @@ pub use linux_process_spoofing::{
     LinuxProcessSpoofingFinding, LinuxProcessSpoofingResult, scan_linux_process_spoofing,
 };
 pub use linux_processes::{LinuxProcessResult, LinuxTask, scan_linux_processes};
+pub use linux_pslist::{LinuxPsListEntry, LinuxPsListResult, scan_linux_pslist};
 pub use linux_psxview::{LinuxPsxViewResult, LinuxPsxViewRow, scan_linux_psxview};
 pub use linux_route_cache::{LinuxRouteCacheResult, scan_linux_route_cache};
 pub use linux_sk_buff_cache::{

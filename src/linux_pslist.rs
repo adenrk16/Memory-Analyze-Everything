@@ -1,0 +1,200 @@
+use anyhow::Result;
+use serde::Serialize;
+
+use crate::image::MemoryImage;
+use crate::linux_processes::{LinuxProcessResult, LinuxTask, scan_linux_processes};
+
+const PF_KTHREAD: u32 = 0x0020_0000;
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxPsListEntry {
+    pub offset: Option<u64>,
+    pub file_offset: u64,
+    pub physical_address: Option<u64>,
+    pub pid: u32,
+    pub tid: u32,
+    pub ppid: Option<u32>,
+    pub comm: String,
+    pub uid: Option<u32>,
+    pub gid: Option<u32>,
+    pub euid: Option<u32>,
+    pub egid: Option<u32>,
+    pub creation_time: Option<String>,
+    pub active_list_member: bool,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct LinuxPsListResult {
+    pub extractor: &'static str,
+    pub status: &'static str,
+    pub kernel_release: Option<String>,
+    pub profile_source: Option<String>,
+    pub active_list_status: &'static str,
+    pub pid_filter: Vec<u32>,
+    pub include_threads: bool,
+    pub decorate_comm: bool,
+    pub candidate_count: usize,
+    pub task_count: usize,
+    pub tasks: Vec<LinuxPsListEntry>,
+    pub result_limit: usize,
+    pub truncated: bool,
+    pub completed_checks: Vec<String>,
+    pub limitations: Vec<String>,
+}
+
+/// Render the active Linux task list with Volatility-style PID/TID fields.
+pub fn scan_linux_pslist(
+    image: &MemoryImage,
+    pids: &[u32],
+    include_threads: bool,
+    decorate_comm: bool,
+    max_results: usize,
+) -> Result<LinuxPsListResult> {
+    let source = scan_linux_processes(image, 100_000)?;
+    Ok(pslist_from_tasks(
+        &source,
+        pids,
+        include_threads,
+        decorate_comm,
+        max_results,
+    ))
+}
+
+fn pslist_from_tasks(
+    source: &LinuxProcessResult,
+    pids: &[u32],
+    include_threads: bool,
+    decorate_comm: bool,
+    max_results: usize,
+) -> LinuxPsListResult {
+    let max_results = max_results.clamp(1, 100_000);
+    let active = source
+        .tasks
+        .iter()
+        .filter(|task| task.active_list_member == Some(true))
+        .collect::<Vec<_>>();
+    let selected_leaders = active
+        .iter()
+        .filter(|task| task.pid == task.tgid)
+        .filter(|task| pids.is_empty() || pids.contains(&task.pid))
+        .map(|task| task.pid)
+        .collect::<Vec<_>>();
+    let selected = active
+        .into_iter()
+        .filter(|task| {
+            if task.pid == task.tgid {
+                selected_leaders.contains(&task.pid)
+            } else {
+                include_threads
+                    && task.flags.is_some_and(|flags| flags & PF_KTHREAD == 0)
+                    && selected_leaders.contains(&task.tgid)
+            }
+        })
+        .collect::<Vec<_>>();
+    let candidate_count = selected.len();
+    let mut truncated = source.truncated || candidate_count > max_results;
+    let mut tasks = selected
+        .into_iter()
+        .take(max_results)
+        .map(|task| task_entry(task, decorate_comm))
+        .collect::<Vec<_>>();
+    if tasks.len() < candidate_count {
+        truncated = true;
+    }
+    let missing_flags = source
+        .tasks
+        .iter()
+        .filter(|task| task.active_list_member == Some(true) && task.flags.is_none())
+        .count();
+    let mut limitations = source
+        .limitations
+        .iter()
+        .map(|message| (*message).to_string())
+        .collect::<Vec<_>>();
+    limitations.push(
+        "Volatility's creation-time column is not yet reproduced; creation_time remains null."
+            .into(),
+    );
+    limitations.push(
+        "Volatility's --dump executable extraction is not part of this list view; use the separate linux-procdump extractor.".into(),
+    );
+    if include_threads && missing_flags > 0 {
+        limitations.push(format!(
+            "task_struct.flags was unavailable for {missing_flags} active tasks; user-thread rows could not be classified completely"
+        ));
+    }
+    if source.active_list_status != "complete" {
+        limitations.push(format!(
+            "active-task traversal is {}; only individually verified active entries are included",
+            source.active_list_status
+        ));
+    }
+    if truncated {
+        limitations.push(
+            "The active-task scan or returned rows reached a configured result bound.".into(),
+        );
+    }
+    let status = if source.active_list_status == "complete" && !truncated {
+        "partial"
+    } else {
+        "incomplete"
+    };
+    LinuxPsListResult {
+        extractor: "linux_pslist",
+        status,
+        kernel_release: source.kernel_release.clone(),
+        profile_source: source.profile_source.clone(),
+        active_list_status: source.active_list_status,
+        pid_filter: pids.to_vec(),
+        include_threads,
+        decorate_comm,
+        candidate_count,
+        task_count: tasks.len(),
+        tasks: std::mem::take(&mut tasks),
+        result_limit: max_results,
+        truncated,
+        completed_checks: vec![
+            "used only task_struct entries verified as members of the active init_task list".into(),
+            "reported Volatility-style PID (TGID), TID, PPID, comm, UID, GID, EUID, and EGID fields".into(),
+            if include_threads {
+                "included user-thread task_struct entries only when flags were profile-described and PF_KTHREAD was clear".into()
+            } else {
+                "included thread-group leaders; user threads remain disabled by default".into()
+            },
+        ],
+        limitations,
+    }
+}
+
+fn task_entry(task: &LinuxTask, decorate_comm: bool) -> LinuxPsListEntry {
+    let is_thread = task.pid != task.tgid;
+    let kernel_thread = task.flags.is_some_and(|flags| flags & PF_KTHREAD != 0);
+    let user_thread = is_thread && task.flags.is_some_and(|flags| flags & PF_KTHREAD == 0);
+    let comm = if decorate_comm && kernel_thread {
+        format!("[{}]", task.comm)
+    } else if decorate_comm && user_thread {
+        format!("{{{}}}", task.comm)
+    } else {
+        task.comm.clone()
+    };
+    let credentials = task.credentials.as_ref();
+    LinuxPsListEntry {
+        offset: task.kernel_virtual_address,
+        file_offset: task.file_offset,
+        physical_address: task.physical_address,
+        pid: task.tgid,
+        tid: task.pid,
+        ppid: if is_thread {
+            Some(task.tgid)
+        } else {
+            task.parent_pid
+        },
+        comm,
+        uid: credentials.and_then(|value| value.uid),
+        gid: credentials.and_then(|value| value.gid),
+        euid: credentials.and_then(|value| value.euid),
+        egid: credentials.and_then(|value| value.egid),
+        creation_time: None,
+        active_list_member: true,
+    }
+}
