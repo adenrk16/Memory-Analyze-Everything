@@ -885,13 +885,13 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_slabinfo",
             description: "Summarize legacy Linux SLAB cache object and slab counts.",
             state: ExtractorState::Implemented,
-            limitations: "Supports legacy SLAB cache_chain/kmem_list3 layouts from exact-release ISF or DWARF profiles on x86_64 and a 32-bit direct-map path anchored to an active init_task. The 32-bit path is not image-validated. SLUB is detected but not decoded; cache-object views are exposed through linux_dentry_cache and linux_vma_cache. SLAB object output has not been image-compared with Volatility.",
+            limitations: "Supports legacy SLAB cache_chain/kmem_list3 layouts from exact-release ISF or DWARF profiles on x86_64 and x86. The x86 kernel root is validated against the recovered init_task through captured page tables. SLUB is detected but not decoded; cache-object views are exposed through linux_dentry_cache and linux_vma_cache. SLAB object output has not been image-compared with Volatility.",
         },
         ExtractorDescriptor {
             id: "linux_dentry_cache",
             description: "Enumerate allocated dentry objects from the legacy Linux SLAB dentry cache.",
             state: ExtractorState::Implemented,
-            limitations: "Walks allocated objects in full and partial dentry slabs using exact-release ISF or DWARF layouts; optional unallocated mode includes free objects from partial and free slabs. Recovers parent paths plus available inode metadata. SLUB, 32-bit image validation, complete bodyfile formatting, and image comparison remain pending.",
+            limitations: "Walks allocated objects in full and partial dentry slabs using exact-release ISF or DWARF layouts; optional unallocated mode includes free objects from partial and free slabs. Recovers parent paths plus available inode metadata. SLUB, complete bodyfile formatting, and image comparison remain pending.",
         },
         ExtractorDescriptor {
             id: "linux_iomem",
@@ -951,7 +951,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_vma_cache",
             description: "Enumerate allocated or SLAB-marked unallocated vm_area_struct cache objects.",
             state: ExtractorState::Implemented,
-            limitations: "Reads the legacy vm_area_struct kmem_cache with exact-release profiles and profile-described VMA, mm, file, and dentry layouts. SLUB, x86 image validation, and image comparison with Volatility remain pending; stale objects may lack owner and path metadata.",
+            limitations: "Reads the legacy vm_area_struct kmem_cache with exact-release profiles and profile-described VMA, mm, file, and dentry layouts. The shared SLAB walker validates x86 and x86_64 roots through captured page tables. SLUB and image comparison with Volatility remain pending; stale objects may lack owner and path metadata.",
         },
         ExtractorDescriptor {
             id: "linux_librarydump",
@@ -975,7 +975,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_mount_cache",
             description: "Recover allocated or SLAB-marked unallocated Linux mount structures.",
             state: ExtractorState::Implemented,
-            limitations: "Enumerates mount and vfsmount objects from the legacy mount or mnt_cache SLAB cache. Reports profile-available device/filesystem metadata, reconstructed mount paths, raw dentry addresses, and read-only state; SLUB, namespace visibility, and image comparison remain pending.",
+            limitations: "Enumerates mount and vfsmount objects from the legacy mount or mnt_cache SLAB cache after the shared walker validates x86 or x86_64 kernel page tables. Reports profile-available device/filesystem metadata, reconstructed mount paths, raw dentry addresses, and read-only state; SLUB, namespace visibility, and image comparison remain pending.",
         },
         ExtractorDescriptor {
             id: "linux_truecrypt_passphrase",
@@ -993,7 +993,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_sk_buff_cache",
             description: "Recover packet bytes from allocated or SLAB-marked unallocated sk_buff objects.",
             state: ExtractorState::Implemented,
-            limitations: "Reads contiguous sk_buff.data buffers from the legacy skbuff_head_cache and skbuff_fclone_cache using exact-release layouts. Packet files are bounded and never overwrite existing files. SLUB, nonlinear fragment reconstruction, 32-bit image validation, and Volatility comparison remain pending.",
+            limitations: "Reads contiguous sk_buff.data buffers from the legacy skbuff_head_cache and skbuff_fclone_cache using exact-release layouts. Packet files are bounded and never overwrite existing files. The shared SLAB walker validates x86 and x86_64 roots through captured page tables. SLUB, nonlinear fragment reconstruction, and Volatility comparison remain pending.",
         },
         ExtractorDescriptor {
             id: "linux_pkt_queues",

@@ -4,7 +4,9 @@ use serde_json::Value;
 
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
-use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_dmesg::{
+    read_kernel_virtual_range, resolve_kernel_symbol_runtime, resolve_kernel_symbol_runtime_x86,
+};
 use crate::linux_process_memory::{
     dwarf_member_offset, dwarf_member_type, dwarf_structure_size, infer_direct_map_base,
     isf_member_offset, isf_structure_size,
@@ -13,6 +15,7 @@ use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, LinuxTask, die_identifier, isf_pointer_width,
     linux_symbol_address, scan_linux_processes, type_reference, visit_linux_profiles_with,
 };
+use crate::x86_paging::read_virtual_range_x86_auto;
 
 const MAX_CACHES: usize = 100_000;
 const MAX_SLABS_PER_CACHE: usize = 1_000_000;
@@ -353,22 +356,10 @@ fn scan_legacy_slab(
     include_unallocated: bool,
 ) -> LinuxSlabInfoResult {
     let direct_map = infer_direct_map_base(tasks);
-    let resolved = if layout.pointer_width == 8 {
-        resolve_kernel_symbol_runtime(image, profile, tasks, direct_map, "cache_chain")
+    let resolved = if layout.pointer_width == 4 {
+        resolve_kernel_symbol_runtime_x86(image, profile, tasks, direct_map, "cache_chain")
     } else {
-        let init_symbol = linux_symbol_address(profile, "init_task");
-        let init_runtime = tasks
-            .iter()
-            .find(|task| task.pid == 0 && task.tgid == 0 && task.active_list_member == Some(true))
-            .and_then(|task| task.kernel_virtual_address);
-        let slide = init_symbol
-            .zip(init_runtime)
-            .and_then(|(symbol, runtime)| runtime.checked_sub(symbol))
-            .unwrap_or(0);
-        linux_symbol_address(profile, "cache_chain")
-            .and_then(|symbol| symbol.checked_add(slide))
-            .filter(|address| kernel_pointer(*address, layout.pointer_width))
-            .map(|address| (0, address))
+        resolve_kernel_symbol_runtime(image, profile, tasks, direct_map, "cache_chain")
     };
     let Some((root, cache_chain)) = resolved else {
         return blocked(
@@ -641,11 +632,7 @@ fn scan_legacy_slab(
         truncated,
         diagnostics,
         completed_checks: vec![
-            if layout.pointer_width == 8 {
-                "relocated cache_chain through the matched Linux profile and captured kernel page tables".into()
-            } else {
-                "resolved cache_chain from the exact profile and active init_task physical-to-virtual mapping".into()
-            },
+            "relocated cache_chain through the matched Linux profile and validated captured kernel page tables".into(),
             "walked linked kmem_cache records and counted full, partial, and free slab lists".into(),
             "computed active and total object counts using the Volatility 2 SLAB formulas".into(),
         ],
@@ -657,7 +644,7 @@ fn scan_legacy_slab(
         .map(str::to_string)
         .collect(),
         profile: Some(profile.clone()),
-        kernel_root: (layout.pointer_width == 8).then_some(root),
+        kernel_root: Some(root),
         direct_map_base: direct_map,
         pointer_width: Some(layout.pointer_width),
     }
@@ -986,8 +973,7 @@ pub(crate) fn read_kernel_range(
     if pointer_width == 8 {
         read_kernel_virtual_range(image, root, direct_map, address, length)
     } else {
-        let physical = address.checked_sub(direct_map?)?;
-        image.read_physical_range(physical, length).ok()
+        read_virtual_range_x86_auto(image, root, address, length).ok()
     }
 }
 
