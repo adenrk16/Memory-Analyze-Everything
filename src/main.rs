@@ -14313,7 +14313,7 @@ fn emit_process_tree(report: &ProcessTreeResult, json: bool) -> Result<()> {
             .or(entry.file_offset)
             .map_or_else(|| "unavailable".to_string(), |value| format!("0x{value:x}"));
         println!(
-            "{}{} pid={}{} ppid={} offset={} active={} threads={} handles={} session={} wow64={} create_time={} exit_time={}{}",
+            "{}{} pid={}{} ppid={} offset={} active={} threads={} handles={} session={} wow64={} create_time={} exit_time={} audit={} cmd={:?} path={:?}{}",
             "  ".repeat(entry.level),
             entry.name,
             entry.pid,
@@ -14340,6 +14340,9 @@ fn emit_process_tree(report: &ProcessTreeResult, json: bool) -> Result<()> {
                 .map_or_else(|| "unavailable".to_string(), |value| value.to_string()),
             entry.create_time.as_deref().unwrap_or("unavailable"),
             entry.exit_time.as_deref().unwrap_or("unavailable"),
+            entry.audit_path.as_deref().unwrap_or("unavailable"),
+            entry.command_line.as_deref().unwrap_or("unavailable"),
+            entry.image_path.as_deref().unwrap_or("unavailable"),
             entry
                 .kernel_virtual_address
                 .map(|address| format!(" kernel_va=0x{address:x}"))

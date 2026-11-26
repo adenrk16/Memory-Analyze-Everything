@@ -50,6 +50,8 @@ pub struct WindowsPsListResult {
     pub diagnostics: Vec<String>,
     pub completed_checks: Vec<String>,
     pub limitations: Vec<String>,
+    #[serde(skip)]
+    pub(crate) process_scan: WindowsProcessResult,
 }
 
 /// List processes verified in the supported Windows ActiveProcessLinks walk.
@@ -200,5 +202,6 @@ fn pslist_from_processes(
             ))
             .collect(),
         limitations,
+        process_scan: source.clone(),
     }
 }

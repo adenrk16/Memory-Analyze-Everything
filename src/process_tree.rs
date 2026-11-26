@@ -6,6 +6,7 @@ use std::path::Path;
 use crate::image::MemoryImage;
 use crate::linux_processes::{scan_linux_processes, scan_linux_processes_with_threads};
 use crate::macos_processes::scan_macos_processes;
+use crate::windows_peb_masquerade::extract_windows_peb_masquerade;
 use crate::windows_pslist::scan_windows_pslist;
 
 const MAX_TREE_ROWS: usize = 100_000;
@@ -27,6 +28,9 @@ pub struct ProcessTreeEntry {
     pub wow64: Option<bool>,
     pub create_time: Option<String>,
     pub exit_time: Option<String>,
+    pub audit_path: Option<String>,
+    pub command_line: Option<String>,
+    pub image_path: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -64,6 +68,9 @@ struct ProcessNode {
     wow64: Option<bool>,
     create_time: Option<String>,
     exit_time: Option<String>,
+    audit_path: Option<String>,
+    command_line: Option<String>,
+    image_path: Option<String>,
 }
 
 /// Render recovered Linux task candidates as a parent/child hierarchy.
@@ -143,6 +150,9 @@ pub fn scan_linux_process_tree_with_options(
                 wow64: None,
                 create_time: None,
                 exit_time: None,
+                audit_path: None,
+                command_line: None,
+                image_path: None,
             }
         })
         .collect::<Vec<_>>();
@@ -240,11 +250,42 @@ pub fn scan_windows_process_tree_with_filters(
     if let Some(diagnostic) = source.active_list_diagnostic.as_ref() {
         limitations.push(format!("Active-process list diagnostic: {diagnostic}"));
     }
+    let details = extract_windows_peb_masquerade(image, &source.process_scan, None, MAX_TREE_ROWS)?;
+    limitations.extend(
+        details
+            .limitations
+            .iter()
+            .map(|limitation| (*limitation).to_string()),
+    );
+    limitations.extend(details.diagnostics.iter().cloned());
+    let details_by_pid = details
+        .rows
+        .iter()
+        .map(|row| {
+            (
+                row.pid,
+                (
+                    row.eprocess_audit_image_path.clone(),
+                    row.peb_command_line.clone(),
+                    row.peb_image_path.clone(),
+                ),
+            )
+        })
+        .collect::<HashMap<_, _>>();
     let mut nodes = source
         .processes
         .iter()
         .filter(|process| process.pid <= i64::MAX as u64 && process.ppid <= i64::MAX as u64)
         .map(|process| ProcessNode {
+            audit_path: details_by_pid
+                .get(&process.pid)
+                .and_then(|paths| paths.0.clone()),
+            command_line: details_by_pid
+                .get(&process.pid)
+                .and_then(|paths| paths.1.clone()),
+            image_path: details_by_pid
+                .get(&process.pid)
+                .and_then(|paths| paths.2.clone()),
             tree_id: process.pid as i64,
             parent_id: Some(process.ppid as i64),
             pid: process.pid as i64,
@@ -338,6 +379,7 @@ pub fn scan_windows_process_tree_with_filters(
         limitations,
     );
     result.completed_checks.extend(source.completed_checks);
+    result.completed_checks.extend(details.completed_checks);
     if !pids.is_empty() {
         result
             .completed_checks
@@ -373,6 +415,9 @@ pub fn scan_macos_process_tree(
             wow64: None,
             create_time: None,
             exit_time: None,
+            audit_path: None,
+            command_line: None,
+            image_path: None,
         })
         .collect::<Vec<_>>();
     Ok(build_tree(
@@ -477,6 +522,9 @@ fn build_tree(
             wow64: node.wow64,
             create_time: node.create_time.clone(),
             exit_time: node.exit_time.clone(),
+            audit_path: node.audit_path.clone(),
+            command_line: node.command_line.clone(),
+            image_path: node.image_path.clone(),
         });
         for child in children[index].iter().rev() {
             stack.push((*child, level.saturating_add(1)));
@@ -520,6 +568,9 @@ fn build_tree(
                 wow64: node.wow64,
                 create_time: node.create_time.clone(),
                 exit_time: node.exit_time.clone(),
+                audit_path: node.audit_path.clone(),
+                command_line: node.command_line.clone(),
+                image_path: node.image_path.clone(),
             });
             for child in children[current].iter().rev() {
                 component_stack.push((*child, level.saturating_add(1)));

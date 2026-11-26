@@ -1515,7 +1515,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_pstree",
-            "Render verified active Windows processes as a bounded parent/child tree. Includes PID/PPID, image name, virtual or optional physical offset, thread and cached handle counts, session ID, WoW64 state, and creation/exit times when readable. Optional PID filters retain the selected process, its ancestors, and descendants. Accepts an optional identity-verified AMD64 kernel PDB; unresolved fields and incomplete walks remain explicit.",
+            "Render verified active Windows processes as a bounded parent/child tree. Includes PID/PPID, image name, virtual or optional physical offset, thread and cached handle counts, session ID, WoW64 state, creation/exit times, EPROCESS audit image path, PEB command line, and PEB image path when readable. Optional PID filters retain the selected process, its ancestors, and descendants. Accepts an optional identity-verified AMD64 kernel PDB; unresolved fields and incomplete walks remain explicit.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"array","items":{"type":"integer","minimum":0},"description":"Optional process ID filters; selected processes, ancestors, and descendants are retained"},"pdb_path":{"type":"string","description":"Optional local AMD64 kernel PDB; used only after CodeView identity verification"},"physical":{"type":"boolean","default":false,"description":"Return physical offsets in the offset field"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
