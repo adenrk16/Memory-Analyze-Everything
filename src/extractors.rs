@@ -751,9 +751,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "linux_check_inline_kernel",
-            description: "Disassemble Linux core-kernel function prologues and detect redirects outside known kernel/module text.",
+            description: "Check core-kernel and recovered file-operation, procfs, network, and syscall handlers for inline redirects outside known kernel/module text.",
             state: ExtractorState::Implemented,
-            limitations: "Scans bounded x86_64 core kallsyms function prologues plus recovered modern network seq_operations and syscall table handlers for direct JMP/CALL, MOV-immediate/JMP, and PUSH/RET redirects. Volatility's file_operations, procfs, and protocol pointer collections, indirect-memory destinations, module function symbols, other architectures, and image comparison remain pending.",
+            limitations: "Scans bounded x86_64 core kallsyms prologues, modern network seq_operations, syscall tables, file_operations referenced by open files and mounted inodes, and proc_root procfs entries. proc_mnt, proc-net protocol collections, indirect-memory destinations, module function symbols, other architectures, and image comparison remain pending.",
         },
         ExtractorDescriptor {
             id: "linux_hidden_modules",

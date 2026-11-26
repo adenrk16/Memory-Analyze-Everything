@@ -34,6 +34,13 @@ pub struct LinuxFileOperationFinding {
 }
 
 #[derive(Clone, Debug, Serialize)]
+pub struct LinuxFileOperationPointer {
+    pub object: String,
+    pub member: String,
+    pub handler_address: u64,
+}
+
+#[derive(Clone, Debug, Serialize)]
 pub struct LinuxCheckFopsResult {
     pub extractor: &'static str,
     pub status: &'static str,
@@ -43,6 +50,9 @@ pub struct LinuxCheckFopsResult {
     pub checked_cached_inodes: usize,
     pub operations_tables_checked: usize,
     pub function_pointers_checked: usize,
+    pub handler_pointers: Vec<LinuxFileOperationPointer>,
+    pub handler_pointer_count: usize,
+    pub handler_pointers_truncated: bool,
     pub finding_count: usize,
     pub module_symbol_count: usize,
     pub module_symbol_status: &'static str,
@@ -369,6 +379,9 @@ fn scan_with_profile(
     let mut seen_operations = HashSet::new();
     let mut operations_tables_checked = 0usize;
     let mut function_pointers_checked = 0usize;
+    let mut handler_pointer_count = 0usize;
+    let mut handler_pointers = Vec::new();
+    let mut handler_pointers_truncated = false;
     let mut finding_count = 0usize;
     let mut findings = Vec::new();
     let mut truncated = targets.len() > MAX_FOPS_TARGETS;
@@ -418,6 +431,16 @@ fn scan_with_profile(
             function_pointers_checked += 1;
             if handler == 0 {
                 continue;
+            }
+            handler_pointer_count += 1;
+            if handler_pointers.len() < result_limit {
+                handler_pointers.push(LinuxFileOperationPointer {
+                    object: object.clone(),
+                    member: member.clone(),
+                    handler_address: handler,
+                });
+            } else {
+                handler_pointers_truncated = true;
             }
             let (module, module_offset, resolution) = classify_handler(
                 handler,
@@ -482,7 +505,12 @@ fn scan_with_profile(
             module_symbol_status = "profile_mismatch";
         }
     }
-    let status = if !diagnostics.is_empty() || truncated {
+    if handler_pointers_truncated {
+        diagnostics.push(format!(
+            "file_operations handler candidate list reached the {result_limit}-row limit"
+        ));
+    }
+    let status = if !diagnostics.is_empty() || truncated || handler_pointers_truncated {
         "incomplete"
     } else if finding_count == 0 {
         "not_found"
@@ -511,6 +539,9 @@ fn scan_with_profile(
         checked_cached_inodes,
         operations_tables_checked,
         function_pointers_checked,
+        handler_pointers,
+        handler_pointer_count,
+        handler_pointers_truncated,
         finding_count,
         module_symbol_count,
         module_symbol_status,
@@ -602,6 +633,9 @@ fn empty(
         checked_cached_inodes: 0,
         operations_tables_checked: 0,
         function_pointers_checked: 0,
+        handler_pointers: Vec::new(),
+        handler_pointer_count: 0,
+        handler_pointers_truncated: false,
         finding_count: 0,
         module_symbol_count: 0,
         module_symbol_status: "not_attempted",
