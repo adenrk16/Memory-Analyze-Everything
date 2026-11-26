@@ -83,6 +83,7 @@ use mae::linux_sk_buff_cache::scan_linux_sk_buff_cache;
 use mae::linux_slabinfo::scan_linux_slabinfo;
 use mae::linux_sockstat::scan_linux_sockstat;
 use mae::linux_strings::scan_linux_strings;
+use mae::linux_threads::scan_linux_threads;
 use mae::linux_tmpfs::scan_linux_tmpfs;
 use mae::linux_tracepoints::scan_linux_tracepoints;
 use mae::linux_truecrypt::scan_linux_truecrypt_passphrases;
@@ -456,6 +457,15 @@ enum Command {
     },
     /// Recover Linux task_struct candidates using a locally matched DWARF profile.
     LinuxProcesses {
+        image: PathBuf,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List verified Linux process threads with their process identities and credentials.
+    #[command(name = "linux-threads")]
+    LinuxThreads {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
         max_results: usize,
@@ -3982,6 +3992,51 @@ fn run_cli() -> Result<()> {
                     println!(
                         "{:<35} {:<19} {}",
                         entry.ip_address, entry.mac_address, entry.device
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxThreads {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_threads(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source {
+                    println!("Profile: {source}");
+                }
+                println!(
+                    "Processes: {}  Threads: {}",
+                    report.process_count, report.thread_count
+                );
+                for entry in report.entries {
+                    println!(
+                        "process={} name={} thread={} name={} file=0x{:x} physical={:?} kernel_va={:?} addr_limit={:?} uid={:?} gid={:?} euid={:?}",
+                        entry.tgid,
+                        entry.process_name,
+                        entry.thread_pid,
+                        entry.thread_name,
+                        entry.thread_file_offset,
+                        entry.thread_physical_address,
+                        entry.thread_kernel_virtual_address,
+                        entry.addr_limit,
+                        entry.uid,
+                        entry.gid,
+                        entry.euid
                     );
                 }
                 for diagnostic in report.diagnostics {

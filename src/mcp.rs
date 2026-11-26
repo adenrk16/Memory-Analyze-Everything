@@ -86,6 +86,7 @@ use crate::linux_sk_buff_cache::scan_linux_sk_buff_cache;
 use crate::linux_slabinfo::scan_linux_slabinfo;
 use crate::linux_sockstat::scan_linux_sockstat;
 use crate::linux_strings::scan_linux_strings;
+use crate::linux_threads::scan_linux_threads;
 use crate::linux_tmpfs::scan_linux_tmpfs;
 use crate::linux_tracepoints::scan_linux_tracepoints;
 use crate::linux_truecrypt::scan_linux_truecrypt_passphrases;
@@ -1115,6 +1116,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_netstat",
             "Volatility-compatible alias for Windows network extraction. XP SP3 x86 actively checks recovered TCP endpoints against tcpip.sys connection and address-object tables; Windows 7 and Windows 11 currently use the pool-scan path. This is partial NetStat parity; image comparison with Volatility 3 is pending.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional owner process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_threads",
+            "Return Linux process/thread rows from verified active process leaders and profile-described thread-group lists. Includes process and thread IDs/names/offsets, leader UID/GID/EUID, and legacy thread_info.addr_limit values for pre-5.10 kernels when physical offsets are available. Kernel-thread rows and image comparison remain pending; incomplete thread-list walks retain diagnostics.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_processes",
@@ -3929,6 +3935,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_network(&image, pid, max_results)?)?
+        }
+        "mae_linux_threads" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_threads(&image, max_results)?)?
         }
         "mae_linux_processes" => {
             let path = required_str(&args, "path")?;

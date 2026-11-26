@@ -463,6 +463,7 @@ target/release/mae files /path/to/memory.raw --max-results 1000
 target/release/mae extract-file /path/to/memory.raw 0x123400 /tmp/recovered.bin
 target/release/mae linux-banner /path/to/linux-memory.raw
 target/release/mae linux-processes /path/to/linux-memory.raw --max-results 10000
+target/release/mae linux-threads /path/to/linux-memory.raw --max-results 10000
 target/release/mae linux-pslist /path/to/linux-memory.raw --pid 1,100 --threads --decorate-comm --dump --output-directory /tmp/mae-dumps
 target/release/mae linux-pslist-cache /path/to/linux-memory.raw --pid 1,100 --unallocated --max-results 10000
 target/release/mae linux-psscan /path/to/linux-memory.raw --pid 1,100 --max-results 10000
@@ -532,6 +533,8 @@ target/release/mae windows-cachedump /path/to/windows-memory.raw
 `linux-unix-sockets` scans profile-described `unix_sock` structures and reports AF_UNIX socket type, state, local and optional peer pathnames, matched process owners and descriptor numbers, and file/physical offsets. Exact-release DWARF or exact-banner ISF layouts are required. An owner is linked only when a recovered open file descriptor's `socket.sk` pointer exactly matches the candidate's embedded `sock`; unreadable descriptor tables and unmatched candidates remain disclosed. Active-table membership is reported only when the exact table symbol, inferred bucket extent, and reciprocal hlist traversal validate; on the Debian 5 image, six linked sockets are distinguished from two unlinked candidates. Stale/zero-reference candidates remain incomplete evidence.
 
 `linux-pslist` reports the process page-table root as a physical DTB when the task's profile-described `mm_struct.pgd` is readable through the inferred kernel direct map. Kernel threads and unresolved roots show `N/A` in text output and `null` in JSON with a diagnostic.
+
+`linux-threads` returns one row for each verified process leader and profile-enumerated user thread, with process/thread file, physical, and kernel virtual offsets; TGID, PID, names; and leader UID/GID/EUID. On kernels before 5.10, it reads `thread_info.addr_limit` at Volatility 2's legacy +8 physical offset when the capture provides a physical task offset. Newer layouts omit that field. Kernel-thread rows and image comparison with Volatility 2 remain pending. The MCP equivalent is `mae_linux_threads`.
 
 `linux-proc-maps-rb` forces the profile-described `mm_struct.mm_rb` VMA tree traversal for the Volatility 2 `linux_proc_maps_rb` view. It reports an incomplete per-process result when the profile or capture does not provide a usable red-black tree, rather than switching to `mm_struct.mmap` or maple trees.
 

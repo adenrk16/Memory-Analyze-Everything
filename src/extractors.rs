@@ -150,6 +150,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Intersects Pro\\xe3/Proc pool-tag headers with MAE's structurally validated EPROCESS candidates and reports thread count, cached handle count, session ID, WoW64 state, active-list membership, and process times when readable. Windows 7 SP1 x64 and XP SP2/SP3 x86 fixed pool headers and AMD64 PDB-described pool headers with all required fields are supported. File output is marked Disabled because process dumping is not implemented; modern layouts without a matching PDB and image comparison remain pending. Pool candidates can be stale or freed.",
         },
         ExtractorDescriptor {
+            id: "linux_threads",
+            description: "Report verified Linux process leaders and their profile-enumerated user threads.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses the validated init_task.tasks process list and profile-described thread_group/signal.thread_head walks. Returns process identity, thread IDs/names/offsets, leader UID/GID/EUID, and thread_info.addr_limit from the legacy +8 thread-info offset on kernels before 5.10 when physical offsets are available. Kernel-thread rows, newer layouts, and image comparison with Volatility 2 linux_threads remain pending.",
+        },
+        ExtractorDescriptor {
             id: "linux_pslist",
             description: "List verified active Linux tasks using Volatility-style PID, TID, PPID, comm, credential, DTB, creation-time, and offset fields.",
             state: ExtractorState::Implemented,
