@@ -354,6 +354,7 @@ enum Command {
         json: bool,
     },
     /// Save a JSON snapshot of the image and its primary memory layer configuration.
+    #[command(alias = "configwriter")]
     ConfigWriter {
         image: PathBuf,
         /// Directory in which to create config.json (or config.extra).
@@ -545,6 +546,7 @@ enum Command {
         json: bool,
     },
     /// Recover the profile-described Linux kernel I/O resource tree.
+    #[command(alias = "linux-iomem")]
     LinuxIoMem {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
@@ -1006,6 +1008,7 @@ enum Command {
         json: bool,
     },
     /// List processes subscribed to macOS VFS events.
+    #[command(alias = "macos-vfsevents")]
     MacosVfsEvents {
         image: PathBuf,
         #[arg(long, default_value_t = 256)]
@@ -1063,7 +1066,7 @@ enum Command {
         json: bool,
     },
     /// Identify the exact matching macOS kernel profile and KASLR slide.
-    #[command(aliases = ["mac-get-profile", "mac_get_profile", "mac-find-aslr-shift", "mac_find_aslr_shift"])]
+    #[command(aliases = ["mac-get-profile", "mac_get_profile", "mac-find-aslr-shift", "mac_find_aslr_shift", "macos_get_profile", "macos_find_aslr_shift"])]
     MacosProfile {
         image: PathBuf,
         #[arg(long)]
@@ -1154,7 +1157,7 @@ enum Command {
         json: bool,
     },
     /// Recover initial process environment strings through macOS user page tables.
-    #[command(aliases = ["mac-bash-env", "mac_bash_env"])]
+    #[command(aliases = ["mac-bash-env", "mac_bash_env", "macos_bash_env"])]
     MacosProcessEnvironment {
         image: PathBuf,
         #[arg(long)]
@@ -1251,6 +1254,7 @@ enum Command {
         json: bool,
     },
     /// Find macOS imported API pointers or entrypoints redirected outside their expected images.
+    #[command(alias = "macos-apihooks")]
     MacosApiHooks {
         image: PathBuf,
         #[arg(long)]
@@ -1261,6 +1265,7 @@ enum Command {
         json: bool,
     },
     /// Compare macOS Mach-O mappings with dyld's loaded image list.
+    #[command(alias = "macos-ldrmodules")]
     MacosLdrModules {
         image: PathBuf,
         #[arg(long)]
@@ -1433,6 +1438,7 @@ enum Command {
         json: bool,
     },
     /// Summarize legacy Linux SLAB caches from profile-described kernel lists.
+    #[command(alias = "linux-slabinfo")]
     LinuxSlabInfo {
         image: PathBuf,
         #[arg(long, default_value_t = 1000)]
@@ -1509,6 +1515,7 @@ enum Command {
         json: bool,
     },
     /// Export packets waiting in process-visible Linux socket queues.
+    #[command(alias = "linux-pkt-queues")]
     LinuxPacketQueues {
         image: PathBuf,
         #[arg(long)]
@@ -1577,6 +1584,7 @@ enum Command {
         json: bool,
     },
     /// Rebuild loaded ELF images from process address spaces.
+    #[command(alias = "linux-librarydump")]
     LinuxLibraryDump {
         image: PathBuf,
         #[arg(long)]
@@ -1589,6 +1597,7 @@ enum Command {
         json: bool,
     },
     /// Dump each selected Linux process's main executable ELF image.
+    #[command(alias = "linux-procdump")]
     LinuxProcDump {
         image: PathBuf,
         #[arg(long)]
@@ -1682,6 +1691,7 @@ enum Command {
         json: bool,
     },
     /// Inspect Linux ELF PLT relocations for GOT targets outside executable mappings.
+    #[command(alias = "linux-plthook")]
     LinuxPltHook {
         image: PathBuf,
         #[arg(long)]
@@ -1921,6 +1931,7 @@ enum Command {
         json: bool,
     },
     /// Resolve Linux task kernel-stack values against available kallsyms sources.
+    #[command(alias = "linux-pscallstack")]
     LinuxPsCallStack {
         image: PathBuf,
         #[arg(long)]
@@ -2236,7 +2247,7 @@ enum Command {
         json: bool,
     },
     /// Check ETW export entry points for RET or near-JMP patches.
-    #[command(alias = "etwpatch")]
+    #[command(aliases = ["etwpatch", "windows-etwpatch"])]
     WindowsEtwPatch {
         image: PathBuf,
         #[arg(long)]
@@ -2628,6 +2639,7 @@ enum Command {
         json: bool,
     },
     /// Scan AMD64 KDBG candidates or recover XP x86 KDBG through the KPCR chain.
+    #[command(alias = "windows-kdbgscan")]
     WindowsKdbgScan {
         image: PathBuf,
         #[arg(long, default_value_t = 1000)]
@@ -2653,6 +2665,7 @@ enum Command {
         json: bool,
     },
     /// Reconstruct an in-memory PE at a base address in selected processes.
+    #[command(alias = "windows-pedump")]
     WindowsPeDump {
         image: PathBuf,
         /// Decimal or 0x-prefixed hexadecimal user-mode PE base.
@@ -2707,6 +2720,7 @@ enum Command {
         json: bool,
     },
     /// Check active processes for image file objects marked for deletion.
+    #[command(alias = "windows-processghosting")]
     WindowsProcessGhosting {
         image: PathBuf,
         #[arg(long, default_value_t = 5000)]
@@ -2816,6 +2830,7 @@ enum Command {
         json: bool,
     },
     /// Report debug registers mapped into file-backed process VADs.
+    #[command(alias = "windows-debugregisters")]
     WindowsDebugRegisters {
         image: PathBuf,
         #[arg(long)]
@@ -2882,6 +2897,7 @@ enum Command {
         json: bool,
     },
     /// Report registry hives whose GetCellRoutine handler is outside the Windows kernel.
+    #[command(alias = "windows-getcellroutine")]
     WindowsGetCellRoutine {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]
@@ -3198,6 +3214,7 @@ enum Command {
         json: bool,
     },
     /// Recover queued BIOS keyboard ring-buffer events from physical memory.
+    #[command(alias = "windows-bioskbd")]
     WindowsBiosKbd {
         image: PathBuf,
         #[arg(long)]
@@ -3296,6 +3313,7 @@ enum Command {
         json: bool,
     },
     /// Export committed file-backed Windows process mappings from memory.
+    #[command(alias = "windows-dumpfiles")]
     WindowsDumpFiles {
         image: PathBuf,
         #[arg(long)]
@@ -3371,6 +3389,7 @@ enum Command {
         json: bool,
     },
     /// Scan supported Windows pools for validated symbolic-link objects.
+    #[command(aliases = ["windows-symlinkscan", "windows_symlinkscan"])]
     WindowsSymlinkScan {
         image: PathBuf,
         #[arg(long, default_value_t = 10000)]

@@ -6,6 +6,8 @@ The primary compatibility baseline is **Volatility 3 Framework 2.28.2**, pinned 
 
 This is a progress tracker, not a parity claim. **Partial** means MAE has related extraction but does not yet match the plugin’s full fields, checks, supported layouts, and result semantics. **Implemented, parity pending** means a MAE code path exists but has not yet been image-compared with the pinned plugin. Every row must reach image-backed parity evidence before it can count as covered.
 
+All 175 distinct Volatility 3 and 255 distinct Volatility 2 CLI spellings in the MAE path column resolve to a command or alias. This checks command dispatch only; it does not upgrade the partial implementation or image-parity status of any plugin.
+
 The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plugin inventories are separate: matching a Volatility 3 command does not establish Volatility 2 parity.
 
 ## Cross-platform and framework plugins (9)
