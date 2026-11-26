@@ -9744,6 +9744,14 @@ fn run_cli() -> Result<()> {
                     report.scanned_unlisted_candidate_count
                 );
                 println!(
+                    "Rejected by self-reference mismatch: {}",
+                    report.self_reference_rejected_candidate_count
+                );
+                println!(
+                    "Unverified self-reference leads: {}",
+                    report.unverified_candidate_count
+                );
+                println!(
                     "Rejected by allocation bounds/alignment: {}",
                     report.allocation_filtered_candidate_count
                 );
@@ -9766,6 +9774,16 @@ fn run_cli() -> Result<()> {
                         candidate.file_offset,
                         candidate.core_base,
                         candidate.core_size,
+                        candidate.validation,
+                        candidate.active_list_member
+                    );
+                }
+                for candidate in report.unverified_candidates {
+                    println!(
+                        "unverified lead: {} offset=0x{:x} address={:?} validation={} active={:?}",
+                        candidate.name,
+                        candidate.file_offset,
+                        candidate.kernel_virtual_address,
                         candidate.validation,
                         candidate.active_list_member
                     );

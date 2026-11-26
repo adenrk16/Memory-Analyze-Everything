@@ -294,6 +294,7 @@ pub fn scan_linux_modules(image: &MemoryImage, max_results: usize) -> Result<Lin
                             });
                 }
             }
+            validate_module_self_references(image, &mut modules, &layout, &active_list);
             for module in &mut modules {
                 read_module_sections(image, module, layout.pointer_width, &layout, &active_list);
             }
@@ -1420,6 +1421,50 @@ fn parse_module_candidate(
             .and_then(|offset| read_pointer(bytes, base + offset, layout.pointer_width))
             .filter(|address| *address != 0),
     })
+}
+
+fn validate_module_self_references(
+    image: &MemoryImage,
+    modules: &mut [LinuxModule],
+    layout: &ModuleLayout,
+    active_list: &ActiveModuleListCheck,
+) {
+    if layout.self_pointer.is_none() {
+        return;
+    }
+    for module in modules.iter_mut() {
+        let Some(address) = module.kernel_virtual_address else {
+            continue;
+        };
+        // File offsets and guest physical addresses are not interchangeable for
+        // sparse or mapped dumps, so verify identity through the kernel VA layer.
+        let mapped_bytes = read_kernel_virtual_range(
+            image,
+            layout.pointer_width,
+            active_list.kernel_page_table_root,
+            active_list.direct_map_base,
+            address,
+            layout.size,
+        );
+        let Some(mapped_bytes) = mapped_bytes.ok() else {
+            module.self_reference_valid = None;
+            module.validation = "partial_self_reference_unverified";
+            continue;
+        };
+        let mapped_module = parse_module_candidate(&mapped_bytes, 0, 0, None, layout);
+        let valid = mapped_module.is_some_and(|mapped| {
+            mapped.kernel_virtual_address == Some(address)
+                && mapped.name == module.name
+                && mapped.state == module.state
+                && mapped.list_links == module.list_links
+                && mapped.core_base == module.core_base
+                && mapped.core_size == module.core_size
+        });
+        module.self_reference_valid = Some(valid);
+        if !valid {
+            module.validation = "partial_self_reference_mismatch";
+        }
+    }
 }
 
 fn read_module_memory_group(
