@@ -8,7 +8,14 @@ use std::path::Path;
 use crate::image::MemoryImage;
 use crate::strings::{MemoryString, StringEncoding, extract_image_strings};
 use crate::windows_memmap::extract_windows_memmap;
-use crate::windows_processes::scan_windows_processes;
+use crate::windows_processes::{
+    WindowsProcessResult, is_windows_xp_x86_layout, scan_windows_processes,
+};
+use crate::windows_x86_paging::{WindowsX86PagingMode, detect_xp_paging_mode};
+use crate::x86_paging::{
+    map_kernel_physical_addresses_x86_non_pae, map_kernel_physical_addresses_x86_pae,
+    map_kernel_physical_pages_x86_64,
+};
 
 const MAX_RESULTS: usize = 100_000;
 const PAGE_SIZE: u64 = 4096;
@@ -35,6 +42,7 @@ pub struct WindowsStringsResult {
     pub row_count: usize,
     pub result_limit: usize,
     pub truncated: bool,
+    pub kernel_mapping_status: &'static str,
     pub rows: Vec<WindowsStringRow>,
     pub diagnostics: Vec<String>,
     pub completed_checks: Vec<String>,
@@ -134,13 +142,15 @@ pub fn scan_windows_strings_file(
 
 fn attribute_strings(
     image: &MemoryImage,
-    processes: &crate::windows_processes::WindowsProcessResult,
+    processes: &WindowsProcessResult,
     pid_filter: Option<u64>,
     strings: Vec<MemoryString>,
     max_results: usize,
     input_truncated: bool,
 ) -> Result<WindowsStringsResult> {
     let memmap = extract_windows_memmap(image, processes, pid_filter, 100_000)?;
+    let (kernel_mapping_status, kernel_aliases, kernel_diagnostic) =
+        map_kernel_aliases(image, processes, &strings);
     let mut reverse_map: HashMap<u64, Vec<_>> = HashMap::new();
     for mapping in &memmap.mappings {
         if mapping.captured != Some(true) {
@@ -176,7 +186,12 @@ fn attribute_strings(
                 Some((mapping, mapping.virtual_address.checked_add(offset)?))
             })
             .collect::<Vec<_>>();
-        if matches.is_empty() {
+        let kernel_matches = string
+            .physical_address
+            .and_then(|physical| kernel_aliases.get(&physical))
+            .cloned()
+            .unwrap_or_default();
+        if matches.is_empty() && kernel_matches.is_empty() {
             rows.push(unattributed_row(string));
             continue;
         }
@@ -196,6 +211,21 @@ fn attribute_strings(
                 text: string.text.clone(),
             });
         }
+        for virtual_address in kernel_matches {
+            if rows.len() >= max_results {
+                rows_truncated = true;
+                break;
+            }
+            rows.push(WindowsStringRow {
+                file_offset: string.offset,
+                physical_address: string.physical_address,
+                process_id: None,
+                process_name: Some("kernel".into()),
+                virtual_address: Some(virtual_address),
+                encoding: string.encoding,
+                text: string.text.clone(),
+            });
+        }
         if rows_truncated {
             break;
         }
@@ -208,6 +238,9 @@ fn attribute_strings(
         .cloned()
         .collect::<Vec<_>>();
     diagnostics.extend(memmap.diagnostics.iter().take(100).cloned());
+    if let Some(diagnostic) = kernel_diagnostic {
+        diagnostics.push(diagnostic);
+    }
     if input_truncated {
         diagnostics.push(format!(
             "physical string scan reached the {max_results} string limit"
@@ -222,6 +255,7 @@ fn attribute_strings(
         || processes.status != "found"
         || processes.active_list_status != "complete"
         || memmap.status != "complete"
+        || !matches!(kernel_mapping_status, "complete" | "not_applicable")
     {
         "incomplete"
     } else if strings.is_empty() {
@@ -240,20 +274,113 @@ fn attribute_strings(
         row_count: rows.len(),
         result_limit: max_results,
         truncated,
+        kernel_mapping_status,
         rows,
         diagnostics,
         completed_checks: vec![
-            "extracted printable strings from captured image bytes with file and physical offsets"
-                .into(),
+            "resolved each supplied string to its source-image file offset and mapped physical address when available".into(),
             "matched captured physical pages against supported Windows process VAD mappings".into(),
+            "matched selected physical pages against kernel virtual mappings where supported"
+                .into(),
         ],
         limitations: vec![
-            "Only captured process VAD pages are attributed; kernel and loaded-module virtual mappings are not included.",
             "Strings beginning in uncaptured or unmapped pages remain unattributed; each string is attributed by its first byte.",
+            "Kernel aliases are reported by virtual address without separate kernel-module layer labels.",
             "Windows 7 SP1 x64, XP SP2/SP3 x86, and supported PDB-derived AMD64 VAD layouts are supported.",
             "Image-backed comparison with Volatility Windows Strings is pending.",
         ],
     })
+}
+
+fn map_kernel_aliases(
+    image: &MemoryImage,
+    processes: &WindowsProcessResult,
+    strings: &[MemoryString],
+) -> (&'static str, HashMap<u64, Vec<u64>>, Option<String>) {
+    let mut addresses = strings
+        .iter()
+        .filter_map(|string| string.physical_address)
+        .collect::<Vec<_>>();
+    addresses.sort_unstable();
+    addresses.dedup();
+    if addresses.is_empty() {
+        return ("not_applicable", HashMap::new(), None);
+    }
+    let Some(system) = processes.processes.iter().find(|process| process.pid == 4) else {
+        return (
+            "blocked",
+            HashMap::new(),
+            Some("PID 4 System was not recovered for kernel reverse mapping".into()),
+        );
+    };
+    let layout = processes.selected_layout.unwrap_or_default();
+    if matches!(
+        layout,
+        "Windows 6.1.7601 x64" | "PDB-derived AMD64 EPROCESS"
+    ) {
+        return match map_kernel_physical_pages_x86_64(
+            image,
+            system.directory_table_base,
+            &addresses,
+        ) {
+            Ok(page_map) => {
+                let mut aliases = HashMap::new();
+                for address in &addresses {
+                    let page = address & !(PAGE_SIZE - 1);
+                    let offset = address & (PAGE_SIZE - 1);
+                    if let Some(page_aliases) = page_map.get(&page) {
+                        aliases.insert(
+                            *address,
+                            page_aliases
+                                .iter()
+                                .filter_map(|base| base.checked_add(offset))
+                                .collect(),
+                        );
+                    }
+                }
+                ("complete", aliases, None)
+            }
+            Err(error) => (
+                "incomplete",
+                HashMap::new(),
+                Some(format!("AMD64 kernel reverse mapping failed: {error}")),
+            ),
+        };
+    }
+    if is_windows_xp_x86_layout(layout) {
+        let Some(mode) = detect_xp_paging_mode(image, system.directory_table_base).ok() else {
+            return (
+                "unsupported",
+                HashMap::new(),
+                Some("XP kernel reverse mapping requires validated PAE-mode detection".into()),
+            );
+        };
+        let mapping = match mode {
+            WindowsX86PagingMode::Pae => map_kernel_physical_addresses_x86_pae(
+                image,
+                system.directory_table_base,
+                &addresses,
+            ),
+            WindowsX86PagingMode::NonPae => map_kernel_physical_addresses_x86_non_pae(
+                image,
+                system.directory_table_base,
+                &addresses,
+            ),
+        };
+        return match mapping {
+            Ok(aliases) => ("complete", aliases, None),
+            Err(error) => (
+                "incomplete",
+                HashMap::new(),
+                Some(format!("XP kernel reverse mapping failed: {error}")),
+            ),
+        };
+    }
+    (
+        "unsupported",
+        HashMap::new(),
+        Some("kernel reverse mapping is unavailable for the recovered Windows layout".into()),
+    )
 }
 
 fn unattributed_row(string: &MemoryString) -> WindowsStringRow {

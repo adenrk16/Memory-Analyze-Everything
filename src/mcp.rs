@@ -1035,7 +1035,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_strings",
-            "Extract printable strings from captured Windows memory and attribute captured physical pages to process VAD virtual addresses. Optionally accept decimal offsets from a strings -t d output file. Supports ASCII, UTF-16LE, PID filters, and bounded results. Kernel/module virtual aliases and uncaptured pages are not attributed.",
+            "Extract printable strings from captured Windows memory and attribute captured physical pages to process VAD and kernel virtual addresses. Optionally accept decimal offsets from a strings -t d output file. Supports ASCII, UTF-16LE, PID filters, and bounded results. Uncaptured pages remain unattributed; kernel aliases are not labeled by module.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"strings_file":{"type":"string","description":"Optional strings -t d output file; when set, map its decimal offsets instead of scanning image bytes"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"min_chars":{"type":"integer","minimum":2,"maximum":1024,"default":8},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000},"ascii":{"type":"boolean","default":true},"utf16le":{"type":"boolean","default":true}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

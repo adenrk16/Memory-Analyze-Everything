@@ -82,7 +82,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.shimcachemem.ShimcacheMem` | Partial | `windows-shimcache` |
 | `windows.ssdt.SSDT` | Partial (native AMD64 KiServiceTable via matching PDB; no x86 or Win32k shadow table, driver PDB names, or image comparison) | `windows-ssdt` |
 | `windows.statistics.Statistics` | Partial (Windows 7/PDB AMD64 and XP x86 with validated PAE-mode selection; counts mapping extents using Volatility's unit and separately reports covered 4 KiB pages; nonpresent entries are not split into pagefile/transition classes and image comparison pending) | `windows-statistics` |
-| `windows.strings.Strings` | Partial (extracts image strings or accepts decimal offsets from `strings -t d`, then attributes captured physical pages to process VAD virtual addresses; kernel/module aliases and image comparison pending) | `windows-strings; strings` |
+| `windows.strings.Strings` | Partial (extracts image strings or accepts decimal offsets from `strings -t d`, then attributes captured physical pages to process VAD and kernel virtual addresses; module labels and image comparison pending) | `windows-strings; strings` |
 | `windows.svcdiff.SvcDiff` | Partial (in-memory SCM versus active SYSTEM service registry; differs from Volatility's pool-scan versus active-list comparison) | `windows-svc-diff` |
 | `windows.svclist.SvcList` | Partial | `windows-services` |
 | `windows.svcscan.SvcScan` | Partial (Windows 7/XP fixed layouts and optional identity-matched AMD64 PDB-derived service process layouts; SCM field parity and image comparison pending) | `windows-services` |
