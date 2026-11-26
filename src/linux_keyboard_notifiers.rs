@@ -4,7 +4,9 @@ use std::collections::{HashMap, HashSet};
 
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
-use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_dmesg::{
+    read_kernel_virtual_range, resolve_kernel_symbol_runtime, resolve_kernel_symbol_runtime_x86,
+};
 use crate::linux_kthreads::resolve_linux_module_symbol_names;
 use crate::linux_modules::scan_linux_modules;
 use crate::linux_process_memory::{
@@ -15,6 +17,7 @@ use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, is_kernel_pointer, isf_pointer_width, linux_symbol_address,
     scan_linux_processes, visit_linux_profiles_with,
 };
+use crate::x86_paging::read_virtual_range_x86_auto;
 
 const MAX_NOTIFIER_NODES: usize = 65_536;
 const MAX_RETURNED_NOTIFIERS: usize = 100_000;
@@ -164,7 +167,7 @@ fn parse_keyboard_notifier_layout(profile: &LinuxProfile) -> Option<KeyboardNoti
             crate::linux_processes::parse_task_layout_from_profile(profile)
                 .map(|task| task.pointer_width)
         })?;
-    if pointer_width != 8 {
+    if !matches!(pointer_width, 4 | 8) {
         return None;
     }
     let member = |structure: &str, field: &str| {
@@ -220,34 +223,49 @@ fn scan_with_profile(
         return Ok(unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             result_limit,
             "kernel direct-map base could not be inferred",
         ));
     };
-    let Some((root, runtime_address)) = resolve_kernel_symbol_runtime(
-        image,
-        profile,
-        &tasks.tasks,
-        Some(direct_map),
-        "keyboard_notifier_list",
-    ) else {
+    let resolved = if layout.pointer_width == 4 {
+        resolve_kernel_symbol_runtime_x86(
+            image,
+            profile,
+            &tasks.tasks,
+            Some(direct_map),
+            "keyboard_notifier_list",
+        )
+    } else {
+        resolve_kernel_symbol_runtime(
+            image,
+            profile,
+            &tasks.tasks,
+            Some(direct_map),
+            "keyboard_notifier_list",
+        )
+    };
+    let Some((root, runtime_address)) = resolved else {
         return Ok(unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             result_limit,
             "keyboard_notifier_list could not be relocated through validated kernel page tables",
         ));
     };
-    let Some(head_bytes) = read_kernel_virtual_range(
+    let Some(head_bytes) = read_kernel_range_for_arch(
         image,
         root,
         Some(direct_map),
+        layout.pointer_width,
         runtime_address,
         layout.atomic_head_size,
     ) else {
         return Ok(unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             result_limit,
             "atomic notifier head is unreadable",
         ));
@@ -260,16 +278,14 @@ fn scan_with_profile(
         return Ok(unsupported(
             tasks,
             profile,
+            layout.pointer_width,
             result_limit,
             "atomic_notifier_head.head is unreadable",
         ));
     };
-    let core_symbols = profile_symbols(
-        profile,
-        runtime_address.checked_sub(
-            linux_symbol_address(profile, "keyboard_notifier_list").unwrap_or(runtime_address),
-        ),
-    );
+    let slide = linux_symbol_address(profile, "keyboard_notifier_list")
+        .and_then(|address| signed_delta(runtime_address, address));
+    let core_symbols = profile_symbols(profile, slide);
     let mut notifiers = Vec::new();
     let mut visited = HashSet::new();
     let mut diagnostic = None;
@@ -288,9 +304,14 @@ fn scan_with_profile(
             });
             break;
         }
-        let Some(bytes) =
-            read_kernel_virtual_range(image, root, Some(direct_map), current, layout.notifier_size)
-        else {
+        let Some(bytes) = read_kernel_range_for_arch(
+            image,
+            root,
+            Some(direct_map),
+            layout.pointer_width,
+            current,
+            layout.notifier_size,
+        ) else {
             diagnostic = Some(format!("notifier_block at 0x{current:x} is unreadable"));
             break;
         };
@@ -381,7 +402,9 @@ fn scan_with_profile(
                     .map(|notifier| notifier.callback_address)
                     .collect::<Vec<_>>();
                 if !module_addresses.is_empty() {
-                    if let Some(symbols) = resolve_linux_module_symbol_names(
+                    if layout.pointer_width == 4 {
+                        module_symbol_status = "unsupported_architecture";
+                    } else if let Some(symbols) = resolve_linux_module_symbol_names(
                         image,
                         root,
                         direct_map,
@@ -441,6 +464,11 @@ fn scan_with_profile(
         "Callback symbols use exact core profile or module kallsyms addresses. Function interior addresses remain unresolved; unresolved does not by itself prove hooking.".into(),
         "Volatility module lookup and image comparison are pending.".into(),
     ];
+    if layout.pointer_width == 4 {
+        limitations.push(
+            "Module core ranges are attributed on x86, but module kallsyms name resolution is currently x86_64-only.".into(),
+        );
+    }
     if truncated {
         limitations.push(format!("The result limit {result_limit} was reached."));
     }
@@ -449,7 +477,11 @@ fn scan_with_profile(
         status,
         kernel_release: tasks.kernel_release.clone(),
         profile_source: Some(profile.source.clone()),
-        architecture: Some("x86_64"),
+        architecture: Some(if layout.pointer_width == 4 {
+            "x86"
+        } else {
+            "x86_64"
+        }),
         list_runtime_address: Some(runtime_address),
         list_head: Some(
             read_pointer(
@@ -487,6 +519,7 @@ fn scan_with_profile(
 fn unsupported(
     tasks: &LinuxProcessResult,
     profile: &LinuxProfile,
+    pointer_width: usize,
     result_limit: usize,
     diagnostic: &'static str,
 ) -> LinuxKeyboardNotifiersResult {
@@ -495,7 +528,7 @@ fn unsupported(
         status: "unsupported",
         kernel_release: tasks.kernel_release.clone(),
         profile_source: Some(profile.source.clone()),
-        architecture: Some("x86_64"),
+        architecture: Some(if pointer_width == 4 { "x86" } else { "x86_64" }),
         list_runtime_address: None,
         list_head: None,
         notifiers: Vec::new(),
@@ -513,7 +546,7 @@ fn unsupported(
     }
 }
 
-fn profile_symbols(profile: &LinuxProfile, slide: Option<u64>) -> HashMap<u64, String> {
+fn profile_symbols(profile: &LinuxProfile, slide: Option<i64>) -> HashMap<u64, String> {
     let mut symbols = HashMap::new();
     let Some(slide) = slide else {
         return symbols;
@@ -529,7 +562,7 @@ fn profile_symbols(profile: &LinuxProfile, slide: Option<u64>) -> HashMap<u64, S
             let Ok(address) = u64::from_str_radix(address, 16) else {
                 continue;
             };
-            let Some(runtime) = address.checked_add(slide) else {
+            let Some(runtime) = apply_delta(address, slide) else {
                 continue;
             };
             symbols.entry(runtime).or_insert_with(|| name.to_string());
@@ -545,13 +578,44 @@ fn profile_symbols(profile: &LinuxProfile, slide: Option<u64>) -> HashMap<u64, S
             let Some(address) = symbol.get("address").and_then(serde_json::Value::as_u64) else {
                 continue;
             };
-            let Some(runtime) = address.checked_add(slide) else {
+            let Some(runtime) = apply_delta(address, slide) else {
                 continue;
             };
             symbols.entry(runtime).or_insert_with(|| name.clone());
         }
     }
     symbols
+}
+
+fn read_kernel_range_for_arch(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: Option<u64>,
+    pointer_width: usize,
+    address: u64,
+    length: usize,
+) -> Option<Vec<u8>> {
+    if pointer_width == 4 {
+        read_virtual_range_x86_auto(image, root, address, length).ok()
+    } else {
+        read_kernel_virtual_range(image, root, direct_map, address, length)
+    }
+}
+
+fn signed_delta(left: u64, right: u64) -> Option<i64> {
+    if left >= right {
+        i64::try_from(left.checked_sub(right)?).ok()
+    } else {
+        i64::try_from(right.checked_sub(left)?).ok()?.checked_neg()
+    }
+}
+
+fn apply_delta(address: u64, delta: i64) -> Option<u64> {
+    if delta >= 0 {
+        address.checked_add(delta as u64)
+    } else {
+        address.checked_sub(delta.unsigned_abs())
+    }
 }
 
 fn read_pointer(bytes: &[u8], offset: usize, width: usize) -> Option<u64> {
