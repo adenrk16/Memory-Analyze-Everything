@@ -204,6 +204,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses exact-release DWARF or exact-banner ISF mm_struct.env_start/env_end ranges and x86/x86_64 user page tables. It does not reproduce Volatility 2's Bash-specific task.bash_environment() helper; environment buffers are capped at 1 MiB and image comparison is pending.",
         },
         ExtractorDescriptor {
+            id: "linux_envars",
+            description: "Render Linux process environment variables as PID, PPID, COMM, KEY, VALUE rows.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses exact-profile DWARF or exact-banner ISF mm_struct environment ranges and supported x86/x86_64 process page tables. Applies Volatility 3 Envars' 8192-byte environment limit, skips kernel threads, stops at malformed entries, and leaves missing pages incomplete; image comparison is pending.",
+        },
+        ExtractorDescriptor {
             id: "linux_bash_env",
             description: "Recover Linux process environment entries through the Volatility 2 Bash-env plugin view.",
             state: ExtractorState::Implemented,

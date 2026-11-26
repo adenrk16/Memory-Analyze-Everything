@@ -458,6 +458,7 @@ target/release/mae linux-psscan /path/to/linux-memory.raw --pid 1,100 --max-resu
 target/release/mae linux-pstree /path/to/linux-memory.raw --pid 1 --pid 100 --threads --decorate-comm
 target/release/mae linux-process-memory /path/to/linux-memory.raw --max-results 1000
 target/release/mae linux-psaux /path/to/linux-memory.raw --max-results 1000
+target/release/mae linux-envars /path/to/linux-memory.raw --pid 1234 --max-results 10000
 target/release/mae linux-bash-history /path/to/linux-memory.raw --pid 2042
 target/release/mae read-process-memory /path/to/linux-memory.raw --pid 1687 --address 0xbfbff000 --length 64 --json
 target/release/mae linux-memory-regions /path/to/linux-memory.raw --pid 1234

@@ -29,6 +29,7 @@ pub mod linux_dmesg;
 pub mod linux_dynamic_env;
 pub mod linux_ebpf;
 pub mod linux_elfs;
+pub mod linux_envars;
 pub mod linux_fbdev;
 pub mod linux_file_descriptors;
 pub mod linux_find_file;
@@ -323,6 +324,9 @@ pub use linux_dynamic_env::{
     scan_linux_bash_environment, scan_linux_dynamic_environment,
 };
 pub use linux_ebpf::{LinuxEbpfProgram, LinuxEbpfResult, scan_linux_ebpf};
+pub use linux_envars::{
+    LinuxEnvarEntry, LinuxEnvarsProcessDiagnostic, LinuxEnvarsResult, scan_linux_envars,
+};
 pub use linux_file_descriptors::{
     LinuxFileDescriptor, LinuxFileDescriptorResult, LinuxProcessFiles, scan_linux_file_descriptors,
 };

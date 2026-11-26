@@ -32,6 +32,7 @@ use crate::linux_dmesg::scan_linux_dmesg;
 use crate::linux_dynamic_env::{scan_linux_bash_environment, scan_linux_dynamic_environment};
 use crate::linux_ebpf::scan_linux_ebpf;
 use crate::linux_elfs::scan_linux_elfs;
+use crate::linux_envars::scan_linux_envars;
 use crate::linux_fbdev::scan_linux_fbdev;
 use crate::linux_file_descriptors::scan_linux_file_descriptors;
 use crate::linux_find_file::scan_linux_find_files;
@@ -1716,6 +1717,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_dynamic_env",
             "Recover NAME=VALUE environment entries for Linux process leaders using exact-profile mm_struct.env_start/env_end ranges and supported x86/x86_64 page tables. Returns per-process values and read diagnostics. This covers the environment data goal of Volatility 2 linux_dynamic_env but does not reproduce its Bash-specific helper.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process leader PID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_envars",
+            "Recover Volatility 3 Envars rows with PID, PPID, COMM, KEY, and VALUE from active Linux process leaders. Applies the plugin's 8192-byte environment-range limit; larger ranges, kernel threads, and malformed tails are omitted with diagnostics. Missing pages remain incomplete and image comparison is pending.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process leader PID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_bash_env",
@@ -5679,6 +5685,21 @@ fn call_tool(params: &Value) -> Result<Value> {
                 pid,
                 max_results,
             )?)?
+        }
+        "mae_linux_envars" => {
+            let path = required_str(&args, "path")?;
+            let pid = args
+                .get("pid")
+                .and_then(Value::as_u64)
+                .and_then(|pid| u32::try_from(pid).ok());
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            serde_json::to_value(scan_linux_envars(&image, &tasks, pid, max_results)?)?
         }
         "mae_linux_bash_env" => {
             let path = required_str(&args, "path")?;

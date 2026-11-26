@@ -29,6 +29,7 @@ use mae::linux_dmesg::scan_linux_dmesg;
 use mae::linux_dynamic_env::{scan_linux_bash_environment, scan_linux_dynamic_environment};
 use mae::linux_ebpf::scan_linux_ebpf;
 use mae::linux_elfs::scan_linux_elfs;
+use mae::linux_envars::scan_linux_envars;
 use mae::linux_fbdev::scan_linux_fbdev;
 use mae::linux_file_descriptors::scan_linux_file_descriptors;
 use mae::linux_find_file::scan_linux_find_files;
@@ -1333,6 +1334,16 @@ enum Command {
         #[arg(long)]
         pid: Option<u32>,
         #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List Linux environment variables in Volatility 3 Envars row format.
+    LinuxEnvars {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u32>,
+        #[arg(long, default_value_t = 10000)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -7428,6 +7439,41 @@ fn run_cli() -> Result<()> {
                     if let Some(diagnostic) = process.diagnostic {
                         println!("  Detail: {diagnostic}");
                     }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxEnvars {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            let report = scan_linux_envars(&image, &tasks, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Variables: {}", report.entry_count);
+                for entry in report.entries {
+                    println!(
+                        "PID {} PPID {} COMM {} KEY {} VALUE {}",
+                        entry.pid,
+                        entry.ppid.map_or_else(|| "?".into(), |pid| pid.to_string()),
+                        entry.comm,
+                        entry.key,
+                        entry.value
+                    );
+                }
+                for diagnostic in report.process_diagnostics {
+                    println!(
+                        "PID {} ({}) [{}]: {}",
+                        diagnostic.pid, diagnostic.comm, diagnostic.status, diagnostic.diagnostic
+                    );
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

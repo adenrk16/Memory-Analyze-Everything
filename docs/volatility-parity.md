@@ -144,7 +144,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.check_syscall.Check_syscall` | Partial (x86_64 syscall handlers checked against exact core symbols and validated visible/unlisted module core ranges; exact module kallsyms and names parsed from matching captured resident unistd headers with handler-symbol prefix fallback; x86 tables, non-exact core function addresses, and image comparison pending) | `linux-check-syscall; mae_linux_check_syscall` |
 | `linux.ebpf.EBPF` | Partial (x86_64 prog_idr XArray and profile-described program names, tags, and types; image comparison pending) | `linux-ebpf` |
 | `linux.elfs.Elfs` | Partial (per-process VMA start ELF ident; no program-header validation, dump, or image comparison) | `linux-elfs` |
-| `linux.envars.Envars` | Partial | `linux-process-memory` |
+| `linux.envars.Envars` | Partial (dedicated `linux-envars` CLI and `mae_linux_envars` return PID, PPID, COMM, KEY, VALUE rows; applies Volatility's 8192-byte environment limit and stops at malformed entries; image comparison pending) | `linux-envars; mae_linux_envars` |
 | `linux.graphics.fbdev.Fbdev` | Partial (profile-based metadata and optional raw dump; no PNG conversion or image comparison) | `linux-fbdev` |
 | `linux.hidden_modules.Hidden_modules` | Partial (validated candidates absent from the active list; Volatility module-allocation bounds/alignment and image comparison are pending) | `linux-hidden-modules` |
 | `linux.iomem.IOMem` | Partial (x86_64 only; i386 layout is unsupported) | `linux-iomem` |
