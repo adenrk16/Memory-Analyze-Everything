@@ -935,7 +935,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_privileges",
-            "Recover process primary-token privileges from a matching AMD64 kernel PDB. Returns each named privilege LUID and its Present, Enabled, and EnabledByDefault state, plus process/token addresses, source offset, active-list membership, and per-process partial diagnostics. Optionally filter by PID; token state does not establish thread-effective state or prove a privilege was exercised.",
+            "Recover process primary-token privileges using Windows 7 SP1 x64 and XP SP3 x86 fixed layouts or a matching AMD64 kernel PDB. Returns each named privilege LUID and its Present, Enabled, and EnabledByDefault state, plus process/token addresses, source offset, active-list membership, and per-process partial diagnostics. Optionally filter by PID; XP PAE mode is validated through the KPCR self pointer. Token state does not establish thread-effective state or prove a privilege was exercised.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a memory image"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

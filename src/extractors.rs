@@ -1369,9 +1369,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "windows_privileges",
-            description: "Recover process token privilege presence and enabled state from matching PDB layouts.",
+            description: "Recover process token privilege presence and enabled state from fixed Windows 7/XP layouts or matching AMD64 PDB layouts.",
             state: ExtractorState::Implemented,
-            limitations: "Verified AMD64 kernel PDBs only; requires readable PDB-derived EPROCESS and token mappings. Emits named privilege LUIDs 2 through 36 and preserves per-process read failures and active-list membership. Primary-token state does not prove per-thread effective privileges or that a privilege was exercised.",
+            limitations: "Fixed layouts support Windows 7 SP1 x64 and XP SP3 x86; other AMD64 layouts require a verified matching kernel PDB. XP validates PAE/non-PAE mode through the KPCR self pointer and decodes the variable LUID_AND_ATTRIBUTES array. Emits named privilege LUIDs 2 through 36 and preserves per-process read failures and active-list membership. Primary-token state does not prove per-thread effective privileges or that a privilege was exercised.",
         },
         ExtractorDescriptor {
             id: "windows_sids",
