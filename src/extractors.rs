@@ -1095,7 +1095,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_modules",
             description: "Compare file-backed Windows PE images with membership in the three process PEB loader lists.",
             state: ExtractorState::Implemented,
-            limitations: "Windows 6.1.7601 x64 and XP SP3 x86 fixed layouts plus supported AMD64 layouts derived from a matching kernel PDB; XP PAE/non-PAE mode is selected through unique KPCR self-pointer validation. Compares file-backed VADs with valid PE headers against InLoadOrder, InMemoryOrder, and InInitializationOrder lists. Private or manually mapped images, unsupported VAD layouts, kernel drivers, and image comparison are outside this extractor; unreadable VAD or PE data makes the result incomplete.",
+            limitations: "Windows 6.1.7601 x64 and XP SP3 x86 fixed layouts plus supported AMD64 layouts derived from a matching kernel PDB; the standalone CLI and MCP accept a PDB only after CodeView identity verification. XP PAE/non-PAE mode is selected through unique KPCR self-pointer validation. Compares file-backed VADs with valid PE headers against InLoadOrder, InMemoryOrder, and InInitializationOrder lists. Private or manually mapped images, unsupported VAD layouts, kernel drivers, and image comparison are outside this extractor; unreadable VAD or PE data makes the result incomplete.",
         },
         ExtractorDescriptor {
             id: "windows_kernel_modules",

@@ -214,7 +214,7 @@ use mae::windows_memmap::scan_windows_memmap;
 use mae::windows_memory_regions::scan_windows_memory_regions_filtered;
 use mae::windows_message_hooks::scan_windows_message_hooks;
 use mae::windows_mftscan::scan_windows_mft_with_options;
-use mae::windows_modules::scan_windows_modules;
+use mae::windows_modules::scan_windows_modules_with_pdb;
 use mae::windows_multiscan::scan_windows_multiscan;
 use mae::windows_mutants::scan_windows_mutants;
 use mae::windows_network::scan_windows_network;
@@ -2370,6 +2370,8 @@ enum Command {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u64>,
+        #[arg(long, value_name = "PDB")]
+        pdb: Option<PathBuf>,
         #[arg(long, default_value_t = 5000)]
         max_results: usize,
         #[arg(long)]
@@ -11543,11 +11545,12 @@ fn run_cli() -> Result<()> {
         Command::WindowsModules {
             image,
             pid,
+            pdb,
             max_results,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_windows_modules(&image, pid, max_results)?;
+            let report = scan_windows_modules_with_pdb(&image, pid, max_results, pdb.as_deref())?;
             if json {
                 emit(&report, true)?;
             } else {

@@ -218,7 +218,7 @@ use crate::windows_memmap::scan_windows_memmap;
 use crate::windows_memory_regions::scan_windows_memory_regions_filtered;
 use crate::windows_message_hooks::scan_windows_message_hooks;
 use crate::windows_mftscan::scan_windows_mft_with_options;
-use crate::windows_modules::scan_windows_modules;
+use crate::windows_modules::scan_windows_modules_with_pdb;
 use crate::windows_multiscan::scan_windows_multiscan;
 use crate::windows_mutants::scan_windows_mutants;
 use crate::windows_network::scan_windows_network;
@@ -691,8 +691,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_modules",
-            "Compare file-backed PE images from supported process VADs with InLoadOrder, InMemoryOrder, and InInitializationOrder membership from Windows 7/XP fixed layouts or matching AMD64 kernel PDB layouts. Returns module bases, sizes, loader-list membership flags, PEB names, mapped file paths, per-process validation details, and limitations. Private or manually mapped images and kernel drivers are outside this extractor; incomplete VAD or PE reads are reported.",
-            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
+            "Compare file-backed PE images from supported process VADs with InLoadOrder, InMemoryOrder, and InInitializationOrder membership from Windows 7/XP fixed layouts or matching AMD64 kernel PDB layouts. Returns module bases, sizes, loader-list membership flags, PEB names, mapped file paths, per-process validation details, and limitations. Private or manually mapped images and kernel drivers are outside this extractor; incomplete VAD or PE reads are reported. A supplied PDB is used only after CodeView identity verification.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"pdb_path":{"type":"string","description":"Optional local AMD64 kernel PDB; used only after CodeView identity verification"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":5000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_dlldump",
@@ -2767,13 +2767,22 @@ fn call_tool(params: &Value) -> Result<Value> {
         "mae_windows_modules" => {
             let path = required_str(&args, "path")?;
             let pid = args.get("pid").and_then(Value::as_u64);
+            let pdb_path = args
+                .get("pdb_path")
+                .and_then(Value::as_str)
+                .map(std::path::Path::new);
             let max_results = args
                 .get("max_results")
                 .and_then(Value::as_u64)
                 .unwrap_or(5000)
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_windows_modules(&image, pid, max_results)?)?
+            serde_json::to_value(scan_windows_modules_with_pdb(
+                &image,
+                pid,
+                max_results,
+                pdb_path,
+            )?)?
         }
         "mae_dlldump" => {
             let path = required_str(&args, "path")?;

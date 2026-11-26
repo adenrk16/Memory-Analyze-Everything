@@ -557,7 +557,7 @@ pub use windows_memory_regions::{
 };
 pub use windows_modules::{
     WindowsModule, WindowsModuleResult, WindowsProcessModuleScan, extract_windows_modules,
-    scan_windows_modules,
+    scan_windows_modules, scan_windows_modules_with_pdb,
 };
 pub use windows_multiscan::{WindowsMultiScanResult, scan_windows_multiscan};
 pub use windows_mutants::{

@@ -34,7 +34,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.deskscan.DeskScan` | Partial (Windows 7 SP1 x64 `Desk` pool candidates placed using identity-matched win32k `tagDESKTOP`; PID 4 reverse mapping and object-header/parent-station validation; other sessions and full PtiList owner traversal pending) | `windows-deskscan` |
 | `windows.desktops.Desktops` | Partial (Windows 7 SP1 x64 station desktop-list traversal, reciprocal PtiList walk, and recovered EPROCESS owner attribution; other sessions, unknown owners, and image comparison pending) | `windows-desktops` |
 | `windows.devicetree.DeviceTree` | Partial (AMD64 PDB-backed Driver/DEVICE_OBJECT pool candidates and validated device/attachment chains on builds 19041/26100; broader builds and image comparison pending) | `windows-device-tree` |
-| `windows.dlllist.DllList` | Partial | `windows-modules` |
+| `windows.dlllist.DllList` | Partial (Windows 7/XP fixed layouts and optional identity-matched AMD64 PDB-described process/PEB loader layouts; file-backed VAD comparison and image comparison pending) | `windows-modules` |
 | `windows.driverirp.DriverIrp` | Partial (28 dispatch slots from validated Driver object pool candidates; module attribution and kernel PDB names when available; stale candidates and image comparison remain) | `windows-driver-irp` |
 | `windows.drivermodule.DriverModule` | Partial | `windows-kernel-modules` |
 | `windows.driverscan.DriverScan` | Partial | `windows-driver-objects` |
