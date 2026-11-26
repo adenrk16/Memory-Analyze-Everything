@@ -19,7 +19,6 @@ const MAX_RULE_SOURCE_BYTES: usize = 16 * 1024 * 1024;
 const MAX_RESULTS: usize = 1_000_000;
 const MAX_OVERLAP: usize = 16 * 1024 * 1024;
 const CHUNK_BYTES: usize = 1024 * 1024;
-const MAX_REGION_BYTES: usize = 64 * 1024 * 1024;
 const MAX_TOTAL_BYTES: usize = 1024 * 1024 * 1024;
 const MAX_TIMEOUT_MS: u64 = 10 * 60 * 1000;
 const MAX_PATTERN_MATCHES_PER_CHUNK: usize = 100_000;
@@ -210,59 +209,89 @@ pub fn extract_windows_vad_yara(
             })
             .collect::<Vec<_>>();
         for region in &process_regions {
-            if region.size_bytes > MAX_REGION_BYTES as u64 {
-                process_diagnostics.push(format!(
-                    "VAD 0x{:x}-0x{:x} exceeds the 64 MiB per-VAD limit",
-                    region.start_address, region.end_address
-                ));
-                continue;
-            }
-            let region_len = usize::try_from(region.size_bytes)
+            let full_region_len = usize::try_from(region.size_bytes)
                 .context("VAD size does not fit host address space")?;
-            if region_len > remaining_bytes {
+            let region_len = full_region_len.min(remaining_bytes);
+            if region_len == 0 {
                 process_diagnostics.push("image-wide VAD scan byte limit reached".into());
                 truncated = true;
-                remaining_bytes = 0;
                 break;
             }
+            if region_len < full_region_len {
+                process_diagnostics.push(format!(
+                    "image-wide byte limit stopped scanning VAD 0x{:x}-0x{:x} after {region_len} bytes",
+                    region.start_address, region.end_address
+                ));
+                truncated = true;
+            }
             remaining_bytes -= region_len;
-            let (runs, unreadable_pages) = match read_process_range(
-                image,
-                process,
-                x64,
-                region.start_address,
-                region_len,
-                xp_mode,
-            ) {
-                Ok(bytes) => (vec![(region.start_address, bytes)], 0usize),
-                Err(_) => read_process_region_runs(
+            let mut region_offset = 0usize;
+            let mut unreadable_pages = 0usize;
+            let mut readable_bytes = 0u64;
+            'region: while region_offset < region_len {
+                let owned_end = region_offset.saturating_add(CHUNK_BYTES).min(region_len);
+                let window_start = region_offset.saturating_sub(overlap);
+                let window_end = owned_end.saturating_add(overlap).min(region_len);
+                let window_address = region
+                    .start_address
+                    .checked_add(window_start as u64)
+                    .context("VAD chunk address overflow")?;
+                let window_len = window_end - window_start;
+                let (runs, missing) = match read_process_range(
                     image,
                     process,
                     x64,
-                    region.start_address,
-                    region_len,
+                    window_address,
+                    window_len,
                     xp_mode,
-                ),
-            };
-            if unreadable_pages > 0 {
-                process_diagnostics.push(format!(
-                    "VAD 0x{:x}-0x{:x} has {unreadable_pages} unreadable pages; readable runs were scanned separately",
-                    region.start_address, region.end_address
-                ));
-            }
-            if runs.is_empty() {
-                continue;
-            }
-            scanned_vad_count += 1;
-            for (run_start, bytes) in runs {
-                bytes_scanned = bytes_scanned.saturating_add(bytes.len() as u64);
-                let mut chunk_start = 0usize;
-                'chunks: while chunk_start < bytes.len() {
-                    let owned_end = chunk_start.saturating_add(CHUNK_BYTES).min(bytes.len());
-                    let window_start = chunk_start.saturating_sub(overlap);
-                    let window_end = owned_end.saturating_add(overlap).min(bytes.len());
-                    let owned_start = chunk_start - window_start;
-                    let results = match scanner.scan(&bytes[window_start..window_end]) {
+                ) {
+                    Ok(bytes) => (vec![(window_address, bytes)], 0),
+                    Err(_) => {
+                        let (runs, _) = read_process_region_runs(
+                            image,
+                            process,
+                            x64,
+                            window_address,
+                            window_len,
+                            xp_mode,
+                        );
+                        let owned_address = region
+                            .start_address
+                            .checked_add(region_offset as u64)
+                            .context("VAD owned-range address overflow")?;
+                        let owned_len = owned_end - region_offset;
+                        let (_, missing_owned) = read_process_region_runs(
+                            image,
+                            process,
+                            x64,
+                            owned_address,
+                            owned_len,
+                            xp_mode,
+                        );
+                        (runs, missing_owned)
+                    }
+                };
+                unreadable_pages = unreadable_pages.saturating_add(missing);
+                for (run_start, bytes) in runs {
+                    let Some(run_offset) = run_start
+                        .checked_sub(region.start_address)
+                        .and_then(|offset| usize::try_from(offset).ok())
+                    else {
+                        continue;
+                    };
+                    let run_end = run_offset.saturating_add(bytes.len());
+                    let owned_read_start = run_offset.max(region_offset);
+                    let owned_read_end = run_end.min(owned_end);
+                    if owned_read_end > owned_read_start {
+                        readable_bytes = readable_bytes
+                            .saturating_add((owned_read_end - owned_read_start) as u64);
+                    }
+                    let owned_start_in_window = region_offset.saturating_sub(run_offset);
+                    let owned_end_in_window = owned_end.saturating_sub(run_offset).min(bytes.len());
+                    if owned_start_in_window >= owned_end_in_window {
+                        continue;
+                    }
+                    let results = match scanner.scan(&bytes) {
                         Ok(results) => results,
                         Err(error) => {
                             timed_out |= matches!(&error, yara_x::ScanError::Timeout);
@@ -271,7 +300,7 @@ pub fn extract_windows_vad_yara(
                                 "YARA scan failed in PID {} VAD at 0x{:x}: {error}",
                                 process.pid, run_start
                             ));
-                            break 'chunks;
+                            break 'region;
                         }
                     };
                     for rule in results.matching_rules() {
@@ -287,35 +316,43 @@ pub fn extract_windows_vad_yara(
                             }
                             for matched in found {
                                 let range = matched.range();
-                                if range.start < owned_start
-                                    || range.start >= owned_start + (owned_end - chunk_start)
+                                if range.start < owned_start_in_window
+                                    || range.start >= owned_end_in_window
                                 {
                                     continue;
                                 }
                                 if hit_count >= max_results {
                                     truncated = true;
-                                    break 'chunks;
+                                    break 'region;
                                 }
                                 hits.push(WindowsVadYaraHit {
                                     rule: rule.identifier().to_string(),
                                     namespace: rule.namespace().to_string(),
                                     pattern: pattern.identifier().to_string(),
-                                    virtual_address: run_start
-                                        .saturating_add(window_start as u64)
-                                        .saturating_add(range.start as u64),
+                                    virtual_address: run_start.saturating_add(range.start as u64),
                                     match_length: range.end.saturating_sub(range.start),
                                 });
                                 hit_count += 1;
                             }
                         }
                     }
-                    chunk_start = owned_end;
                 }
-                if timed_out || hit_count >= max_results {
+                region_offset = owned_end;
+                if hit_count >= max_results || timed_out {
                     break;
                 }
             }
-            if truncated && (hit_count >= max_results || timed_out || remaining_bytes == 0) {
+            bytes_scanned = bytes_scanned.saturating_add(readable_bytes);
+            if readable_bytes > 0 {
+                scanned_vad_count += 1;
+            }
+            if unreadable_pages > 0 {
+                process_diagnostics.push(format!(
+                    "VAD 0x{:x}-0x{:x} has {unreadable_pages} unreadable pages in owned ranges; readable runs were scanned separately",
+                    region.start_address, region.end_address
+                ));
+            }
+            if hit_count >= max_results || timed_out || (truncated && remaining_bytes == 0) {
                 break;
             }
         }
@@ -385,7 +422,7 @@ pub fn extract_windows_vad_yara(
         processes: output,
         hit_count,
         result_limit: max_results,
-        max_vad_bytes: MAX_REGION_BYTES,
+        max_vad_bytes: MAX_TOTAL_BYTES,
         total_byte_limit: MAX_TOTAL_BYTES,
         chunk_overlap: overlap,
         timeout_per_chunk_ms: timeout_ms,
@@ -395,7 +432,7 @@ pub fn extract_windows_vad_yara(
         completed_checks: vec!["walked supported process VADs and translated readable pages through each process page table".into(), format!("compiled {rule_count} YARA rules and scanned {hit_count} VAD matches")],
         limitations: vec![
             "Supports Windows 7 SP1 x64, XP SP2/SP3 x86, and AMD64 layouts derived from an identity-matched kernel PDB.".into(),
-            "VADs larger than 64 MiB and data after the 1 GiB image-wide limit are reported incomplete; readable page runs are still scanned when a VAD contains unreadable pages.".into(),
+            "VAD bytes are scanned in bounded chunks up to the 1 GiB image-wide limit; data beyond that bound is reported incomplete. Readable runs are scanned separately when a VAD contains unreadable pages.".into(),
             "Matches do not cross VAD boundaries; matches crossing chunks require a span within the configured overlap.".into(),
             "CreateTime is recovered through the matching PDB when available; SessionId depends on supported session layouts, and active thread counts depend on a complete PDB-derived process thread list.".into(),
             "YARA-X compatibility and image comparison with Volatility remain pending.".into(),
@@ -414,7 +451,7 @@ fn blocked(
 ) -> WindowsVadYaraResult {
     WindowsVadYaraResult {
         extractor: "windows-vad-yara-scan", status: "blocked", rule_count, selected_layout: layout, pid_filter,
-        processes: Vec::new(), hit_count: 0, result_limit, max_vad_bytes: MAX_REGION_BYTES,
+        processes: Vec::new(), hit_count: 0, result_limit, max_vad_bytes: MAX_TOTAL_BYTES,
         total_byte_limit: MAX_TOTAL_BYTES, chunk_overlap: overlap, timeout_per_chunk_ms: timeout_ms,
         timed_out: false, truncated: false, diagnostics: vec![reason.into()], completed_checks: Vec::new(),
         limitations: vec!["No VAD bytes are scanned unless a supported Windows process and page-table layout is available.".into()],
