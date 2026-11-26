@@ -681,7 +681,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_kallsyms",
             description: "Enumerate selected core, loaded-module, ftrace, and supported BPF symbols from Linux kallsyms; defaults to all sources and applies the result limit per source.",
             state: ExtractorState::Implemented,
-            limitations: "Currently reads core symbols, loaded-module ELF names/addresses/sizes/types and export flags when profile-described tables are available, ftrace module-map/trampoline symbols, and modern bpf_ksym plus legacy bpf_prog_aux entries from x86_64 exact-release ISFs. Image comparison remains pending; older BPF programs without names are returned unnamed, and output is bounded.",
+            limitations: "Reads core symbols, loaded-module ELF names/addresses/sizes/types and export flags when profile-described tables are available, ftrace module-map/trampoline symbols, and modern bpf_ksym plus legacy bpf_prog_aux entries from x86 and x86_64 exact-release ISFs. x86 module export flags are not currently decoded. Image comparison remains pending; older BPF programs without names are returned unnamed, and output is bounded.",
         },
         ExtractorDescriptor {
             id: "linux_vmcoreinfo",

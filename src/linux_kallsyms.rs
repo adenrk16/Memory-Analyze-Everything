@@ -3,7 +3,9 @@ use serde::Serialize;
 
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
-use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_dmesg::{
+    read_kernel_virtual_range, resolve_kernel_symbol_runtime, resolve_kernel_symbol_runtime_x86,
+};
 use crate::linux_ebpf::enumerate_linux_bpf_kallsyms;
 use crate::linux_ftrace::enumerate_linux_ftrace_symbols;
 use crate::linux_kthreads::enumerate_linux_module_symbols;
@@ -13,6 +15,7 @@ use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, isf_pointer_width, linux_symbol_address,
     scan_linux_processes, visit_linux_profiles_with,
 };
+use crate::x86_paging::read_virtual_range_x86_auto;
 
 const MAX_SYMBOLS: usize = 2_000_000;
 const MAX_SYMBOL_TABLE_BYTES: usize = 64 * 1024 * 1024;
@@ -195,7 +198,7 @@ pub(crate) fn scan_linux_kallsyms_with_tasks_and_sources(
             tasks.profile_source.clone(),
             max_results,
             &selected_sources,
-            "no exact-release ISF exposed a supported x86_64 core kallsyms layout",
+            "no exact-release ISF exposed a supported x86 or x86_64 core kallsyms layout",
         )
     }))
 }
@@ -203,7 +206,7 @@ pub(crate) fn scan_linux_kallsyms_with_tasks_and_sources(
 fn parse_layout(profile: &LinuxProfile) -> Option<KallsymsLayout> {
     let isf = profile.isf.as_ref()?;
     let pointer_width = isf_pointer_width(isf)?;
-    if pointer_width != 8 {
+    if !matches!(pointer_width, 4 | 8) {
         return None;
     }
     let num_syms_width = symbol_type_width(isf, "kallsyms_num_syms", pointer_width)?;
@@ -261,14 +264,10 @@ fn base_type_width(name: &str, pointer_width: usize) -> Option<usize> {
         "char" | "signed char" | "unsigned char" | "_Bool" => Some(1),
         "short int" | "unsigned short int" | "short unsigned int" => Some(2),
         "int" | "unsigned int" | "signed int" | "s32" | "u32" => Some(4),
-        "long int"
-        | "long unsigned int"
-        | "unsigned long int"
-        | "long long int"
-        | "long long unsigned int"
-        | "unsigned long long int"
-        | "s64"
-        | "u64" => Some(pointer_width),
+        "long int" | "long unsigned int" | "unsigned long int" => Some(pointer_width),
+        "s64" | "u64" | "long long int" | "long long unsigned int" | "unsigned long long int" => {
+            Some(8)
+        }
         _ => None,
     }
 }
@@ -286,13 +285,24 @@ fn scan_with_profile(
     let Some(num_syms_symbol) = linux_symbol_address(profile, "kallsyms_num_syms") else {
         return unsupported(release, profile, max_results, "kallsyms_num_syms is absent");
     };
-    let Some((root, num_syms_runtime)) = resolve_kernel_symbol_runtime(
-        image,
-        profile,
-        &tasks.tasks,
-        direct_map,
-        "kallsyms_num_syms",
-    ) else {
+    let resolved = if layout.pointer_width == 4 {
+        resolve_kernel_symbol_runtime_x86(
+            image,
+            profile,
+            &tasks.tasks,
+            direct_map,
+            "kallsyms_num_syms",
+        )
+    } else {
+        resolve_kernel_symbol_runtime(
+            image,
+            profile,
+            &tasks.tasks,
+            direct_map,
+            "kallsyms_num_syms",
+        )
+    };
+    let Some((root, num_syms_runtime)) = resolved else {
         return blocked(
             Some(release.into()),
             Some(profile.source.clone()),
@@ -301,7 +311,7 @@ fn scan_with_profile(
             "kernel relocation and page-table mapping could not be validated",
         );
     };
-    let Some(slide) = num_syms_runtime.checked_sub(num_syms_symbol) else {
+    let Some(slide) = signed_delta(num_syms_runtime, num_syms_symbol) else {
         return blocked(
             Some(release.into()),
             Some(profile.source.clone()),
@@ -310,11 +320,19 @@ fn scan_with_profile(
             "resolved symbol relocation is inconsistent with the exact profile",
         );
     };
-    let runtime_symbol =
-        |name: &str| -> Option<u64> { linux_symbol_address(profile, name)?.checked_add(slide) };
+    let runtime_symbol = |name: &str| -> Option<u64> {
+        apply_signed_delta(linux_symbol_address(profile, name)?, slide)
+    };
+    let read_range = |address: u64, size: usize| -> Option<Vec<u8>> {
+        if layout.pointer_width == 4 {
+            read_virtual_range_x86_auto(image, root, address, size).ok()
+        } else {
+            read_kernel_virtual_range(image, root, direct_map, address, size)
+        }
+    };
     let read_symbol = |name: &str, size: usize| -> Option<Vec<u8>> {
         let address = runtime_symbol(name)?;
-        read_kernel_virtual_range(image, root, direct_map, address, size)
+        read_range(address, size)
     };
 
     let Some(num_syms_bytes) = read_symbol("kallsyms_num_syms", layout.num_syms_width) else {
@@ -379,9 +397,7 @@ fn scan_with_profile(
             "kallsyms_token_table and token index do not define a bounded positive range",
         );
     };
-    let Some(names) =
-        read_kernel_virtual_range(image, root, direct_map, names_address, names_length)
-    else {
+    let Some(names) = read_range(names_address, names_length) else {
         return incomplete(
             release,
             profile,
@@ -389,13 +405,7 @@ fn scan_with_profile(
             "compressed kallsyms names are unreadable",
         );
     };
-    let Some(token_table) = read_kernel_virtual_range(
-        image,
-        root,
-        direct_map,
-        token_table_address,
-        token_table_length,
-    ) else {
+    let Some(token_table) = read_range(token_table_address, token_table_length) else {
         return incomplete(
             release,
             profile,
@@ -443,10 +453,7 @@ fn scan_with_profile(
                 "kallsyms_relative_base is absent",
             );
         };
-        let Some(offset_bytes) = read_kernel_virtual_range(
-            image,
-            root,
-            direct_map,
+        let Some(offset_bytes) = read_range(
             offset_address,
             num_syms.saturating_mul(layout.offsets_width),
         ) else {
@@ -457,13 +464,8 @@ fn scan_with_profile(
                 "kallsyms_offsets array is unreadable",
             );
         };
-        let Some(relative_bytes) = read_kernel_virtual_range(
-            image,
-            root,
-            direct_map,
-            relative_base_address,
-            layout.relative_base_width,
-        ) else {
+        let Some(relative_bytes) = read_range(relative_base_address, layout.relative_base_width)
+        else {
             return incomplete(
                 release,
                 profile,
@@ -510,10 +512,7 @@ fn scan_with_profile(
                 "kallsyms_addresses is absent",
             );
         };
-        let Some(address_bytes) = read_kernel_virtual_range(
-            image,
-            root,
-            direct_map,
+        let Some(address_bytes) = read_range(
             address_symbol,
             num_syms.saturating_mul(layout.address_width),
         ) else {
@@ -796,7 +795,7 @@ fn scan_with_profile(
         limitations: vec![
             "Core symbols include addresses, types, sizes, and export flags. Module type data comes from the profile-described typetab or st_info; export flags are set only when the module kernel_symbol export table can be read. Missing metadata remains null.".into(),
             "BPF symbols support the modern profile-described bpf_ksym list and the legacy bpf_prog_aux list, including JIT allocation size recovery. Older programs without an aux name are returned with name=null. Ftrace module-map and trampoline symbols are included when their profile layouts are available.".into(),
-            "Only x86_64 exact-release ISFs are currently supported.".into(),
+            "Core kallsyms supports x86 and x86_64 exact-release ISFs. Module ELF32 enumeration requires profile-described Elf32_Sym and kallsyms layouts; x86 module export flags are not currently decoded.".into(),
             "The result has not yet been image-compared with pinned Volatility output.".into(),
             "The configured result limit applies independently to each selected source.".into(),
             if truncated {
@@ -871,6 +870,24 @@ fn read_int(bytes: &[u8], offset: usize, width: usize) -> Option<i64> {
         4 => Some(i32::from_le_bytes(data.try_into().ok()?) as i64),
         8 => Some(i64::from_le_bytes(data.try_into().ok()?)),
         _ => None,
+    }
+}
+
+fn signed_delta(runtime: u64, profile: u64) -> Option<i64> {
+    if runtime >= profile {
+        i64::try_from(runtime.checked_sub(profile)?).ok()
+    } else {
+        i64::try_from(profile.checked_sub(runtime)?)
+            .ok()?
+            .checked_neg()
+    }
+}
+
+fn apply_signed_delta(address: u64, delta: i64) -> Option<u64> {
+    if delta >= 0 {
+        address.checked_add(delta as u64)
+    } else {
+        address.checked_sub(delta.unsigned_abs())
     }
 }
 

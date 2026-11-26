@@ -687,6 +687,9 @@ pub(crate) fn enumerate_linux_module_symbols(
     modules: &LinuxModuleResult,
     max_results: usize,
 ) -> Option<LinuxModuleKallsymsScan> {
+    if parse_task_layout_from_profile(profile)?.pointer_width == 4 {
+        return enumerate_linux_module_symbols_x86(image, root, profile, modules, max_results);
+    }
     let layout = parse_module_symbol_layout(profile)?;
     let mut result = LinuxModuleKallsymsScan {
         symbols: Vec::new(),
@@ -893,6 +896,194 @@ pub(crate) fn enumerate_linux_module_symbols(
         if count < reported_count {
             result.truncated = true;
             break;
+        }
+    }
+    Some(result)
+}
+
+fn enumerate_linux_module_symbols_x86(
+    image: &MemoryImage,
+    root: u64,
+    profile: &LinuxProfile,
+    modules: &LinuxModuleResult,
+    max_results: usize,
+) -> Option<LinuxModuleKallsymsScan> {
+    let member = |structure: &str, field: &str| profile_member_offset(profile, structure, field);
+    let size = |structure: &str| profile_structure_size(profile, structure);
+    let module_size = size("module")?;
+    let module_kallsyms = member("module", "kallsyms")?;
+    let kallsyms_size = size("mod_kallsyms")?;
+    let symtab_offset = member("mod_kallsyms", "symtab")?;
+    let strtab_offset = member("mod_kallsyms", "strtab")?;
+    let count_offset = member("mod_kallsyms", "num_symtab")?;
+    let symbol_size = size("Elf32_Sym")?;
+    let symbol_name = member("Elf32_Sym", "st_name")?;
+    let symbol_value = member("Elf32_Sym", "st_value")?;
+    let symbol_len = member("Elf32_Sym", "st_size")?;
+    let typetab_offset = member("mod_kallsyms", "typetab");
+    if module_size == 0
+        || module_size > 1024 * 1024
+        || kallsyms_size == 0
+        || kallsyms_size > 4096
+        || symbol_size != 16
+        || module_kallsyms.checked_add(4)? > module_size
+        || symtab_offset.checked_add(4)? > kallsyms_size
+        || strtab_offset.checked_add(4)? > kallsyms_size
+        || count_offset.checked_add(4)? > kallsyms_size
+        || symbol_name.checked_add(4)? > symbol_size
+        || symbol_value.checked_add(4)? > symbol_size
+        || symbol_len.checked_add(4)? > symbol_size
+        || typetab_offset
+            .is_some_and(|offset| offset.checked_add(4).is_none_or(|end| end > kallsyms_size))
+    {
+        return None;
+    }
+
+    let mut result = LinuxModuleKallsymsScan {
+        symbols: Vec::new(),
+        scanned_module_count: 0,
+        incomplete: modules.profile_source.as_deref() != Some(profile.source.as_str())
+            || modules.status != "found"
+            || modules.active_list_status != "complete"
+            || modules.truncated,
+        truncated: false,
+    };
+    if modules.profile_source.as_deref() != Some(profile.source.as_str()) {
+        return Some(result);
+    }
+    let mut symbol_bytes_read = 0usize;
+    let mut name_bytes_read = 0usize;
+    for module in modules.modules.iter().filter(|module| {
+        module.validation == "structure_validated" && module.active_list_member == Some(true)
+    }) {
+        if result.symbols.len() >= max_results {
+            result.truncated = true;
+            break;
+        }
+        let Some(physical) = module.physical_address else {
+            result.incomplete = true;
+            continue;
+        };
+        let Ok(module_bytes) = image.read_page_frame_range(physical, module_size) else {
+            result.incomplete = true;
+            continue;
+        };
+        let Some(kallsyms_address) = read_pointer(&module_bytes, module_kallsyms, 4)
+            .filter(|address| is_kernel_pointer(*address, 4))
+        else {
+            result.incomplete = true;
+            continue;
+        };
+        let Ok(kallsyms) =
+            read_virtual_range_x86_auto(image, root, kallsyms_address, kallsyms_size)
+        else {
+            result.incomplete = true;
+            continue;
+        };
+        let Some(symtab) = read_pointer(&kallsyms, symtab_offset, 4)
+            .filter(|address| is_kernel_pointer(*address, 4))
+        else {
+            result.incomplete = true;
+            continue;
+        };
+        let Some(strtab) = read_pointer(&kallsyms, strtab_offset, 4)
+            .filter(|address| is_kernel_pointer(*address, 4))
+        else {
+            result.incomplete = true;
+            continue;
+        };
+        let Some(reported_count) = read_u32(&kallsyms, count_offset).map(|count| count as usize)
+        else {
+            result.incomplete = true;
+            continue;
+        };
+        if reported_count == 0 || reported_count > 1_000_000 {
+            result.incomplete = true;
+            continue;
+        }
+        let remaining = max_results.saturating_sub(result.symbols.len());
+        let count = reported_count
+            .min(MAX_ENUMERATED_MODULE_SYMBOLS)
+            .min(remaining);
+        let Some(bytes_length) = count.checked_mul(symbol_size) else {
+            result.incomplete = true;
+            continue;
+        };
+        if symbol_bytes_read
+            .saturating_add(bytes_length)
+            .saturating_add(count)
+            > MAX_MODULE_SYMBOL_BYTES_TOTAL
+        {
+            result.truncated = true;
+            break;
+        }
+        let Ok(symbol_bytes) = read_virtual_range_x86_auto(image, root, symtab, bytes_length)
+        else {
+            result.incomplete = true;
+            continue;
+        };
+        let typetab = typetab_offset
+            .and_then(|offset| read_pointer(&kallsyms, offset, 4))
+            .filter(|address| is_kernel_pointer(*address, 4))
+            .and_then(|address| read_virtual_range_x86_auto(image, root, address, count).ok());
+        if typetab_offset.is_some() && typetab.is_none() {
+            result.incomplete = true;
+        }
+        result.scanned_module_count += 1;
+        symbol_bytes_read += bytes_length + if typetab.is_some() { count } else { 0 };
+        for index in 0..count {
+            let offset = index * symbol_size;
+            let Some(name_offset) = read_u32(&symbol_bytes, offset + symbol_name) else {
+                result.incomplete = true;
+                break;
+            };
+            if name_offset == 0 || name_offset > 16 * 1024 * 1024 {
+                continue;
+            }
+            let (Some(address), Some(size)) = (
+                read_u32(&symbol_bytes, offset + symbol_value),
+                read_u32(&symbol_bytes, offset + symbol_len),
+            ) else {
+                result.incomplete = true;
+                break;
+            };
+            let symbol_type = typetab
+                .as_ref()
+                .and_then(|types| types.get(index))
+                .copied()
+                .and_then(|byte| byte.is_ascii_graphic().then_some(char::from(byte)));
+            let Some(name_address) = strtab.checked_add(name_offset as u64) else {
+                result.incomplete = true;
+                continue;
+            };
+            let Some(name) = read_kernel_c_string_for_arch(
+                image,
+                root,
+                None,
+                4,
+                name_address,
+                MAX_MODULE_SYMBOL_NAME_BYTES,
+            ) else {
+                result.incomplete = true;
+                continue;
+            };
+            if name_bytes_read.saturating_add(name.len()) > MAX_MODULE_SYMBOL_NAMES_BYTES_TOTAL {
+                result.truncated = true;
+                break;
+            }
+            name_bytes_read += name.len();
+            result.symbols.push(LinuxModuleKallsymsSymbol {
+                address: address as u64,
+                size: size as u64,
+                symbol_type,
+                exported: None,
+                module_name: module.name.clone(),
+                name,
+            });
+            if result.symbols.len() == max_results {
+                result.truncated = reported_count > index + 1;
+                break;
+            }
         }
     }
     Some(result)
