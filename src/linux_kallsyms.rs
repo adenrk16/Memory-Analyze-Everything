@@ -26,7 +26,7 @@ pub struct LinuxKernelSymbol {
     pub exported: Option<bool>,
     pub subsystem: String,
     pub module_name: String,
-    pub name: String,
+    pub name: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -557,7 +557,7 @@ fn scan_with_profile(
                                     exported: None,
                                     subsystem: "module".into(),
                                     module_name: symbol.module_name,
-                                    name: symbol.name,
+                                    name: Some(symbol.name),
                                 }
                             }));
                             if module_scan.incomplete || module_scan.truncated {
@@ -612,7 +612,7 @@ fn scan_with_profile(
                             exported: Some(exported),
                             subsystem: "ftrace".into(),
                             module_name: symbol.module_name,
-                            name: symbol.name,
+                            name: Some(symbol.name),
                         }
                     }));
                 }
@@ -693,14 +693,14 @@ fn scan_with_profile(
         ],
         limitations: vec![
             "Core symbols include addresses, types, sizes, and export flags. Module symbols currently include names, addresses, and sizes; type and export metadata are unavailable.".into(),
-            "BPF symbols currently support the modern profile-described bpf_ksym list; legacy bpf_prog_aux kallsyms are not yet included. Ftrace module-map and trampoline symbols are included when their profile layouts are available.".into(),
+            "BPF symbols support the modern profile-described bpf_ksym list and the legacy bpf_prog_aux list, including JIT allocation size recovery. Older programs without an aux name are returned with name=null. Ftrace module-map and trampoline symbols are included when their profile layouts are available.".into(),
             "Only x86_64 exact-release ISFs are currently supported.".into(),
             "The result has not yet been image-compared with pinned Volatility output.".into(),
             "The configured result limit applies across sources in core, module, ftrace, then BPF order; a large core table can consume the whole budget before later sources are returned.".into(),
             if truncated {
                 "The combined core/module/BPF symbol list was truncated at the configured result bound.".into()
             } else {
-                "The status remains partial because legacy BPF layouts and exact image comparison remain pending.".into()
+                "The status remains partial because exact image comparison with pinned Volatility output remains pending.".into()
             },
         ],
     }
@@ -746,7 +746,7 @@ fn decode_symbols(
             exported: None,
             subsystem: "core".into(),
             module_name: "kernel".into(),
-            name,
+            name: Some(name),
         });
     }
     Some(symbols)

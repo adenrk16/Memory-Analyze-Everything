@@ -70,7 +70,7 @@ struct EbpfLayout {
 pub(crate) struct LinuxBpfKallsymsSymbol {
     pub address: u64,
     pub size: u64,
-    pub name: String,
+    pub name: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -94,8 +94,8 @@ struct BpfKallsymsLayout {
     symbol_name_size: usize,
 }
 
-/// Enumerate profile-described modern `bpf_ksym` entries linked from
-/// `bpf_kallsyms`. Legacy `bpf_prog_aux` kallsyms layouts remain unsupported.
+/// Enumerate profile-described modern `bpf_ksym` or legacy `bpf_prog_aux`
+/// entries linked from `bpf_kallsyms`.
 pub(crate) fn enumerate_linux_bpf_kallsyms(
     image: &MemoryImage,
     root: u64,
@@ -104,6 +104,14 @@ pub(crate) fn enumerate_linux_bpf_kallsyms(
     tasks: &[crate::linux_processes::LinuxTask],
     max_results: usize,
 ) -> Option<LinuxBpfKallsymsScan> {
+    let has_modern_layout = profile
+        .isf
+        .as_ref()
+        .and_then(|isf| isf.pointer("/user_types/bpf_ksym"))
+        .is_some();
+    if !has_modern_layout {
+        return enumerate_legacy_bpf_kallsyms(image, root, direct_map, profile, tasks, max_results);
+    }
     let layout = parse_bpf_kallsyms_layout(profile)?;
     let (resolved_root, head_address) = crate::linux_dmesg::resolve_kernel_symbol_runtime(
         image,
@@ -238,7 +246,7 @@ pub(crate) fn enumerate_linux_bpf_kallsyms(
         result.symbols.push(LinuxBpfKallsymsSymbol {
             address: start,
             size: end - start,
-            name,
+            name: Some(name),
         });
         previous = current;
         current = next;
@@ -290,6 +298,284 @@ fn parse_bpf_kallsyms_layout(profile: &LinuxProfile) -> Option<BpfKallsymsLayout
         return None;
     }
     Some(layout)
+}
+
+#[derive(Clone, Copy)]
+struct LegacyBpfKallsymsLayout {
+    pointer_width: usize,
+    aux_size: usize,
+    aux_list: usize,
+    aux_program: usize,
+    aux_name: Option<usize>,
+    aux_name_size: usize,
+    program_size: usize,
+    program_function: usize,
+    binary_pages: Option<usize>,
+    list_head_size: usize,
+    list_next: usize,
+    list_prev: usize,
+}
+
+fn parse_legacy_bpf_kallsyms_layout(profile: &LinuxProfile) -> Option<LegacyBpfKallsymsLayout> {
+    let isf = profile.isf.as_ref()?;
+    let pointer_width = isf_pointer_width(isf)?;
+    if pointer_width != 8 || linux_symbol_address(profile, "bpf_kallsyms").is_none() {
+        return None;
+    }
+    let member = |ty: &str, field: &str| isf_member_offset(isf, ty, field);
+    let size = |ty: &str| isf_structure_size(isf, ty);
+    let aux_name = member("bpf_prog_aux", "name");
+    let aux_name_size = aux_name
+        .and_then(|_| {
+            isf.pointer("/user_types/bpf_prog_aux/fields/name/type/count")
+                .and_then(serde_json::Value::as_u64)
+                .and_then(|value| usize::try_from(value).ok())
+        })
+        .unwrap_or(0);
+    let binary_pages = member("bpf_binary_header", "pages");
+    if let Some(offset) = binary_pages {
+        let header_size = size("bpf_binary_header")?;
+        if offset.checked_add(4).is_none_or(|end| end > header_size) || header_size > 4096 {
+            return None;
+        }
+    }
+    let layout = LegacyBpfKallsymsLayout {
+        pointer_width,
+        aux_size: size("bpf_prog_aux")?,
+        aux_list: member("bpf_prog_aux", "ksym_lnode")?,
+        aux_program: member("bpf_prog_aux", "prog")?,
+        aux_name,
+        aux_name_size,
+        program_size: size("bpf_prog")?,
+        program_function: member("bpf_prog", "bpf_func")?,
+        binary_pages,
+        list_head_size: size("list_head")?,
+        list_next: member("list_head", "next")?,
+        list_prev: member("list_head", "prev")?,
+    };
+    if !(pointer_width..=MAX_BPF_AUX_SIZE).contains(&layout.aux_size)
+        || !(pointer_width..=MAX_BPF_PROG_SIZE).contains(&layout.program_size)
+        || !(pointer_width..=4096).contains(&layout.list_head_size)
+        || layout.aux_list.checked_add(layout.list_head_size)? > layout.aux_size
+        || layout.aux_program.checked_add(pointer_width)? > layout.aux_size
+        || layout.aux_name.is_some_and(|offset| {
+            layout.aux_name_size == 0
+                || layout.aux_name_size > MAX_NAME_SIZE
+                || offset
+                    .checked_add(layout.aux_name_size)
+                    .is_none_or(|end| end > layout.aux_size)
+        })
+        || layout.program_function.checked_add(pointer_width)? > layout.program_size
+        || layout.list_next.checked_add(pointer_width)? > layout.list_head_size
+        || layout.list_prev.checked_add(pointer_width)? > layout.list_head_size
+    {
+        return None;
+    }
+    Some(layout)
+}
+
+fn enumerate_legacy_bpf_kallsyms(
+    image: &MemoryImage,
+    root: u64,
+    direct_map: u64,
+    profile: &LinuxProfile,
+    tasks: &[crate::linux_processes::LinuxTask],
+    max_results: usize,
+) -> Option<LinuxBpfKallsymsScan> {
+    let layout = parse_legacy_bpf_kallsyms_layout(profile)?;
+    let (resolved_root, head_address) = crate::linux_dmesg::resolve_kernel_symbol_runtime(
+        image,
+        profile,
+        tasks,
+        Some(direct_map),
+        "bpf_kallsyms",
+    )?;
+    if resolved_root != root {
+        return Some(LinuxBpfKallsymsScan {
+            symbols: Vec::new(),
+            incomplete: true,
+            truncated: false,
+        });
+    }
+    let head = read_kernel_virtual_range(
+        image,
+        root,
+        Some(direct_map),
+        head_address,
+        layout.list_head_size,
+    )?;
+    let mut current = read_word(&head, layout.list_next, layout.pointer_width)?;
+    let tail = read_word(&head, layout.list_prev, layout.pointer_width)?;
+    if !is_kernel_pointer(current) || !is_kernel_pointer(tail) {
+        return Some(LinuxBpfKallsymsScan {
+            symbols: Vec::new(),
+            incomplete: true,
+            truncated: false,
+        });
+    }
+    if current == head_address && tail == head_address {
+        return Some(LinuxBpfKallsymsScan {
+            symbols: Vec::new(),
+            incomplete: false,
+            truncated: false,
+        });
+    }
+    let mut result = LinuxBpfKallsymsScan {
+        symbols: Vec::new(),
+        incomplete: false,
+        truncated: false,
+    };
+    let mut previous = head_address;
+    let mut visited = HashSet::new();
+    while current != head_address {
+        if result.symbols.len() >= max_results || visited.len() >= MAX_BPF_KALLSYMS {
+            result.truncated = true;
+            break;
+        }
+        if !is_kernel_pointer(current) || !visited.insert(current) {
+            result.incomplete = true;
+            break;
+        }
+        let Some(node) = read_kernel_virtual_range(
+            image,
+            root,
+            Some(direct_map),
+            current,
+            layout.list_head_size,
+        ) else {
+            result.incomplete = true;
+            break;
+        };
+        let (Some(next), Some(back)) = (
+            read_word(&node, layout.list_next, layout.pointer_width),
+            read_word(&node, layout.list_prev, layout.pointer_width),
+        ) else {
+            result.incomplete = true;
+            break;
+        };
+        if back != previous || !is_kernel_pointer(next) {
+            result.incomplete = true;
+            break;
+        }
+        let Some(next_node) =
+            read_kernel_virtual_range(image, root, Some(direct_map), next, layout.list_head_size)
+        else {
+            result.incomplete = true;
+            break;
+        };
+        if read_word(&next_node, layout.list_prev, layout.pointer_width) != Some(current) {
+            result.incomplete = true;
+            break;
+        }
+        let Some(aux_address) = current.checked_sub(layout.aux_list as u64) else {
+            result.incomplete = true;
+            break;
+        };
+        let Some(aux) =
+            read_kernel_virtual_range(image, root, Some(direct_map), aux_address, layout.aux_size)
+        else {
+            result.incomplete = true;
+            break;
+        };
+        let name = if let Some(offset) = layout.aux_name {
+            match read_fixed_array_string(&aux, offset, layout.aux_name_size) {
+                Some(name) => name,
+                None => {
+                    result.incomplete = true;
+                    None
+                }
+            }
+        } else {
+            None
+        };
+        let Some(program_address) = read_word(&aux, layout.aux_program, layout.pointer_width)
+            .filter(|address| is_kernel_pointer(*address))
+        else {
+            result.incomplete = true;
+            previous = current;
+            current = next;
+            continue;
+        };
+        let Some(program) = read_kernel_virtual_range(
+            image,
+            root,
+            Some(direct_map),
+            program_address,
+            layout.program_size,
+        ) else {
+            result.incomplete = true;
+            previous = current;
+            current = next;
+            continue;
+        };
+        let Some(function_address) =
+            read_word(&program, layout.program_function, layout.pointer_width)
+                .filter(|address| is_kernel_pointer(*address))
+        else {
+            result.incomplete = true;
+            previous = current;
+            current = next;
+            continue;
+        };
+        let start = function_address & !0xfff;
+        let header_size = layout
+            .binary_pages
+            .and_then(|offset| offset.checked_add(4))
+            .unwrap_or(4);
+        let header = read_kernel_virtual_range(image, root, Some(direct_map), start, header_size);
+        let pages = header.as_deref().and_then(|bytes| {
+            if let Some(offset) = layout.binary_pages {
+                read_u32(bytes, offset)
+            } else {
+                read_u32(bytes, 0)
+            }
+        });
+        let Some(pages) = pages.filter(|pages| *pages > 0 && *pages <= 262_144) else {
+            result.incomplete = true;
+            previous = current;
+            current = next;
+            continue;
+        };
+        let Some(size) = u64::from(pages).checked_mul(4096) else {
+            result.incomplete = true;
+            previous = current;
+            current = next;
+            continue;
+        };
+        if start.checked_add(size).is_none() {
+            result.incomplete = true;
+            previous = current;
+            current = next;
+            continue;
+        }
+        result.symbols.push(LinuxBpfKallsymsSymbol {
+            address: function_address,
+            size,
+            name,
+        });
+        previous = current;
+        current = next;
+    }
+    if current == head_address && previous != tail {
+        result.incomplete = true;
+    }
+    Some(result)
+}
+
+fn read_fixed_array_string(bytes: &[u8], offset: usize, length: usize) -> Option<Option<String>> {
+    let field = bytes.get(offset..offset.checked_add(length)?)?;
+    let end = field
+        .iter()
+        .position(|byte| *byte == 0)
+        .unwrap_or(field.len());
+    let value = &field[..end];
+    if value.is_empty() {
+        Some(None)
+    } else if value.iter().all(u8::is_ascii_graphic) {
+        Some(Some(String::from_utf8_lossy(value).into_owned()))
+    } else {
+        None
+    }
 }
 
 fn read_fixed_kernel_name(

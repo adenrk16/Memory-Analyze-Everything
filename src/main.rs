@@ -4038,7 +4038,7 @@ fn run_cli() -> Result<()> {
                             .size
                             .map_or_else(|| "unknown".to_string(), |size| size.to_string()),
                         symbol.exported,
-                        symbol.name
+                        symbol.name.as_deref().unwrap_or("<unavailable>")
                     );
                 }
                 for limitation in report.limitations {

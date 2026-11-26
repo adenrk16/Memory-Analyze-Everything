@@ -377,7 +377,7 @@ fn scan_task(
             position,
             stack_address: stack_pointer + position as u64 * 8,
             value,
-            symbol_name: symbol.map(|entry| entry.name.clone()),
+            symbol_name: symbol.and_then(|entry| entry.name.clone()),
             symbol_type: symbol.and_then(|entry| entry.symbol_type),
             symbol_offset: symbol.and_then(|entry| value.checked_sub(entry.address)),
         });

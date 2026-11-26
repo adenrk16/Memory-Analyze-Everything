@@ -651,7 +651,7 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                             "0x{:x} {} {}",
                             symbol.address,
                             symbol.symbol_type.unwrap_or('?'),
-                            symbol.name
+                            symbol.name.as_deref().unwrap_or("<unavailable>")
                         )
                     })
                     .collect(),

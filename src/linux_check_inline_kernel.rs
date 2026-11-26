@@ -103,7 +103,7 @@ fn scan_inline_with_context(
         kallsyms
             .symbols
             .iter()
-            .find(|symbol| symbol.name == name)
+            .find(|symbol| symbol.name.as_deref() == Some(name))
             .map(|symbol| symbol.address)
     };
     let Some(text_start) = symbol_address("_text").or_else(|| symbol_address("_stext")) else {
@@ -171,10 +171,10 @@ fn scan_inline_with_context(
     function_symbols.sort_by_key(|symbol| symbol.address);
     let mut candidates: BTreeMap<u64, Vec<String>> = BTreeMap::new();
     for symbol in function_symbols {
-        candidates
-            .entry(symbol.address)
-            .or_default()
-            .push(format!("core-symbol:{}", symbol.name));
+        candidates.entry(symbol.address).or_default().push(format!(
+            "core-symbol:{}",
+            symbol.name.as_deref().unwrap_or("<unnamed>")
+        ));
     }
 
     let afinfo = scan_linux_check_afinfo_with_tasks(image, tasks)?;
