@@ -267,10 +267,18 @@ fn read_interface(
                 read_virtual_bytes(image, root, sockaddr_pointer + sockaddr.family, 1)?;
             let family = family_bytes[0];
             let decoded = decode_sockaddr(image, root, sockaddr_pointer, family, sockaddr)?;
-            if family == 18 && mac_address.is_none() {
-                mac_address = decoded.clone();
-            }
-            if family == 2 || family == 30 {
+            if family == 18 {
+                if mac_address.is_none() {
+                    mac_address = decoded.clone();
+                }
+                if decoded.is_some() {
+                    addresses.push(MacosInterfaceAddress {
+                        kernel_virtual_address: sockaddr_pointer,
+                        family,
+                        address: decoded,
+                    });
+                }
+            } else if family == 2 || family == 30 {
                 addresses.push(MacosInterfaceAddress {
                     kernel_virtual_address: sockaddr_pointer,
                     family,
@@ -323,15 +331,19 @@ fn read_mac_address(
     let lengths = read_virtual_bytes(image, root, address + layout.name_length, 2)?;
     let name_length = lengths[0] as usize;
     let address_length = lengths[1] as usize;
-    if address_length == 0 || address_length > 14 || name_length + address_length > 12 {
+    if address_length == 0 || address_length > 14 || name_length as u64 > layout.data_size {
         return Ok(None);
     }
-    let bytes = read_virtual_bytes(
+    let available_length = address_length.min((layout.data_size - name_length as u64) as usize);
+    let mut bytes = read_virtual_bytes(
         image,
         root,
         address + layout.data + name_length as u64,
-        address_length,
+        available_length,
     )?;
+    // Volatility 2's sockaddr_dl.v() reads from the fixed sdl_data array and
+    // substitutes zero when an advertised link address extends past it.
+    bytes.resize(address_length, 0);
     Ok(Some(
         bytes
             .iter()
@@ -400,6 +412,7 @@ impl SockaddrLayout {
 struct MacAddressLayout {
     name_length: u64,
     data: u64,
+    data_size: u64,
     ifnet_fields: IfnetAddressFields,
 }
 
@@ -415,9 +428,14 @@ impl MacAddressLayout {
         let dl_fields = type_fields(isf, "sockaddr_dl")?;
         let ifnet_fields = type_fields(isf, "ifnet")?;
         let ifaddr_fields = type_fields(isf, "ifaddr")?;
+        let data_size = dl_fields
+            .pointer("/sdl_data/type/count")
+            .and_then(Value::as_u64)
+            .context("ISF does not describe sockaddr_dl.sdl_data length")?;
         Ok(Self {
             name_length: field_offset(dl_fields, "sdl_nlen")?,
             data: field_offset(dl_fields, "sdl_data")?,
+            data_size,
             ifnet_fields: IfnetAddressFields {
                 lladdr: field_offset(ifnet_fields, "if_lladdr")?,
                 address_head: nested_member_offset(isf, ifnet_fields, "if_addrhead", "tqh_first")?,
