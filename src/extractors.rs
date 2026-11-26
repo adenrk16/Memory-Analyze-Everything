@@ -1332,6 +1332,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Windows 7 SP1 x64 only. Requires the identity-matched win32k PDB to describe tagHANDLETYPEINFO and a PID 4 mapping of the session-zero GUI .rdata section. It validates the GAHTI candidate using the TYPE_FREE and TYPE_WINDOW allocation tags, then reports type names, allocation tags, destroy routines, and flags; it does not inspect individual USER handles, cover other sessions, or include image-comparison evidence.",
         },
         ExtractorDescriptor {
+            id: "windows_userhandles",
+            description: "Enumerate entries from the Windows USER shared handle table.",
+            state: ExtractorState::Implemented,
+            limitations: "Windows 7 SP1 x64 session-zero table only. Resolves tagSHAREDINFO in the mapped win32k .data section using an identity-matched PDB, validates the server-info table byte/count relationship, and decodes _HANDLEENTRY records. It reports object and owner pointers without resolving PID/TID ownership; other sessions, broader layouts, and image comparison remain pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_bigpools",
             description: "Enumerate Windows big-page pool allocations from PoolBigPageTable.",
             state: ExtractorState::Implemented,

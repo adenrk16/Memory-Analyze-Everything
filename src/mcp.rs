@@ -250,6 +250,7 @@ use crate::windows_truecrypt_master::scan_windows_truecrypt_master_keys;
 use crate::windows_truecrypt_summary::scan_windows_truecrypt_summary;
 use crate::windows_unhooked_syscalls::scan_windows_unhooked_syscalls;
 use crate::windows_unloaded_modules::scan_windows_unloaded_modules;
+use crate::windows_user_handles::scan_windows_user_handles;
 use crate::windows_userassist::scan_windows_userassist;
 use crate::windows_vad_dump::{dump_windows_mapped_files, dump_windows_vad};
 use crate::windows_vad_regex_scan::scan_windows_vad_regex;
@@ -917,6 +918,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_windows_gahti",
             "Scan the Windows 7 SP1 x64 win32k.sys .rdata section through PID 4 page tables, using the image-matched win32k PDB for tagHANDLETYPEINFO offsets. Returns 22 USER handle-type entries with allocation tags, destroy-routine addresses, flags, candidate address, and explicit coverage diagnostics. This inventories handle-type metadata; it does not validate individual USER handles.",
             json!({"type":"object","properties":{"path":{"type":"string","description":"Absolute path to a Windows memory image"}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_userhandles",
+            "Enumerate Windows 7 SP1 x64 USER handles from the session-zero win32k shared handle table. Uses the identity-matched win32k PDB for tagSHAREDINFO, tagSERVERINFO, and _HANDLEENTRY layouts; returns handle IDs, types, flags, object pointers, and owner pointers. Supports an optional type name/index filter and free-handle inclusion. Thread/process owner resolution and other sessions remain unsupported.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"type":{"type":"string","description":"Optional USER handle type name or numeric index"},"include_free":{"type":"boolean","default":false},"max_results":{"type":"integer","minimum":1,"maximum":1000000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_atomscan",
@@ -3163,6 +3169,26 @@ fn call_tool(params: &Value) -> Result<Value> {
             let path = required_str(&args, "path")?;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_windows_gahti(&image)?)?
+        }
+        "mae_windows_userhandles" => {
+            let path = required_str(&args, "path")?;
+            let handle_type = args.get("type").and_then(Value::as_str);
+            let include_free = args
+                .get("include_free")
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(10_000)
+                .clamp(1, 1_000_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_user_handles(
+                &image,
+                handle_type,
+                include_free,
+                max_results,
+            )?)?
         }
         "mae_windows_bigpools" | "mae_bigpagepools" => {
             let path = required_str(&args, "path")?;

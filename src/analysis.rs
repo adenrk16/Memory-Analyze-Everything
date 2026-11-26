@@ -90,6 +90,7 @@ use crate::windows_sids::extract_windows_sids_with_hives;
 use crate::windows_svc_diff::diff_windows_services;
 use crate::windows_threads::extract_windows_threads;
 use crate::windows_unloaded_modules::extract_windows_unloaded_modules;
+use crate::windows_user_handles::extract_windows_user_handles;
 use crate::windows_userassist::extract_windows_userassist_from_hives;
 
 #[derive(Clone, Debug, Serialize)]
@@ -2480,6 +2481,35 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                     .iter()
                     .map(|limitation| (*limitation).to_string())
                     .chain(gahti.diagnostics.iter().cloned())
+                    .collect(),
+            });
+            let user_handles = extract_windows_user_handles(
+                &image,
+                &processes,
+                None,
+                false,
+                10_000,
+            )?;
+            completed_checks.extend(user_handles.completed_checks.iter().cloned());
+            artifact_summaries.push(ArtifactSummary {
+                extractor: user_handles.extractor.to_string(),
+                status: user_handles.status.to_string(),
+                count: user_handles.entries.len(),
+                partial_count: user_handles.invalid_entries
+                    + user_handles.unreadable_table_chunks,
+                truncated: user_handles.truncated,
+                profile_source: user_handles.selected_layout.map(str::to_string),
+                examples: user_handles
+                    .entries
+                    .iter()
+                    .take(10)
+                    .map(|entry| format!("handle=0x{:08x} type={} object=0x{:x} owner=0x{:x}", entry.handle_value, entry.handle_type, entry.object_address, entry.owner_address))
+                    .collect(),
+                limitations: user_handles
+                    .limitations
+                    .iter()
+                    .map(|limitation| (*limitation).to_string())
+                    .chain(user_handles.diagnostics.iter().cloned())
                     .collect(),
             });
             let userassist = extract_windows_userassist_from_hives(

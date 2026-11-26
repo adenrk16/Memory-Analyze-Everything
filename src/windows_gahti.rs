@@ -1,5 +1,6 @@
 use crate::image::MemoryImage;
 use crate::windows_kernel_modules::extract_windows_kernel_modules;
+use crate::windows_pe_sections::read_mapped_windows_pe_section;
 use crate::windows_processes::{WindowsProcessResult, scan_windows_processes};
 use crate::windows_symbols::{
     WindowsPdbNamedTypeLayout, read_windows_pdb_type_layouts, resolve_windows_pdb_named,
@@ -13,7 +14,7 @@ const MAX_TYPES: usize = 22;
 const MAX_RDATA_BYTES: usize = 64 * 1024 * 1024;
 const SCAN_CHUNK_SIZE: usize = 1024 * 1024;
 
-const HANDLE_TYPES: [&str; MAX_TYPES] = [
+pub const WINDOWS_7_USER_HANDLE_TYPES: [&str; MAX_TYPES] = [
     "TYPE_FREE",
     "TYPE_WINDOW",
     "TYPE_MENU",
@@ -158,11 +159,13 @@ pub fn extract_windows_gahti(
             vec!["The GAHTI table size is invalid.".into()],
         ));
     };
-    let Some(rdata) = read_pe_rdata(
+    let Some(rdata) = read_mapped_windows_pe_section(
         image,
         system_dtb,
         module.dll_base,
         u64::from(module.size_of_image),
+        ".rdata",
+        MAX_RDATA_BYTES,
     )?
     else {
         return Ok(result(
@@ -263,7 +266,7 @@ pub fn extract_windows_gahti(
         };
 
     let mut entries = Vec::with_capacity(MAX_TYPES);
-    for (index, handle_type) in HANDLE_TYPES.iter().enumerate() {
+    for (index, handle_type) in WINDOWS_7_USER_HANDLE_TYPES.iter().enumerate() {
         let start = index * layout.size as usize;
         let row = &bytes[start..start + layout.size as usize];
         let allocation_tag =
@@ -330,127 +333,10 @@ fn handle_type_offsets(layout: &WindowsPdbNamedTypeLayout) -> Option<(u64, u64, 
         .then_some((tag, destroy, flags))
 }
 
-struct PeRdata {
-    address: u64,
-    size: usize,
-}
-
-fn read_pe_rdata(
-    image: &MemoryImage,
-    dtb: u64,
-    module_base: u64,
-    module_size: u64,
-) -> Result<Option<PeRdata>> {
-    let Ok(headers) = read_virtual_range_windows_x86_64(image, dtb, module_base, 0x1000) else {
-        return Ok(None);
-    };
-    if headers.get(..2) != Some(b"MZ") {
-        return Ok(None);
-    }
-    let Some(pe_offset) = read_u32(&headers, 0x3c).and_then(|value| usize::try_from(value).ok())
-    else {
-        return Ok(None);
-    };
-    let Some(coff_offset) = pe_offset.checked_add(4) else {
-        return Ok(None);
-    };
-    if pe_offset > 0x800 || headers.get(pe_offset..coff_offset) != Some(b"PE\0\0") {
-        return Ok(None);
-    }
-    if read_u16(&headers, coff_offset) != Some(0x8664) {
-        return Ok(None);
-    }
-    let Some(section_count) = read_u16(&headers, coff_offset + 2)
-        .map(usize::from)
-        .filter(|count| (1..=96).contains(count))
-    else {
-        return Ok(None);
-    };
-    let Some(optional_size) = read_u16(&headers, coff_offset + 16)
-        .map(usize::from)
-        .filter(|size| *size >= 64 && *size <= 0x1000)
-    else {
-        return Ok(None);
-    };
-    let Some(optional_offset) = pe_offset.checked_add(24) else {
-        return Ok(None);
-    };
-    if read_u16(&headers, optional_offset) != Some(0x20b) {
-        return Ok(None);
-    }
-    let Some(image_size) = read_u32(&headers, (optional_offset + 56) as u64).map(u64::from) else {
-        return Ok(None);
-    };
-    let Some(section_table_offset) = optional_offset.checked_add(optional_size) else {
-        return Ok(None);
-    };
-    let Some(section_table_length) = section_count.checked_mul(40) else {
-        return Ok(None);
-    };
-    let Some(section_table_address) = module_base.checked_add(section_table_offset as u64) else {
-        return Ok(None);
-    };
-    let section_table = match read_virtual_range_windows_x86_64(
-        image,
-        dtb,
-        section_table_address,
-        section_table_length,
-    ) {
-        Ok(bytes) => bytes,
-        Err(_) => return Ok(None),
-    };
-    for index in 0..section_count {
-        let start = index * 40;
-        let section = &section_table[start..start + 40];
-        let name = section.get(..8).unwrap_or_default();
-        if name != b".rdata\0\0" {
-            continue;
-        }
-        let virtual_size = read_u32(section, 8).map(u64::from).unwrap_or(0);
-        let virtual_address = read_u32(section, 12).map(u64::from).unwrap_or(0);
-        let raw_size = read_u32(section, 16).map(u64::from).unwrap_or(0);
-        let size = if virtual_size > 0 {
-            virtual_size
-        } else {
-            raw_size
-        };
-        let Some(end) = virtual_address.checked_add(size) else {
-            return Ok(None);
-        };
-        let Ok(size) = usize::try_from(size) else {
-            return Ok(None);
-        };
-        let Some(section_table_end) =
-            (section_table_offset as u64).checked_add(section_table_length as u64)
-        else {
-            return Ok(None);
-        };
-        if size == 0
-            || size > MAX_RDATA_BYTES
-            || end > image_size
-            || image_size > module_size
-            || section_table_end > image_size
-        {
-            return Ok(None);
-        }
-        let Some(address) = module_base.checked_add(virtual_address) else {
-            return Ok(None);
-        };
-        return Ok(Some(PeRdata { address, size }));
-    }
-    Ok(None)
-}
-
 fn read_u32(bytes: &[u8], offset: u64) -> Option<u32> {
     let start = usize::try_from(offset).ok()?;
     Some(u32::from_le_bytes(
         bytes.get(start..start.checked_add(4)?)?.try_into().ok()?,
-    ))
-}
-
-fn read_u16(bytes: &[u8], offset: usize) -> Option<u16> {
-    Some(u16::from_le_bytes(
-        bytes.get(offset..offset.checked_add(2)?)?.try_into().ok()?,
     ))
 }
 

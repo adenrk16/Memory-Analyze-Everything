@@ -247,6 +247,7 @@ use mae::windows_truecrypt_master::scan_windows_truecrypt_master_keys;
 use mae::windows_truecrypt_summary::scan_windows_truecrypt_summary;
 use mae::windows_unhooked_syscalls::scan_windows_unhooked_syscalls;
 use mae::windows_unloaded_modules::scan_windows_unloaded_modules;
+use mae::windows_user_handles::scan_windows_user_handles;
 use mae::windows_userassist::scan_windows_userassist;
 use mae::windows_vad_dump::{dump_windows_mapped_files, dump_windows_vad};
 use mae::windows_vad_regex_scan::scan_windows_vad_regex;
@@ -2575,6 +2576,19 @@ enum Command {
     #[command(name = "windows-gahti")]
     WindowsGahti {
         image: PathBuf,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Enumerate Windows 7 x64 USER handles from the session-zero GUI table.
+    #[command(name = "windows-userhandles", alias = "windows-user-handles")]
+    WindowsUserHandles {
+        image: PathBuf,
+        #[arg(long = "type")]
+        handle_type: Option<String>,
+        #[arg(long)]
+        include_free: bool,
+        #[arg(long, default_value_t = 10000)]
+        max_results: usize,
         #[arg(long)]
         json: bool,
     },
@@ -12694,6 +12708,61 @@ fn main() -> Result<()> {
                         entry.allocation_tag_text,
                         entry.destroy_routine,
                         entry.object_create_flags
+                    );
+                }
+                for diagnostic in &report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsUserHandles {
+            image,
+            handle_type,
+            include_free,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_user_handles(
+                &image,
+                handle_type.as_deref(),
+                include_free,
+                max_results,
+            )?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!(
+                    "Handles: {} of {}",
+                    report.entries.len(),
+                    report.handle_count
+                );
+                println!(
+                    "SharedInfo: {}",
+                    report.shared_info_address.map_or_else(
+                        || "unavailable".into(),
+                        |address| format!("0x{address:016x}")
+                    )
+                );
+                println!(
+                    "Handle table: {}",
+                    report.handle_table_address.map_or_else(
+                        || "unavailable".into(),
+                        |address| format!("0x{address:016x}")
+                    )
+                );
+                for entry in &report.entries {
+                    println!(
+                        "handle=0x{:08x} {:<20} object=0x{:016x} owner=0x{:016x} flags=0x{:02x}",
+                        entry.handle_value,
+                        entry.handle_type,
+                        entry.object_address,
+                        entry.owner_address,
+                        entry.flags
                     );
                 }
                 for diagnostic in &report.diagnostics {
