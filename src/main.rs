@@ -216,7 +216,7 @@ use mae::windows_info::scan_windows_info;
 use mae::windows_joblinks::scan_windows_joblinks_with_pdb;
 use mae::windows_kdbgscan::scan_windows_kdbgscan;
 use mae::windows_kernel_modules::{
-    dump_windows_kernel_module, scan_windows_kernel_modules_with_pdb,
+    dump_windows_kernel_module, scan_windows_kernel_modules_with_pdb, scan_windows_modscan,
 };
 use mae::windows_kpcrs::scan_windows_kpcrs;
 use mae::windows_lsadump::scan_windows_lsadump;
@@ -2592,6 +2592,17 @@ enum Command {
     },
     /// Enumerate linked kernel drivers using a matching PDB or supported fixed layout.
     WindowsKernelModules {
+        image: PathBuf,
+        #[arg(long, value_name = "PDB")]
+        pdb: Option<PathBuf>,
+        #[arg(long, default_value_t = 5000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Scan MmLd pool allocations for Windows kernel module candidates.
+    #[command(name = "windows-modscan")]
+    WindowsModscan {
         image: PathBuf,
         #[arg(long, value_name = "PDB")]
         pdb: Option<PathBuf>,
@@ -13417,6 +13428,44 @@ fn run_cli() -> Result<()> {
                         "0x{:016x} 0x{:08x} {}",
                         module.dll_base,
                         module.size_of_image,
+                        module.base_name.as_deref().unwrap_or("<unnamed>")
+                    );
+                }
+                for check in &report.completed_checks {
+                    println!("Check: {check}");
+                }
+                for limitation in &report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::WindowsModscan {
+            image,
+            pdb,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_windows_modscan(&image, max_results, pdb.as_deref())?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(layout) = report.selected_layout {
+                    println!("Layout: {layout}");
+                }
+                println!("Pool-scanned module candidates: {}", report.modules.len());
+                println!("Base               Size       Active-list Driver");
+                for module in &report.modules {
+                    println!(
+                        "0x{:016x} 0x{:08x} {:<12} {}",
+                        module.dll_base,
+                        module.size_of_image,
+                        if module.active_list_member {
+                            "yes"
+                        } else {
+                            "no"
+                        },
                         module.base_name.as_deref().unwrap_or("<unnamed>")
                     );
                 }

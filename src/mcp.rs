@@ -220,7 +220,7 @@ use crate::windows_info::scan_windows_info;
 use crate::windows_joblinks::scan_windows_joblinks_with_pdb;
 use crate::windows_kdbgscan::scan_windows_kdbgscan;
 use crate::windows_kernel_modules::{
-    dump_windows_kernel_module, scan_windows_kernel_modules_with_pdb,
+    dump_windows_kernel_module, scan_windows_kernel_modules_with_pdb, scan_windows_modscan,
 };
 use crate::windows_kpcrs::scan_windows_kpcrs;
 use crate::windows_lsadump::scan_windows_lsadump;
@@ -733,6 +733,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_windows_kernel_modules",
             "Enumerate linked Windows kernel drivers using a matching AMD64 kernel PDB or supported Windows 7/XP layouts. The PDB-derived path is validated on Windows 10 build 19041 and Windows 11 build 26100. It validates KDBG and traverses PsLoadedModuleList with reciprocal-link and image-metadata checks. Returns driver bases, sizes, names, mapped offsets, list completeness, and limitations; XP may disclose a flat VMware page-frame hypothesis, and unlinked or unloaded modules are outside this check. A supplied PDB is used only after CodeView identity verification.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pdb_path":{"type":"string","description":"Optional local AMD64 kernel PDB; used only after CodeView identity verification"},"max_results":{"type":"integer","minimum":1,"maximum":16384,"default":5000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_windows_modscan",
+            "Scan mapped memory for MmLd pool allocations and validate AMD64 _KLDR_DATA_TABLE_ENTRY candidates with a matching kernel PDB. Returns module base/size/names, candidate offsets, and whether DllBase appears in PsLoadedModuleList. Pool entries can be stale or freed; absence from the list alone does not prove malicious activity. A supplied PDB is used only after CodeView identity verification.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pdb_path":{"type":"string","description":"Optional local AMD64 kernel PDB; used only after CodeView identity verification"},"max_results":{"type":"integer","minimum":1,"maximum":16384,"default":5000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -2989,6 +2994,20 @@ fn call_tool(params: &Value) -> Result<Value> {
                 max_results,
                 pdb_path,
             )?)?
+        }
+        "mae_windows_modscan" => {
+            let path = required_str(&args, "path")?;
+            let pdb_path = args
+                .get("pdb_path")
+                .and_then(Value::as_str)
+                .map(std::path::Path::new);
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(5000)
+                .clamp(1, 16_384) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_windows_modscan(&image, max_results, pdb_path)?)?
         }
         "mae_windows_info" => {
             let path = required_str(&args, "path")?;

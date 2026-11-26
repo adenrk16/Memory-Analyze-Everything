@@ -1188,6 +1188,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Windows 6.1.7601 x64 uses KDBG scanning validated through the System page tables; XP SP3 x86 selects PAE or non-PAE by validating the KPCR self pointer before following KDBG; supported AMD64 builds use matching PDB-derived module-list offsets (validated on Windows 10 build 19041 and Windows 11 build 26100). The standalone CLI and MCP accept a PDB only after CodeView identity verification. Reports linked drivers and does not find unlinked or unloaded drivers; XP flat VMware page-frame reads are disclosed as a hypothesis when no snapshot map exists.",
         },
         ExtractorDescriptor {
+            id: "windows_modscan",
+            description: "Pool-scan MmLd allocations for validated AMD64 kernel loader entries.",
+            state: ExtractorState::Implemented,
+            limitations: "Requires a matching AMD64 kernel PDB describing _POOL_HEADER and _KLDR_DATA_TABLE_ENTRY. Reports candidate module metadata and PsLoadedModuleList membership; stale or freed allocations can remain, list absence alone is not proof of malicious activity, and image comparison is pending.",
+        },
+        ExtractorDescriptor {
             id: "windows_kdbgscan",
             description: "Scan AMD64 memory for KDBG candidates or recover XP x86 KDBG through the validated KPCR chain.",
             state: ExtractorState::Implemented,
