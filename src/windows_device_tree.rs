@@ -92,16 +92,12 @@ pub fn extract_windows_device_tree(
             "device-tree extraction requires an identity-matched AMD64 kernel PDB",
         ));
     };
-    if processes.selected_layout != Some(PDB_AMD64)
-        || !image
-            .windows_crash_dump_info()
-            .is_some_and(|dump| matches!(dump.minor_version, 19041 | 26100))
-    {
+    if processes.selected_layout != Some(PDB_AMD64) {
         return Ok(incomplete(
             image,
             processes.selected_layout,
             max_results,
-            "the current PDB-derived device walk supports AMD64 Windows 10 build 19041 and Windows 11 build 26100",
+            "the device walk requires an AMD64 image with a matching kernel PDB and usable PDB-described driver, device, and object-header layouts",
         ));
     }
     let Some(system_dtb) = processes
@@ -536,7 +532,7 @@ pub fn extract_windows_device_tree(
             "validated device Type/Size, canonical pointers, and DriverObject ownership; decoded object names where optional name metadata was readable".into(),
         ],
         limitations: vec![
-            "Currently supports PDB-derived AMD64 layouts validated on Windows 10 build 19041 and Windows 11 build 26100; Windows 7, XP, other Windows builds, and image comparison remain pending.".into(),
+            "Requires an AMD64 matching kernel PDB with usable driver, device, object-header, and Unicode layouts; image comparison across Windows builds remains pending.".into(),
             "Pool-scanned drivers and device objects may be stale or freed; absent names or unreadable chains remain incomplete, and a recovered device tree does not prove a device is currently operational.".into(),
         ],
     })

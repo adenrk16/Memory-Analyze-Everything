@@ -1203,7 +1203,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_device_tree",
             description: "Walk recovered Windows Driver objects and their device/attachment chains.",
             state: ExtractorState::Implemented,
-            limitations: "Currently supports AMD64 PDB-derived layouts for Windows 10 build 19041 and Windows 11 build 26100. Reuses protected Driver pool candidates, validates DEVICE_OBJECT type/size and driver ownership, and bounds NextDevice/AttachedDevice traversal. Pool objects can be stale or freed; object names are optional and image comparison is pending.",
+            limitations: "Uses AMD64 matching-PDB layouts when driver, device, object-header, and Unicode fields are available and pass bounds checks. Reuses protected Driver pool candidates, validates DEVICE_OBJECT type/size and driver ownership, and bounds NextDevice/AttachedDevice traversal. Pool objects can be stale or freed; object names are optional and image comparison across Windows builds is pending.",
         },
         ExtractorDescriptor {
             id: "windows_driver_irp",
