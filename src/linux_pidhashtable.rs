@@ -23,6 +23,7 @@ pub struct LinuxPidHashTask {
     pub tid: u32,
     pub parent_pid: Option<u32>,
     pub comm: String,
+    pub group_leader_address: Option<u64>,
     pub active_list_member: Option<bool>,
 }
 
@@ -67,6 +68,7 @@ struct PidHashLayout {
     task_tgid: usize,
     task_parent: usize,
     task_real_parent: usize,
+    task_group_leader: Option<usize>,
     task_comm: usize,
     task_comm_len: usize,
     task_pid_links: usize,
@@ -396,6 +398,16 @@ fn scan_with_layout(
         } else {
             None
         };
+        let group_leader_address = layout
+            .task_group_leader
+            .and_then(|offset| read_word(&task_bytes, offset, layout.pointer_width))
+            .filter(|address| is_kernel_pointer(*address, layout.pointer_width));
+        if layout.task_group_leader.is_some() && group_leader_address.is_none() {
+            diagnostics.push(format!(
+                "group_leader pointer at task_struct 0x{task_address:x} is unreadable or malformed"
+            ));
+            incomplete = true;
+        }
         let Some(physical_address) = task_address.checked_sub(direct_map_base) else {
             diagnostics.push(format!(
                 "task_struct address 0x{task_address:x} is outside the inferred direct map"
@@ -411,6 +423,7 @@ fn scan_with_layout(
             tid: pid as u32,
             parent_pid,
             comm,
+            group_leader_address,
             active_list_member: active_addresses.get(&task_address).copied(),
         });
     }
@@ -587,6 +600,7 @@ fn parse_pid_hash_layout(profile: &LinuxProfile) -> Option<PidHashLayout> {
     let task_tgid = profile_member_offset(profile, "task_struct", "tgid")?;
     let task_parent = profile_member_offset(profile, "task_struct", "parent")?;
     let task_real_parent = profile_member_offset(profile, "task_struct", "real_parent")?;
+    let task_group_leader = profile_member_offset(profile, "task_struct", "group_leader");
     let task_comm = profile_member_offset(profile, "task_struct", "comm")?;
     let task_comm_len = profile_array_count(profile, "task_struct", "comm")?;
     let task_pid_links = profile_member_offset(profile, "task_struct", "pid_links")
@@ -621,6 +635,7 @@ fn parse_pid_hash_layout(profile: &LinuxProfile) -> Option<PidHashLayout> {
         task_tgid,
         task_parent,
         task_real_parent,
+        task_group_leader,
         task_comm,
         task_comm_len,
         task_pid_links,

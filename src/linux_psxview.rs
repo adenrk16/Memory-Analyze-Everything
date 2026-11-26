@@ -13,14 +13,16 @@ const MAX_RESULTS: usize = 100_000;
 pub struct LinuxPsxViewRow {
     pub task_address: Option<u64>,
     pub candidate_file_offset: Option<u64>,
-    pub pid: u32,
+    pub pid: Option<u32>,
     pub tgid: Option<u32>,
-    pub comm: String,
+    pub comm: Option<String>,
     pub task_scan_candidate: bool,
     pub active_task_list_member: Option<bool>,
     pub init_pid_namespace_idr_member: Option<bool>,
     pub task_struct_cache_member: Option<bool>,
-    pub view_state: &'static str,
+    pub parent_pointer_view_member: Option<bool>,
+    pub thread_leader_view_member: Option<bool>,
+    pub view_state: String,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -34,9 +36,13 @@ pub struct LinuxPsxViewResult {
     pub pid_table_status: &'static str,
     pub task_cache_status: &'static str,
     pub task_cache_available: bool,
+    pub parent_pointer_view_status: &'static str,
+    pub thread_leader_view_status: &'static str,
     pub candidate_count: usize,
     pub pid_table_count: usize,
     pub task_cache_count: usize,
+    pub parent_pointer_count: usize,
+    pub thread_leader_count: usize,
     pub row_count: usize,
     pub candidate_absent_from_enumeration_views: usize,
     pub rows: Vec<LinuxPsxViewRow>,
@@ -67,7 +73,8 @@ pub(crate) fn compare_linux_process_views(
     max_results: usize,
 ) -> LinuxPsxViewResult {
     let max_results = max_results.clamp(1, MAX_RESULTS);
-    let pid_table_complete = pid_table.status == "complete" && !pid_table.truncated;
+    let pid_table_complete =
+        matches!(pid_table.status, "found" | "not_found") && !pid_table.truncated;
     let task_cache_complete = task_cache.task_cache_found
         && task_cache.cache_status == "found"
         && !task_cache.truncated
@@ -79,6 +86,25 @@ pub(crate) fn compare_linux_process_views(
         .iter()
         .map(|entry| entry.offset)
         .collect::<std::collections::HashSet<_>>();
+    let parent_addresses = candidates
+        .tasks
+        .iter()
+        .filter(|task| task.active_list_member == Some(true))
+        .map(|task| task.real_parent_pointer)
+        .collect::<std::collections::HashSet<_>>();
+    let parent_view_complete = candidates.status == "complete"
+        && candidates.active_list_status == "complete"
+        && !candidates.truncated;
+    let thread_leader_addresses = pid_table
+        .tasks
+        .iter()
+        .filter_map(|task| task.group_leader_address)
+        .collect::<std::collections::HashSet<_>>();
+    let thread_leader_view_complete = pid_table_complete
+        && pid_table
+            .tasks
+            .iter()
+            .all(|task| task.group_leader_address.is_some());
     let mut rows = Vec::new();
     let mut by_address = HashMap::new();
 
@@ -86,9 +112,9 @@ pub(crate) fn compare_linux_process_views(
         let row = LinuxPsxViewRow {
             task_address: task.kernel_virtual_address,
             candidate_file_offset: Some(task.file_offset),
-            pid: task.pid,
+            pid: Some(task.pid),
             tgid: Some(task.tgid),
-            comm: task.comm.clone(),
+            comm: Some(task.comm.clone()),
             task_scan_candidate: true,
             active_task_list_member: task.active_list_member,
             init_pid_namespace_idr_member: task.kernel_virtual_address.and_then(|address| {
@@ -109,7 +135,21 @@ pub(crate) fn compare_linux_process_views(
                     task_cache_complete.then_some(false)
                 }
             }),
-            view_state: "pending",
+            parent_pointer_view_member: task.kernel_virtual_address.and_then(|address| {
+                if parent_addresses.contains(&address) {
+                    Some(true)
+                } else {
+                    parent_view_complete.then_some(false)
+                }
+            }),
+            thread_leader_view_member: task.kernel_virtual_address.and_then(|address| {
+                if thread_leader_addresses.contains(&address) {
+                    Some(true)
+                } else {
+                    thread_leader_view_complete.then_some(false)
+                }
+            }),
+            view_state: "pending".into(),
         };
         if let Some(address) = row.task_address {
             by_address.insert(address, rows.len());
@@ -128,9 +168,9 @@ pub(crate) fn compare_linux_process_views(
         let row = LinuxPsxViewRow {
             task_address: Some(entry.task_address),
             candidate_file_offset: entry.file_offset,
-            pid: entry.pid,
+            pid: Some(entry.tid),
             tgid: None,
-            comm: entry.comm.clone(),
+            comm: Some(entry.comm.clone()),
             task_scan_candidate: false,
             active_task_list_member: entry.active_list_member,
             init_pid_namespace_idr_member: Some(true),
@@ -139,7 +179,17 @@ pub(crate) fn compare_linux_process_views(
             } else {
                 task_cache_complete.then_some(false)
             },
-            view_state: "pending",
+            parent_pointer_view_member: if parent_addresses.contains(&entry.task_address) {
+                Some(true)
+            } else {
+                parent_view_complete.then_some(false)
+            },
+            thread_leader_view_member: if thread_leader_addresses.contains(&entry.task_address) {
+                Some(true)
+            } else {
+                thread_leader_view_complete.then_some(false)
+            },
+            view_state: "pending".into(),
         };
         by_address.insert(entry.task_address, rows.len());
         rows.push(row);
@@ -153,9 +203,9 @@ pub(crate) fn compare_linux_process_views(
         let row = LinuxPsxViewRow {
             task_address: Some(entry.offset),
             candidate_file_offset: None,
-            pid: entry.tid,
+            pid: Some(entry.tid),
             tgid: Some(entry.pid),
-            comm: entry.comm.clone(),
+            comm: Some(entry.comm.clone()),
             task_scan_candidate: false,
             active_task_list_member: entry.active_list_member,
             init_pid_namespace_idr_member: if pid_table
@@ -168,9 +218,66 @@ pub(crate) fn compare_linux_process_views(
                 pid_table_complete.then_some(false)
             },
             task_struct_cache_member: Some(true),
-            view_state: "pending",
+            parent_pointer_view_member: if parent_addresses.contains(&entry.offset) {
+                Some(true)
+            } else {
+                parent_view_complete.then_some(false)
+            },
+            thread_leader_view_member: if thread_leader_addresses.contains(&entry.offset) {
+                Some(true)
+            } else {
+                thread_leader_view_complete.then_some(false)
+            },
+            view_state: "pending".into(),
         };
         by_address.insert(entry.offset, rows.len());
+        rows.push(row);
+    }
+
+    let mut auxiliary_addresses = parent_addresses.clone();
+    auxiliary_addresses.extend(thread_leader_addresses.iter().copied());
+    for address in auxiliary_addresses {
+        if by_address.contains_key(&address) {
+            continue;
+        }
+        let row = LinuxPsxViewRow {
+            task_address: Some(address),
+            candidate_file_offset: None,
+            pid: None,
+            tgid: None,
+            comm: None,
+            task_scan_candidate: false,
+            active_task_list_member: candidates
+                .active_list_status
+                .eq("complete")
+                .then_some(false),
+            init_pid_namespace_idr_member: if pid_table
+                .tasks
+                .iter()
+                .any(|task| task.task_address == address)
+            {
+                Some(true)
+            } else {
+                pid_table_complete.then_some(false)
+            },
+            task_struct_cache_member: if task_cache_addresses.contains(&address) {
+                Some(true)
+            } else {
+                task_cache_complete.then_some(false)
+            },
+            parent_pointer_view_member: if parent_addresses.contains(&address) {
+                Some(true)
+            } else {
+                parent_view_complete.then_some(false)
+            },
+            thread_leader_view_member: if thread_leader_addresses.contains(&address) {
+                Some(true)
+            } else {
+                thread_leader_view_complete.then_some(false)
+            },
+            view_state: "pending".into(),
+        };
+        by_address.insert(address, rows.len());
         rows.push(row);
     }
 
@@ -181,6 +288,8 @@ pub(crate) fn compare_linux_process_views(
             row.active_task_list_member,
             row.init_pid_namespace_idr_member,
             row.task_struct_cache_member,
+            row.parent_pointer_view_member,
+            row.thread_leader_view_member,
         );
         if row.view_state == "candidate_absent_from_enumeration_views" {
             absent_from_enumeration += 1;
@@ -194,6 +303,8 @@ pub(crate) fn compare_linux_process_views(
         && candidates.active_list_status == "complete"
         && pid_table_complete
         && task_cache_complete
+        && parent_view_complete
+        && thread_leader_view_complete
         && !candidates.truncated
         && !truncated;
     let status = if complete {
@@ -232,6 +343,17 @@ pub(crate) fn compare_linux_process_views(
             task_cache.cache_status, task_cache.task_cache_found
         ));
     }
+    if !parent_view_complete {
+        diagnostics.push(format!(
+            "parent-pointer view is incomplete (active-list status={}, task scan status={})",
+            candidates.active_list_status, candidates.status
+        ));
+    }
+    if !thread_leader_view_complete {
+        diagnostics.push(
+            "thread-leader view is incomplete because the PID table or group_leader pointers are unavailable".into(),
+        );
+    }
     if truncated {
         diagnostics.push(format!(
             "cross-view rows exceeded the result limit of {max_results}"
@@ -247,9 +369,21 @@ pub(crate) fn compare_linux_process_views(
         pid_table_status: pid_table.status,
         task_cache_status: task_cache.status,
         task_cache_available: task_cache.task_cache_found,
+        parent_pointer_view_status: if parent_view_complete {
+            "complete"
+        } else {
+            "incomplete"
+        },
+        thread_leader_view_status: if thread_leader_view_complete {
+            "complete"
+        } else {
+            "incomplete"
+        },
         candidate_count: candidates.tasks.len(),
         pid_table_count: pid_table.candidate_count,
         task_cache_count: task_cache.task_count,
+        parent_pointer_count: parent_addresses.len(),
+        thread_leader_count: thread_leader_addresses.len(),
         row_count,
         candidate_absent_from_enumeration_views: absent_from_enumeration,
         rows,
@@ -259,10 +393,12 @@ pub(crate) fn compare_linux_process_views(
         completed_checks: vec![
             format!("compared {} physical task candidates with {} PID-table tasks", candidates.tasks.len(), pid_table.candidate_count),
             format!("compared task candidates with {} allocated task_struct SLAB cache objects", task_cache.task_count),
+            format!("collected {} distinct parent task addresses from the active task list", parent_addresses.len()),
+            format!("collected {} distinct thread-leader addresses from the PID table", thread_leader_addresses.len()),
             "compared task identities by kernel virtual task_struct address across available views".into(),
         ],
         limitations: vec![
-            "The view compares physical task candidates, the active task list, the initial PID namespace IDR, and the legacy task_struct SLAB cache; runqueues, parent-pointer and thread-leader views, SLUB caches, and other Volatility psxview sources remain unsupported.".into(),
+            "The view compares physical task candidates, the active task list, the initial PID namespace IDR, the legacy task_struct SLAB cache, parent pointers, and thread leaders; runqueues, SLUB caches, and other Volatility psxview sources remain unsupported.".into(),
             "The PID view covers only the initial PID namespace's supported XArray IDR layout; legacy pid_hash and radix-tree IDRs are unsupported.".into(),
             "A candidate absent from enumeration views may be stale, freed, hidden, or affected by incomplete capture data; the mismatch alone does not establish concealment.".into(),
             "Image comparison with Volatility is pending.".into(),
@@ -275,29 +411,23 @@ fn classify_views(
     active: Option<bool>,
     pid_table: Option<bool>,
     task_cache: Option<bool>,
-) -> &'static str {
-    if candidate {
-        match (active, pid_table, task_cache) {
-            (Some(true), Some(true), Some(true)) => "present_in_all_views",
-            (Some(false), Some(false), Some(false)) => "candidate_absent_from_enumeration_views",
-            (Some(true), Some(false), Some(false)) => "active_list_only",
-            (Some(false), Some(true), Some(false)) => "pid_table_only",
-            (Some(false), Some(false), Some(true)) => "task_cache_only",
-            (Some(true), Some(true), Some(false)) => "active_list_and_pid_table_only",
-            (Some(true), Some(false), Some(true)) => "active_list_and_task_cache_only",
-            (Some(false), Some(true), Some(true)) => "pid_table_and_task_cache_only",
-            _ => "candidate_with_incomplete_views",
-        }
+    parent_pointer: Option<bool>,
+    thread_leader: Option<bool>,
+) -> String {
+    let views = [active, pid_table, task_cache, parent_pointer, thread_leader];
+    let all_true = views.iter().all(|view| *view == Some(true));
+    let all_false = views.iter().all(|view| *view == Some(false));
+    if candidate && all_true {
+        "present_in_all_views".into()
+    } else if candidate && all_false {
+        "candidate_absent_from_enumeration_views".into()
+    } else if candidate && views.iter().all(Option::is_some) {
+        "candidate_in_some_enumeration_views".into()
+    } else if candidate {
+        "candidate_with_incomplete_views".into()
+    } else if views.iter().any(|view| *view == Some(true)) {
+        "enumeration_views_only".into()
     } else {
-        match (active, pid_table, task_cache) {
-            (Some(true), Some(true), Some(true)) => "enumeration_views_only",
-            (Some(true), Some(false), Some(false)) => "active_list_only",
-            (Some(false), Some(true), Some(false)) => "pid_table_only",
-            (Some(false), Some(false), Some(true)) => "task_cache_only",
-            (Some(true), Some(true), Some(false)) => "active_list_and_pid_table_only",
-            (Some(true), Some(false), Some(true)) => "active_list_and_task_cache_only",
-            (Some(false), Some(true), Some(true)) => "pid_table_and_task_cache_only",
-            _ => "candidate_with_incomplete_views",
-        }
+        "candidate_with_incomplete_views".into()
     }
 }

@@ -477,11 +477,12 @@ pub fn analyze_image(path: impl AsRef<std::path::Path>) -> Result<AnalysisReport
                 truncated: psxview.truncated,
                 profile_source: psxview.profile_source.clone(),
                 examples: psxview.rows.iter().take(10).map(|row| format!(
-                    "pid={} comm={} task={} candidate={} active={:?} init_pid_idr={:?} task_cache={:?} view={}",
+                    "pid={:?} comm={:?} task={} candidate={} active={:?} init_pid_idr={:?} task_cache={:?} parents={:?} leader={:?} view={}",
                     row.pid, row.comm,
                     row.task_address.map_or_else(|| "unknown".to_string(), |address| format!("0x{address:x}")),
                     row.task_scan_candidate, row.active_task_list_member,
-                    row.init_pid_namespace_idr_member, row.task_struct_cache_member, row.view_state
+                    row.init_pid_namespace_idr_member, row.task_struct_cache_member,
+                    row.parent_pointer_view_member, row.thread_leader_view_member, row.view_state
                 )).collect(),
                 limitations: psxview.limitations.clone(),
             });

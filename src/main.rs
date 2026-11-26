@@ -8559,11 +8559,12 @@ fn run_cli() -> Result<()> {
                 println!("PID table tasks: {}", report.candidate_count);
                 for task in report.tasks {
                     println!(
-                        "offset=0x{:x} PID={} TID={} PPID={:?} COMM={} active={:?}",
+                        "offset=0x{:x} PID={} TID={} PPID={:?} LEADER={:?} COMM={} active={:?}",
                         task.task_address,
                         task.pid,
                         task.tid,
                         task.parent_pid,
+                        task.group_leader_address,
                         task.comm,
                         task.active_list_member
                     );
@@ -8594,6 +8595,8 @@ fn run_cli() -> Result<()> {
                     "task_struct cache: {} (available: {})",
                     report.task_cache_status, report.task_cache_available
                 );
+                println!("Parent-pointer view: {}", report.parent_pointer_view_status);
+                println!("Thread-leader view: {}", report.thread_leader_view_status);
                 println!("Cross-view rows: {}", report.row_count);
                 println!(
                     "Candidates absent from enumeration views: {}",
@@ -8601,7 +8604,7 @@ fn run_cli() -> Result<()> {
                 );
                 for row in report.rows {
                     println!(
-                        "PID={} TGID={:?} COMM={} task={} candidate={} active={:?} init_pid_idr={:?} task_cache={:?} state={}",
+                        "PID={:?} TGID={:?} COMM={:?} task={} candidate={} active={:?} init_pid_idr={:?} task_cache={:?} parents={:?} leader={:?} state={}",
                         row.pid,
                         row.tgid,
                         row.comm,
@@ -8613,6 +8616,8 @@ fn run_cli() -> Result<()> {
                         row.active_task_list_member,
                         row.init_pid_namespace_idr_member,
                         row.task_struct_cache_member,
+                        row.parent_pointer_view_member,
+                        row.thread_leader_view_member,
                         row.view_state
                     );
                 }

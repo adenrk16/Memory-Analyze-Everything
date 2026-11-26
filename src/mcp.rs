@@ -1236,12 +1236,12 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_pidhashtable",
-            "Enumerate tasks from the XArray-backed IDR in init_pid_ns and report task offsets, PID/TID, parent PID, comm, and active-list membership. Currently requires a profile-described XArray IDR; legacy pid_hash and radix-tree IDR layouts and nested PID namespaces are not covered.",
+            "Enumerate tasks from the XArray-backed IDR in init_pid_ns and report task offsets, PID/TID, parent PID, group-leader address when the profile exposes it, comm, and active-list membership. Currently requires a profile-described XArray IDR; legacy pid_hash and radix-tree IDR layouts and nested PID namespaces are not covered.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_psxview",
-            "Compare Linux task_struct candidates with active task-list membership, the initial PID namespace's XArray IDR, and allocated task_struct objects in the legacy SLAB cache. Reports rows by task address and preserves unknown membership when a walk is incomplete. Runqueues, SLUB caches, legacy PID tables, and other Volatility psxview sources remain unsupported; absent candidates are not proof of concealment.",
+            "Compare Linux task_struct candidates with active task-list membership, the initial PID namespace's XArray IDR, allocated task_struct objects in the legacy SLAB cache, active-task parent pointers, and thread-group leader pointers from the PID table. Reports rows by task address and preserves unknown membership when a walk is incomplete. Runqueues, SLUB caches, legacy PID tables, and other Volatility psxview sources remain unsupported; absent candidates are not proof of concealment.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

@@ -729,13 +729,13 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "linux_pidhashtable",
             description: "Enumerate Linux tasks through the initial PID namespace's XArray-backed IDR.",
             state: ExtractorState::Implemented,
-            limitations: "Requires exact-profile init_pid_ns and XArray IDR layouts plus a verified PID 0 anchor. Legacy pid_hash and radix-tree IDR variants and nested PID namespaces are unsupported; image comparison with Volatility is pending.",
+            limitations: "Requires exact-profile init_pid_ns and XArray IDR layouts plus a verified PID 0 anchor. Reports group_leader pointers when that task_struct field resolves. Legacy pid_hash and radix-tree IDR variants and nested PID namespaces are unsupported; image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
             id: "linux_psxview",
-            description: "Compare Linux task candidates with active task-list, initial PID-namespace IDR, and task_struct SLAB-cache views.",
+            description: "Compare Linux task candidates with active task-list, initial PID-namespace IDR, task_struct SLAB-cache, parent-pointer, and thread-leader views.",
             state: ExtractorState::Implemented,
-            limitations: "The task cache view requires the legacy SLAB task_struct cache and does not cover SLUB, runqueues, legacy pid_hash/radix-tree layouts, or nested namespaces. A candidate absent from enumeration views can be stale, freed, hidden, or affected by incomplete capture data, so it is not proof of concealment.",
+            limitations: "The task cache view requires the legacy SLAB task_struct cache and does not cover SLUB or runqueues. Parent pointers are collected from active task rows, and leaders are collected from the supported initial PID namespace XArray IDR. Legacy pid_hash/radix-tree layouts and nested namespaces remain unsupported. A candidate absent from enumeration views can be stale, freed, hidden, or affected by incomplete capture data, so it is not proof of concealment.",
         },
         ExtractorDescriptor {
             id: "linux_check_afinfo",
