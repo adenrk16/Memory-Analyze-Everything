@@ -78,6 +78,7 @@ use crate::linux_recover_fs::scan_linux_recover_fs;
 use crate::linux_route_cache::scan_linux_route_cache;
 use crate::linux_sk_buff_cache::scan_linux_sk_buff_cache;
 use crate::linux_slabinfo::scan_linux_slabinfo;
+use crate::linux_sockstat::scan_linux_sockstat;
 use crate::linux_strings::scan_linux_strings;
 use crate::linux_tmpfs::scan_linux_tmpfs;
 use crate::linux_tracepoints::scan_linux_tracepoints;
@@ -1918,6 +1919,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_linux_netstat",
             "Combine profile-described Linux TCP, UDP, Unix-domain, and legacy global packet-socket extraction in one query. Shares recovered process and file-descriptor data across the socket scans and returns separate protocol rows, scan status, per-protocol truncation, profile metadata, and diagnostics. Per-network-namespace packet lists and other network objects remain unsupported.",
             json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_sockstat",
+            "List sockets reachable through process file descriptors with profile-described family, type, protocol, state, and attached classic/eBPF filter metadata. Optional pid narrows the descriptor scan. Network namespace IDs, endpoints for non-IP families, and unreferenced kernel sockets are outside this view.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_unix_sockets",
@@ -6235,6 +6241,20 @@ fn call_tool(params: &Value) -> Result<Value> {
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
             serde_json::to_value(scan_linux_netstat(&image, max_results)?)?
+        }
+        "mae_linux_sockstat" => {
+            let path = required_str(&args, "path")?;
+            let pid = args
+                .get("pid")
+                .and_then(Value::as_u64)
+                .and_then(|value| u32::try_from(value).ok());
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(scan_linux_sockstat(&image, pid, max_results)?)?
         }
         "mae_linux_unix_sockets" => {
             let path = required_str(&args, "path")?;

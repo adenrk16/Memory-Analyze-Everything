@@ -186,7 +186,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `linux.pstree.PsTree` | Partial (PID filtering, optional user-thread rows attached beneath TGID leaders through profile-described thread lists, and user/kernel `comm` decoration when `task_struct.flags` is profile-described; image comparison pending) | `linux-pstree` |
 | `linux.ptrace.Ptrace` | Partial (profile-described task relationships; no image comparison) | `linux-ptrace` |
 | `linux.sockscan.Sockscan` | Partial | `linux-tcp; linux-udp; linux-unix-sockets` |
-| `linux.sockstat.Sockstat` | Partial | `linux-tcp; linux-udp; linux-unix-sockets` |
+| `linux.sockstat.Sockstat` | Partial (new `linux-sockstat` view reports process-visible socket family/type/protocol/state and attached filter/eBPF metadata; endpoints, network namespace IDs, unreferenced sockets, and image comparison remain pending) | `linux-sockstat` |
 | `linux.tracing.ftrace.CheckFtrace` | Partial (x86_64 ftrace operations and function-filter hashes; exact callback and filtered-hook module kallsyms when readable; unfiltered hooks, non-exact core function addresses, and image comparison pending) | `linux-ftrace` |
 | `linux.tracing.perf_events.PerfEvents` | Partial (x86_64 profile-described per-task perf-event lists and BPF program names; image comparison pending) | `linux-perf-events` |
 | `linux.tracing.tracepoints.CheckTracepoints` | Partial (x86_64 exact-profile tracepoint section and attached probe callbacks; exact module kallsyms names when readable; core function symbol lookup and image comparison pending) | `linux-tracepoints` |

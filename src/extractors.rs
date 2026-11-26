@@ -894,6 +894,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Shares one recovered process and descriptor scan across profile-described TCP/UDP/Unix sockets and the legacy global packet_sklist. Packet sockets are not scanned when only per-network-namespace lists are available. Result caps apply independently to each socket type; other network objects are omitted. Volatility 2 linux_netstat image comparison is pending.",
         },
         ExtractorDescriptor {
+            id: "linux_sockstat",
+            description: "List process-visible Linux sockets with profile-described family, type, protocol, state, and classic/eBPF filter metadata.",
+            state: ExtractorState::Implemented,
+            limitations: "Follows sockets exposed through process file descriptors and requires a compatible exact-release ISF or DWARF profile. Network namespace IDs, endpoint formatting for non-IP families, unreferenced sockets, and image comparison with Volatility remain pending; descriptor scan completeness bounds results.",
+        },
+        ExtractorDescriptor {
             id: "process_memory_read",
             description: "Read a bounded process virtual-address range through supported Linux or Windows process page tables.",
             state: ExtractorState::Implemented,

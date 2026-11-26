@@ -71,6 +71,7 @@ pub mod linux_recover_fs;
 pub mod linux_route_cache;
 pub mod linux_sk_buff_cache;
 pub mod linux_slabinfo;
+pub mod linux_sockstat;
 pub mod linux_strings;
 pub mod linux_tmpfs;
 pub mod linux_tracepoints;
@@ -398,6 +399,7 @@ pub use linux_route_cache::{LinuxRouteCacheResult, scan_linux_route_cache};
 pub use linux_sk_buff_cache::{
     LinuxSkBuffCacheResult, LinuxSkBuffPacket, scan_linux_sk_buff_cache,
 };
+pub use linux_sockstat::{LinuxSockStatEntry, LinuxSockStatResult, scan_linux_sockstat};
 pub use linux_tmpfs::{LinuxTmpfsMount, LinuxTmpfsResult, scan_linux_tmpfs};
 pub use linux_tracepoints::{LinuxTracepointProbe, LinuxTracepointsResult, scan_linux_tracepoints};
 pub use linux_truecrypt::{

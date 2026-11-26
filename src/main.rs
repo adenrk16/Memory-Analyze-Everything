@@ -75,6 +75,7 @@ use mae::linux_recover_fs::scan_linux_recover_fs;
 use mae::linux_route_cache::scan_linux_route_cache;
 use mae::linux_sk_buff_cache::scan_linux_sk_buff_cache;
 use mae::linux_slabinfo::scan_linux_slabinfo;
+use mae::linux_sockstat::scan_linux_sockstat;
 use mae::linux_strings::scan_linux_strings;
 use mae::linux_tmpfs::scan_linux_tmpfs;
 use mae::linux_tracepoints::scan_linux_tracepoints;
@@ -1979,6 +1980,17 @@ enum Command {
     #[command(name = "linux-netstat")]
     LinuxNetstat {
         image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List process-visible Linux sockets and attached classic/eBPF filter metadata.
+    #[command(name = "linux-sockstat")]
+    LinuxSockstat {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u32>,
         #[arg(long, default_value_t = 1000)]
         max_results: usize,
         #[arg(long)]
@@ -10269,6 +10281,55 @@ fn run_cli() -> Result<()> {
                             .collect::<Vec<_>>()
                             .join(",")
                     );
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxSockstat {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = scan_linux_sockstat(&image, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                if let Some(release) = report.kernel_release.as_deref() {
+                    println!("Kernel release: {release}");
+                }
+                if let Some(source) = report.profile_source.as_deref() {
+                    println!("Profile: {source}");
+                }
+                println!("Socket descriptors: {}", report.socket_descriptor_count);
+                for socket in report.sockets {
+                    println!(
+                        "pid={} tgid={} comm={} fd={} socket={:#x} family={} type={} protocol={} state={} filter={} bpf_type={} bpf_id={} bpf_name={}",
+                        socket.pid,
+                        socket.tgid,
+                        socket.comm,
+                        socket.fd,
+                        socket.socket_address,
+                        socket.family.as_deref().unwrap_or("?"),
+                        socket.socket_type.as_deref().unwrap_or("?"),
+                        socket.protocol.as_deref().unwrap_or("?"),
+                        socket.state.as_deref().unwrap_or("?"),
+                        socket
+                            .filter_address
+                            .map_or_else(|| "-".to_string(), |value| format!("{value:#x}")),
+                        socket.bpf_filter_type.as_deref().unwrap_or("-"),
+                        socket
+                            .bpf_program_id
+                            .map_or_else(|| "-".to_string(), |value| value.to_string()),
+                        socket.bpf_program_name.as_deref().unwrap_or("-"),
+                    );
+                    if let Some(diagnostic) = socket.diagnostic {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");
