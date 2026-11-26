@@ -2270,6 +2270,8 @@ enum Command {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u64>,
+        #[arg(long, value_name = "PDB")]
+        pdb: Option<PathBuf>,
         #[arg(long, default_value_t = 1000)]
         max_results: usize,
         #[arg(long)]
@@ -11171,11 +11173,12 @@ fn run_cli() -> Result<()> {
         Command::WindowsCommandLines {
             image,
             pid,
+            pdb,
             max_results,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_windows_command_lines(&image, pid, max_results)?;
+            let report = scan_windows_command_lines(&image, pid, max_results, pdb.as_deref())?;
             if json {
                 emit(&report, true)?;
             } else {

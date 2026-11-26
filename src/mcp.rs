@@ -651,8 +651,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_command_lines",
-            "Recover command lines for supported Windows processes by translating their PEB virtual addresses through each process page table. Returns file offsets, command-line buffers, and per-process availability details.",
-            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
+            "Recover command lines for supported Windows processes by translating their PEB virtual addresses through each process page table. Returns file offsets, command-line buffers, and per-process availability details. A local AMD64 kernel PDB may provide process and PEB layouts after CodeView identity verification.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"pdb_path":{"type":"string","description":"Optional local AMD64 kernel PDB; used only after CodeView identity verification"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_envars",
@@ -2653,13 +2653,22 @@ fn call_tool(params: &Value) -> Result<Value> {
         "mae_windows_command_lines" => {
             let path = required_str(&args, "path")?;
             let pid = args.get("pid").and_then(Value::as_u64);
+            let pdb_path = args
+                .get("pdb_path")
+                .and_then(Value::as_str)
+                .map(std::path::Path::new);
             let max_results = args
                 .get("max_results")
                 .and_then(Value::as_u64)
                 .unwrap_or(1000)
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_windows_command_lines(&image, pid, max_results)?)?
+            serde_json::to_value(scan_windows_command_lines(
+                &image,
+                pid,
+                max_results,
+                pdb_path,
+            )?)?
         }
         "mae_windows_envars" => {
             let path = required_str(&args, "path")?;

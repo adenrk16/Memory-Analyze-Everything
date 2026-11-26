@@ -1041,7 +1041,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_command_lines",
             description: "Read Windows process command lines through supported PEB structures and process page tables.",
             state: ExtractorState::Implemented,
-            limitations: "Windows 6.1.7601 x64 and XP SP3 x86 fixed layouts plus supported AMD64 layouts from a matching kernel PDB; XP PAE/non-PAE mode is selected through unique KPCR self-pointer validation. All referenced pages must be present in the image.",
+            limitations: "Windows 6.1.7601 x64 and XP SP3 x86 fixed layouts plus supported AMD64 layouts from a matching kernel PDB; standalone CLI and MCP commands accept a PDB only after CodeView identity verification. XP PAE/non-PAE mode is selected through unique KPCR self-pointer validation. All referenced pages must be present in the image.",
         },
         ExtractorDescriptor {
             id: "windows_envars",

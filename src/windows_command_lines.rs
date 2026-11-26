@@ -1,9 +1,11 @@
 use anyhow::{Context, Result, bail};
 use serde::Serialize;
+use std::path::Path;
 
 use crate::image::MemoryImage;
 use crate::windows_processes::{
     WindowsProcess, WindowsProcessResult, is_windows_xp_x86_layout, scan_windows_processes,
+    scan_windows_processes_with_pdb,
 };
 use crate::windows_x86_paging::{WindowsX86PagingMode, detect_xp_paging_mode, read_xp_range};
 use crate::x86_paging::read_virtual_range_x86_64;
@@ -41,9 +43,14 @@ pub fn scan_windows_command_lines(
     image: &MemoryImage,
     pid_filter: Option<u64>,
     max_results: usize,
+    pdb_path: Option<&Path>,
 ) -> Result<WindowsCommandLineResult> {
     let max_results = max_results.clamp(1, 100_000);
-    let processes = scan_windows_processes(image, 100_000)?;
+    let processes = if let Some(path) = pdb_path {
+        scan_windows_processes_with_pdb(image, 100_000, path)?
+    } else {
+        scan_windows_processes(image, 100_000)?
+    };
     extract_windows_command_lines(image, &processes, pid_filter, max_results)
 }
 
@@ -426,7 +433,7 @@ mod tests {
         let image = MemoryImage::open(path).unwrap();
         let process_result = scan_windows_processes(&image, 10).unwrap();
         assert_eq!(process_result.processes.len(), 1);
-        let result = scan_windows_command_lines(&image, Some(1234), 10).unwrap();
+        let result = scan_windows_command_lines(&image, Some(1234), 10, None).unwrap();
         assert_eq!(result.status, "found");
         assert_eq!(result.command_lines.len(), 1);
         assert_eq!(
