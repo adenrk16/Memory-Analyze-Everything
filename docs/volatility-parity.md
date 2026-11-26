@@ -371,7 +371,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/dentry_cache.linux_dentry_cache` | Partial (walks allocated objects in legacy full/partial dentry SLAB lists; optional `--unallocated` recovers objects on partial/free lists and reconstructs parent paths plus available inode fields; SLUB, 32-bit image validation, bodyfile formatting, and image comparison pending) | `linux-dentry-cache` |
 | `linux/dmesg.linux_dmesg` | Partial | `linux-dmesg` |
 | `linux/dump_map.linux_dump_map` | Partial (streams a selected VMA or all recovered process VMAs to separate files; zero-fills/reports unavailable page ranges; image comparison pending) | `linux-dump-map; linux-dump-maps; mae_linux_dump_maps` |
-| `linux/elfs.linux_elfs` | Partial (valid ELF identification headers at per-process VMA starts; no program-header validation, mapped-file dump, or image comparison) | `linux-elfs` |
+| `linux/elfs.linux_elfs` | Partial (validates PT_LOAD/PT_DYNAMIC, emits ELF load extents and runtime SONAME/DT_NEEDED data; malformed/read-unavailable metadata is counted; mapped-file dump and image comparison pending) | `linux-elfs; mae_linux_elfs` |
 | `linux/enumerate_files.linux_enumerate_files` | Partial | `linux-find-files` |
 | `linux/find_file.linux_find_file` | Partial | `linux-find-files` |
 | `linux/getcwd.linux_getcwd` | Partial (x86_64 exact-profile `task_struct.fs` and `fs_struct.pwd` paths for recovered task candidates; image comparison pending) | `linux-getcwd` |

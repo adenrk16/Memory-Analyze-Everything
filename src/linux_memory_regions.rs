@@ -35,6 +35,8 @@ const MALFIND_PREVIEW_BYTES: usize = 64;
 const MAX_LIBRARY_DUMP_TOTAL_BYTES: u64 = 1024 * 1024 * 1024;
 const MAX_MEMMAP_ROWS: usize = 100_000;
 const MAX_API_HOOK_ATTEMPTS: usize = 500_000;
+const MAX_ELF_DYNAMIC_BYTES: usize = 1024 * 1024;
+const MAX_ELF_NEEDED_COUNT: usize = 4096;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct LinuxMemoryMapDumpResult {
@@ -140,6 +142,18 @@ pub struct LinuxMemoryRegion {
     pub dirty_pages: Vec<LinuxDirtyPage>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub elf_header_valid: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub elf_load_start: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub elf_load_end: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub elf_soname: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub elf_needed: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub elf_metadata_status: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub elf_metadata_diagnostic: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -4003,6 +4017,25 @@ fn scan_process_regions(
         } else {
             None
         };
+        let elf_metadata = if elf_header_valid == Some(true) {
+            match user_root {
+                Some(root) => Some(inspect_elf_runtime_metadata(
+                    image,
+                    root,
+                    layout.pointer_width,
+                    start,
+                    end,
+                    task.kernel_virtual_address.zip(task.physical_address),
+                )),
+                None => Some(ElfRuntimeMetadata {
+                    status: "unsupported",
+                    diagnostic: Some("process page-table root is unavailable".into()),
+                    ..ElfRuntimeMetadata::default()
+                }),
+            }
+        } else {
+            None
+        };
         if inspect_library_maps && user_root.is_none() {
             diagnostic.get_or_insert_with(|| {
                 "process page-table root mm_struct.pgd is unavailable".into()
@@ -4163,6 +4196,21 @@ fn scan_process_regions(
             malfind_preview_hex,
             dirty_pages,
             elf_header_valid,
+            elf_load_start: elf_metadata
+                .as_ref()
+                .and_then(|metadata| metadata.load_start),
+            elf_load_end: elf_metadata.as_ref().and_then(|metadata| metadata.load_end),
+            elf_soname: elf_metadata
+                .as_ref()
+                .and_then(|metadata| metadata.soname.clone()),
+            elf_needed: elf_metadata
+                .as_ref()
+                .map(|metadata| metadata.needed.clone())
+                .unwrap_or_default(),
+            elf_metadata_status: elf_metadata.as_ref().map(|metadata| metadata.status),
+            elf_metadata_diagnostic: elf_metadata
+                .as_ref()
+                .and_then(|metadata| metadata.diagnostic.clone()),
         });
     }
     if diagnostic.is_none()
@@ -4383,6 +4431,354 @@ fn elf_header_validity_at_start(
             && header.get(5).is_some_and(|endian| matches!(*endian, 1 | 2))
             && header.get(6) == Some(&1),
     )
+}
+
+#[derive(Default)]
+struct ElfRuntimeMetadata {
+    load_start: Option<u64>,
+    load_end: Option<u64>,
+    soname: Option<String>,
+    needed: Vec<String>,
+    status: &'static str,
+    diagnostic: Option<String>,
+}
+
+fn inspect_elf_runtime_metadata(
+    image: &MemoryImage,
+    root: u64,
+    pointer_width: usize,
+    elf_address: u64,
+    _vma_end: u64,
+    known_kernel_mapping: Option<(u64, u64)>,
+) -> ElfRuntimeMetadata {
+    let fail = |status, diagnostic: String| ElfRuntimeMetadata {
+        status,
+        diagnostic: Some(diagnostic),
+        ..ElfRuntimeMetadata::default()
+    };
+    let Some(ident_end) = elf_address.checked_add(16) else {
+        return fail("unsupported", "ELF identification address overflows".into());
+    };
+    let Some(ident) = read_user_range(
+        image,
+        root,
+        pointer_width,
+        elf_address,
+        ident_end,
+        16,
+        known_kernel_mapping,
+    ) else {
+        return fail(
+            "incomplete",
+            "ELF identification bytes are unreadable".into(),
+        );
+    };
+    let elf_width = match (ident.get(4), ident.get(5)) {
+        (Some(1), Some(1)) => 4usize,
+        (Some(2), Some(1)) => 8usize,
+        (Some(1 | 2), Some(_)) => {
+            return fail(
+                "unsupported",
+                "big-endian ELF dynamic metadata is not supported".into(),
+            );
+        }
+        _ => return fail("unsupported", "ELF class or byte order is invalid".into()),
+    };
+    let header_size = if elf_width == 8 { 64 } else { 52 };
+    let Some(header_end) = elf_address.checked_add(header_size as u64) else {
+        return fail("unsupported", "ELF header address overflows".into());
+    };
+    let Some(header) = read_user_range(
+        image,
+        root,
+        pointer_width,
+        elf_address,
+        header_end,
+        header_size,
+        known_kernel_mapping,
+    ) else {
+        return fail("incomplete", "ELF header bytes are unreadable".into());
+    };
+    let Some(elf_type) = read_u16(&header, 16) else {
+        return fail("unsupported", "ELF type is unreadable".into());
+    };
+    if !matches!(elf_type, 2 | 3) {
+        return fail(
+            "unsupported",
+            format!("ELF type {elf_type} is not a loaded executable or shared object"),
+        );
+    }
+    let (phoff, phentsize, phnum) = if elf_width == 8 {
+        (
+            read_u64(&header, 32),
+            read_u16(&header, 54).map(usize::from),
+            read_u16(&header, 56).map(usize::from),
+        )
+    } else {
+        (
+            read_u32(&header, 28).map(u64::from),
+            read_u16(&header, 42).map(usize::from),
+            read_u16(&header, 44).map(usize::from),
+        )
+    };
+    let (Some(phoff), Some(phentsize), Some(phnum)) = (phoff, phentsize, phnum) else {
+        return fail(
+            "unsupported",
+            "ELF program-header metadata is unreadable".into(),
+        );
+    };
+    let minimum_phentsize = if elf_width == 8 { 56 } else { 32 };
+    if phentsize < minimum_phentsize || phnum == 0 || phnum > 4096 {
+        return fail(
+            "unsupported",
+            "ELF program-header count or entry size is outside supported bounds".into(),
+        );
+    }
+    let Some(table_length) = phentsize.checked_mul(phnum) else {
+        return fail(
+            "unsupported",
+            "ELF program-header table size overflows".into(),
+        );
+    };
+    if table_length > MAX_ELF_DYNAMIC_BYTES {
+        return fail(
+            "unsupported",
+            "ELF program-header table exceeds the 1 MiB safety bound".into(),
+        );
+    }
+    let Some(table_start) = elf_address.checked_add(phoff) else {
+        return fail("unsupported", "ELF program-header address overflows".into());
+    };
+    let mut diagnostic = None;
+    let mut load_ranges = Vec::new();
+    let mut dynamic_segment = None;
+    for index in 0..phnum {
+        let Some(offset) = index.checked_mul(phentsize) else {
+            continue;
+        };
+        let Some(entry_start) = table_start.checked_add(offset as u64) else {
+            diagnostic.get_or_insert_with(|| "ELF program-header address overflows".into());
+            continue;
+        };
+        let Some(entry_end) = entry_start.checked_add(phentsize as u64) else {
+            diagnostic.get_or_insert_with(|| "ELF program-header end overflows".into());
+            continue;
+        };
+        let Some(program_header) = read_user_range(
+            image,
+            root,
+            pointer_width,
+            entry_start,
+            entry_end,
+            phentsize,
+            known_kernel_mapping,
+        ) else {
+            diagnostic.get_or_insert_with(|| {
+                "one or more ELF program-header entries are unreadable".into()
+            });
+            continue;
+        };
+        let Some(kind) = read_u32(&program_header, 0) else {
+            diagnostic.get_or_insert_with(|| "ELF program-header type is unreadable".into());
+            continue;
+        };
+        let (virtual_offset, memory_size_offset) = if elf_width == 8 { (16, 40) } else { (8, 20) };
+        let (Some(virtual_address), Some(memory_size)) = (
+            read_integer(&program_header, virtual_offset, elf_width),
+            read_integer(&program_header, memory_size_offset, elf_width),
+        ) else {
+            diagnostic.get_or_insert_with(|| "ELF program-header fields are unreadable".into());
+            continue;
+        };
+        if kind == 1 {
+            if let Some(end) = virtual_address.checked_add(memory_size)
+                && end > virtual_address
+            {
+                load_ranges.push((virtual_address, end));
+            }
+        } else if kind == 2 && dynamic_segment.is_none() {
+            dynamic_segment = Some((virtual_address, memory_size));
+        }
+    }
+    let Some(min_load) = load_ranges.iter().map(|(start, _)| *start).min() else {
+        return fail("unsupported", "ELF has no valid PT_LOAD ranges".into());
+    };
+    let Some(max_load) = load_ranges.iter().map(|(_, end)| *end).max() else {
+        return fail("unsupported", "ELF has no valid PT_LOAD ranges".into());
+    };
+    let page_aligned_min = min_load & !0xfff;
+    let Some(load_bias) = elf_address.checked_sub(page_aligned_min) else {
+        return fail("unsupported", "ELF load bias underflows".into());
+    };
+    let Some((dynamic_vaddr, dynamic_size)) = dynamic_segment else {
+        return ElfRuntimeMetadata {
+            load_start: Some(min_load),
+            load_end: Some(max_load),
+            status: "not_found",
+            diagnostic: Some("ELF has no PT_DYNAMIC segment".into()),
+            ..ElfRuntimeMetadata::default()
+        };
+    };
+    let Some(dynamic_address) = load_bias.checked_add(dynamic_vaddr) else {
+        return fail("unsupported", "PT_DYNAMIC address overflows".into());
+    };
+    let entry_size = elf_width * 2;
+    let Some(dynamic_length) = usize::try_from(dynamic_size)
+        .ok()
+        .filter(|length| *length >= entry_size)
+        .map(|length| length.min(MAX_ELF_DYNAMIC_BYTES) / entry_size * entry_size)
+    else {
+        return fail("unsupported", "PT_DYNAMIC size is invalid".into());
+    };
+    if dynamic_size > MAX_ELF_DYNAMIC_BYTES as u64 {
+        diagnostic.get_or_insert_with(|| "PT_DYNAMIC scan was truncated at 1 MiB".into());
+    }
+    let mut string_table = None;
+    let mut string_table_size = None;
+    let mut soname_offset = None;
+    let mut needed_offsets = Vec::new();
+    let mut terminated = false;
+    let entry_count = dynamic_length / entry_size;
+    let mut index = 0usize;
+    'dynamic: while index < entry_count {
+        let Some(address) = dynamic_address.checked_add((index * entry_size) as u64) else {
+            diagnostic.get_or_insert_with(|| "PT_DYNAMIC entry address overflows".into());
+            break;
+        };
+        let page_remaining = 0x1000usize - (address as usize & 0xfff);
+        let entries_in_chunk = (page_remaining / entry_size)
+            .max(1)
+            .min(entry_count - index);
+        let chunk_length = entries_in_chunk * entry_size;
+        let Some(chunk_end) = address.checked_add(chunk_length as u64) else {
+            diagnostic.get_or_insert_with(|| "PT_DYNAMIC chunk end overflows".into());
+            break;
+        };
+        let Some(dynamic) = read_user_range(
+            image,
+            root,
+            pointer_width,
+            address,
+            chunk_end,
+            chunk_length,
+            known_kernel_mapping,
+        ) else {
+            diagnostic.get_or_insert_with(|| "one or more PT_DYNAMIC pages are unreadable".into());
+            index += entries_in_chunk;
+            continue;
+        };
+        for entry in dynamic.chunks_exact(entry_size) {
+            let Some(tag) = read_integer(entry, 0, elf_width) else {
+                diagnostic.get_or_insert_with(|| "PT_DYNAMIC tag is unreadable".into());
+                continue;
+            };
+            if tag == 0 {
+                terminated = true;
+                break 'dynamic;
+            }
+            let Some(value) = read_integer(entry, elf_width, elf_width) else {
+                diagnostic.get_or_insert_with(|| "PT_DYNAMIC value is unreadable".into());
+                continue;
+            };
+            match tag {
+                1 => needed_offsets.push(value),
+                5 => string_table = Some(value),
+                10 => string_table_size = Some(value),
+                14 => soname_offset = Some(value),
+                _ => {}
+            }
+        }
+        index += entries_in_chunk;
+    }
+    if !terminated && diagnostic.is_none() {
+        diagnostic = Some("PT_DYNAMIC has no DT_NULL terminator within the scan bound".into());
+    }
+    let Some(string_table_value) = string_table else {
+        return ElfRuntimeMetadata {
+            load_start: Some(min_load),
+            load_end: Some(max_load),
+            status: "incomplete",
+            diagnostic: Some("DT_STRTAB is absent from PT_DYNAMIC".into()),
+            ..ElfRuntimeMetadata::default()
+        };
+    };
+    if needed_offsets.is_empty() {
+        return ElfRuntimeMetadata {
+            load_start: Some(min_load),
+            load_end: Some(max_load),
+            status: "not_found",
+            diagnostic: Some("ELF has no DT_NEEDED entries".into()),
+            ..ElfRuntimeMetadata::default()
+        };
+    }
+    if needed_offsets.len() > MAX_ELF_NEEDED_COUNT {
+        needed_offsets.truncate(MAX_ELF_NEEDED_COUNT);
+        diagnostic.get_or_insert_with(|| {
+            format!("DT_NEEDED list was capped at {MAX_ELF_NEEDED_COUNT} entries")
+        });
+    }
+    let read_dynamic_string = |offset: u64| {
+        if string_table_size.is_some_and(|size| offset >= size) {
+            return None;
+        }
+        let offset = usize::try_from(offset).ok()?;
+        if string_table_size.is_some_and(|size| {
+            size.checked_sub(offset as u64)
+                .is_none_or(|remaining| remaining == 0)
+        }) {
+            return None;
+        }
+        let direct_table = string_table_value;
+        let relocated_table = load_bias.checked_add(string_table_value);
+        [Some(direct_table), relocated_table]
+            .into_iter()
+            .flatten()
+            .find_map(|table| {
+                let address = table.checked_add(offset as u64)?;
+                read_user_c_string(image, root, pointer_width, address, known_kernel_mapping)
+                    .filter(|name| !name.is_empty())
+            })
+    };
+    let mut needed = Vec::new();
+    let mut missed_needed = 0usize;
+    for offset in needed_offsets {
+        if let Some(name) = read_dynamic_string(offset).filter(|name| !name.is_empty()) {
+            needed.push(name);
+        } else {
+            missed_needed += 1;
+        }
+    }
+    let soname = soname_offset
+        .and_then(read_dynamic_string)
+        .filter(|name| !name.is_empty());
+    if missed_needed > 0 {
+        diagnostic.get_or_insert_with(|| format!("{missed_needed} DT_NEEDED names are unreadable"));
+    }
+    if soname_offset.is_some() && soname.is_none() {
+        diagnostic.get_or_insert_with(|| "DT_SONAME name is unreadable".into());
+    }
+    if needed.is_empty() {
+        return ElfRuntimeMetadata {
+            load_start: Some(min_load),
+            load_end: Some(max_load),
+            soname,
+            status: "incomplete",
+            diagnostic: diagnostic.or_else(|| Some("DT_NEEDED names were not recovered".into())),
+            ..ElfRuntimeMetadata::default()
+        };
+    }
+    ElfRuntimeMetadata {
+        load_start: Some(min_load),
+        load_end: Some(max_load),
+        soname,
+        needed,
+        status: if diagnostic.is_some() {
+            "partial"
+        } else {
+            "complete"
+        },
+        diagnostic,
+    }
 }
 
 fn recover_elf_link_maps(

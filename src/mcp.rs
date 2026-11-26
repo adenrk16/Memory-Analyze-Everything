@@ -1171,7 +1171,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_elfs",
-            "Find Linux process VMAs whose start addresses contain a valid 16-byte ELF identification header. Returns PID, process name, VMA bounds, and mapped path where recovered. Does not dump ELF bytes or validate program headers; exact profile/page-table support and image comparison are pending.",
+            "Find loaded Linux ELF images by validating their program headers and runtime PT_DYNAMIC tables. Returns PID, process name, PT_LOAD address extent, VMA header range, backing path, SONAME, DT_NEEDED names, and per-image metadata status. It does not dump ELF bytes; exact profile/page-table support and image comparison remain limited.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

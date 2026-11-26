@@ -4466,16 +4466,33 @@ fn run_cli() -> Result<()> {
             } else {
                 println!("Status: {}", report.status);
                 println!("Active-list status: {}", report.active_list_status);
-                println!("ELF mappings: {}", report.mapping_count);
+                println!(
+                    "ELF mappings: {} ({} valid headers, {} metadata errors)",
+                    report.mapping_count,
+                    report.candidate_region_count,
+                    report.metadata_error_count
+                );
                 for mapping in report.mappings {
                     println!(
-                        "pid={} process={} 0x{:x}-0x{:x} path={}",
+                        "pid={} process={} 0x{:x}-0x{:x} VMA=0x{:x}-0x{:x} name={} path={} status={}",
                         mapping.pid,
                         mapping.process,
                         mapping.start,
                         mapping.end,
-                        mapping.path.as_deref().unwrap_or("unavailable")
+                        mapping.vma_start,
+                        mapping.vma_end,
+                        mapping
+                            .soname
+                            .as_deref()
+                            .or(mapping.path.as_deref())
+                            .unwrap_or("unavailable"),
+                        mapping.path.as_deref().unwrap_or("unavailable"),
+                        mapping.metadata_status
                     );
+                    println!("  Needed: {}", mapping.needed.join(","));
+                    if let Some(diagnostic) = mapping.diagnostic {
+                        println!("  Diagnostic: {diagnostic}");
+                    }
                 }
                 for limitation in report.limitations {
                     println!("Limitation: {limitation}");

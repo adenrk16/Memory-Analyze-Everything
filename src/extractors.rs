@@ -667,9 +667,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "linux_elfs",
-            description: "Find valid ELF identification headers at Linux process VMA start addresses.",
+            description: "Find loaded Linux ELF images and recover PT_LOAD extents, SONAMEs, and dependencies.",
             state: ExtractorState::Implemented,
-            limitations: "This matches Volatility's memory-mapped ELF scan at the VMA start but only validates the 16-byte ELF identification header; program headers and loader link maps are not parsed, mapped files are not dumped, and image comparison with Volatility is pending.",
+            limitations: "Validates the ELF header, PT_LOAD and PT_DYNAMIC ranges, and bounded DT_SONAME/DT_NEEDED strings at process VMA starts. Malformed or unreadable metadata is reported; mapped ELF bytes are not dumped, and image comparison with Volatility is pending.",
         },
         ExtractorDescriptor {
             id: "linux_fbdev",

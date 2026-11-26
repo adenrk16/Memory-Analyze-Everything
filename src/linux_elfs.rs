@@ -13,7 +13,13 @@ pub struct LinuxElfMapping {
     pub active_list_member: Option<bool>,
     pub start: u64,
     pub end: u64,
+    pub vma_start: u64,
+    pub vma_end: u64,
     pub path: Option<String>,
+    pub soname: Option<String>,
+    pub needed: Vec<String>,
+    pub metadata_status: &'static str,
+    pub diagnostic: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -26,6 +32,7 @@ pub struct LinuxElfsResult {
     pub active_list_count: Option<usize>,
     pub candidate_region_count: usize,
     pub unreadable_header_count: usize,
+    pub metadata_error_count: usize,
     pub mappings: Vec<LinuxElfMapping>,
     pub mapping_count: usize,
     pub result_limit: usize,
@@ -64,12 +71,24 @@ pub(crate) fn elfs_from_regions(
     let mut mappings = Vec::new();
     let mut candidate_region_count = 0usize;
     let mut unreadable_header_count = 0usize;
+    let mut metadata_error_count = 0usize;
     let mut truncated = regions.truncated;
     for process in &regions.processes {
         for region in &process.regions {
             match region.elf_header_valid {
                 Some(true) => {
                     candidate_region_count += 1;
+                    let metadata_status = region.elf_metadata_status.unwrap_or("unsupported");
+                    if matches!(metadata_status, "incomplete" | "unsupported" | "partial") {
+                        metadata_error_count += 1;
+                    }
+                    let (Some(start), Some(end)) = (region.elf_load_start, region.elf_load_end)
+                    else {
+                        continue;
+                    };
+                    if region.elf_needed.is_empty() {
+                        continue;
+                    }
                     if mappings.len() == max_results {
                         truncated = true;
                         continue;
@@ -79,9 +98,15 @@ pub(crate) fn elfs_from_regions(
                         tgid: process.tgid,
                         process: process.comm.clone(),
                         active_list_member: process.active_list_member,
-                        start: region.start,
-                        end: region.end,
+                        start,
+                        end,
+                        vma_start: region.start,
+                        vma_end: region.end,
                         path: region.file_path.clone(),
+                        soname: region.elf_soname.clone(),
+                        needed: region.elf_needed.clone(),
+                        metadata_status,
+                        diagnostic: region.elf_metadata_diagnostic.clone(),
                     });
                 }
                 None => unreadable_header_count += 1,
@@ -91,18 +116,33 @@ pub(crate) fn elfs_from_regions(
     }
     let status = if regions.status == "blocked" {
         "blocked"
-    } else {
+    } else if regions.status != "found"
+        || regions.active_list_status != "complete"
+        || unreadable_header_count > 0
+        || metadata_error_count > 0
+        || truncated
+    {
         "partial"
+    } else if mappings.is_empty() {
+        "not_found"
+    } else {
+        "found"
     };
     let mut limitations = vec![
-        "An ELF is identified from its 16-byte ELF identification header at the VMA start; complete program-header validity is not established.".into(),
+        "Only ELF images with readable PT_LOAD, PT_DYNAMIC, and DT_NEEDED metadata are emitted; malformed or unreadable images remain counted as metadata errors.".into(),
+        "The ELF start/end fields contain the PT_LOAD virtual-address extent; vma_start/vma_end identify the mapping where its header was found.".into(),
         "Mappings are deduplicated by process leader and VMA; per-thread duplicate rows are not emitted.".into(),
-        "No mapped ELF bytes are dumped by this extractor.".into(),
+        "SONAME and DT_NEEDED values come from runtime dynamic tables; mapped ELF bytes are not dumped by this extractor.".into(),
         "The result has not yet been image-compared with pinned Volatility output.".into(),
     ];
     if unreadable_header_count > 0 {
         limitations.push(format!(
             "{unreadable_header_count} VMA start headers could not be read from captured user pages."
+        ));
+    }
+    if metadata_error_count > 0 {
+        limitations.push(format!(
+            "{metadata_error_count} ELF candidates had incomplete or unsupported program/dynamic metadata."
         ));
     }
     if regions.status != "found" {
@@ -126,6 +166,7 @@ pub(crate) fn elfs_from_regions(
         active_list_count: regions.active_list_count,
         candidate_region_count,
         unreadable_header_count,
+        metadata_error_count,
         mapping_count: mappings.len(),
         mappings,
         result_limit: max_results,
