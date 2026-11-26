@@ -19,6 +19,8 @@ const MAX_MODULES: usize = 100_000;
 pub struct LinuxModule {
     pub file_offset: u64,
     pub physical_address: Option<u64>,
+    pub kernel_virtual_address: Option<u64>,
+    pub self_reference_valid: Option<bool>,
     pub name: String,
     pub state: u32,
     pub core_base: Option<u64>,
@@ -81,6 +83,7 @@ struct ModuleLayout {
     taints: Option<(usize, usize)>,
     memory_segments: Vec<(usize, usize)>,
     module_memory_types: Option<ModuleMemoryTypes>,
+    self_pointer: Option<usize>,
     section_attributes: Option<usize>,
     section_layout: Option<ModuleSectionLayout>,
 }
@@ -413,7 +416,7 @@ pub fn scan_linux_modules(image: &MemoryImage, max_results: usize) -> Result<Lin
 /// unavailable so callers still receive the extractor's best available data.
 pub fn scan_linux_lsmod(image: &MemoryImage, max_results: usize) -> Result<LinuxModuleResult> {
     let mut result = scan_linux_modules(image, max_results)?;
-    if result.active_list_status != "complete" {
+    if result.active_list_count.is_none() {
         result.completed_checks.push(
             "active module list could not be validated; returned structure-scan candidates with membership marked unknown".into(),
         );
@@ -433,6 +436,7 @@ pub fn scan_linux_lsmod(image: &MemoryImage, max_results: usize) -> Result<Linux
         result.truncated = true;
     }
     result.status = if result.truncated
+        || result.active_list_status != "complete"
         || result.modules.iter().any(|module| {
             module.validation != "structure_validated"
                 || module.code_size.is_none()
@@ -583,6 +587,9 @@ fn parse_module_layout(profile: &LinuxProfile) -> Option<ModuleLayout> {
     };
     let section_attributes = named_structure_member(&lines, "module", "sect_attrs");
     let section_layout = parse_module_section_layout_dwarf(&lines, pointer_width);
+    let self_pointer = named_structure_member(&lines, "module", "mkobj")
+        .zip(named_structure_member(&lines, "module_kobject", "mod"))
+        .and_then(|(mkobj, module)| mkobj.checked_add(module));
     let layout = ModuleLayout {
         size: size?,
         alignment: alignment?,
@@ -596,6 +603,7 @@ fn parse_module_layout(profile: &LinuxProfile) -> Option<ModuleLayout> {
         taints,
         memory_segments,
         module_memory_types: None,
+        self_pointer,
         section_attributes,
         section_layout,
     };
@@ -620,6 +628,11 @@ fn parse_module_layout(profile: &LinuxProfile) -> Option<ModuleLayout> {
             .name
             .checked_add(layout.name_len)
             .is_none_or(|end| end > layout.size)
+        || layout.self_pointer.is_some_and(|offset| {
+            offset
+                .checked_add(layout.pointer_width)
+                .is_none_or(|end| end > layout.size)
+        })
         || layout
             .reference_count
             .is_some_and(|offset| offset.checked_add(4).is_none_or(|end| end > layout.size))
@@ -686,6 +699,23 @@ fn parse_module_layout_isf(isf: &serde_json::Value) -> Option<ModuleLayout> {
     let name_len = isf_field_type(module, "name")?
         .get("count")
         .and_then(json_usize)?;
+    let self_pointer = module
+        .get("fields")
+        .and_then(|fields| fields.get("mkobj"))
+        .and_then(|field| json_usize(field.get("offset")?))
+        .and_then(|mkobj_offset| {
+            let mkobj_type = isf_field_type(module, "mkobj")?;
+            isf_field_offset_recursive(
+                isf,
+                isf.pointer(&format!(
+                    "/user_types/{}",
+                    mkobj_type.get("name")?.as_str()?
+                ))?,
+                "mod",
+                0,
+            )
+            .and_then(|mod_offset| mkobj_offset.checked_add(mod_offset))
+        });
     let (memory_segments, size_width, module_memory_types) =
         if let Some(mem_field) = isf_field_type(module, "mem") {
             let memory_count = mem_field.get("count").and_then(json_usize)?;
@@ -766,6 +796,7 @@ fn parse_module_layout_isf(isf: &serde_json::Value) -> Option<ModuleLayout> {
         taints,
         memory_segments,
         module_memory_types,
+        self_pointer,
         section_attributes: isf_field_offset(module, "sect_attrs"),
         section_layout: parse_module_section_layout_isf(isf, pointer_width),
     };
@@ -789,6 +820,11 @@ fn parse_module_layout_isf(isf: &serde_json::Value) -> Option<ModuleLayout> {
             .name
             .checked_add(layout.name_len)
             .is_none_or(|end| end > layout.size)
+        || layout.self_pointer.is_some_and(|offset| {
+            offset
+                .checked_add(layout.pointer_width)
+                .is_none_or(|end| end > layout.size)
+        })
         || layout
             .reference_count
             .is_some_and(|offset| offset.checked_add(4).is_none_or(|end| end > layout.size))
@@ -1263,6 +1299,13 @@ fn parse_module_candidate(
     {
         return None;
     }
+    let kernel_virtual_address = layout
+        .self_pointer
+        .and_then(|offset| read_pointer(bytes, base.checked_add(offset)?, layout.pointer_width))
+        .filter(|address| is_kernel_module_pointer(*address, layout.pointer_width));
+    let self_reference_valid = layout
+        .self_pointer
+        .map(|_| kernel_virtual_address.is_some());
     let reference_count = layout
         .reference_count
         .and_then(|offset| read_u32(bytes, base + offset))
@@ -1315,9 +1358,23 @@ fn parse_module_candidate(
     {
         return None;
     }
+    let validation = if self_reference_valid == Some(false) {
+        "partial_self_reference_unavailable"
+    } else {
+        match (core_memory.is_some(), reference_count) {
+            (true, Some(count)) if (0..=100_000).contains(&count) => "structure_validated",
+            (false, Some(count)) if (0..=100_000).contains(&count) => "partial_core_memory_missing",
+            (true, Some(_)) => "partial_refcount_out_of_range",
+            (false, Some(_)) => "partial_core_memory_and_refcount",
+            (true, None) => "partial_refcount_unavailable",
+            (false, None) => "partial_core_memory_and_refcount_unavailable",
+        }
+    };
     Some(LinuxModule {
         file_offset,
         physical_address,
+        kernel_virtual_address,
+        self_reference_valid,
         name: String::from_utf8_lossy(&name_bytes[..name_len]).into_owned(),
         state,
         core_base: core_memory.map(|(base, _)| base),
@@ -1335,14 +1392,7 @@ fn parse_module_candidate(
             .and_then(|(offset, width)| read_uint(bytes, base + offset, width)),
         taint_string: None,
         taint_labels: None,
-        validation: match (core_memory.is_some(), reference_count) {
-            (true, Some(count)) if (0..=100_000).contains(&count) => "structure_validated",
-            (false, Some(count)) if (0..=100_000).contains(&count) => "partial_core_memory_missing",
-            (true, Some(_)) => "partial_refcount_out_of_range",
-            (false, Some(_)) => "partial_core_memory_and_refcount",
-            (true, None) => "partial_refcount_unavailable",
-            (false, None) => "partial_core_memory_and_refcount_unavailable",
-        },
+        validation,
         list_links: [flink, blink],
         active_list_member: None,
         section_status: "not_attempted",
@@ -1729,6 +1779,8 @@ fn validate_active_module_list(
             head_previous,
             modules,
             layout.pointer_width,
+            layout.list as u64,
+            layout.self_pointer.is_some(),
         ) else {
             last_error = format!(
                 "candidate list links did not form a unique complete cycle for PAGE_OFFSET 0x{page_offset:x}"
@@ -1741,11 +1793,20 @@ fn validate_active_module_list(
         for index in &active_indices {
             modules[*index].active_list_member = Some(true);
         }
+        let unvalidated_self_references = active_indices
+            .iter()
+            .filter(|index| modules[**index].self_reference_valid == Some(false))
+            .count();
         return ActiveModuleListCheck {
-            status: "complete",
+            status: if unvalidated_self_references == 0 {
+                "complete"
+            } else {
+                "incomplete"
+            },
             count: Some(active_indices.len()),
             diagnostic: format!(
-                "walked the exact-profile modules list using PAGE_OFFSET 0x{page_offset:x}; all links matched unique scanned candidates"
+                "walked the exact-profile modules list using PAGE_OFFSET 0x{page_offset:x}; {} linked modules closed consistently; {unvalidated_self_references} self-references were unavailable",
+                active_indices.len()
             ),
             direct_map_base: Some(page_offset),
             kernel_page_table_root: None,
@@ -1855,6 +1916,8 @@ fn validate_active_module_list_x64(
         head_previous,
         modules,
         layout.pointer_width,
+        layout.list as u64,
+        layout.self_pointer.is_some(),
     ) else {
         return ActiveModuleListCheck {
             status: "incomplete",
@@ -1908,11 +1971,19 @@ fn validate_active_module_list_x64(
         },
         None => (None, "validated direct-map base is unavailable".into()),
     };
+    let unvalidated_self_references = active_indices
+        .iter()
+        .filter(|index| modules[**index].self_reference_valid == Some(false))
+        .count();
     ActiveModuleListCheck {
-        status: "complete",
+        status: if unvalidated_self_references == 0 {
+            "complete"
+        } else {
+            "incomplete"
+        },
         count: Some(active_indices.len()),
         diagnostic: format!(
-            "walked the exact-profile x86_64 modules list using the init_task relocation and kernel image physical mapping; {} linked modules closed consistently; direct-map base={}; init_mm page-table root={}; root diagnostic={}",
+            "walked the exact-profile x86_64 modules list using the init_task relocation and kernel image physical mapping; {} linked modules closed consistently; {unvalidated_self_references} self-references were unavailable; direct-map base={}; init_mm page-table root={}; root diagnostic={}",
             active_indices.len(),
             direct_map_base.map_or_else(|| "unavailable".into(), |base| format!("{base:#x}")),
             kernel_page_table_root
@@ -2068,6 +2139,8 @@ fn walk_active_module_candidates(
     head_previous: u64,
     modules: &[LinuxModule],
     pointer_width: usize,
+    list_offset: u64,
+    require_self_pointer: bool,
 ) -> Option<Vec<usize>> {
     let mut candidates_by_previous: HashMap<u64, Vec<usize>> = HashMap::new();
     for (index, module) in modules.iter().enumerate() {
@@ -2087,10 +2160,25 @@ fn walk_active_module_candidates(
             return None;
         }
         let matches = candidates_by_previous.get(&previous)?;
-        if matches.len() != 1 {
+        let expected_module_address = current.checked_sub(list_offset)?;
+        let matching_candidates = matches
+            .iter()
+            .copied()
+            .filter(|index| {
+                let self_pointer = modules[*index].kernel_virtual_address;
+                if require_self_pointer {
+                    self_pointer == Some(expected_module_address)
+                        || (self_pointer.is_none() && matches.len() == 1)
+                } else {
+                    self_pointer
+                        .is_none_or(|address| address.checked_add(list_offset) == Some(current))
+                }
+            })
+            .collect::<Vec<_>>();
+        if matching_candidates.len() != 1 {
             return None;
         }
-        let candidate_index = matches[0];
+        let candidate_index = matching_candidates[0];
         if !used_candidates.insert(candidate_index) {
             return None;
         }
@@ -2200,7 +2288,8 @@ mod tests {
             ),
         ];
 
-        let active = walk_active_module_candidates(head, nodes[0], nodes[2], &modules, 8).unwrap();
+        let active =
+            walk_active_module_candidates(head, nodes[0], nodes[2], &modules, 8, 8, false).unwrap();
         assert_eq!(
             active
                 .iter()
@@ -2239,13 +2328,18 @@ mod tests {
             x64_module("alpha", 0x20_0000, [nodes[1], head]),
             x64_module("beta", 0x30_0000, [head, nodes[0] + 8]),
         ];
-        assert!(walk_active_module_candidates(head, nodes[0], nodes[1], &modules, 8).is_none());
+        assert!(
+            walk_active_module_candidates(head, nodes[0], nodes[1], &modules, 8, 8, false)
+                .is_none()
+        );
     }
 
     fn x64_module(name: &str, physical: u64, list_links: [u64; 2]) -> LinuxModule {
         LinuxModule {
             file_offset: physical,
             physical_address: Some(physical),
+            kernel_virtual_address: None,
+            self_reference_valid: None,
             name: name.into(),
             state: 0,
             core_base: Some(0xffff_ffff_a000_0000),
@@ -2443,6 +2537,8 @@ mod tests {
         let make_module = |name: &str, next: u64, previous: u64| LinuxModule {
             file_offset: 0,
             physical_address: None,
+            kernel_virtual_address: None,
+            self_reference_valid: None,
             name: name.to_string(),
             state: 0,
             core_base: None,
@@ -2468,17 +2564,22 @@ mod tests {
             make_module("third", head, nodes[1]),
         ];
         assert_eq!(
-            walk_active_module_candidates(head, nodes[0], nodes[2], &modules, 4),
+            walk_active_module_candidates(head, nodes[0], nodes[2], &modules, 4, 4, false),
             Some(vec![0, 1, 2])
         );
 
         let mut broken = modules.clone();
         broken[2].list_links[0] = nodes[0];
-        assert!(walk_active_module_candidates(head, nodes[0], nodes[2], &broken, 4).is_none());
+        assert!(
+            walk_active_module_candidates(head, nodes[0], nodes[2], &broken, 4, 4, false).is_none()
+        );
 
         let mut ambiguous = modules.clone();
         ambiguous.push(make_module("duplicate", nodes[1], head));
-        assert!(walk_active_module_candidates(head, nodes[0], nodes[2], &ambiguous, 4).is_none());
+        assert!(
+            walk_active_module_candidates(head, nodes[0], nodes[2], &ambiguous, 4, 4, false)
+                .is_none()
+        );
     }
 
     #[test]
@@ -2514,6 +2615,7 @@ mod tests {
             taints: None,
             memory_segments: vec![(80, 88)],
             module_memory_types: None,
+            self_pointer: None,
             section_attributes: None,
             section_layout: None,
         };
