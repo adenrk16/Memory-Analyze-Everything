@@ -1855,20 +1855,30 @@ fn validate_active_module_list(
         for index in &active_indices {
             modules[*index].active_list_member = Some(true);
         }
-        let unvalidated_self_references = active_indices
+        let recovered_addresses = recover_active_module_addresses(
+            modules,
+            &active_indices,
+            head_next,
+            layout.list as u64,
+        );
+        let invalid_self_references = active_indices
             .iter()
             .filter(|index| modules[**index].self_reference_valid == Some(false))
             .count();
+        let unavailable_self_references = active_indices
+            .iter()
+            .filter(|index| modules[**index].self_reference_valid.is_none())
+            .count();
         return ActiveModuleListCheck {
-            status: if unvalidated_self_references == 0 {
+            status: if invalid_self_references == 0 && unavailable_self_references == 0 {
                 "complete"
             } else {
                 "incomplete"
             },
             count: Some(active_indices.len()),
             diagnostic: format!(
-                "walked the exact-profile modules list using PAGE_OFFSET 0x{page_offset:x}; {} linked modules closed consistently; {unvalidated_self_references} self-references were unavailable",
-                active_indices.len()
+                "walked the exact-profile modules list using PAGE_OFFSET 0x{page_offset:x}; {} linked modules closed consistently; recovered {recovered_addresses} object addresses from list nodes; {invalid_self_references} module self-references mismatched and {unavailable_self_references} were unavailable",
+                active_indices.len(),
             ),
             direct_map_base: Some(page_offset),
             kernel_page_table_root: None,
@@ -1997,6 +2007,8 @@ fn validate_active_module_list_x64(
     for index in &active_indices {
         modules[*index].active_list_member = Some(true);
     }
+    let recovered_addresses =
+        recover_active_module_addresses(modules, &active_indices, head_next, layout.list as u64);
     let direct_map_base = linux_symbol_address(profile, "page_offset_base")
         .and_then(|symbol| {
             map_x64_kernel_symbol(
@@ -2033,19 +2045,23 @@ fn validate_active_module_list_x64(
         },
         None => (None, "validated direct-map base is unavailable".into()),
     };
-    let unvalidated_self_references = active_indices
+    let invalid_self_references = active_indices
         .iter()
         .filter(|index| modules[**index].self_reference_valid == Some(false))
         .count();
+    let unavailable_self_references = active_indices
+        .iter()
+        .filter(|index| modules[**index].self_reference_valid.is_none())
+        .count();
     ActiveModuleListCheck {
-        status: if unvalidated_self_references == 0 {
+        status: if invalid_self_references == 0 && unavailable_self_references == 0 {
             "complete"
         } else {
             "incomplete"
         },
         count: Some(active_indices.len()),
         diagnostic: format!(
-            "walked the exact-profile x86_64 modules list using the init_task relocation and kernel image physical mapping; {} linked modules closed consistently; {unvalidated_self_references} self-references were unavailable; direct-map base={}; init_mm page-table root={}; root diagnostic={}",
+            "walked the exact-profile x86_64 modules list using the init_task relocation and kernel image physical mapping; {} linked modules closed consistently; recovered {recovered_addresses} object addresses from list nodes; {invalid_self_references} module self-references mismatched and {unavailable_self_references} were unavailable; direct-map base={}; init_mm page-table root={}; root diagnostic={}",
             active_indices.len(),
             direct_map_base.map_or_else(|| "unavailable".into(), |base| format!("{base:#x}")),
             kernel_page_table_root
@@ -2383,6 +2399,38 @@ fn walk_active_module_candidates(
         current = next;
     }
     (previous == head_previous).then_some(active)
+}
+
+fn recover_active_module_addresses(
+    modules: &mut [LinuxModule],
+    active_indices: &[usize],
+    first_list_node: u64,
+    list_offset: u64,
+) -> usize {
+    const X64_CANONICAL_ADDRESS_MASK: u64 = 0x0000_ffff_ffff_ffff;
+
+    let mut list_node = first_list_node;
+    let mut recovered = 0;
+    for index in active_indices {
+        let Some(module_address) = list_node.checked_sub(list_offset) else {
+            break;
+        };
+        let Some(module) = modules.get_mut(*index) else {
+            break;
+        };
+        if module.kernel_virtual_address.is_some_and(|address| {
+            address & X64_CANONICAL_ADDRESS_MASK != module_address & X64_CANONICAL_ADDRESS_MASK
+        }) {
+            module.self_reference_valid = Some(false);
+            module.validation = "partial_self_reference_mismatch";
+        }
+        if module.kernel_virtual_address != Some(module_address) {
+            recovered += 1;
+        }
+        module.kernel_virtual_address = Some(module_address);
+        list_node = module.list_links[0];
+    }
+    recovered
 }
 
 fn is_kernel_module_pointer(pointer: u64, pointer_width: usize) -> bool {
