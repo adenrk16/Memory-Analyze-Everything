@@ -1,6 +1,7 @@
 use anyhow::Result;
 use clap::{Parser, Subcommand, ValueEnum};
 use mae::analysis::save_analysis_report;
+use mae::banners::extract_banners;
 use mae::extractors::registry;
 use mae::file_artifacts::{export_file_artifact, scan_file_artifacts};
 use mae::framework_info::framework_info;
@@ -413,6 +414,14 @@ enum Command {
         file_offset: String,
         destination: PathBuf,
         #[arg(long, default_value_t = 10_000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Identify Linux, Darwin, and Windows kernel banner records.
+    Banners {
+        image: PathBuf,
+        #[arg(long, default_value_t = 1000)]
         max_results: usize,
         #[arg(long)]
         json: bool,
@@ -3824,6 +3833,33 @@ fn run_cli() -> Result<()> {
                 println!("Source file offset: 0x{:x}", exported.source_file_offset);
                 println!("Bytes written: {}", exported.bytes_written);
                 println!("SHA-256: {}", exported.sha256);
+            }
+        }
+        Command::Banners {
+            image,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let report = extract_banners(&image, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                println!("Banners: {}", report.banner_count);
+                for banner in report.banners {
+                    println!(
+                        "0x{:016x}  {}",
+                        banner.physical_address.unwrap_or(banner.file_offset),
+                        banner.banner
+                    );
+                }
+                for diagnostic in report.diagnostics {
+                    println!("Diagnostic: {diagnostic}");
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
             }
         }
         Command::LinuxBanner {

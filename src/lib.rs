@@ -1,4 +1,5 @@
 pub mod analysis;
+pub mod banners;
 pub mod config_writer;
 pub mod extractors;
 pub mod file_artifacts;
@@ -284,6 +285,7 @@ pub mod x86_paging;
 pub mod yara_scan;
 
 pub use analysis::{AnalysisReport, analyze_image, save_analysis_report};
+pub use banners::{BannerRecord, BannersResult, extract_banners};
 pub use file_artifacts::{
     ExportedFileArtifact, FileArtifact, FileArtifactResult, export_file_artifact,
     scan_file_artifacts,

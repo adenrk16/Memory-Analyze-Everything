@@ -4,6 +4,7 @@ use std::io::{self, BufRead, Write};
 use std::path::Path;
 
 use crate::analysis::analyze_image;
+use crate::banners::extract_banners;
 use crate::extractors::registry;
 use crate::file_artifacts::{export_file_artifact, scan_file_artifacts};
 use crate::framework_info::framework_info;
@@ -449,6 +450,11 @@ fn tool_definitions() -> Vec<Value> {
             "mae_read_process_memory",
             "Read up to 4096 bytes from a process virtual address through its recovered page tables. Provide the PID and address from a process, command-line, or memory-region result; Linux kernel virtual addresses can be read through shared mappings when present. Address accepts decimal or a 0x-prefixed hexadecimal string. Returns bytes as hex and printable ASCII with profile and translation evidence.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0},"virtual_address":{"type":"string","description":"Decimal or 0x-prefixed hexadecimal virtual address"},"length":{"type":"integer","minimum":1,"maximum":4096,"default":256}},"required":["path","pid","virtual_address"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_banners",
+            "Scan memory images for Linux and Darwin kernel version strings and known Windows kernel CodeView PDB identities. Reports offsets, any available physical address, scan limits, and diagnostics. Windows PDB identities identify a kernel symbol file but do not provide the exact Windows product/build string.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"max_results":{"type":"integer","minimum":1,"maximum":10000,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_linux_banner",
@@ -2209,6 +2215,16 @@ fn call_tool(params: &Value) -> Result<Value> {
                 virtual_address,
                 length,
             )?)?
+        }
+        "mae_banners" => {
+            let path = required_str(&args, "path")?;
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 10_000) as usize;
+            let image = MemoryImage::open(path)?;
+            serde_json::to_value(extract_banners(&image, max_results)?)?
         }
         "mae_linux_banner" => {
             let path = required_str(&args, "path")?;

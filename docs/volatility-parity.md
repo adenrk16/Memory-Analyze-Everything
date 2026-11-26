@@ -12,7 +12,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 
 | Volatility 3 plugin | MAE status | MAE path |
 |---|---|---|
-| `banners.Banners` | Partial | `linux-banner; inspect` |
+| `banners.Banners` | Partial (Linux and Darwin version-string scanning plus known Windows kernel CodeView PDB identities; exact build identification, malformed/stale-banner classification, and image comparison pending) | `banners; linux-banner; windows-symbols; inspect` |
 | `configwriter.ConfigWriter` | Partial (writes stable image/layer configuration and optional full MAE extractor inventory; it does not serialize Volatility automagic context state) | `configwriter` |
 | `frameworkinfo.FrameworkInfo` | Partial (reports MAE build target, version, and registered extractor inventory; it does not enumerate Volatility-style interface subclasses) | `framework-info` |
 | `isfinfo.IsfInfo` | Partial (ISF metadata and top-level symbol/type counts; image compatibility and nested layout validation pending) | `isf-info` |

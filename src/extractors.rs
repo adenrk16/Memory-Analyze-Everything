@@ -84,6 +84,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Only printable strings are returned; output limit may stop the scan early.",
         },
         ExtractorDescriptor {
+            id: "banners",
+            description: "Recover likely Linux, Darwin, and Windows kernel banner identities from memory images.",
+            state: ExtractorState::Implemented,
+            limitations: "Finds Linux and Darwin kernel version strings plus known Windows kernel CodeView PDB records. These heuristics do not identify every OS build; version strings can be overwritten, and Windows CodeView identity is not the same as a product/version string. Image comparison with Volatility is pending.",
+        },
+        ExtractorDescriptor {
             id: "linux_banner",
             description: "Recover Linux kernel version banner strings without symbols.",
             state: ExtractorState::Implemented,
