@@ -297,6 +297,8 @@ Linux process-memory extraction uses profile-derived `task_struct.mm` and `mm_st
 
 The Volatility 2 `linux_dynamic_env` view is available as `mae linux-dynamic-env IMAGE [--pid PID]` and `mae_linux_dynamic_env`. It parses process environment strings into `NAME=VALUE` entries and keeps each process's page-read status. It uses `mm_struct.env_start/env_end`; Volatility's implementation calls its Bash-specific `task.bash_environment()` helper, so method parity and direct image comparison remain pending.
 
+`mae linux-psenv IMAGE [--pid PID]` and `mae_linux_psenv` provide the Volatility 2 `linux_psenv` process-name, PID, and joined Environment view. They apply its small-range guard and retain only entries containing exactly one `=`; the upstream extra ten-byte lookahead is not reproduced, and image comparison remains pending.
+
 `mae linux-moddump IMAGE --core-base ADDRESS --destination FILE` writes an ELF64 relocatable view of a validated Linux module's recovered sections; get addresses from `mae linux-modules`. Section bytes are read through the profile-derived kernel mapping. Section lengths come from adjacent section starts; the final section ends at the core-allocation boundary when possible and otherwise uses a documented 0x4000-byte estimate. The result does not restore the module's original symbol table or relocations; use `mae linux-module-extract` for the raw core allocation.
 
 The related Volatility 2 `linux_bash_env` name is available as `mae linux-bash-env IMAGE [--pid PID]` and `mae_linux_bash_env`. Both Volatility plugins call the same Bash-specific environment helper; MAE exposes both plugin names over the same profile-based environment-range reader, with the same method difference and coverage limits.

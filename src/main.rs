@@ -69,6 +69,7 @@ use mae::linux_process_spoofing::scan_linux_process_spoofing;
 use mae::linux_processes::scan_linux_processes;
 use mae::linux_psaux::scan_linux_psaux;
 use mae::linux_pscallstack::scan_linux_pscallstack;
+use mae::linux_psenv::scan_linux_psenv;
 use mae::linux_pslist::scan_linux_pslist_with_dump;
 use mae::linux_pslist_cache::scan_linux_pslist_cache;
 use mae::linux_psscan::scan_linux_psscan;
@@ -1303,6 +1304,7 @@ enum Command {
         json: bool,
     },
     /// List Linux process IDs, parent IDs, comm values, and recovered arguments.
+    #[command(name = "linux-psaux")]
     LinuxPsAux {
         image: PathBuf,
         #[arg(long)]
@@ -1350,6 +1352,17 @@ enum Command {
     },
     /// Recover Linux process environment entries under the Volatility 2 Bash-env plugin name.
     LinuxBashEnv {
+        image: PathBuf,
+        #[arg(long)]
+        pid: Option<u32>,
+        #[arg(long, default_value_t = 1000)]
+        max_results: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List Linux process environment strings in Volatility 2 PsEnv format.
+    #[command(name = "linux-psenv")]
+    LinuxPsEnv {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u32>,
@@ -7502,6 +7515,33 @@ fn run_cli() -> Result<()> {
                     for variable in process.variables {
                         println!("  {}={}", variable.name, variable.value);
                     }
+                    if let Some(diagnostic) = process.diagnostic {
+                        println!("  Detail: {diagnostic}");
+                    }
+                }
+                for limitation in report.limitations {
+                    println!("Limitation: {limitation}");
+                }
+            }
+        }
+        Command::LinuxPsEnv {
+            image,
+            pid,
+            max_results,
+            json,
+        } => {
+            let image = MemoryImage::open(image)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            let report = scan_linux_psenv(&image, &tasks, pid, max_results)?;
+            if json {
+                emit(&report, true)?;
+            } else {
+                println!("Status: {}", report.status);
+                for process in report.processes {
+                    println!(
+                        "{} PID {} Environment: {} [{}]",
+                        process.comm, process.pid, process.environment, process.status
+                    );
                     if let Some(diagnostic) = process.diagnostic {
                         println!("  Detail: {diagnostic}");
                     }

@@ -216,6 +216,12 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             limitations: "Uses exact-release DWARF or exact-banner ISF mm_struct.env_start/env_end ranges rather than Volatility 2's Bash-specific task.bash_environment() helper. Environment buffers are capped at 1 MiB and image comparison is pending.",
         },
         ExtractorDescriptor {
+            id: "linux_psenv",
+            description: "Render per-process Linux environment strings through the Volatility 2 PsEnv view.",
+            state: ExtractorState::Implemented,
+            limitations: "Uses exact-profile DWARF or exact-banner ISF mm_struct environment ranges and supported x86/x86_64 user page tables. Follows linux_psenv's sub-4096-byte range guard and omits entries whose values contain another '='; kernel threads return empty environment strings and image comparison is pending.",
+        },
+        ExtractorDescriptor {
             id: "macos_processes",
             description: "Walk the macOS kernel allproc list using a matching ISF and captured x86_64 page tables.",
             state: ExtractorState::Implemented,

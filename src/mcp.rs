@@ -72,6 +72,7 @@ use crate::linux_process_spoofing::scan_linux_process_spoofing;
 use crate::linux_processes::scan_linux_processes;
 use crate::linux_psaux::scan_linux_psaux;
 use crate::linux_pscallstack::scan_linux_pscallstack;
+use crate::linux_psenv::scan_linux_psenv;
 use crate::linux_pslist::scan_linux_pslist_with_dump;
 use crate::linux_pslist_cache::scan_linux_pslist_cache;
 use crate::linux_psscan::scan_linux_psscan;
@@ -1726,6 +1727,11 @@ fn tool_definitions() -> Vec<Value> {
         tool(
             "mae_linux_bash_env",
             "Recover Linux process environment NAME=VALUE entries through the Volatility 2 linux_bash_env plugin view. Reads profile-described mm_struct environment ranges through supported x86/x86_64 page tables; it does not emulate the Bash-specific helper.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process leader PID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
+        ),
+        tool(
+            "mae_linux_psenv",
+            "Return Volatility 2 linux_psenv rows with process name, PID, and a joined Environment string. Applies the upstream 4085-byte effective environment cap and keeps only entries containing exactly one '='. Uses profile-backed process page tables; unreadable data and image comparison remain limitations.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process leader PID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
@@ -5720,6 +5726,21 @@ fn call_tool(params: &Value) -> Result<Value> {
                 pid,
                 max_results,
             )?)?
+        }
+        "mae_linux_psenv" => {
+            let path = required_str(&args, "path")?;
+            let pid = args
+                .get("pid")
+                .and_then(Value::as_u64)
+                .and_then(|pid| u32::try_from(pid).ok());
+            let max_results = args
+                .get("max_results")
+                .and_then(Value::as_u64)
+                .unwrap_or(1000)
+                .clamp(1, 100_000) as usize;
+            let image = MemoryImage::open(path)?;
+            let tasks = scan_linux_processes(&image, 100_000)?;
+            serde_json::to_value(scan_linux_psenv(&image, &tasks, pid, max_results)?)?
         }
         "mae_linux_process_spoofing" => {
             let path = required_str(&args, "path")?;
