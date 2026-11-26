@@ -134,17 +134,20 @@ pub fn scan_windows_modscan(
         scan_windows_processes(image, 100_000)?
     };
     let max_results = max_results.clamp(1, MODULE_LIMIT);
-    let Some(layout) = processes
-        .kernel_module_layout
-        .as_ref()
-        .and_then(ModuleEntryLayout::from_pdb)
-        .filter(|_| processes.selected_layout == Some("PDB-derived AMD64 EPROCESS"))
-    else {
+    let layout = match processes.selected_layout {
+        Some("PDB-derived AMD64 EPROCESS") => processes
+            .kernel_module_layout
+            .as_ref()
+            .and_then(ModuleEntryLayout::from_pdb),
+        Some(WINDOWS_7_X64) => Some(ModuleEntryLayout::windows_7()),
+        _ => None,
+    };
+    let Some(layout) = layout else {
         let mut report = incomplete_result(
             max_results,
             processes.selected_layout,
             None,
-            "pool-based module scanning currently requires a matching AMD64 PDB with bounded _KLDR_DATA_TABLE_ENTRY fields",
+            "pool-based module scanning supports Windows 7 SP1 x64 fixed layouts or PDB-derived AMD64 _KLDR_DATA_TABLE_ENTRY fields",
         );
         report.extractor = "windows_modscan";
         return Ok(report);
@@ -159,7 +162,11 @@ pub fn scan_windows_modscan(
         report.extractor = "windows_modscan";
         return Ok(report);
     };
-    let active = extract_pdb_kernel_modules(image, &processes, MODULE_LIMIT)?;
+    let active = if processes.selected_layout == Some("PDB-derived AMD64 EPROCESS") {
+        extract_pdb_kernel_modules(image, &processes, MODULE_LIMIT)?
+    } else {
+        extract_windows_kernel_modules(image, &processes, MODULE_LIMIT)?
+    };
     let tags = vec!["MmLd".to_string()];
     let pool = scan_windows_pool_from_process_result(image, &tags, MODULE_LIMIT, &processes)?;
     let Some(dtb) = processes

@@ -737,7 +737,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_modscan",
-            "Scan mapped memory for MmLd pool allocations and validate AMD64 _KLDR_DATA_TABLE_ENTRY candidates with a matching kernel PDB. Returns module base/size/names, candidate offsets, and whether DllBase appears in PsLoadedModuleList. Pool entries can be stale or freed; absence from the list alone does not prove malicious activity. A supplied PDB is used only after CodeView identity verification.",
+            "Scan mapped memory for MmLd pool allocations and validate Windows 7 SP1 x64 fixed-layout or AMD64 PDB-described _KLDR_DATA_TABLE_ENTRY candidates. Returns module base/size/names, candidate offsets, and whether DllBase appears in PsLoadedModuleList. Pool entries can be stale or freed; absence from the list alone does not prove malicious activity. A supplied PDB is used only after CodeView identity verification.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pdb_path":{"type":"string","description":"Optional local AMD64 kernel PDB; used only after CodeView identity verification"},"max_results":{"type":"integer","minimum":1,"maximum":16384,"default":5000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

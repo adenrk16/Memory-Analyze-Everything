@@ -1191,7 +1191,7 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
             id: "windows_modscan",
             description: "Pool-scan MmLd allocations for validated AMD64 kernel loader entries.",
             state: ExtractorState::Implemented,
-            limitations: "Requires a matching AMD64 kernel PDB describing _POOL_HEADER and _KLDR_DATA_TABLE_ENTRY. Reports candidate module metadata and PsLoadedModuleList membership; stale or freed allocations can remain, list absence alone is not proof of malicious activity, and image comparison is pending.",
+            limitations: "Supports Windows 7 SP1 x64 fixed layouts and AMD64 PDB-derived _POOL_HEADER/_KLDR_DATA_TABLE_ENTRY layouts. Reports candidate module metadata and PsLoadedModuleList membership; stale or freed allocations can remain, list absence alone is not proof of malicious activity, and image comparison is pending.",
         },
         ExtractorDescriptor {
             id: "windows_kdbgscan",
