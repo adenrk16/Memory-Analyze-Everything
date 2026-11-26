@@ -667,9 +667,9 @@ pub fn registry() -> Vec<ExtractorDescriptor> {
         },
         ExtractorDescriptor {
             id: "linux_bash_history",
-            description: "Recover timestamped Bash history entries from validated process heap records.",
+            description: "Recover timestamped shell history entries from Bash-compatible process heap records.",
             state: ExtractorState::Implemented,
-            limitations: "Scans process leaders named bash using the exact-release profile, mm_struct start_brk..brk heap range, and x86/x86_64 process page tables. Requires both a readable #timestamp string and a heap history-entry pointer to it. Heaps are capped at 64 MiB; missing pages remain incomplete. Other shells and history records outside this heap are not covered, and a recovered command does not prove successful completion.",
+            limitations: "Scans process leaders named bash, sh, or dash using the exact-release profile, mm_struct start_brk..brk heap range, and x86/x86_64 process page tables, matching Volatility 3's shell-name scope. Requires both a readable #timestamp string and a heap history-entry pointer to it. Heaps are capped at 64 MiB; missing pages remain incomplete. Other shells and history records outside this heap are not covered, and a recovered command does not prove successful completion.",
         },
         ExtractorDescriptor {
             id: "linux_bash_hash",

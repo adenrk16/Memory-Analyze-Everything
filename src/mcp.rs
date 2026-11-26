@@ -1796,7 +1796,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_linux_bash_history",
-            "Recover Linux Bash command history from supported process heaps using exact-profile process page tables. Returns commands, Unix timestamps, process virtual addresses, per-process unreadable-page counts, bounds, and limitations. History records may be stale and do not prove that a command completed successfully.",
+            "Recover Linux shell history from bash, sh, and dash process heaps using exact-profile page tables, following Volatility 3's Bash plugin process-name scope. Returns commands, Unix timestamps, process virtual addresses, unreadable-page counts, bounds, and limitations. History records may be stale and do not prove that a command completed successfully.",
             json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":1,"description":"Optional recovered Bash process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":1000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(

@@ -136,7 +136,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 
 | Volatility 3 plugin | MAE status | MAE path |
 |---|---|---|
-| `linux.bash.Bash` | Partial | `linux-bash-history` |
+| `linux.bash.Bash` | Partial (scans `bash`, `sh`, and `dash` process heaps like the pinned Volatility 3 plugin; the Ulysses Debian 2.6.26 x86 capture yields the same 60 Bash history commands as Volatility 2.6.1; Volatility 3 comparison, other shell samples, and history outside `mm_struct.start_brk..brk` remain pending) | `linux-bash-history; mae_linux_bash_history` |
 | `linux.boottime.Boottime` | Partial (x86 and x86_64 ISFs; namespace rows when exact task/time_namespace layouts are present; no image comparison) | `linux-boottime` |
 | `linux.capabilities.Capabilities` | Partial (dedicated per-task view with TID/TGID/PPID/EUID and five capability sets; unavailable sets remain null, credential namespace translation and image comparison pending) | `linux-capabilities` |
 | `linux.check_afinfo.Check_afinfo` | Partial (modern x86 and x86_64 seq_operations globals; exact or function-range module kallsyms when the profile describes `Elf32_Sym`/`Elf64_Sym`; older afinfo layouts and image comparison pending) | `linux-check-afinfo` |
@@ -359,7 +359,7 @@ The legacy baseline is the official [Volatility 2.6.1 release](https://github.co
 | `linux/arp.linux_arp` | Partial (x86 and x86_64 exact-profile IPv4/IPv6 neighbor hash-table traversal with device and MAC fields; legacy array and linked table heads supported; image comparison pending) | `linux-arp` |
 | `linux/aslr_shift.linux_aslr_shift` | Partial (validated x86 and x86_64 init_task virtual/physical shifts relative to conventional architecture link bases; image comparison pending) | `linux-aslr-shift` |
 | `linux/banner.linux_banner` | Partial | `linux-banner` |
-| `linux/bash.linux_bash` | Partial | `linux-bash-history` |
+| `linux/bash.linux_bash` | Partial (dedicated `bash` command history scan; on Ulysses Debian 2.6.26 x86, all 60 PID 2042 commands and timestamps match Volatility 2.6.1; the pinned Volatility 3 plugin also checks `sh`/`dash`, while MAE adds those names; other images and heap layouts remain pending) | `linux-bash-history; mae_linux_bash_history` |
 | `linux/bash_hash.linux_bash_hash` | Partial | `linux-bash-hash` |
 | `linux/check_afinfo.linux_check_afinfo` | Partial (modern x86 and x86_64 seq_operations globals; profile-described `Elf32_Sym`/`Elf64_Sym` tables resolve exact or function-range module names; older afinfo layouts and image comparison pending) | `linux-check-afinfo` |
 | `linux/check_creds.linux_check_creds` | Partial (active-task shared credential pointers; no image comparison) | `linux-check-creds` |

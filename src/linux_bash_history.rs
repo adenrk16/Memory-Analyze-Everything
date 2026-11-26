@@ -122,20 +122,28 @@ pub fn scan_linux_bash_hash(
 ) -> Result<LinuxBashHashResult> {
     let max_results = max_results.clamp(1, 100_000);
     let history = scan_linux_bash_history(image, pid_filter, 100_000)?;
+    let bash_process_count = history
+        .processes
+        .iter()
+        .filter(|process| process.comm == "bash")
+        .count();
     let total_entry_count = history
         .processes
         .iter()
+        .filter(|process| process.comm == "bash")
         .map(|process| process.command_hash_entries.len())
         .sum();
     let truncated = total_entry_count > max_results
         || history
             .processes
             .iter()
+            .filter(|process| process.comm == "bash")
             .any(|process| process.command_hash_scan_truncated);
     let mut remaining = max_results;
     let processes = history
         .processes
         .into_iter()
+        .filter(|process| process.comm == "bash")
         .map(|mut process| {
             process.command_hash_entries.truncate(remaining);
             remaining = remaining.saturating_sub(process.command_hash_entries.len());
@@ -177,7 +185,7 @@ pub fn scan_linux_bash_hash(
         active_list_status: history.active_list_status,
         active_list_count: history.active_list_count,
         pid_filter,
-        processes_scanned: history.processes_scanned,
+        processes_scanned: bash_process_count,
         total_entry_count,
         processes,
         result_limit: max_results,
@@ -241,7 +249,9 @@ pub fn scan_linux_bash_history_with_tasks(
             for task in tasks
                 .tasks
                 .iter()
-                .filter(|task| task.pid == task.tgid && task.comm == "bash")
+                .filter(|task| {
+                    task.pid == task.tgid && matches!(task.comm.as_str(), "bash" | "sh" | "dash")
+                })
                 .filter(|task| pid_filter.is_none_or(|pid| pid == task.pid))
             {
                 processes.push(scan_process_heap(image, task, &layout, direct_map_base));
@@ -272,7 +282,7 @@ pub fn scan_linux_bash_history_with_tasks(
             };
             let mut completed_checks = vec![
                 "exact-release Linux profile resolved task_struct, mm_struct, and process page-table fields".into(),
-                "Bash process heap ranges were read through their user page tables".into(),
+                "bash, sh, and dash process heap ranges were read through their user page tables".into(),
                 "history entries require a heap pointer to a #timestamp string and a readable command string".into(),
             ];
             if tasks.status != "found" || tasks.truncated {
@@ -296,7 +306,7 @@ pub fn scan_linux_bash_history_with_tasks(
                 truncated,
                 completed_checks,
                 limitations: vec![
-                    "The scan targets process leaders named bash and the mm_struct start_brk..brk heap range; history outside that heap or in non-Bash shells is not checked.",
+                    "The scan targets process leaders named bash, sh, and dash and the mm_struct start_brk..brk heap range; history outside that heap is not checked.",
                     "A history record can be stale and does not establish that a command completed successfully.",
                     "Heap scans are capped at 64 MiB per process; unreadable pages and capped ranges remain incomplete.",
                     "History candidates are capped at 20,000 per process; reaching the cap marks that process incomplete.",
@@ -433,8 +443,11 @@ fn scan_process_heap(
         find_history_entries(&heap, scan_start, layout.pointer_width, task);
     process.entries = entries;
     process.entry_scan_truncated = entry_scan_truncated;
-    let (command_hash_entries, command_hash_scan_truncated) =
-        find_bash_hash_entries(&heap, scan_start, layout.pointer_width, task);
+    let (command_hash_entries, command_hash_scan_truncated) = if task.comm == "bash" {
+        find_bash_hash_entries(&heap, scan_start, layout.pointer_width, task)
+    } else {
+        (Vec::new(), false)
+    };
     process.command_hash_entries = command_hash_entries;
     process.command_hash_scan_truncated = command_hash_scan_truncated;
     process.status =
