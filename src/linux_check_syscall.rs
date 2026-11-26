@@ -4,15 +4,18 @@ use std::collections::HashMap;
 
 use crate::image::MemoryImage;
 use crate::linux_banner::extract_linux_banners;
-use crate::linux_dmesg::{read_kernel_virtual_range, resolve_kernel_symbol_runtime};
+use crate::linux_dmesg::{
+    read_kernel_virtual_range, resolve_kernel_symbol_runtime, resolve_kernel_symbol_runtime_x86,
+};
 use crate::linux_find_file::scan_linux_find_files;
 use crate::linux_modules::{LinuxModule, scan_linux_modules};
 use crate::linux_page_cache::{LinuxPageCacheResult, scan_linux_page_cache};
-use crate::linux_process_memory::infer_direct_map_base;
+use crate::linux_process_memory::{dwarf_member_offset, infer_direct_map_base, isf_member_offset};
 use crate::linux_processes::{
     LinuxProcessResult, LinuxProfile, linux_symbol_address, parse_task_layout_from_profile,
     scan_linux_processes, visit_linux_profiles_with,
 };
+use crate::x86_paging::read_virtual_range_x86_auto;
 
 const MAX_SYSCALLS_PER_TABLE: usize = 65_536;
 
@@ -166,11 +169,26 @@ fn parse_syscall_layouts(profile: &LinuxProfile) -> Option<Vec<SyscallTableLayou
     if !matches!(pointer_width, 4 | 8) {
         return None;
     }
+    if pointer_width == 4
+        && profile
+            .isf
+            .as_ref()
+            .and_then(|isf| isf_member_offset(isf, "thread_struct", "sp0"))
+            .or_else(|| dwarf_member_offset(&profile.dwarf, "thread_struct", "sp0"))
+            .is_none()
+    {
+        return None;
+    }
     let mut layouts = Vec::new();
-    for (table_name, abi) in [
-        ("sys_call_table", "64bit"),
-        ("ia32_sys_call_table", "32bit"),
-    ] {
+    let tables = if pointer_width == 4 {
+        vec![("sys_call_table", "32bit")]
+    } else {
+        vec![
+            ("sys_call_table", "64bit"),
+            ("ia32_sys_call_table", "32bit"),
+        ]
+    };
+    for (table_name, abi) in tables {
         let Some(symbol_address) = linux_symbol_address(profile, table_name) else {
             continue;
         };
@@ -249,11 +267,17 @@ fn scan_with_profile(
     profile: &LinuxProfile,
     layouts: Vec<SyscallTableLayout>,
 ) -> LinuxCheckSyscallResult {
-    if layouts.iter().any(|layout| layout.pointer_width != 8) {
+    let Some(pointer_width) = layouts.first().map(|layout| layout.pointer_width) else {
+        return unsupported(tasks, profile, "no supported syscall tables were described");
+    };
+    if layouts
+        .iter()
+        .any(|layout| layout.pointer_width != pointer_width)
+    {
         return unsupported(
             tasks,
             profile,
-            "this syscall table reader currently supports x86_64 runtime kernel page tables",
+            "syscall tables use inconsistent pointer widths",
         );
     }
     let Some(direct_map) = infer_direct_map_base(&tasks.tasks) else {
@@ -263,13 +287,24 @@ fn scan_with_profile(
             "kernel direct-map base could not be inferred",
         );
     };
-    let Some((root, main_runtime_address)) = resolve_kernel_symbol_runtime(
-        image,
-        profile,
-        &tasks.tasks,
-        Some(direct_map),
-        "sys_call_table",
-    ) else {
+    let resolved = if pointer_width == 4 {
+        resolve_kernel_symbol_runtime_x86(
+            image,
+            profile,
+            &tasks.tasks,
+            Some(direct_map),
+            "sys_call_table",
+        )
+    } else {
+        resolve_kernel_symbol_runtime(
+            image,
+            profile,
+            &tasks.tasks,
+            Some(direct_map),
+            "sys_call_table",
+        )
+    };
+    let Some((root, main_runtime_address)) = resolved else {
         return unsupported(
             tasks,
             profile,
@@ -277,7 +312,7 @@ fn scan_with_profile(
         );
     };
     let Some(slide) = linux_symbol_address(profile, "sys_call_table")
-        .and_then(|symbol| main_runtime_address.checked_sub(symbol))
+        .and_then(|symbol| signed_delta(main_runtime_address, symbol))
     else {
         return unsupported(
             tasks,
@@ -291,7 +326,9 @@ fn scan_with_profile(
     let mut partial = false;
     let mut diagnostics = Vec::new();
     for layout in layouts {
-        let Some(runtime_address) = layout.symbol_address.checked_add(slide) else {
+        let Some(runtime_address) = relocate_symbol(layout.symbol_address, slide)
+            .filter(|address| pointer_width == 8 || *address <= u32::MAX as u64)
+        else {
             partial = true;
             tables.push(LinuxSyscallTable {
                 table_name: layout.table_name,
@@ -308,9 +345,12 @@ fn scan_with_profile(
             partial = true;
             continue;
         };
-        let Some(bytes) =
+        let bytes = if layout.pointer_width == 4 {
+            read_virtual_range_x86_auto(image, root, runtime_address, byte_count).ok()
+        } else {
             read_kernel_virtual_range(image, root, Some(direct_map), runtime_address, byte_count)
-        else {
+        };
+        let Some(bytes) = bytes else {
             partial = true;
             tables.push(LinuxSyscallTable {
                 table_name: layout.table_name,
@@ -323,8 +363,8 @@ fn scan_with_profile(
             });
             continue;
         };
-        let slide = runtime_address.checked_sub(layout.symbol_address);
-        let symbols = profile_symbols(profile, slide);
+        let symbol_slide = signed_delta(runtime_address, layout.symbol_address);
+        let symbols = profile_symbols(profile, symbol_slide);
         let mut handlers = Vec::with_capacity(layout.syscall_count);
         let mut table_unresolved = 0usize;
         for index in 0..layout.syscall_count {
@@ -418,7 +458,7 @@ fn scan_with_profile(
                         module_scan.kernel_page_table_root,
                         module_scan.direct_map_base,
                     ) {
-                        (Some(root), Some(direct_map)) => {
+                        (Some(root), Some(direct_map)) if pointer_width == 8 => {
                             if let Some(symbols) =
                                 crate::linux_kthreads::resolve_linux_module_symbol_names(
                                     image,
@@ -443,6 +483,9 @@ fn scan_with_profile(
                             } else {
                                 module_symbol_scan_status = "unsupported_layout";
                             }
+                        }
+                        (Some(_), Some(_)) => {
+                            module_symbol_scan_status = "unsupported_architecture"
                         }
                         _ => module_symbol_scan_status = "unavailable_mapping",
                     }
@@ -489,8 +532,11 @@ fn scan_with_profile(
         syscall_names_status = "inferred";
     }
     let mut completed_checks = vec![
-        "relocated sys_call_table through a validated x86_64 kernel page-table root".into(),
-        "bounded table length using exact-profile __syscall_meta__ count and the next kernel symbol".into(),
+        format!(
+            "relocated sys_call_table through a validated {} kernel page-table root",
+            if pointer_width == 4 { "x86" } else { "x86_64" }
+        ),
+        "bounded table length using available exact-profile syscall metadata and the next kernel symbol".into(),
         "read handler addresses and resolved exact core kernel symbol matches".into(),
     ];
     if module_scan_status != "not_needed" {
@@ -511,7 +557,7 @@ fn scan_with_profile(
         status: if partial { "incomplete" } else { "partial" },
         kernel_release: tasks.kernel_release.clone(),
         profile_source: Some(profile.source.clone()),
-        architecture: Some("x86_64"),
+        architecture: Some(if pointer_width == 4 { "x86" } else { "x86_64" }),
         tables,
         syscall_count: total_syscalls,
         unresolved_handler_count: unresolved,
@@ -523,7 +569,7 @@ fn scan_with_profile(
         diagnostics,
         completed_checks,
         limitations: vec![
-            "The current implementation supports x86_64 tables; native x86 kernels are not yet supported.".into(),
+            "Supports x86 and x86_64 syscall tables; module kallsyms attribution currently supports x86_64 only.".into(),
             "Table bounds use profile symbols and syscall metadata; Capstone-based size recovery is not implemented.".into(),
             "Handlers inside validated visible or unlisted module core ranges are attributed by module name; exact module kallsyms matches are added when the matched profile exposes readable module symbol tables. Non-exact core-kernel function addresses remain unresolved. An unlisted module range can be stale and is not proof of hooking.".into(),
             "Volatility image comparison is pending.".into(),
@@ -758,7 +804,13 @@ fn unsupported(
         status: "unsupported",
         kernel_release: tasks.kernel_release.clone(),
         profile_source: Some(profile.source.clone()),
-        architecture: Some("x86_64"),
+        architecture: parse_task_layout_from_profile(profile).map(|layout| {
+            if layout.pointer_width == 4 {
+                "x86"
+            } else {
+                "x86_64"
+            }
+        }),
         tables: Vec::new(),
         syscall_count: 0,
         unresolved_handler_count: 0,
@@ -773,7 +825,7 @@ fn unsupported(
     }
 }
 
-fn profile_symbols(profile: &LinuxProfile, slide: Option<u64>) -> HashMap<u64, String> {
+fn profile_symbols(profile: &LinuxProfile, slide: Option<i64>) -> HashMap<u64, String> {
     let mut symbols = HashMap::new();
     let Some(slide) = slide else {
         return symbols;
@@ -789,7 +841,7 @@ fn profile_symbols(profile: &LinuxProfile, slide: Option<u64>) -> HashMap<u64, S
             let Ok(address) = u64::from_str_radix(address, 16) else {
                 continue;
             };
-            let Some(runtime) = address.checked_add(slide) else {
+            let Some(runtime) = relocate_symbol(address, slide) else {
                 continue;
             };
             symbols.entry(runtime).or_insert_with(|| name.to_string());
@@ -805,13 +857,25 @@ fn profile_symbols(profile: &LinuxProfile, slide: Option<u64>) -> HashMap<u64, S
             let Some(address) = symbol.get("address").and_then(serde_json::Value::as_u64) else {
                 continue;
             };
-            let Some(runtime) = address.checked_add(slide) else {
+            let Some(runtime) = relocate_symbol(address, slide) else {
                 continue;
             };
             symbols.entry(runtime).or_insert_with(|| name.clone());
         }
     }
     symbols
+}
+
+fn signed_delta(left: u64, right: u64) -> Option<i64> {
+    i64::try_from(i128::from(left) - i128::from(right)).ok()
+}
+
+fn relocate_symbol(address: u64, slide: i64) -> Option<u64> {
+    if slide >= 0 {
+        address.checked_add(slide as u64)
+    } else {
+        address.checked_sub(slide.unsigned_abs())
+    }
 }
 
 fn read_pointer(bytes: &[u8], offset: usize, width: usize) -> Option<u64> {
