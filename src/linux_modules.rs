@@ -2138,6 +2138,37 @@ fn read_module_address_bounds(
     active_list: &ActiveModuleListCheck,
     init_tasks: &[(u64, u64)],
 ) -> Option<(u64, u64)> {
+    read_mod_tree_address_bounds(image, profile, layout, active_list, init_tasks).or_else(|| {
+        let minimum = read_kernel_global_pointer(
+            image,
+            profile,
+            "module_addr_min",
+            layout,
+            active_list,
+            init_tasks,
+        )?;
+        let maximum = read_kernel_global_pointer(
+            image,
+            profile,
+            "module_addr_max",
+            layout,
+            active_list,
+            init_tasks,
+        )?;
+        (is_kernel_module_pointer(minimum, layout.pointer_width)
+            && is_kernel_module_pointer(maximum, layout.pointer_width)
+            && minimum < maximum)
+            .then_some((minimum, maximum))
+    })
+}
+
+fn read_mod_tree_address_bounds(
+    image: &MemoryImage,
+    profile: &LinuxProfile,
+    layout: &ModuleLayout,
+    active_list: &ActiveModuleListCheck,
+    init_tasks: &[(u64, u64)],
+) -> Option<(u64, u64)> {
     let isf = profile.isf.as_ref()?;
     let symbol_address = linux_symbol_address(profile, "mod_tree")?;
     let symbol = isf.pointer("/symbols/mod_tree")?;
@@ -2150,23 +2181,14 @@ fn read_module_address_bounds(
     if minimum_width != layout.pointer_width || maximum_width != layout.pointer_width {
         return None;
     }
-    let symbol_physical = match layout.pointer_width {
-        8 => {
-            let init_task_symbol = linux_symbol_address(profile, "init_task")?;
-            let [(init_task_runtime, init_task_physical)] = init_tasks else {
-                return None;
-            };
-            map_x64_kernel_symbol(
-                init_task_symbol,
-                *init_task_runtime,
-                *init_task_physical,
-                symbol_address,
-            )?
-            .1
-        }
-        4 => symbol_address.checked_sub(active_list.direct_map_base?)?,
-        _ => return None,
-    };
+    let symbol_physical = kernel_symbol_physical_address(
+        image,
+        profile,
+        symbol_address,
+        layout.pointer_width,
+        active_list,
+        init_tasks,
+    )?;
     let extent = minimum_offset
         .checked_add(layout.pointer_width)?
         .max(maximum_offset.checked_add(layout.pointer_width)?);
@@ -2180,6 +2202,62 @@ fn read_module_address_bounds(
         return None;
     }
     Some((minimum, maximum))
+}
+
+fn read_kernel_global_pointer(
+    image: &MemoryImage,
+    profile: &LinuxProfile,
+    symbol: &str,
+    layout: &ModuleLayout,
+    active_list: &ActiveModuleListCheck,
+    init_tasks: &[(u64, u64)],
+) -> Option<u64> {
+    let symbol_address = linux_symbol_address(profile, symbol)?;
+    let physical = kernel_symbol_physical_address(
+        image,
+        profile,
+        symbol_address,
+        layout.pointer_width,
+        active_list,
+        init_tasks,
+    )?;
+    let bytes = image
+        .read_physical_range(physical, layout.pointer_width)
+        .ok()?;
+    read_uint(&bytes, 0, layout.pointer_width)
+}
+
+fn kernel_symbol_physical_address(
+    image: &MemoryImage,
+    profile: &LinuxProfile,
+    symbol_address: u64,
+    pointer_width: usize,
+    active_list: &ActiveModuleListCheck,
+    init_tasks: &[(u64, u64)],
+) -> Option<u64> {
+    match pointer_width {
+        8 => {
+            let init_task_symbol = linux_symbol_address(profile, "init_task")?;
+            let [(init_task_runtime, init_task_physical)] = init_tasks else {
+                return None;
+            };
+            Some(
+                map_x64_kernel_symbol(
+                    init_task_symbol,
+                    *init_task_runtime,
+                    *init_task_physical,
+                    symbol_address,
+                )?
+                .1,
+            )
+        }
+        4 => {
+            let physical = symbol_address.checked_sub(active_list.direct_map_base?)?;
+            image.read_physical_range(physical, 1).ok()?;
+            Some(physical)
+        }
+        _ => None,
+    }
 }
 
 fn map_x64_kernel_symbol(
