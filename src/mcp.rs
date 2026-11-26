@@ -199,7 +199,7 @@ use crate::windows_gahti::scan_windows_gahti;
 use crate::windows_gdi_timers::scan_windows_gdi_timers;
 use crate::windows_getcellroutine::scan_windows_getcellroutine;
 use crate::windows_gui_sessions::scan_windows_gui_sessions;
-use crate::windows_handles::scan_windows_handles;
+use crate::windows_handles::scan_windows_handles_with_pdb;
 use crate::windows_hashdump::scan_windows_hashdump;
 use crate::windows_hibinfo::scan_windows_hibinfo;
 use crate::windows_hollow_processes::scan_windows_hollow_processes;
@@ -776,8 +776,8 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "mae_windows_handles",
-            "Enumerate Windows process handle tables using matching AMD64 PDB layouts or supported Windows 7/XP layouts. Raw images resolve object-type metadata from the PDB-validated kernel base; crash dumps use KDBG. Returns process ID, handle value, access mask, decoded object type, object address, optional object-header name, FILE_OBJECT path, registry-key path when the matching PDB exposes KCB/name fields, and per-process table status. Unresolved records and unsupported fields remain explicit.",
-            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
+            "Enumerate Windows process handle tables using matching AMD64 PDB layouts or supported Windows 7/XP layouts. Raw images resolve object-type metadata from the PDB-validated kernel base; crash dumps use KDBG. Returns process ID, handle value, access mask, decoded object type, object address, optional object-header name, FILE_OBJECT path, registry-key path when the matching PDB exposes KCB/name fields, and per-process table status. Unresolved records and unsupported fields remain explicit. A supplied PDB is used only after CodeView identity verification.",
+            json!({"type":"object","properties":{"path":{"type":"string"},"pid":{"type":"integer","minimum":0,"description":"Optional process ID filter"},"pdb_path":{"type":"string","description":"Optional local AMD64 kernel PDB; used only after CodeView identity verification"},"max_results":{"type":"integer","minimum":1,"maximum":100000,"default":10000}},"required":["path"],"additionalProperties":false}),
         ),
         tool(
             "mae_windows_files",
@@ -2989,13 +2989,22 @@ fn call_tool(params: &Value) -> Result<Value> {
         "mae_windows_handles" => {
             let path = required_str(&args, "path")?;
             let pid = args.get("pid").and_then(Value::as_u64);
+            let pdb_path = args
+                .get("pdb_path")
+                .and_then(Value::as_str)
+                .map(std::path::Path::new);
             let max_results = args
                 .get("max_results")
                 .and_then(Value::as_u64)
                 .unwrap_or(10_000)
                 .clamp(1, 100_000) as usize;
             let image = MemoryImage::open(path)?;
-            serde_json::to_value(scan_windows_handles(&image, pid, max_results)?)?
+            serde_json::to_value(scan_windows_handles_with_pdb(
+                &image,
+                pid,
+                max_results,
+                pdb_path,
+            )?)?
         }
         "mae_windows_files" => {
             let path = required_str(&args, "path")?;

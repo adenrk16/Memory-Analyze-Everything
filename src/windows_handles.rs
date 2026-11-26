@@ -1,10 +1,13 @@
 use anyhow::Result;
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 
 use crate::image::MemoryImage;
 use crate::windows_files::{read_file_object_name, read_file_object_name_with_paging_mode};
-use crate::windows_processes::{WindowsProcess, WindowsProcessResult, scan_windows_processes};
+use crate::windows_processes::{
+    WindowsProcess, WindowsProcessResult, scan_windows_processes, scan_windows_processes_with_pdb,
+};
 use crate::windows_x86_paging::{
     WindowsX86PagingMode, detect_xp_paging_mode, read_xp_range, translate_xp_address,
 };
@@ -73,7 +76,20 @@ pub fn scan_windows_handles(
     pid: Option<u64>,
     max_results: usize,
 ) -> Result<WindowsHandleResult> {
-    let processes = scan_windows_processes(image, 100_000)?;
+    scan_windows_handles_with_pdb(image, pid, max_results, None)
+}
+
+pub fn scan_windows_handles_with_pdb(
+    image: &MemoryImage,
+    pid: Option<u64>,
+    max_results: usize,
+    pdb_path: Option<&Path>,
+) -> Result<WindowsHandleResult> {
+    let processes = if let Some(path) = pdb_path {
+        scan_windows_processes_with_pdb(image, 100_000, path)?
+    } else {
+        scan_windows_processes(image, 100_000)?
+    };
     extract_windows_handles(image, &processes, pid, max_results)
 }
 

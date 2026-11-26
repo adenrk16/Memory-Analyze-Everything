@@ -520,7 +520,7 @@ pub use windows_gahti::{
 };
 pub use windows_handles::{
     WindowsHandle, WindowsHandleResult, WindowsProcessHandleScan, extract_windows_handles,
-    scan_windows_handles,
+    scan_windows_handles, scan_windows_handles_with_pdb,
 };
 pub use windows_hashdump::{WindowsHashdumpEntry, WindowsHashdumpResult, scan_windows_hashdump};
 pub use windows_hibinfo::{WindowsHibInfoResult, scan_windows_hibinfo};

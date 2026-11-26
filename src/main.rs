@@ -195,7 +195,7 @@ use mae::windows_gahti::scan_windows_gahti;
 use mae::windows_gdi_timers::scan_windows_gdi_timers;
 use mae::windows_getcellroutine::scan_windows_getcellroutine;
 use mae::windows_gui_sessions::scan_windows_gui_sessions;
-use mae::windows_handles::scan_windows_handles;
+use mae::windows_handles::scan_windows_handles_with_pdb;
 use mae::windows_hashdump::scan_windows_hashdump;
 use mae::windows_hibinfo::scan_windows_hibinfo;
 use mae::windows_hollow_processes::scan_windows_hollow_processes;
@@ -2545,6 +2545,8 @@ enum Command {
         image: PathBuf,
         #[arg(long)]
         pid: Option<u64>,
+        #[arg(long, value_name = "PDB")]
+        pdb: Option<PathBuf>,
         #[arg(long, default_value_t = 10_000)]
         max_results: usize,
         #[arg(long)]
@@ -12736,11 +12738,12 @@ fn run_cli() -> Result<()> {
         Command::WindowsHandles {
             image,
             pid,
+            pdb,
             max_results,
             json,
         } => {
             let image = MemoryImage::open(image)?;
-            let report = scan_windows_handles(&image, pid, max_results)?;
+            let report = scan_windows_handles_with_pdb(&image, pid, max_results, pdb.as_deref())?;
             if json {
                 emit(&report, true)?;
             } else {

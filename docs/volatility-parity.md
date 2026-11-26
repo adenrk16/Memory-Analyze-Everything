@@ -43,7 +43,7 @@ The tracker covers the pinned Volatility 3 and Volatility 2 baselines below. Plu
 | `windows.filescan.FileScan` | Partial | `windows-files` |
 | `windows.getservicesids.GetServiceSIDs` | Partial (derives S-1-5-80 service SIDs from recovered active SYSTEM service keys; does not filter Volatility's bundled known-service names, image comparison pending) | `windows-service-sids` |
 | `windows.getsids.GetSIDs` | Partial | `windows-sids` |
-| `windows.handles.Handles` | Partial | `windows-handles` |
+| `windows.handles.Handles` | Partial (Windows 7/XP fixed layouts and optional identity-matched AMD64 PDB-described handle/object layouts; inline-array bounds, unresolved objects, and image comparison pending) | `windows-handles` |
 | `windows.hollowprocesses.HollowProcesses` | Partial (PEB image base versus EPROCESS section base, executable VAD protection, and loader-listed module VAD protection; supported AMD64 layouts only, image comparison pending) | `windows-hollow-processes` |
 | `windows.info.Info` | Partial | `inspect; windows-symbols` |
 | `windows.joblinks.JobLinks` | Partial (matching AMD64 PDB `_EPROCESS.Job` and `_EJOB.ProcessListHead` traversal with reciprocal-link, ownership, cycle, and count checks; process session IDs, image paths, x86/fixed layouts, and image comparison pending) | `windows-joblinks` |
